@@ -1,2 +1,2 @@
 # feaso-platform
-Provate feasibility calculator for projects in NSW Australia.
+Provide feasibility calculator for projects in NSW Australia.
