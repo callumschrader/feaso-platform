@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duplex Feasibility</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a development manager's working feaso — calm, exact, numbers first.
+   IDEA: a lender's credit-paper strip: address in, verdict up top, heat-map sensitivity as the hero.
+   PICTURE: live result panel + 5x5 sensitivity heat grid + stacked cost bar.
+   COLOUR and TYPE: JAC Projects brand — cream ground, deep olive ink, tan rule accent; Jost throughout.
+   LAYOUT: address bar, then inputs left in tabs and sticky results right; stacks under 900px with results first. */
+:root{color-scheme:light;--bg:#f3ebdd;--panel:#fbf7ef;--line:#ddd0b8;--ink:#283223;--mute:#6b6552;--blue:#313d2a;--teal:#5d7448;--yel:#9c8462;--red:#a9472f;--field:#fffbf3;--olive:#313d2a}
+:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Jost",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Jost",sans-serif;margin:0;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,42px);font-weight:600;color:var(--olive)}
+h2{font-size:22px;font-weight:600;margin-bottom:12px;color:var(--olive)}
+h3{font-size:17px;font-weight:600;margin:18px 0 8px;color:var(--yel)}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+.top{border-bottom:3px solid var(--yel);background:var(--bg)}
+.top .in{max-width:1340px;margin:0 auto;display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>.grow{flex:1 1 320px}
+.top p{margin:0;color:var(--mute);max-width:80ch}
+.wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;max-width:1340px;margin:0 auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{order:-1;position:static!important}}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:18px}
+.tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:12px 14px;font:600 15px "Jost",system-ui,sans-serif;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--yel)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 16px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.f small,.note{font-size:13px;color:#7c7560}
+.note{margin:8px 0}
+input,select,textarea{font:16px "Jost",system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.unit{display:flex;align-items:center;gap:6px}.unit span{color:var(--mute);font-size:14px;white-space:nowrap}
+button.b{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:600 15px "Jost",system-ui,sans-serif;min-height:44px;cursor:pointer;white-space:nowrap}
+button.b:disabled{opacity:.5;cursor:default}
+button.g{background:none;border:1px solid var(--line);color:var(--ink)}
+button.y{background:var(--yel);color:#fff}
+button.x{background:none;border:0;color:var(--mute);font-size:20px;min-height:44px;min-width:44px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chips button{background:var(--field);border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:8px 14px;font:500 15px "Jost",system-ui,sans-serif;min-height:44px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--olive);border-color:var(--olive);color:#f3ebdd;font-weight:600}
+.opt{margin-bottom:14px}.opt>span{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--mute);font-weight:500;font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.comps input{min-height:40px;padding:6px 8px;font-size:15px}
+tr.match td:first-child{box-shadow:inset 3px 0 var(--teal)}
+.chk select{min-height:40px;padding:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+.card p{margin:6px 0}
+.res{position:sticky;top:12px;align-self:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.verdict{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:10px;font-weight:600;margin-bottom:14px}
+.verdict b{font:700 20px "Jost",system-ui,sans-serif}
+.v-go{background:#5d744822;border:1px solid var(--teal)}.v-maybe{background:#9c846226;border:1px solid var(--yel)}.v-no{background:#a9472f1f;border:1px solid var(--red)}
+.big{color:var(--olive);font:700 clamp(34px,5vw,50px)/1 "Jost",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.kpis div{border-top:1px solid var(--line);padding-top:8px}
+.kpis span{display:block;color:var(--mute);font-size:13px}.kpis strong{font:600 19px "Jost",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;height:16px;border-radius:4px;overflow:hidden;margin:8px 0}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.sens{display:grid;grid-template-columns:62px repeat(5,minmax(0,1fr));gap:3px;font-size:13px;font-variant-numeric:tabular-nums}
+.sens div{padding:9px 2px;text-align:center;border-radius:4px}
+.sens .h{color:var(--mute)}
+.sens .c{font-weight:600}
+.sens .base{outline:2px solid var(--ink);outline-offset:1px}
+.scale{height:8px;border-radius:4px;background:linear-gradient(90deg,#a9472f,#d9bf8c,#8fa275,#313d2a);margin:8px 0 2px}
+.flags{margin:0;padding-left:18px;font-size:14px;color:var(--mute)}.flags li{margin:3px 0}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.p-ok{background:#5d744826;color:#46592f}.p-bad{background:#a9472f22;color:#8f3a25}.p-chk{background:#9c846230;color:#6e5a3c}
+.tax{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:#7c7560}
+.scroll{overflow-x:auto}
+details{margin-top:14px}summary{cursor:pointer;color:var(--teal);min-height:32px}
+.lines td:first-child{color:var(--mute)}
+a{color:var(--teal)}
+.src{margin:6px 0 0;padding-left:18px;font-size:14px}
+.pre{white-space:pre-wrap;font-size:15px}
+.drop{border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--mute)}
+.qwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;max-width:1100px;margin:0 auto}
+@media(max-width:900px){.qwrap{grid-template-columns:minmax(0,1fr)}}
+.qin{display:grid;gap:14px}
+.steps{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:16px;flex-wrap:wrap}
+.steps b{color:var(--ink)}.steps i{font-style:normal;padding:2px 10px;border-radius:99px;border:1px solid var(--line)}.steps i.on{background:var(--olive);color:#f3ebdd;border-color:var(--olive);font-weight:600}
+.test{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--olive);color:#f3ebdd;padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="in">
+  <div class="row" style="justify-content:space-between;align-items:end">
+    <div><h1 id="title">Initial Feaso</h1>
+    <p>Knock-down and rebuild of a dual occupancy in NSW, built by your own company. Covers planning fit, purchase vs. resale, development cost and return. Figures ex-GST unless noted.</p></div>
+    <div class="row"><select id="siteSel" aria-label="Saved sites" style="width:auto;min-width:200px"></select>
+    <button class="b g" id="toQuick" hidden>Back to quick screen</button><button class="b g" id="dupSite">Duplicate</button><button class="b g" id="delSite">Delete</button></div>
+  </div>
+  <div class="row">
+    <label class="f grow" style="margin:0">Property address<input id="addrNew" placeholder="e.g. 57 Neville Street, Marrickville NSW 2204" autocomplete="street-address"></label>
+    <button class="b y" id="reqRes" style="align-self:end">Start quick screen</button>
+  </div>
+  <p id="status" class="note" style="margin:0"></p>
+</div></header>
+
+<main class="band"><div id="quick"></div><div class="wrap" id="full">
+<section>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <div id="panes"></div>
+</section>
+<aside class="res" id="res" aria-live="polite"></aside>
+</div></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=v=>(v<0?'−$':'$')+Math.round(Math.abs(v)).toLocaleString('en-AU');
+const fk=v=>{if(!isFinite(v))return'—';const a=Math.abs(v),s=v<0?'−':'';return a>=1e6?s+'$'+(a/1e6).toFixed(2)+'m':s+'$'+Math.round(a/1e3)+'k'};
+const pc=(v,d=1)=>isFinite(v)?(v*100).toFixed(d)+'%':'—';
+const safeUrl=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
+
+/* ---- field definitions: [id,label,unit,default,hint] ---- */
+const F={
+ site:[['address','Address','text',''],['council','Council / LEP','text',''],['siteArea','Site area','m²',460],['frontage','Frontage','m',12.2],['lotDP','Lot / DP','text','']],
+ plan:[['minLot','Min lot size for dual occ','m²',450,'LEP cl. 4.1 map, or 450 under the Housing SEPP low-rise standards'],['minFront','Min frontage','m',12,'DCP / SEPP standard'],['maxFSR','Max FSR',':1',0.65],['maxHt','Max height','m',9.5],['minSub','Min subdivision lot (each)','m²',200,'Lot size after the build; check the LEP'],['gfaEach','Proposed GFA per dwelling','m²',145],['htProp','Proposed height','m',8.5]],
+ sale:[['priceOverride','Sale price per dwelling (override)','$',0,'0 = use comparable sales'],['agentPct','Agent commission','%',2.0],['marketing','Marketing & styling','$',25000],['saleLegal','Sale legals per dwelling','$',3500]],
+ acq:[['purchase','Purchase price','$',2100000],['dutyOverride','Transfer duty (override)','$',0,'0 = calculate on 2026–27 NSW general rates'],['purchLegal','Purchase legals & conveyancing','$',3500],['dd','Due diligence (s10.7, survey, B&P, asbestos)','$',6000]],
+ soft:[['architect','Architect & design','$',60000],['engineers','Structural / civil / hydraulic','$',25000],['surveyor','Survey (detail & ID)','$',6000],['reports','BASIX, arborist, geotech, acoustic, landscape','$',15000],['approval','DA / CDC fees, PCA & certification','$',25000],['contrib','Section 7.11 / 7.12 contributions','$',20000],['services','Sydney Water s73, Ausgrid, NBN','$',30000],['subdiv','Subdivision (plans, council, registration)','$',30000]],
+ build:[['demo','Demolition incl. asbestos removal','$',45000],['buildRate','Build rate on GFA (trade cost)','$/m²',4000,'Set by the product selection; edit to suit'],['external','External works, driveways, fences, landscape','$',80000],['extras','Pools & extras','$',0],['prelims','Site preliminaries (supervision, set-up)','%',6,'No builder margin: your company builds it, so the margin shows up as profit'],['hbcf','Home warranty (HBCF)','%',1.2],['lsl','Long service levy','%',0.25],['cont','Contingency','%',7.5]],
+ hold:[['rates','Council & water rates','$/yr',4500],['landTax','Land tax','$/yr',12000,'Check the Revenue NSW calculator'],['insur','Insurance (incl. construction works)','$/yr',6000]],
+ fin:[['mApprove','Purchase → approval','months',3],['mBuild','Demolition & build','months',10],['mSell','Sales period','months',2],['lvr','Debt share of costs (LCR)','%',70],['rate','Interest rate','% p.a.',8.5],['estab','Establishment & line fees','%',1.0],['target','Target margin on cost','%',20]]
+};
+const SEL={zone:['R1 General Residential','R2 Low Density','R3 Medium Density','R4 High Density','Other'],permit:['Check','Permitted','Prohibited'],pathway:['Development application (DA)','Complying development (CDC)','Housing SEPP low/mid-rise (DA)'],scenario:['Sell both','Sell one, keep one']};
+/* product presets */
+const PROD={type:['Attached side-by-side','Detached side-by-side','Front & back'],title:['Torrens','Strata'],quality:['Standard','Premium','Luxury'],beds:['3','4','5'],baths:['2','3','4'],cars:['1','2'],pool:['None','One','Both']};
+const RATE={Standard:3500,Premium:4200,Luxury:5200},GFA={3:125,4:150,5:180},TYPEADJ={'Attached side-by-side':1,'Detached side-by-side':1.06,'Front & back':1.08},SUBDIV={Torrens:30000,Strata:18000},POOL=75000;
+const CHECKS={
+ 'Site constraints':['Heritage item or conservation area','Flood planning area','Bushfire prone land','Aircraft noise (ANEF 20+) – acoustic report','Acid sulfate soils','Easements / Sydney Water sewer or stormwater assets','Contamination (previous uses)','Significant trees / tree controls','Slope, fill or geotech issues','Classified road, road widening or access'],
+ 'DCP controls':['Front, side and rear setbacks','Landscaped / pervious area','Private open space','Solar access and overshadowing','Visual and acoustic privacy','Car parking and driveway','Stormwater / OSD trigger','Streetscape and built form','Waste storage'],
+ 'Due diligence':['Section 10.7 planning certificate','Title search and deposited plan','Sydney Water sewer diagram','Dial Before You Dig','Pre-DA meeting with council','Building, pest and asbestos inspection']
+};
+const uid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const defaults=()=>{const s={id:uid(),name:"Lets get JAC'd",mode:'quick',status:'draft',updated:0,zone:'R2 Low Density',permit:'Check',pathway:'Development application (DA)',scenario:'Sell both',checks:{},
+ product:{type:'Attached side-by-side',title:'Torrens',quality:'Premium',beds:'4',baths:'3',cars:'1',pool:'None'},research:null,lender:null,
+ comps:[{a:'Sample comp A – new duplex',d:'2026-09',p:2150000,l:230,g:150,b:4,adj:0},{a:'Sample comp B – new duplex',d:'2026-07',p:2080000,l:225,g:140,b:4,adj:2},{a:'Sample comp C – renovated semi',d:'2026-10',p:1950000,l:210,g:135,b:3,adj:6}]};
+ for(const k in F)for(const f of F[k])s[f[0]]=f[3];s.address='Sample site, Marrickville NSW';return s};
+const normal=o=>{const d=defaults();const s=Object.assign(d,o||{});s.product=Object.assign(defaults().product,o?.product||{});s.checks=s.checks||{};s.comps=Array.isArray(s.comps)?s.comps:[];s.mode=o?.mode||'full';return s};
+
+/* ---- storage: artifact database when available, browser storage as fallback ---- */
+let sites={},cur='',DB=null,lastEdit=0;
+try{const l=JSON.parse(localStorage.getItem('duplexFeas2')||'{}');for(const k in l)sites[k]=normal(l[k])}catch(e){}
+if(!Object.keys(sites).length){const d=defaults();sites[d.id]=d}
+cur=Object.keys(sites)[0];
+const S=()=>sites[cur];
+const saveLocal=()=>{try{localStorage.setItem('duplexFeas2',JSON.stringify(sites))}catch(e){}};
+const writing={},queued={};
+async function push(id){if(!DB||!sites[id])return;if(writing[id]){queued[id]=1;return}writing[id]=1;
+ try{await DB.doc('sites/'+id).set(JSON.parse(JSON.stringify(sites[id])))}catch(e){if(e?.code==='quota_exceeded')toast('Storage full: delete some sites')}
+ writing[id]=0;if(queued[id]){queued[id]=0;push(id)}}
+let tmr;function persist(){S().updated=Date.now();lastEdit=Date.now();clearTimeout(tmr);const id=cur;tmr=setTimeout(()=>{saveLocal();push(id)},700)}
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)};
+
+/* ---- maths ---- */
+function duty(v){const B=[[0,0,.0125],[18000,225,.015],[38000,525,.0175],[103000,1662,.035],[387000,11602,.045],[1290000,52237,.055],[3870000,194137,.07]];
+ let r=B[0];for(const b of B)if(v>b[0])r=b;return Math.max(20,r[1]+(v-r[0])*r[2])}
+function compStats(s){const rows=s.comps.filter(c=>+c.p>0).map(c=>{const ap=c.p*(1+(+c.adj||0)/100);return{ap,rate:c.g>0?ap/c.g:0}});
+ if(!rows.length)return{n:0,med:0,rate:0};const ps=rows.map(r=>r.ap).sort((a,b)=>a-b),m=ps.length;
+ const med=m%2?ps[(m-1)/2]:(ps[m/2-1]+ps[m/2])/2;const rs=rows.filter(r=>r.rate>0);
+ return{n:m,med,rate:rs.length?rs.reduce((a,r)=>a+r.rate,0)/rs.length:0}}
+function irr(cf){const npv=r=>cf.reduce((a,v,i)=>a+v/Math.pow(1+r,i),0);let lo=-0.99,hi=1;if(npv(lo)*npv(hi)>0)return NaN;
+ for(let i=0;i<100;i++){const m=(lo+hi)/2;npv(m)>0?lo=m:hi=m}const r=(lo+hi)/2;return Math.pow(1+r,12)-1}
+function calc(s,o={}){
+ const P=o.purchase??+s.purchase, cs=compStats(s);
+ const price=(o.price??(+s.priceOverride||cs.med))*(o.pf||1);
+ const gfa=2*s.gfaEach;
+ const dutyV=(+s.dutyOverride&&o.purchase==null)?+s.dutyOverride:duty(P);
+ const land=P+dutyV+ +s.purchLegal+ +s.dd;
+ const soft=['architect','engineers','surveyor','reports','approval','contrib','services','subdiv'].reduce((a,k)=>a+ +s[k],0);
+ const base=(gfa*s.buildRate+ +s.external+ +s.extras)*(o.cf||1);
+ const buildNet=base*(1+s.prelims/100)+ +s.demo;
+ const hbcf=buildNet*s.hbcf/100, lsl=buildNet>=250000?buildNet*s.lsl/100:0, cont=buildNet*s.cont/100;
+ const hard=buildNet+hbcf+lsl+cont;
+ const mA=+s.mApprove,mB=+s.mBuild,mS=+s.mSell,T=mA+mB+mS;
+ const hyr=+s.rates+ +s.landTax+ +s.insur, holding=hyr*T/12;
+ const pre=land+soft+hard+holding;
+ const debt=pre*s.lvr/100, eq0=pre-debt, r=s.rate/100/12;
+ let e=eq0;const take=x=>{const u=Math.min(e,x);e-=u;return x-u};
+ const dL=take(land),dS=take(soft+holding),dH=take(hard);
+ const interest=dL*r*T+dS*r*(mA/2+mB+mS)+dH*r*(mB/2+mS);
+ const fees=debt*s.estab/100, finance=interest+fees;
+ const tdc=pre+finance;
+ const sold=s.scenario==='Sell both'?2:1, grv=price*2, soldGRV=price*sold;
+ const salesCost=soldGRV*s.agentPct/100+ +s.marketing+s.saleLegal*sold;
+ const gst=Math.max(0,soldGRV-P*sold/2)/11;
+ const retained=sold===1?price:0;
+ const saleNet=soldGRV-salesCost-gst;
+ const netRev=saleNet+retained;
+ const profit=netRev-tdc;
+ /* monthly cash flows for IRR */
+ const cf=Array(T+1).fill(0);cf[0]-=land;
+ for(let m=1;m<=T;m++){cf[m]-=hyr/12;if(m<=mA)cf[m]-=soft/Math.max(1,mA);else if(m<=mA+mB)cf[m]-=hard/Math.max(1,mB)}
+ if(mA===0)cf[0]-=soft;
+ cf[T]+=netRev;
+ let left=eq0;const ecf=cf.map((v,i)=>{if(i===T)return 0;const need=-v;const u=Math.min(left,Math.max(0,need));left-=u;return -u});
+ ecf[T]=(ecf[T]||0)+netRev-(debt+finance)-Math.min(left,Math.max(0,-(cf[T]-netRev)));
+ return{P,price,cs,gfa,dutyV,land,soft,hard,buildNet,hbcf,lsl,cont,holding,finance,interest,fees,tdc,debt,eq:eq0,grv,soldGRV,salesCost,gst,retained,netRev,profit,moc:profit/tdc,mog:profit/grv,T,sold,
+  roe:profit/eq0,shortfall:sold===1?tdc-saleNet:0,pirr:irr(cf),eirr:irr(ecf)}}
+function solve(fn,lo,hi){for(let i=0;i<60;i++){const m=(lo+hi)/2;fn(m)>0?lo=m:hi=m}return(lo+hi)/2}
+
+/* ---- planning tests ---- */
+function planTests(s){const fsrMax=s.siteArea*s.maxFSR,g=2*s.gfaEach;
+ return[['Dual occupancy permitted in zone',s.permit==='Permitted'?1:s.permit==='Prohibited'?-1:0,s.zone],
+ ['Site area ≥ min lot',s.siteArea>=s.minLot?1:-1,s.siteArea+' / '+s.minLot+' m²'],
+ ['Frontage ≥ min',s.frontage>=s.minFront?1:-1,s.frontage+' / '+s.minFront+' m'],
+ ['GFA within FSR',g<=fsrMax?1:-1,Math.round(g)+' / '+Math.round(fsrMax)+' m²'],
+ ['Height within limit',s.htProp<=s.maxHt?1:-1,s.htProp+' / '+s.maxHt+' m'],
+ ['Subdivision lots ≥ min',s.siteArea/2>=s.minSub?1:-1,Math.round(s.siteArea/2)+' / '+s.minSub+' m²']]}
+const pill=v=>v>0?'<span class="pill p-ok">Complies</span>':v<0?'<span class="pill p-bad">Fails</span>':'<span class="pill p-chk">Check</span>';
+
+/* ---- product selection ---- */
+function applyProduct(s){const p=s.product;
+ s.buildRate=Math.round(RATE[p.quality]*TYPEADJ[p.type]/50)*50;
+ const maxEach=Math.floor(s.siteArea*s.maxFSR/2);s.gfaEach=Math.min(GFA[p.beds]+(+p.baths-2)*6,maxEach);
+ s.subdiv=SUBDIV[p.title];s.extras=p.pool==='One'?POOL:p.pool==='Both'?2*POOL:0;
+ s.htProp=Math.min(s.maxHt,8.5);}
+
+/* ---- rendering ---- */
+const TABS=[['research','Research'],['site','Site & planning'],['product','Product'],['sales','Sales'],['costs','Costs'],['fin','Finance']];
+let tab='research';
+const field=([id,l,u,d,h])=>{const v=S()[id];const t=u==='text';
+ return `<label class="f">${esc(l)}<span class="unit"><input data-k="${id}" ${t?'type="text"':'type="number" step="any" inputmode="decimal"'} value="${esc(v)}">${t?'':'<span>'+esc(u)+'</span>'}</span>${h?'<small>'+esc(h)+'</small>':''}</label>`};
+const sel=(id,l)=>`<label class="f">${l}<select data-k="${id}">${SEL[id].map(o=>`<option${S()[id]===o?' selected':''}>${o}</option>`).join('')}</select></label>`;
+function checklist(){const c=S().checks;return Object.entries(CHECKS).map(([g,items])=>`<h3>${g}</h3><table class="stack chk"><thead><tr><th>Item</th><th>Status</th><th>Notes</th></tr></thead><tbody>${items.map(it=>{const v=c[it]||{s:'',n:''};
+ return `<tr><td>${esc(it)}</td><td style="width:150px"><select data-c="${esc(it)}" data-f="s">${['','Clear / complies','Needs review','Issue','N/A'].map(o=>`<option value="${o}"${v.s===o?' selected':''}>${o||'Not checked'}</option>`).join('')}</select></td><td><input data-c="${esc(it)}" data-f="n" value="${esc(v.n)}" placeholder="Notes"></td></tr>`}).join('')}</tbody></table>`).join('')}
+function researchPane(s){const r=s.research;
+ const msg=`Research and populate the duplex feasibility tool for ${s.address||'[address]'} (site id ${s.id}).`;
+ return `<h2>Address research</h2>
+ <div class="card"><p><b>How it works.</b> Enter the address above and press <b>Research this address</b>. Then send the message below to Claude in your chat. Claude looks up the NSW Planning Portal, the council LEP and DCP, the lot and its constraints, and recent nearby sales. It then writes the findings into this site, and the page updates by itself.</p>
+ <p class="pre" id="msg" style="background:var(--field);padding:10px;border-radius:8px;margin-top:10px">${esc(msg)}</p>
+ <div class="row"><button class="b" id="copyMsg">Copy message</button><span class="note">Status: ${s.status==='researched'?'<span class="pill p-ok">Researched '+esc(r?.date||'')+'</span>':s.status==='requested'?'<span class="pill p-chk">Waiting for research</span>':'<span class="pill p-chk">Not researched</span>'}</span></div></div>
+ ${r?`<h3>Findings</h3><p class="pre">${esc(r.summary||'')}</p>
+ ${r.planning?`<h3>Planning notes</h3><p class="pre">${esc(r.planning)}</p>`:''}
+ ${r.sales?`<h3>Sales notes</h3><p class="pre">${esc(r.sales)}</p>`:''}
+ ${r.gaps?`<h3>Not found, so check these yourself</h3><p class="pre">${esc(r.gaps)}</p>`:''}
+ ${(r.sources||[]).length?`<h3>Sources</h3><ul class="src">${r.sources.map(x=>{const u=safeUrl(x.url);return`<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.title||u)}</a>`:esc(x.title)}</li>`}).join('')}</ul>`:''}`
+ :'<p class="note">No research on this site yet. The figures shown are placeholders.</p>'}`}
+function productPane(s){const p=s.product;const lab={type:'Dwelling type',title:'Title',quality:'Finish level',beds:'Bedrooms (each)',baths:'Bathrooms (each)',cars:'Car spaces (each)',pool:'Pools'};
+ return `<h2>Product</h2><p class="note">Pick the product for this site. The build rate, GFA (capped at the FSR), subdivision cost and extras update to match, and you can fine-tune them on the Costs tab. Rates are indicative Sydney trade costs for an owner-builder: ${Object.entries(RATE).map(([k,v])=>k+' '+fm(v)+'/m²').join(', ')}. Detached adds about 6% and front-and-back about 8%.</p>
+ ${Object.keys(PROD).map(k=>`<div class="opt"><span>${lab[k]}</span><div class="chips">${PROD[k].map(o=>`<button data-pk="${k}" data-pv="${esc(o)}" aria-pressed="${p[k]===o}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
+ <div class="kpis"><div><span>Build rate</span><strong>${fm(s.buildRate)}/m²</strong></div><div><span>GFA per dwelling</span><strong>${s.gfaEach} m²</strong></div><div><span>Max GFA per dwelling at FSR</span><strong>${Math.floor(s.siteArea*s.maxFSR/2)} m²</strong></div><div><span>Construction (2 dwellings, pre-prelims)</span><strong>${fk(2*s.gfaEach*s.buildRate+ +s.external+ +s.extras)}</strong></div></div>
+ ${p.type==='Front & back'&&s.frontage<15?'<p class="note">Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</p>':''}`}
+function lenderCard(s){const L=s.lender;
+ return `<h3>Lender terms</h3><div class="card"><p>Upload a term sheet or indicative offer (PDF, text or photos). Claude reads it here in the page and pulls out the loan terms. You review them, then apply them to the model.</p>
+ <label class="drop" style="display:block;cursor:pointer">Choose a file<input type="file" id="lendFile" accept=".pdf,.txt,image/png,image/jpeg,image/webp" multiple style="display:none"></label>
+ <p class="note" id="lendStat"></p>
+ ${L?`<table class="lines"><tbody>${[['Lender',L.lender],['Facility limit',L.facility_limit?fm(L.facility_limit):''],['Loan to cost (LCR)',L.lcr_pct!=null?L.lcr_pct+'%':''],['Loan to value (LVR)',L.lvr_pct!=null?L.lvr_pct+'%':''],['Interest rate',L.interest_rate_pct!=null?L.interest_rate_pct+'% p.a.':''],['Establishment fee',L.establishment_fee_pct!=null?L.establishment_fee_pct+'%':''],['Line fee',L.line_fee_pct!=null?L.line_fee_pct+'% p.a.':''],['Term',L.term_months?L.term_months+' months':''],['Presales',L.presales_required],['Equity required',L.equity_required]].filter(r=>r[1]).map(r=>`<tr><td>${r[0]}</td><td class="n">${esc(r[1])}</td></tr>`).join('')}</tbody></table>
+ ${(L.conditions||[]).length?`<p class="note">Conditions:</p><ul class="flags">${L.conditions.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
+ <p><button class="b" id="applyLend">Apply to model</button> <button class="b g" id="clearLend">Clear</button></p>`:''}</div>`}
+function panes(){const s=S(),cs=compStats(s);
+ const site=`<h2>Site</h2><div class="grid"><label class="f">Site name<input data-k="name" value="${esc(s.name)}"></label>${F.site.map(field).join('')}${sel('zone','Zoning')}${sel('permit','Dual occupancy in land use table')}${sel('pathway','Approval pathway')}</div>
+ <h3>LEP / SEPP development standards</h3><div class="grid">${F.plan.map(field).join('')}</div>
+ <h3>Standards test</h3><table class="stack"><thead><tr><th>Test</th><th>Result</th><th class="n">Site / control</th></tr></thead><tbody>${planTests(s).map(t=>`<tr><td>${t[0]}</td><td>${pill(t[1])}</td><td class="n">${esc(t[2])}</td></tr>`).join('')}</tbody></table>
+ <p class="note">Max GFA at FSR: ${Math.round(s.siteArea*s.maxFSR)} m² (${Math.round(s.siteArea*s.maxFSR/2)} m² per dwelling). Under the Housing SEPP low and mid-rise standards a dual occupancy needs 450 m², 12 m frontage, max FSR 0.65:1 and 9.5 m height. A council LEP can be more generous, so use whichever applies to the site.</p>
+ ${checklist()}`;
+ const beds=+s.product.beds;
+ const sales=`<h2>Comparable sales</h2><p class="note">Recent sales of new or near-new duplexes and semis nearby, ideally within 12 months and 1.5 km. Address research fills these in. Adjust % normalises each sale to your product (+ if your dwelling is better). Rows with the same bedroom count as your product are marked on the left.</p>
+ <div class="scroll"><table class="comps" style="min-width:720px"><thead><tr><th>Address / description</th><th>Sold</th><th class="n">Price $</th><th class="n">Land m²</th><th class="n">GFA m²</th><th class="n">Beds</th><th class="n">Adj %</th><th class="n">Adj. $/m²</th><th></th></tr></thead><tbody>
+ ${s.comps.map((c,i)=>`<tr class="${+c.b===beds?'match':''}"><td><input data-cp="${i}" data-f="a" value="${esc(c.a)}"></td><td style="width:105px"><input data-cp="${i}" data-f="d" value="${esc(c.d)}" placeholder="YYYY-MM"></td>${['p','l','g','b','adj'].map(f=>`<td style="width:${f==='p'?120:76}px"><input type="number" step="any" data-cp="${i}" data-f="${f}" value="${esc(c[f])}"></td>`).join('')}<td class="n">${c.g>0?fm(c.p*(1+c.adj/100)/c.g):'—'}</td><td><button class="x" data-del="${i}" aria-label="Remove sale">×</button></td></tr>`).join('')}
+ </tbody></table></div><p class="row"><button class="b g" id="addComp">Add sale</button></p>
+ <details id="pasteBox"><summary>Paste sold listings text</summary><p class="note">Copy a page of sold results (Domain, realestate.com.au, an agent's appraisal) and paste it here. Claude turns it into rows.</p>
+ <textarea id="pasteTxt" rows="5" placeholder="Paste sold listings text"></textarea><p class="row"><button class="b" id="parseSales">Extract sales</button><span class="note" id="pasteStat"></span></p></details>
+ <div class="kpis"><div><span>Median adjusted price</span><strong>${fm(cs.med)}</strong></div><div><span>Average adjusted $/m² GFA</span><strong>${fm(cs.rate)}</strong></div><div><span>Implied by $/m² × your GFA</span><strong>${fm(cs.rate*s.gfaEach)}</strong></div><div><span>Sales used</span><strong>${cs.n}</strong></div></div>
+ <h3>Exit</h3><div class="grid">${sel('scenario','Exit strategy')}${F.sale.map(field).join('')}</div>
+ <p class="note">The company is GST registered. GST on the new dwellings is calculated under the margin scheme: (sale price − purchase price share) ÷ 11. Costs are entered ex-GST because input tax credits are claimed.</p>`;
+ const costs=`<h2>Acquisition</h2><div class="grid">${F.acq.map(field).join('')}</div><p class="note">Calculated transfer duty: ${fm(duty(+s.purchase))} on the NSW general rates from 1 July 2026. Foreign purchaser surcharge is not included.</p>
+ <h2 style="margin-top:22px">Consultants & authorities</h2><div class="grid">${F.soft.map(field).join('')}</div>
+ <h2 style="margin-top:22px">Construction</h2><div class="grid">${F.build.map(field).join('')}</div>
+ <h2 style="margin-top:22px">Holding costs</h2><div class="grid">${F.hold.map(field).join('')}</div>`;
+ const fin=`<h2>Programme & finance</h2><div class="grid">${F.fin.map(field).join('')}</div>
+ <p class="note">Equity goes in first: land, then soft costs, then construction. Debt interest is capitalised. IRR is worked out from monthly cash flows: land at month 0, soft costs spread across approval, construction across the build, and sale proceeds at the end.</p>
+ ${lenderCard(s)}
+ <details><summary>Export or import this site</summary><p class="note">Copy the JSON to keep a record, or paste one to load it as a new site.</p>
+ <p class="row"><button class="b g" id="copyJson">Copy site JSON</button></p>
+ <textarea id="imp" rows="4" placeholder="Paste site JSON here"></textarea><p><button class="b" id="doImp">Import</button></p></details>`;
+ return{research:researchPane(s),site,product:productPane(s),sales,costs,fin}}
+function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${l}</button>`).join('')}
+function renderPane(){$('#panes').innerHTML=panes()[tab]}
+function renderSites(){const ids=Object.keys(sites).sort((a,b)=>(sites[b].updated||0)-(sites[a].updated||0));
+ $('#siteSel').innerHTML=ids.map(id=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(sites[id].name)}</option>`).join('')}
+function setStatus(){const s=S();$('#status').textContent=(DB?'Saved to your artifact storage. ':'Saved in this browser only. ')+(s.status==='requested'?'Research requested: send the message on the Research tab to Claude.':s.status==='researched'?'Researched '+(s.research?.date||'')+'.':'')}
+
+function renderRes(){const s=S(),c=calc(s),tg=s.target/100;
+ const rlv=solve(p=>{const x=calc(s,{purchase:p});return x.profit-tg*x.tdc},0,Math.max(1,c.grv*1.5));
+ const be=solve(p=>-calc(s,{price:p}).profit,0,Math.max(1,c.price*3||5e6));
+ const pt=planTests(s),fails=pt.filter(t=>t[1]<0).length,pend=pt.filter(t=>t[1]===0).length;
+ const ch=Object.values(s.checks),issues=ch.filter(v=>v.s==='Issue').length,total=Object.values(CHECKS).flat().length,done=ch.filter(v=>v.s).length;
+ let v='go',vt='Proceed to detailed due diligence';
+ if(fails||issues||c.moc<tg-0.05){v='no';vt='Does not stack up as entered'}else if(c.moc<tg||pend||done<total){v='maybe';vt='Marginal or unverified'}
+ const parts=[['Land & duty',c.land,'#313d2a'],['Consultants & fees',c.soft,'#6b7f52'],['Construction',c.hard,'#9c8462'],['Holding',c.holding,'#d6c49d'],['Finance',c.finance,'#a9472f']];
+ const st=[-.1,-.05,0,.05,.1];
+ const col=m=>{const t=Math.max(0,Math.min(1,(m+0.05)/(tg+0.15)));const k=[[169,71,47],[217,191,140],[143,162,117],[49,61,42]];const x=t*3,i=Math.min(2,Math.floor(x)),f=x-i;const a=k[i],b=k[i+1];const rgb=a.map((v,j)=>Math.round(v+(b[j]-v)*f));return`background:rgb(${rgb});color:${(rgb[0]*.3+rgb[1]*.59+rgb[2]*.11)<140?'#f3ebdd':'#283223'}`};
+ const flags=[];if(s.status!=='researched')flags.push('Address not yet researched');if(fails)flags.push(fails+' planning standard(s) fail');if(s.permit!=='Permitted')flags.push('Confirm dual occupancy is permissible in the zone');if(issues)flags.push(issues+' checklist item(s) flagged as an issue');if(done<total)flags.push((total-done)+' of '+total+' checklist items not yet reviewed');
+ if(s.comps.some(x=>/^Sample/.test(x.a)))flags.push('Sample comparable sales still in use');if(!c.cs.n&&!+s.priceOverride)flags.push('No sales evidence entered');if(c.P>rlv)flags.push('Purchase price is '+fk(c.P-rlv)+' above the residual land value');
+ if(!s.lender)flags.push('No lender terms loaded: finance uses assumed rates');
+ if(s.scenario!=='Sell both')flags.push('Retained dwelling: '+fk(c.shortfall)+' of cost left in it ('+pc(c.shortfall/c.price,0)+' of its value)');
+ $('#res').innerHTML=`<div class="verdict v-${v}"><b>${v==='go'?'Go':v==='maybe'?'Review':'No-go'}</b><span>${vt}</span></div>
+ <span style="color:var(--mute);font-size:14px">${s.scenario==='Sell both'?'Development profit before tax':'Profit before tax, incl. retained dwelling at value'}</span>
+ <div class="big">${fk(c.profit)}</div>
+ <div class="kpis"><div><span>Margin on cost (target ${s.target}%)</span><strong>${pc(c.moc)}</strong></div><div><span>Margin on revenue</span><strong>${pc(c.mog)}</strong></div>
+ <div><span>Project IRR (unlevered)</span><strong>${pc(c.pirr)}</strong></div><div><span>Equity IRR</span><strong>${pc(c.eirr)}</strong></div>
+ <div><span>Residual land value @ ${s.target}%</span><strong>${fk(rlv)}</strong></div><div><span>Break-even price / dwelling</span><strong>${fk(be)}</strong></div>
+ <div><span>Gross revenue (2 × ${fk(c.price)})</span><strong>${fk(c.grv)}</strong></div><div><span>Total development cost</span><strong>${fk(c.tdc)}</strong></div>
+ <div><span>Equity required</span><strong>${fk(c.eq)}</strong></div><div><span>Return on equity (${c.T} mths)</span><strong>${pc(c.roe)}</strong></div></div>
+ <div class="bar">${parts.map(p=>`<span style="width:${Math.max(0,p[1]/c.tdc*100)}%;background:${p[2]}"></span>`).join('')}</div>
+ <div class="leg">${parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${fk(p[1])}</span>`).join('')}</div>
+ <h3>Sensitivity: margin on cost</h3>
+ <div class="sens"><div class="h">Build ↓ Sale →</div>${st.map(p=>`<div class="h">${p>0?'+':''}${p*100}%</div>`).join('')}
+ ${st.map(cf=>`<div class="h">${cf>0?'+':''}${cf*100}%</div>`+st.map(pf=>{const m=calc(s,{pf:1+pf,cf:1+cf}).moc;return`<div class="c${pf===0&&cf===0?' base':''}" style="${col(m)}">${pc(m,0)}</div>`}).join('')).join('')}</div>
+ <div class="scale"></div><div class="leg" style="justify-content:space-between"><span>Loss</span><span>Target ${s.target}%+</span></div>
+ <h3>Cost detail</h3><table class="lines"><tbody>
+ ${[['Purchase',c.P],['Transfer duty',c.dutyV],['Consultants, fees, contributions',c.soft],['Demolition & construction',c.buildNet],['HBCF, LSL, contingency',c.hbcf+c.lsl+c.cont],['Holding ('+c.T+' mths)',c.holding],['Interest & fees',c.finance],['Selling costs',c.salesCost],['GST (margin scheme)',c.gst]].map(r=>`<tr><td>${r[0]}</td><td class="n">${fm(r[1])}</td></tr>`).join('')}
+ </tbody></table>
+ ${flags.length?`<h3>Still to resolve</h3><ul class="flags">${flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}
+ <p class="row" style="margin-top:14px"><button class="b g" id="copySum">Copy summary</button></p>
+ <p class="tax"><b>Income tax not included.</b> Every profit and return figure here is before income tax. A company that builds to sell normally treats the sale proceeds as ordinary trading income, so the CGT discount doesn't apply and company tax would usually be 25% (base rate entity) or 30% on the profit. Keeping one dwelling, or changing your intention partway through, can change how it is taxed and whether GST is adjusted. Get advice from your accountant before you commit.</p>`;
+ return{c,rlv,be,v:vt}}
+
+function quickHTML(s){const msg=`Research and populate the duplex feasibility tool for ${s.address||'[address]'} (site id ${s.id}).`;
+ const chip=(k,o)=>`<button data-pk="${k}" data-pv="${esc(o)}" aria-pressed="${s.product[k]===o}">${esc(o)}</button>`;
+ return `<div class="qwrap"><section><div class="steps"><i class="on">1 Quick screen</i>→<i>2 Full analysis</i></div>
+ <h2>Quick screen</h2><p class="note">A handful of inputs and a first answer. Everything else uses standard assumptions, which you can check under the result.</p>
+ <div class="qin"><label class="f">Address<input data-k="address" value="${esc(s.address)}"></label>
+ <div class="grid">${field(['purchase','Purchase / asking price','$'])}${field(['priceOverride','Expected sale price per dwelling','$',0,s.comps.length?'0 = median of the sales on file':'Your estimate, or have the address researched'])}
+ ${field(['siteArea','Site area','m²'])}${field(['frontage','Frontage','m'])}
+ <label class="f">Programme<span class="unit"><input id="prog" type="number" step="1" min="3" inputmode="numeric" value="${(+s.mApprove)+(+s.mBuild)+(+s.mSell)}"><span>months</span></span><small>Standard is 15 months, from purchase to final sale. Split 3 / 10 / 2 (approval / build / sales); fine-tune on the Finance tab.</small></label></div>
+ ${sel('permit','Dual occupancy permitted in the zone?')}
+ <div class="opt"><span>Finish level</span><div class="chips">${PROD.quality.map(o=>chip('quality',o)).join('')}</div></div>
+ <div class="opt"><span>Bedrooms per dwelling</span><div class="chips">${PROD.beds.map(o=>chip('beds',o)).join('')}</div></div></div>
+ <div class="card"><p><b>Have Claude research this address.</b> Send this message in your Claude chat. Claude fills in the site, planning controls and recent sales, and this screen updates by itself.</p>
+ <p class="pre" id="msg" style="background:var(--field);padding:10px;border-radius:8px">${esc(msg)}</p>
+ <div class="row"><button class="b" id="copyMsg">Copy message</button><span class="note">${s.status==='researched'?'<span class="pill p-ok">Researched '+esc(s.research?.date||'')+'</span>':s.status==='requested'?'<span class="pill p-chk">Waiting for research</span>':'Not researched yet'}</span></div>
+ ${s.research?.summary?`<p class="pre" style="margin-top:10px">${esc(s.research.summary)}</p>`:''}</div>
+ </section><aside class="res" id="qres" aria-live="polite"></aside></div>`}
+function renderQuickRes(){const s=S(),c=calc(s),tg=s.target/100;
+ const rlv=solve(p=>{const x=calc(s,{purchase:p});return x.profit-tg*x.tdc},0,Math.max(1,c.grv*1.5));
+ const be=solve(p=>-calc(s,{price:p}).profit,0,Math.max(1,c.price*3||5e6));
+ const T=[['Site area ≥ '+s.minLot+' m²',s.siteArea>=s.minLot?1:-1],['Frontage ≥ '+s.minFront+' m',s.frontage>=s.minFront?1:-1],['Dual occupancy permitted',s.permit==='Permitted'?1:s.permit==='Prohibited'?-1:0],['Sale price evidence',(+s.priceOverride||c.cs.n)?((c.cs.n&&!s.comps.some(x=>/^Sample/.test(x.a)))||+s.priceOverride?1:0):-1]];
+ const bad=T.slice(0,3).some(t=>t[1]<0);
+ let v='go',vt='Worth a full analysis';if(bad||c.moc<tg-0.05){v='no';vt='Unlikely to work as entered'}else if(c.moc<tg||T.some(t=>t[1]===0)){v='maybe';vt='Marginal: worth a closer look'}
+ const hd=c.P-rlv;
+ $('#qres').innerHTML=`<div class="verdict v-${v}"><b>${v==='go'?'Go':v==='maybe'?'Review':'No-go'}</b><span>${vt}</span></div>
+ <span style="color:var(--mute);font-size:14px">Profit before tax</span><div class="big">${fk(c.profit)}</div>
+ <div class="kpis"><div><span>Margin on cost (target ${s.target}%)</span><strong>${pc(c.moc)}</strong></div><div><span>Equity IRR</span><strong>${pc(c.eirr)}</strong></div>
+ <div><span>Most you can pay for the site</span><strong>${fk(rlv)}</strong></div><div><span>${hd>0?'Over that by':'Headroom'}</span><strong>${fk(Math.abs(hd))}</strong></div>
+ <div><span>Break-even sale price / dwelling</span><strong>${fk(be)}</strong></div><div><span>Equity required</span><strong>${fk(c.eq)}</strong></div></div>
+ ${T.map(t=>`<div class="test"><span>${esc(t[0])}</span>${pill(t[1])}</div>`).join('')}
+ <details><summary>Assumptions used</summary><table class="lines"><tbody>${[['Floor area',`2 × ${s.gfaEach} m² (FSR ${s.maxFSR}:1)`],['Build rate',fm(s.buildRate)+'/m², own company, no builder margin'],['Construction incl. demolition, warranty, contingency',fm(c.hard)],['Consultants, fees, contributions',fm(c.soft)],['Transfer duty',fm(c.dutyV)],['Programme',c.T+' months'],['Finance',s.lvr+'% debt at '+s.rate+'%: '+fm(c.finance)],['GST (margin scheme)',fm(c.gst)],['Selling costs',fm(c.salesCost)]].map(r=>`<tr><td>${r[0]}</td><td class="n">${esc(r[1])}</td></tr>`).join('')}</tbody></table></details>
+ <p style="margin-top:16px"><button class="b y" id="toFull" style="width:100%">Move to full analysis →</button></p>
+ <p class="note">All inputs carry across. You can come back to this screen at any time.</p>
+ <p class="tax">Before income tax. A build-to-sell company usually pays company tax (25% or 30%) on the profit, with no CGT discount. Get accounting advice.</p>`}
+function all(){renderSites();const q=S().mode==='quick';$('#quick').hidden=!q;$('#full').hidden=q;$('#toQuick').hidden=q;
+ if(q){$('#panes').innerHTML='';$('#res').innerHTML='';$('#quick').innerHTML=quickHTML(S());renderQuickRes()}else{$('#quick').innerHTML='';renderTabs();renderPane();renderRes()}setStatus()}
+const renderAny=()=>S().mode==='quick'?renderQuickRes():renderRes();
+const commit=()=>{persist();renderAny()};
+function addSite(s){sites[s.id]=s;cur=s.id;persist();all()}
+
+/* ---- Claude in the page: lender terms and pasted sales ---- */
+let sampleP=null;const getSample=()=>sampleP||(sampleP=window.claude?.use?window.claude.use('sample'):Promise.resolve(null));
+const errMsg=e=>({not_granted:'Claude was not allowed for this page.',rate_limited:'Too many requests. Try again shortly.',refused:'Claude could not read that.',invalid_json:'Claude could not structure the result. Try again.',prompt_too_large:'That file is too long. Try the key pages only.'}[e?.code]||'Something went wrong. Try again.');
+async function pdfToParts(file){const lib=window.pdfjsLib;if(!lib)throw{code:'pdf'};
+ try{lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(_){}
+ const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;let text='';const imgs=[];
+ for(let i=1;i<=Math.min(pdf.numPages,20);i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();text+=tc.items.map(t=>t.str).join(' ')+'\n'}
+ if(text.replace(/\s/g,'').length<200){for(let i=1;i<=Math.min(pdf.numPages,4);i++){const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:1.6});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+  await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(r=>cv.toBlob(r,'image/jpeg',.85)))}}
+ return{text,imgs}}
+async function readLender(files){const stat=$('#lendStat');const sample=await getSample();if(!sample){stat.textContent='Claude is not available in this view. Upload the term sheet in your chat instead.';return}
+ stat.textContent='Reading file…';let text='',imgs=[];
+ try{for(const f of files){if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){const r=await pdfToParts(f);text+=r.text;imgs.push(...r.imgs)}else if(f.type.startsWith('image/'))imgs.push(f);else text+=await f.text()}}
+ catch(e){stat.textContent='Could not open that file. Try a different PDF, or photos of the pages.';return}
+ let opts={modelTier:'default'};if(imgs.length){const lim=await sample.limits().catch(()=>null);if(!lim?.images){if(!text.trim()){stat.textContent='This view cannot send images to Claude. Upload a text PDF instead.';return}}else opts.images=imgs.slice(0,lim.images.maxCount)}
+ stat.textContent='Claude is reading the terms…';
+ try{const j=await sample.json(`You are reading a construction/development loan term sheet or indicative offer from an Australian lender for a small residential (duplex) development. Extract the terms. Reply with only one JSON object with these keys (use null when not stated; numbers as plain numbers, percentages as numbers like 70 for 70%):
+{"lender":string|null,"facility_limit":number|null,"lcr_pct":number|null,"lvr_pct":number|null,"interest_rate_pct":number|null,"establishment_fee_pct":number|null,"line_fee_pct":number|null,"term_months":number|null,"presales_required":string|null,"equity_required":string|null,"conditions":[short strings of other material conditions, max 10],"summary":string}
+If a fee is given in dollars, convert it to a percentage of the facility limit where you can.
+Document text:
+"""${text.slice(0,120000)}"""`,opts);
+  if(!j||typeof j!=='object'){stat.textContent='Claude could not find loan terms in that file.';return}
+  const n=v=>v==null||v===''||!isFinite(+v)?null:+v;
+  S().lender={lender:j.lender?String(j.lender):'',facility_limit:n(j.facility_limit),lcr_pct:n(j.lcr_pct),lvr_pct:n(j.lvr_pct),interest_rate_pct:n(j.interest_rate_pct),establishment_fee_pct:n(j.establishment_fee_pct),line_fee_pct:n(j.line_fee_pct),term_months:n(j.term_months),presales_required:j.presales_required?String(j.presales_required):'',equity_required:j.equity_required?String(j.equity_required):'',conditions:Array.isArray(j.conditions)?j.conditions.slice(0,10).map(String):[],summary:j.summary?String(j.summary):''};
+  commit();renderPane();$('#lendStat').textContent='Check the extracted terms, then apply them.'}
+ catch(e){stat.textContent=errMsg(e)}}
+async function parseSales(){const stat=$('#pasteStat'),txt=$('#pasteTxt').value.trim();if(!txt)return;const sample=await getSample();if(!sample){stat.textContent='Claude is not available in this view.';return}
+ stat.textContent='Extracting…';
+ try{const a=await sample.json(`Extract residential property SALES from the text below (Sydney listings). Ignore anything for lease or not sold. Reply with only a JSON array of objects: {"a": address and short description e.g. "12 Smith St, Marrickville – new duplex", "d": sale month as "YYYY-MM" or "", "p": sale price in AUD as a number (0 if undisclosed), "l": land area m² number or 0, "g": internal floor area m² number or 0, "b": bedrooms number or 0}. Max 25 items.\n\nText:\n"""${txt.slice(0,60000)}"""`,{modelTier:'quick'});
+  if(!Array.isArray(a)||!a.length){stat.textContent='No sales found in that text.';return}
+  const s=S();s.comps=s.comps.filter(c=>!/^Sample/.test(c.a));for(const x of a.slice(0,25))s.comps.push({a:String(x.a||''),d:String(x.d||''),p:+x.p||0,l:+x.l||0,g:+x.g||0,b:+x.b||0,adj:0});
+  commit();renderPane();toast(a.length+' sales added')}catch(e){stat.textContent=errMsg(e)}}
+
+/* ---- events ---- */
+document.addEventListener('input',e=>{const t=e.target,s=S();
+ if(t.id==='prog'){const T=Math.max(3,Math.round(+t.value||0));if(!(+t.value))return;const a=Math.round(T*0.2),sl=Math.max(1,Math.round(T*2/15));s.mApprove=a;s.mSell=sl;s.mBuild=Math.max(1,T-a-sl);commit();return}
+ if(t.dataset.k){const k=t.dataset.k;s[k]=t.type==='number'?(+t.value||0):t.value;if(k==='name')renderSites();if(s.mode==='quick'&&k==='siteArea')applyProduct(s);commit();
+  if(tab==='site'&&F.plan.concat(F.site).some(f=>f[0]===k)&&t.type==='number'){const tb=$('#panes table.stack');if(tb){const fresh=document.createElement('div');fresh.innerHTML=panes().site;tb.replaceWith(fresh.querySelector('table.stack'))}}}
+ else if(t.dataset.cp){const c=s.comps[+t.dataset.cp],f=t.dataset.f;c[f]=t.type==='number'?(+t.value||0):t.value;commit();if(f!=='a'&&f!=='d'){const row=t.closest('tr');row.cells[7].textContent=c.g>0?fm(c.p*(1+c.adj/100)/c.g):'—'}}
+ else if(t.dataset.c){const k=t.dataset.c;s.checks[k]=s.checks[k]||{s:'',n:''};s.checks[k][t.dataset.f]=t.value;commit()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.tagName==='SELECT'&&t.dataset.k){S()[t.dataset.k]=t.value;commit();if(S().mode!=='quick')renderPane()}
+ if(t.id==='siteSel'){cur=t.value;all()}
+ if(t.id==='lendFile'&&t.files.length)readLender([...t.files])});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const s=S();
+ if(t.dataset.t){tab=t.dataset.t;renderTabs();renderPane()}
+ else if(t.dataset.pk){s.product[t.dataset.pk]=t.dataset.pv;applyProduct(s);commit();if(s.mode==='quick')all();else renderPane()}
+ else if(t.id==='toFull'){s.mode='full';tab=s.status==='researched'?'research':'site';persist();all();scrollTo(0,0)}
+ else if(t.id==='toQuick'){s.mode='quick';persist();all()}
+ else if(t.id==='reqRes'){const a=$('#addrNew').value.trim();if(!a){$('#addrNew').focus();toast('Enter an address first');return}
+  const d=defaults();d.comps=[];d.address=a;d.name=a.split(',')[0];d.mode='quick';applyProduct(d);$('#addrNew').value='';addSite(d);toast('Quick screen started')}
+ else if(t.id==='copyMsg'){navigator.clipboard.writeText($('#msg').textContent).then(()=>toast('Copied: paste it into your Claude chat'),()=>toast('Copy blocked: select the text instead'))}
+ else if(t.id==='addComp'){s.comps.push({a:'',d:'',p:0,l:0,g:0,b:0,adj:0});commit();renderPane()}
+ else if(t.dataset.del){s.comps.splice(+t.dataset.del,1);commit();renderPane()}
+ else if(t.id==='parseSales')parseSales();
+ else if(t.id==='applyLend'){const L=s.lender;if(L.lcr_pct!=null)s.lvr=L.lcr_pct;else if(L.lvr_pct!=null)s.lvr=L.lvr_pct;if(L.interest_rate_pct!=null)s.rate=L.interest_rate_pct;
+  const term=L.term_months||(+s.mApprove+ +s.mBuild+ +s.mSell);if(L.establishment_fee_pct!=null||L.line_fee_pct!=null)s.estab=+((L.establishment_fee_pct||0)+(L.line_fee_pct||0)*term/12).toFixed(2);commit();renderPane();toast('Lender terms applied')}
+ else if(t.id==='clearLend'){s.lender=null;commit();renderPane()}
+ else if(t.id==='dupSite'){const d=JSON.parse(JSON.stringify(s));d.id=uid();d.name=s.name+' copy';addSite(d);toast('Duplicated')}
+ else if(t.id==='delSite'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Confirm delete';setTimeout(()=>{t.dataset.arm='';t.textContent='Delete'},3000);return}
+  const id=cur;delete sites[id];if(DB)DB.doc('sites/'+id).delete().catch(()=>{});if(!Object.keys(sites).length){const d=defaults();sites[d.id]=d}cur=Object.keys(sites)[0];saveLocal();all()}
+ else if(t.id==='copyJson'){navigator.clipboard.writeText(JSON.stringify(s,null,1)).then(()=>toast('Copied'),()=>toast('Copy blocked'))}
+ else if(t.id==='copySum'){const r=renderRes(),c=r.c;navigator.clipboard.writeText(`${s.name} – ${s.address}\nVerdict: ${r.v}\nProduct: ${s.product.type}, ${s.product.beds} bed / ${s.product.baths} bath, ${s.product.quality}, ${s.product.title}\nPurchase ${fm(c.P)} | Residual land value @${s.target}% ${fm(r.rlv)}\nGross revenue ${fm(c.grv)} | Total development cost ${fm(c.tdc)}\nProfit ${fm(c.profit)} | Margin on cost ${pc(c.moc)} | Margin on revenue ${pc(c.mog)}\nProject IRR ${pc(c.pirr)} | Equity IRR ${pc(c.eirr)} | Equity ${fm(c.eq)}\nBreak-even price per dwelling ${fm(r.be)}\n\nNote: all figures are before income tax. A build-to-sell company usually pays company tax (25% or 30%) on the profit with no CGT discount. Get accounting advice.`).then(()=>toast('Summary copied'),()=>toast('Copy blocked'))}
+ else if(t.id==='doImp'){try{const d=normal(JSON.parse($('#imp').value));d.id=uid();addSite(d);toast('Imported')}catch(_){toast('That JSON could not be read')}}});
+
+/* ---- connect the artifact database ---- */
+all();
+(async()=>{const db=window.claude?.use?await window.claude.use('db').catch(()=>null):null;if(!db)return;DB=db;setStatus();
+ let first=true;const timer=setTimeout(()=>{$('#status').textContent='Your saved sites cannot be reached yet. Edits are kept in this browser.'},10000);
+ db.collection('sites').onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(timer);
+  if(first&&!snap.metadata.fromCache){first=false;if(snap.empty){for(const id in sites)push(id);return}
+   if(Object.values(sites).every(x=>x.name==="Lets get JAC'd"&&!x.updated)){sites={}}}
+  let changed=false,curChanged=false;
+  for(const ch of snap.docChanges()){const id=ch.doc.id;if(ch.type==='removed'){if(sites[id]){delete sites[id];changed=true}continue}
+   const d=normal(ch.doc.data());d.id=id;const mine=sites[id];
+   if(!mine||(d.updated||0)>(mine.updated||0)){if(id===cur&&Date.now()-lastEdit<2500)continue;sites[id]=d;changed=true;if(id===cur)curChanged=true}}
+  if(!Object.keys(sites).length){const d=defaults();sites[d.id]=d}
+  if(!sites[cur])cur=Object.keys(sites)[0],curChanged=true;
+  if(changed){saveLocal();renderSites();setStatus();if(curChanged){all();toast('Site updated')}}
+ },err=>{clearTimeout(timer);$('#status').textContent='Saved sites could not be loaded. Edits are kept in this browser.'})})();
+}
+</script>
+</body>
+</html>

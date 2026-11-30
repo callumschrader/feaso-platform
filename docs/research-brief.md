@@ -1,0 +1,110 @@
+# Feasibility Platform — Research Brief (v1)
+
+This is the method the research pipeline follows for each address. Steps 1 and 3 are code. Step 2 is a server-side Claude API call with web search and web fetch turned on, using the prompt in section 4. The output must match the JSON schema in section 5.
+
+## 1. Planning lookup (code, free, run first)
+1. Geocode the address (NSW). Store lat/lng.
+2. Query the NSW Planning Portal map service at that point:
+   - Base: `https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer`
+   - Layers: Heritage (0), Floor Space Ratio (1), Land Zoning (2), Lot Size (4), Height of Building (5). Each returns the LEP name.
+   - Use an `identify` or `query` request with the point geometry. Record the layer, value, LEP name and request URL as the source.
+3. Also check, where the Portal publishes them: flood, bushfire prone land, acid sulfate soils, the low and mid-rise housing area map, and the coastal management areas. Claude Code must confirm the available layers and endpoints before building this. Don't guess URLs.
+4. Get the lot/DP from the NSW cadastre (Spatial Services) where available.
+5. Store everything in `research_runs.step_planning`. The values are suggestions in `sites.controls` until the user accepts them.
+
+## 2. Claude research (API, web search + fetch)
+Inputs to the call:
+- the address
+- the development type (duplex or townhouses)
+- the planning lookup results from step 1
+- today's date
+
+Method (what Claude must do):
+1. **Listing and title:** find the current or most recent listing. Record the price guide, sale result and date, land area, frontage, bedrooms, house age and construction, and any development wording (e.g. "STCA"). Note the lot/DP if published.
+2. **LEP for the development type:**
+   - Duplex: dual occupancy permissibility in the zone (land use table); minimum lot size, minimum width and site area per dwelling clauses; subdivision lot size; FSR; height.
+   - Townhouses: multi dwelling housing (and terraces) permissibility; minimum lot size and site area per dwelling; FSR; height.
+   - Quote clause numbers.
+3. **State overrides:**
+   - Housing SEPP low-rise stage 1: dual occupancies are permitted in R2 across NSW from 1 July 2024.
+   - The low and mid-rise housing areas (within 800 m of listed stations and centres): 450 m², 12 m, 0.65:1 FSR, 9.5 m height for dual occupancy.
+   - Council alternatives, e.g. Inner West's "Our Fairer Future".
+   - State whether the site is likely inside or outside these areas, and how confident that is.
+4. **DCP:** the relevant chapter (frontage, setbacks, landscaping, private open space, parking, stormwater/OSD).
+5. **Constraints:** heritage, conservation area, flood, bushfire, aircraft noise (ANEF), acid sulfate soils, coastal, easements, trees, slope, contamination. Mark each found / not found / not checked.
+6. **Comparable sales:**
+   - New or near-new duplexes (or townhouses/terraces) within about 1.5 km and 24 months, newest first, 3–8 sales.
+   - For each: address, sale date, price, land area, internal area where published, beds, baths, a short description and the source URL.
+   - Exclude older stock from the median, but list it as context.
+   - Suggest an adjustment % for each sale with a one-line reason (views, size, age, lot size, date).
+7. **Gaps:** what couldn't be confirmed and how to confirm it (s10.7 certificate, survey, LMR map, agent appraisal).
+
+Rules:
+- Use only facts found in sources. Don't guess. Mark estimates as such, e.g. "placeholder".
+- Prefer government sources (legislation.nsw.gov.au, planningportal.nsw.gov.au, council sites) for planning. Use listing portals and agency sites for sales.
+- Every planning value and every sale needs a source URL.
+- Limit web searches with `max_uses` (default 25) to control cost.
+
+## 3. Sales adapter (code)
+- **Manual, paste and CSV:** always available. Pasted text is turned into rows by a small Claude call that extracts JSON.
+- **Domain adapter:** enabled once the API package is confirmed.
+  - Sold-listing search within a radius (default 1.5 km), dates (24 months), property types (duplex/semi/townhouse/terrace), and bedrooms.
+  - Cache results per site for 30 days. Respect licence flags (`licensed = true`).
+- **Merge:** combine adapter results with Claude results, de-duplicated by normalised address + sale month. Adapter data wins on price and date.
+
+## 4. Claude prompt (template)
+```
+You are researching a NSW residential development site for a feasibility study.
+Address: {{address}}
+Development type: {{devType}}
+Today's date: {{today}}
+Planning Portal lookup (authoritative where present): {{planningJson}}
+
+Follow the method:
+1) the listing and title details
+2) the LEP clauses for this development type, with clause numbers
+3) the state overrides (Housing SEPP low-rise; whether the site is inside a low and mid-rise housing area; council alternatives)
+4) the DCP controls
+5) constraints
+6) comparable sales: new or near-new {{devType}} product within about 1.5 km and 24 months, with suggested adjustments
+7) gaps to confirm
+
+Use only facts from sources you open. Give a source URL for every planning value and every sale. Mark any value you couldn't confirm as "placeholder" and add it to gaps.
+Reply with only one JSON object matching this schema: {{schema}}
+```
+
+## 5. Output schema
+```json
+{
+  "listing": {"status": "for sale|sold|off market", "priceGuide": 0, "salePrice": 0, "saleDate": "YYYY-MM-DD",
+              "landArea": 0, "frontage": 0, "lotDP": "", "description": "", "sourceUrls": []},
+  "controls": {
+    "zone": {"value": "", "source": ""},
+    "permissibility": {"value": "Permitted|Prohibited|Check", "clause": "", "source": ""},
+    "minLot": {"value": 0, "clause": "", "source": ""},
+    "minFront": {"value": 0, "clause": "", "source": ""},
+    "sitePerDwelling": {"value": 0, "clause": "", "source": ""},
+    "maxFSR": {"value": 0, "clause": "", "source": "", "placeholder": false},
+    "maxHt": {"value": 0, "clause": "", "source": ""},
+    "minSub": {"value": 0, "clause": "", "source": ""}
+  },
+  "lmr": {"likelyInside": false, "confidence": "low|medium|high", "note": ""},
+  "dcp": [{"control": "", "value": "", "source": ""}],
+  "constraints": [{"item": "", "status": "found|not found|not checked", "note": "", "source": ""}],
+  "sales": [{"address": "", "date": "YYYY-MM", "price": 0, "land": 0, "gfa": 0, "beds": 0, "baths": 0,
+             "description": "", "suggestedAdjPct": 0, "adjReason": "", "newBuild": true, "url": ""}],
+  "summary": "3 short paragraphs: site, key planning issue, sales picture",
+  "gaps": ["..."],
+  "sources": [{"title": "", "url": ""}]
+}
+```
+
+## 6. Test addresses (ITP 5)
+| Address | Expected (from manual research, 29 Nov 2026) |
+| --- | --- |
+| 43 Prince Edward Ave, Earlwood | Canterbury-Bankstown LEP 2023, R2; dual occ minimum 600 m² and 15 m width (former Canterbury area); FSR 0.5:1; height 8.5 m; 619 m², 14.02 m frontage |
+| 10 Cary St, Marrickville | Inner West LEP 2022 (dual occupancies prohibited by the LEP; permitted on R2 via the Housing SEPP); 646 m²; zone to confirm |
+| 4 Morrow St, Gerringong | Kiama LEP 2011, R2; cl 4.1E 300 m² site area per dwelling; Lot 2 DP 610559; about 1,024 m²; sold $3.05m on 7 Apr 2026 |
+| Two more addresses chosen by the team | Checked by hand against the Planning Portal |
+
+The Planning Portal lookup is the authority for zoning, FSR and height. Where Claude's findings differ from it, show both values and flag the difference.
