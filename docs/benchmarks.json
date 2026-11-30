@@ -1,0 +1,337 @@
+{
+  "note": "Expected results from the current tool (duplex-feasibility.html, 29 Nov 2026). The new engine must reproduce money values to within $1 and ratios to 4 decimal places. Duty uses NSW general rates from 1 July 2026.",
+  "tolerance": {
+    "money": 1,
+    "ratio": 0.0001
+  },
+  "sites": [
+    {
+      "id": "smx120stmznls",
+      "name": "43 Prince Edward Avenue, Earlwood",
+      "inputs": {
+        "id": "smx120stmznls",
+        "name": "43 Prince Edward Avenue, Earlwood",
+        "agentPct": 2,
+        "approval": 25000,
+        "architect": 60000,
+        "buildRate": 3500,
+        "comps": [
+          {
+            "a": "4A Fleet Ave",
+            "adj": 0,
+            "b": 4,
+            "d": "2026-06",
+            "g": 0,
+            "l": 323,
+            "p": 2050000
+          },
+          {
+            "a": "132B Prince Edward Ave",
+            "adj": 0,
+            "b": 3,
+            "d": "2025-09",
+            "g": 0,
+            "l": 325,
+            "p": 2900000
+          },
+          {
+            "a": "1B Wolli Ave",
+            "adj": 0,
+            "b": 4,
+            "d": "2025-04",
+            "g": 0,
+            "l": 0,
+            "p": 2905000
+          },
+          {
+            "a": "44A Bayview Ave",
+            "adj": -7,
+            "b": 4,
+            "d": "2025-04",
+            "g": 0,
+            "l": 0,
+            "p": 3000000
+          },
+          {
+            "a": "52A Stone St",
+            "adj": 3,
+            "b": 4,
+            "d": "2025-02",
+            "g": 235,
+            "l": 175,
+            "p": 2100000
+          }
+        ],
+        "cont": 7.5,
+        "contrib": 20000,
+        "dd": 6000,
+        "demo": 45000,
+        "dutyOverride": 0,
+        "engineers": 25000,
+        "estab": 1,
+        "external": 80000,
+        "extras": 0,
+        "gfaEach": 154,
+        "hbcf": 1.2,
+        "insur": 6000,
+        "landTax": 12000,
+        "lsl": 0.25,
+        "lvr": 70,
+        "mApprove": 3,
+        "mBuild": 10,
+        "mSell": 2,
+        "marketing": 25000,
+        "prelims": 6,
+        "priceOverride": 2650000,
+        "purchLegal": 3500,
+        "purchase": 2100000,
+        "rate": 8.5,
+        "rates": 4500,
+        "reports": 15000,
+        "saleLegal": 3500,
+        "scenario": "Sell both",
+        "services": 30000,
+        "subdiv": 30000,
+        "surveyor": 6000,
+        "target": 20
+      },
+      "expected": {
+        "pricePerDwelling": 2650000,
+        "transferDuty": 96787,
+        "landCost": 2206287,
+        "softCosts": 211000,
+        "buildNet": 1272480,
+        "hbcf": 15270,
+        "lsl": 3181,
+        "contingency": 95436,
+        "hardCosts": 1386367,
+        "holding": 28125,
+        "interest": 203887,
+        "fees": 26822,
+        "financeTotal": 230710,
+        "totalDevelopmentCost": 4062488,
+        "debt": 2682245,
+        "equity": 1149534,
+        "grossRevenue": 5300000,
+        "sellingCosts": 138000,
+        "gstMarginScheme": 290909,
+        "netRevenue": 4871091,
+        "profit": 808602,
+        "marginOnCost": 0.199,
+        "marginOnRevenue": 0.1526,
+        "projectIRR": 0.2726,
+        "equityIRR": 0.5313,
+        "residualLandValueAtTarget": 2096952,
+        "breakEvenPricePerDwelling": 2195264,
+        "sensitivityMarginOnCost": {
+          "rows_buildCostChange": [
+            -0.1,
+            -0.05,
+            0,
+            0.05,
+            0.1
+          ],
+          "cols_salePriceChange": [
+            -0.1,
+            -0.05,
+            0,
+            0.05,
+            0.1
+          ],
+          "grid": [
+            [
+              0.1209,
+              0.1809,
+              0.2409,
+              0.3009,
+              0.3609
+            ],
+            [
+              0.1016,
+              0.1606,
+              0.2196,
+              0.2786,
+              0.3376
+            ],
+            [
+              0.083,
+              0.141,
+              0.199,
+              0.257,
+              0.315
+            ],
+            [
+              0.0651,
+              0.1221,
+              0.1792,
+              0.2362,
+              0.2932
+            ],
+            [
+              0.0477,
+              0.1038,
+              0.1599,
+              0.216,
+              0.2721
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "smx12cds3kt8x",
+      "name": "10 Cary Street, Marrickville",
+      "inputs": {
+        "id": "smx12cds3kt8x",
+        "name": "10 Cary Street, Marrickville",
+        "agentPct": 2,
+        "approval": 25000,
+        "architect": 60000,
+        "buildRate": 3500,
+        "comps": [
+          {
+            "a": "27A Warren Rd",
+            "adj": 0,
+            "b": 4,
+            "d": "2025-07",
+            "g": 0,
+            "l": 0,
+            "p": 2752000
+          },
+          {
+            "a": "21 Cavey St",
+            "adj": 3,
+            "b": 4,
+            "d": "2025-09",
+            "g": 0,
+            "l": 195,
+            "p": 2460000
+          },
+          {
+            "a": "41 Moncur St",
+            "adj": 5,
+            "b": 3,
+            "d": "2025-09",
+            "g": 0,
+            "l": 221,
+            "p": 2400000
+          }
+        ],
+        "cont": 7.5,
+        "contrib": 20000,
+        "dd": 6000,
+        "demo": 45000,
+        "dutyOverride": 0,
+        "engineers": 25000,
+        "estab": 1,
+        "external": 80000,
+        "extras": 0,
+        "gfaEach": 156,
+        "hbcf": 1.2,
+        "insur": 6000,
+        "landTax": 12000,
+        "lsl": 0.25,
+        "lvr": 70,
+        "mApprove": 3,
+        "mBuild": 10,
+        "mSell": 2,
+        "marketing": 25000,
+        "prelims": 6,
+        "priceOverride": 3000000,
+        "purchLegal": 3500,
+        "purchase": 2350000,
+        "rate": 8.5,
+        "rates": 4500,
+        "reports": 15000,
+        "saleLegal": 3500,
+        "scenario": "Sell both",
+        "services": 30000,
+        "subdiv": 30000,
+        "surveyor": 6000,
+        "target": 20
+      },
+      "expected": {
+        "pricePerDwelling": 3000000,
+        "transferDuty": 110537,
+        "landCost": 2470037,
+        "softCosts": 211000,
+        "buildNet": 1287320,
+        "hbcf": 15448,
+        "lsl": 3218,
+        "contingency": 96549,
+        "hardCosts": 1402535,
+        "holding": 28125,
+        "interest": 223790,
+        "fees": 28782,
+        "financeTotal": 252572,
+        "totalDevelopmentCost": 4364269,
+        "debt": 2878188,
+        "equity": 1233509,
+        "grossRevenue": 6000000,
+        "sellingCosts": 152000,
+        "gstMarginScheme": 331818,
+        "netRevenue": 5516182,
+        "profit": 1151913,
+        "marginOnCost": 0.2639,
+        "marginOnRevenue": 0.192,
+        "projectIRR": 0.3363,
+        "equityIRR": 0.6949,
+        "residualLandValueAtTarget": 2568337,
+        "breakEvenPricePerDwelling": 2352196,
+        "sensitivityMarginOnCost": {
+          "rows_buildCostChange": [
+            -0.1,
+            -0.05,
+            0,
+            0.05,
+            0.1
+          ],
+          "cols_salePriceChange": [
+            -0.1,
+            -0.05,
+            0,
+            0.05,
+            0.1
+          ],
+          "grid": [
+            [
+              0.1792,
+              0.2423,
+              0.3054,
+              0.3686,
+              0.4317
+            ],
+            [
+              0.1601,
+              0.2222,
+              0.2843,
+              0.3465,
+              0.4086
+            ],
+            [
+              0.1417,
+              0.2028,
+              0.2639,
+              0.3251,
+              0.3862
+            ],
+            [
+              0.1239,
+              0.184,
+              0.2442,
+              0.3043,
+              0.3645
+            ],
+            [
+              0.1065,
+              0.1658,
+              0.225,
+              0.2842,
+              0.3435
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

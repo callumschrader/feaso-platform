@@ -1,0 +1,203 @@
+# Feasibility Platform — Calculation Specification (v1)
+
+The engine is a pure TypeScript module: inputs in, results out, with no UI and no database.
+
+- **Exact replication.** Version 1 must reproduce the current tool exactly. `reference-engine.js` holds the current functions verbatim, and `benchmarks.json` holds the expected results.
+- **Improvements stay switched off.** Each improvement listed in section 9 sits behind an option. With every option at its default, the results must equal the benchmark.
+
+Units: AUD, m², months. Money is ex-GST unless stated. Percentages are stored as numbers (e.g. 2 = 2%).
+
+## 1. Inputs (scenario.inputs)
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| purchase | Purchase price | — |
+| dutyOverride | Transfer duty override (0 = calculate) | 0 |
+| purchLegal | Purchase legals | 3,500 |
+| dd | Due diligence | 6,000 |
+| architect, engineers, surveyor, reports, approval, contrib, services, subdiv | Soft costs ($ each) | 60,000 / 25,000 / 6,000 / 15,000 / 25,000 / 20,000 / 30,000 / 30,000 |
+| demo | Demolition incl. asbestos | 45,000 |
+| buildRate | $/m² GFA, trade cost | from product |
+| gfaEach | GFA per dwelling (m²) | from product, capped at FSR |
+| dwellings | Number of dwellings | 2 for duplex; ≥3 for townhouses |
+| external | External works | 80,000 |
+| extras | Pools and extras | 0 |
+| prelims | Site preliminaries % (own company builds, so no builder margin) | 6 |
+| hbcf | Home warranty % | 1.2 |
+| lsl | Long service levy % (applied only when buildNet ≥ 250,000) | 0.25 |
+| cont | Contingency % | 7.5 |
+| rates, landTax, insur | Holding $/yr | 4,500 / 12,000 / 6,000 |
+| mApprove, mBuild, mSell | Programme months | 3 / 10 / 2 |
+| lvr | Debt share of pre-finance costs % | 70 |
+| rate | Interest % p.a. | 8.5 |
+| estab | Establishment + line fees % of debt | 1.0 |
+| target | Target margin on cost % | 20 |
+| priceOverride | Sale price per dwelling (0 = median of comps) | 0 |
+| agentPct | Agent commission % | 2 |
+| marketing | Marketing $ | 25,000 |
+| saleLegal | Sale legals per dwelling | 3,500 |
+| scenario | 'Sell all' or 'Sell all but one, keep one' | Sell all |
+| comps | Sales evidence `[{p, adj, g, b, ...}]` | [] |
+
+**v1 duplex compatibility.** In the current tool, `dwellings` is fixed at 2 and the exit is 'Sell both' or 'Sell one, keep one'. Keep those labels for duplex.
+
+## 2. Transfer duty (NSW general rates from 1 July 2026)
+
+Duty is the base for the bracket the value falls in, plus the rate on the amount over the bracket's threshold. The minimum duty is $20.
+
+| Over | Base | Rate on excess |
+| --- | --- | --- |
+| 0 | 0 | 1.25% |
+| 18,000 | 225 | 1.50% |
+| 38,000 | 525 | 1.75% |
+| 103,000 | 1,662 | 3.50% |
+| 387,000 | 11,602 | 4.50% |
+| 1,290,000 | 52,237 | 5.50% |
+| 3,870,000 | 194,137 | 7.00% (premium) |
+
+- Store the table by financial year (`dutyTable`), so next year's indexation is a data change, not a code change.
+- Foreign purchaser surcharge: not included in v1.
+
+## 3. Sales evidence statistics
+- For each comp with `p > 0`: adjusted price = `p × (1 + adj/100)`. Where `g > 0`, rate = adjusted price ÷ `g`.
+- **Median:** the median of the adjusted prices (the mean of the two middle values when the count is even).
+- **Rate:** the mean of the rates where `g > 0`.
+- **Price per dwelling:** `priceOverride` if it's above 0, otherwise the median. A sensitivity factor `pf` multiplies it.
+
+## 4. Costs
+```
+gfa        = dwellings × gfaEach
+land       = purchase + duty + purchLegal + dd
+soft       = architect + engineers + surveyor + reports + approval + contrib + services + subdiv
+base       = (gfa × buildRate + external + extras) × cf          (cf = build-cost sensitivity factor, default 1)
+buildNet   = base × (1 + prelims/100) + demo
+hbcf$      = buildNet × hbcf/100
+lsl$       = buildNet ≥ 250,000 ? buildNet × lsl/100 : 0
+cont$      = buildNet × cont/100
+hard       = buildNet + hbcf$ + lsl$ + cont$
+T          = mApprove + mBuild + mSell
+holding    = (rates + landTax + insur) × T / 12
+pre        = land + soft + hard + holding
+```
+
+## 5. Finance (current method: average draw, simple interest, capitalised)
+```
+debt   = pre × lvr/100
+equity = pre − debt
+r      = rate/100/12
+Equity is used first: land, then (soft + holding), then hard.
+dL = part of land funded by debt
+dS = part of (soft + holding) funded by debt
+dH = part of hard funded by debt
+interest = dL × r × T
+         + dS × r × (mApprove/2 + mBuild + mSell)
+         + dH × r × (mBuild/2 + mSell)
+fees     = debt × estab/100
+finance  = interest + fees
+TDC      = pre + finance
+```
+
+## 6. Revenue, GST and profit
+```
+sold       = number of dwellings sold (all, or all but one for the keep-one exit)
+GRV        = price × dwellings
+soldGRV    = price × sold
+salesCost  = soldGRV × agentPct/100 + marketing + saleLegal × sold
+GST        = max(0, soldGRV − purchase × sold / dwellings) / 11        (margin scheme; land apportioned by dwelling count)
+retained   = (dwellings − sold) × price                                 (kept dwellings at market value)
+saleNet    = soldGRV − salesCost − GST
+netRevenue = saleNet + retained
+profit     = netRevenue − TDC
+marginOnCost    = profit / TDC
+marginOnRevenue = profit / GRV
+returnOnEquity  = profit / equity
+shortfall (keep-one exit) = TDC − saleNet
+```
+Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, exactly as the current tool.
+
+## 7. IRR (monthly cash flows, annualised)
+- **Project cash flow `cf[0..T]`:**
+  - `cf[0] = −land`
+  - for each month m = 1..T: `cf[m] −= (rates + landTax + insur)/12`
+  - if m ≤ mApprove: `cf[m] −= soft / max(1, mApprove)`
+  - else if m ≤ mApprove + mBuild: `cf[m] −= hard / max(1, mBuild)`
+  - if mApprove = 0: `cf[0] −= soft`
+  - `cf[T] += netRevenue`
+- **Equity cash flow:** starting with `left = equity`, for each month before T the equity outflow is `min(left, cost that month)`, which is then deducted from `left`. At T: `netRevenue − (debt + finance) − min(left, cost in month T)`.
+- **IRR:** bisect the monthly rate between −0.99 and 1 for 100 iterations. If there's no sign change, return NaN. The annual figure is `(1 + r)^12 − 1`.
+
+## 8. Derived measures
+- **Residual land value at target:** the purchase price where `profit − target/100 × TDC = 0`. Bisect 60 iterations between 0 and 1.5 × GRV. Duty is recalculated at each trial price (the duty override is ignored).
+- **Break-even price per dwelling:** the price where profit = 0. Bisect 60 iterations between 0 and 3 × price.
+- **Sensitivity grid:** margin on cost for sale-price changes [−10, −5, 0, +5, +10]% (columns) × build-cost changes [−10, −5, 0, +5, +10]% (rows). Price uses `pf`, build uses `cf`.
+- **Verdict (full):**
+  - **No-go:** any standards test fails, any checklist item is marked Issue, or margin on cost is below target − 5 points.
+  - **Review:** otherwise, if margin is below target, any test is unresolved, or the checklist is incomplete.
+  - **Go:** otherwise.
+- **Verdict (quick):**
+  - **No-go:** site area, frontage or permissibility fails, or margin on cost is below target − 5 points.
+  - **Review:** otherwise, if margin is below target or any check is unresolved.
+  - **Go:** otherwise.
+
+## 9. Planned improvements (options, all OFF by default)
+- `drawMethod: 'average' | 'sCurve'`. S-curve construction draw: a monthly cash flow with interest compounding on the drawn balance. The average method stays the default until the team decides otherwise.
+- `gstMode: 'marginScheme' | 'fullGST' | 'none'`.
+- `timeAdjustComps: { annualGrowthPct }`. Indexes each comp to today's date from its sale date.
+- `stagedSales` for townhouses: sales spread over mSell instead of at T.
+
+## 10. Product rules
+
+### Duplex (unchanged from the current tool)
+- Selectors:
+  - type (Attached side-by-side / Detached side-by-side / Front & back)
+  - title (Torrens / Strata)
+  - quality (Standard / Premium / Luxury)
+  - beds (3–5), baths (2–4), cars (1–2)
+  - pool (None / One / Both)
+- buildRate = round(RATE[quality] × TYPEADJ[type] / 50) × 50
+- gfaEach = min(GFA[beds] + (baths − 2) × 6, floor(siteArea × maxFSR / 2)), where GFA = {3: 125, 4: 150, 5: 180}
+- subdiv = Torrens 30,000 / Strata 18,000. Extras = 75,000 per pool.
+- Standards tests:
+  - permissibility
+  - siteArea ≥ minLot
+  - frontage ≥ minFront
+  - gfa ≤ siteArea × maxFSR
+  - height ≤ maxHt
+  - siteArea / 2 ≥ minSub
+
+### Townhouses (new in v1)
+- Selectors:
+  - dwellings (3–12)
+  - layout (Terraces facing street / Rear lane or battle-axe / Two rows with central driveway)
+  - title (Strata / Community / Torrens)
+  - quality, beds, baths, cars as for duplex
+- buildRate = round(townhouse RATE[quality] × layoutAdj / 50) × 50, with layoutAdj = {Terraces 1.0, Rear lane 1.04, Two rows 1.06} (placeholders to confirm).
+- gfaEach = min(GFA[beds] + (baths − 2) × 6, floor(siteArea × maxFSR / dwellings))
+- Extra cost lines:
+  - common driveway and landscaping: default $45,000 + $8,000 per dwelling
+  - title creation: Strata $15,000 + $2,500 per lot, Community $25,000 + $3,000 per lot, Torrens $30,000 + $5,000 per lot
+  - contributions: default $20,000 per additional dwelling, i.e. × (dwellings − 1)
+- Standards tests:
+  - permissibility of multi dwelling housing (or terraces) in the zone
+  - siteArea ≥ minLot (multi dwelling)
+  - siteArea / dwellings ≥ sitePerDwelling, where set (e.g. Kiama cl 4.1E: 300 m²)
+  - frontage ≥ minFront
+  - FSR and height as for duplex
+  - for Torrens title only: siteArea / dwellings ≥ minSub
+- Revenue:
+  - price per dwelling from comps of townhouses/terraces, or the override
+  - optional end-unit premium % for terraces (default 0)
+- Exit: sell all; or sell all but N, keep N.
+- Default programme for townhouses: 4 / 12 / 3 (editable).
+- **Check:** confirm one townhouse scenario against a hand calculation (ITP 4).
+
+## 11. Tests required
+- Unit tests:
+  - duty at every bracket boundary and the $20 minimum
+  - median for odd and even counts
+  - LSL threshold
+  - equity-first debt allocation
+  - IRR with no sign change returns NaN
+  - RLV and break-even convergence
+- Benchmark tests: every value in `benchmarks.json` within $1 / 0.0001.
+- Property tests: increasing price never reduces profit; increasing build rate never increases profit.

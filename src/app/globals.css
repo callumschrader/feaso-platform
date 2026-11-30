@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+/* JAC Projects brand */
+@theme {
+  --color-cream: #f3ebdd;
+  --color-olive: #313d2a;
+  --color-tan: #9c8462;
+  --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-olive);
+  font-family: var(--font-sans);
+}
+
+/* Visible keyboard focus (accessibility requirement) */
+:focus-visible {
+  outline: 3px solid var(--color-tan);
+  outline-offset: 2px;
+}
