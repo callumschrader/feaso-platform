@@ -8,6 +8,7 @@ export default function Home() {
       <div className="w-full max-w-md text-center">
         <p className="text-sm font-medium uppercase tracking-widest text-tan">JAC Projects</p>
         <h1 className="mt-2 text-4xl font-semibold">Initial Feaso</h1>
+        <p className="mt-2 text-lg text-olive/80">Phase 2 complete</p>
         <div className="mt-8">
           <Suspense fallback={<Badge tone="pending" label="Checking Supabase…" />}>
             <SupabaseStatus />
