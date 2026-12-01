@@ -56,11 +56,18 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ docs/                     specs, benchmarks, reference tool, changelog
 ├─ public/                   static assets
 ├─ src/
+│  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
 │  ├─ app/                   App Router routes
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
-│  │  └─ page.tsx            home: "Initial Feaso" + Supabase status
+│  │  ├─ login/              password + sign-in link (public)
+│  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
+│  │  ├─ no-access/          signed in but no membership
+│  │  └─ (app)/              signed-in area: header layout, Sites (/), admin/users
+│  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status
 │  └─ lib/
+│     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
+│     │                      pure + tested: paths, mfa, invite, links, site-url
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
 │        ├─ health.ts        server-side reachability check
@@ -71,7 +78,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ supabase/
 │  ├─ config.jsonc           CLI config (from `supabase init`)
 │  └─ migrations/            schema, RLS, grants, seed (see data-model.md)
-├─ tests/db/                 RLS and audit tests against STAGING (`npm run test:db`)
+├─ scripts/                  bootstrap-admin.mts (first Admin, one-off), dev-staging.mts
+├─ tests/db/                 RLS, audit, 2FA, link and page tests against STAGING (`npm run test:db`)
 ├─ .env.example              variable names only
 ├─ .env.test.example         variable names for .env.test.local (staging)
 ├─ vercel.json               region syd1
@@ -107,8 +115,22 @@ npm run dev                    # http://localhost:3000
 | `npm run test:watch` | Vitest, watch mode |
 | `npm run test:db` | RLS and audit tests against the staging project (needs `.env.test.local`) |
 | `npm run db:types` | regenerate `database.types.ts` from staging |
+| `npm run dev:staging` | dev server against the staging project (refuses production) |
+| `E2E_BASE_URL=http://localhost:3100 npm run test:db` | also run page access tests against a running staging app (`node scripts/dev-staging.mts build` then `start --port 3100`) |
+| `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only; refuses once the org has an Admin |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
+
+## Authentication
+
+- Invite-only. There's no sign-up page. The sign-in link form uses `shouldCreateUser: false`.
+- **Every protected page and server action calls `requireUser()` or `requireAdmin()`** from `src/lib/auth/session.ts`. Proxy checks alone are not enough, and layouts don't re-run on every navigation.
+- Admins must pass TOTP (session `aal2`). The app redirects them to `/auth/mfa`, and the database gives them no access until they do.
+- Read the user with `supabase.auth.getClaims()` on the server, never `getSession()`.
+- Session reads sit inside `<Suspense>` (a `cacheComponents` rule) and are not cached across requests, so role changes apply at once.
+- Links in emails and copied invites go to `/auth/confirm?token_hash=…&type=…`. The user presses **Continue**, so email scanners can't use up the token.
+- Supabase's built-in email only reaches the Supabase team (2 emails per hour). Until custom SMTP is set up, Admins use **Create invite link**. Switching to SMTP is dashboard-only.
+- **Lost authenticator:** Supabase dashboard → Authentication → Users → the user → delete the MFA factor. They set up a new one at next sign-in.
 
 ## Database changes (staging first)
 

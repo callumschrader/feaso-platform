@@ -1,0 +1,165 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { parseInvite, parseRole } from "@/lib/auth/invite";
+import {
+  banAuthUser,
+  createInviteLink,
+  createLinkForExistingUser,
+  deleteAuthUser,
+  findAuthUserByEmail,
+  getAuthUser,
+  isBanned,
+  sendInviteEmail,
+  unbanAuthUser,
+} from "@/lib/auth/members";
+import { getSiteUrl, requireAdmin, type Member } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export type InviteState = { error?: string; link?: string; sentTo?: string; note?: string } | null;
+export type RowState = { error?: string; link?: string; ok?: string } | null;
+
+const PAGE = "/admin/users";
+
+/** Loads a membership in the Admin's own org through RLS. */
+async function loadMembership(me: Member, membershipId: unknown) {
+  if (typeof membershipId !== "string" || !membershipId) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("memberships")
+    .select("id, user_id, role")
+    .eq("id", membershipId)
+    .eq("org_id", me.membership.orgId)
+    .maybeSingle();
+  return data as { id: string; user_id: string; role: string } | null;
+}
+
+export async function inviteMember(_prev: InviteState, form: FormData): Promise<InviteState> {
+  const me = await requireAdmin();
+  const parsed = parseInvite({
+    email: form.get("email"),
+    role: form.get("role"),
+    displayName: form.get("displayName"),
+    delivery: form.get("delivery"),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+  const { email, role, displayName, delivery } = parsed.value;
+
+  const supabase = await createSupabaseServerClient();
+  const site = await getSiteUrl();
+  const existing = await findAuthUserByEmail(email);
+
+  let userId: string;
+  let link: string | undefined;
+  let createdNow = false;
+
+  if (existing) {
+    const { data: already } = await supabase
+      .from("memberships")
+      .select("id")
+      .eq("org_id", me.membership.orgId)
+      .eq("user_id", existing.id);
+    if (already?.length) return { error: "That person is already a member." };
+    userId = existing.id;
+    if (isBanned(existing)) {
+      const res = await unbanAuthUser(userId);
+      if (res.error) return { error: `Couldn't restore the account: ${res.error}` };
+    }
+  } else if (delivery === "email") {
+    const res = await sendInviteEmail(email, site);
+    if ("error" in res) {
+      return {
+        error:
+          "Supabase couldn't send the invite email. Until custom SMTP is set up, use “Create invite link” instead.",
+      };
+    }
+    userId = res.userId;
+    createdNow = true;
+  } else {
+    const res = await createInviteLink(email, site);
+    if ("error" in res) return { error: `Couldn't create the invite: ${res.error}` };
+    userId = res.userId;
+    link = res.link;
+    createdNow = true;
+  }
+
+  // As the Admin, through RLS: the audit log records who added whom.
+  const { error: memberError } = await supabase
+    .from("memberships")
+    .insert({ org_id: me.membership.orgId, user_id: userId, role, display_name: displayName });
+  if (memberError) {
+    if (createdNow) await deleteAuthUser(userId);
+    return { error: `Couldn't add the membership: ${memberError.message}` };
+  }
+
+  // Returning (previously removed or existing) account: give the Admin a fresh link.
+  if (existing && !link) {
+    const fresh = await getAuthUser(userId);
+    const res = fresh ? await createLinkForExistingUser(fresh, site) : { error: "user not found" };
+    if (!("error" in res)) link = res.link;
+  }
+
+  revalidatePath(PAGE);
+  if (link) {
+    return {
+      link,
+      note: `Send this link to ${email} privately. It works once and lets them join as ${role}.${
+        existing ? " This account existed before, so it was restored." : ""
+      }`,
+    };
+  }
+  return { sentTo: email };
+}
+
+export async function newLink(_prev: RowState, form: FormData): Promise<RowState> {
+  const me = await requireAdmin();
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  const user = await getAuthUser(membership.user_id);
+  if (!user?.email) return { error: "Account not found." };
+  const res = await createLinkForExistingUser(user, await getSiteUrl());
+  if ("error" in res) return { error: `Couldn't create a link: ${res.error}` };
+  return { link: res.link };
+}
+
+export async function setRole(_prev: RowState, form: FormData): Promise<RowState> {
+  const me = await requireAdmin();
+  const role = parseRole(form.get("role"));
+  if (!role) return { error: "Choose a role." };
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  if (membership.user_id === me.id) return { error: "You can't change your own role. Ask another Admin." };
+  if (membership.role === role) return { ok: "No change." };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("memberships").update({ role }).eq("id", membership.id).select("id");
+  if (error) {
+    return { error: /at least one admin/i.test(error.message) ? "The organisation must keep at least one Admin." : error.message };
+  }
+  if (!data?.length) return { error: "Couldn't change the role." };
+
+  revalidatePath(PAGE);
+  return { ok: role === "admin" ? "Now an Admin. They'll be asked to set up 2FA at their next visit." : "Role saved." };
+}
+
+/** Remove = delete the membership (instant loss of access via RLS) + ban the sign-in. */
+export async function removeMember(_prev: RowState, form: FormData): Promise<RowState> {
+  const me = await requireAdmin();
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  if (membership.user_id === me.id) return { error: "You can't remove yourself." };
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.from("memberships").delete().eq("id", membership.id).select("id");
+  if (error) {
+    return { error: /at least one admin/i.test(error.message) ? "The organisation must keep at least one Admin." : error.message };
+  }
+  if (!data?.length) return { error: "Couldn't remove the member." };
+
+  const ban = await banAuthUser(membership.user_id);
+  revalidatePath(PAGE);
+  if (ban.error) {
+    return { error: `Removed from the organisation, but blocking sign-in failed (${ban.error}). They have no data access. Try again or block them in the Supabase dashboard.` };
+  }
+  return { ok: "Removed." };
+}

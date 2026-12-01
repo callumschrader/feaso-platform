@@ -144,6 +144,12 @@ Migrations: `supabase/migrations/2026120110*.sql`. Approved additions beyond the
 - **Grants:** these Supabase projects don't auto-grant new tables to API roles, so every table needs explicit grants (migration `…_api_grants.sql`). `anon` has nothing. `service_role` can only read `audit_log`. **Any new table needs its own grants plus RLS policies.**
 - **Seed:** "JAC Projects" has the fixed id `a1ac0000-0000-4000-8000-000000000001`.
 
+## Authentication rules (Phase 3b)
+- **Admins need 2FA for database access** (migration `…_admin_requires_mfa.sql`). `private.org_role()` returns null for an Admin whose JWT `aal` isn't `aal2`, so every policy denies them until they've entered a TOTP code. Analysts and Viewers are unaffected. The secret key bypasses RLS as before.
+- **Everyone can read their own membership row** (`memberships_select` also allows `user_id = auth.uid()`). This lets the app tell an Admin who hasn't done 2FA that they need to.
+- **Removing a user** deletes their membership (instant loss of data access through RLS) and bans their sign-in in Supabase Auth. `created_by` on their sites is kept. Re-inviting the same email lifts the ban.
+- **Emails and sign-in status** are read from Supabase Auth with the secret key, on the server, after an Admin check. There's no email column in `memberships`.
+
 ## Defaults (organisations.defaults)
 ```json
 {

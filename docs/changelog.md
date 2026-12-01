@@ -1,5 +1,42 @@
 # Changelog
 
+## Phase 3b: Authentication (1 Dec 2026, branch `phase-3-auth`) — in progress
+
+Delivered so far (staging):
+- **Sign-in:**
+  - email + password with one generic error message
+  - "email me a sign-in link" (`shouldCreateUser: false`, so it can never create an account)
+  - sign out (this device only)
+  - invite-only; there's no sign-up page
+- **Protection, in three layers:**
+  - `src/proxy.ts` (Next 16 proxy) refreshes the session and sends signed-out visitors to `/login?next=…`
+  - `src/lib/auth/session.ts` (`requireUser`, `requireAdmin`) does the real check in every page and action
+  - RLS is the final gate
+- **Two-factor (TOTP) for Admins:** `/auth/mfa` handles both set-up (QR code + key) and the code prompt. Supabase's own QR image is used, re-encoded, so no `qrcode` package was needed. Migration `…_admin_requires_mfa` also enforces it in the database: an Admin who hasn't passed 2FA has no data access.
+- **Email links:** `/auth/confirm` verifies links (`token_hash` or `code`) when the user presses **Continue**, so email scanners can't use up one-time links.
+- **Passwords:** `/auth/set-password` handles new and changed passwords (12–72 characters).
+- **No membership:** signed-in users without one see `/no-access`.
+- **Admin → Users page:**
+  - member list with email, last sign-in and 2FA status
+  - invite by **copy link** (works now) or **send email** (works once custom SMTP is set up; dashboard only, no code change)
+  - set role
+  - remove (delete membership + ban sign-in)
+  - new link for invitees who haven't signed in yet
+  - the Supabase status badge moved here from the old home page
+- **First Admin:** `scripts/bootstrap-admin.mts` (`npm run bootstrap:admin`) works only while the org has no Admin. It prints a one-time link and never handles a password.
+- **Staging runner:** `npm run dev:staging` (`scripts/dev-staging.mts`) runs the app against staging and refuses to start on production. `build` / `start` modes are available.
+- **Tests:**
+  - 75 new unit tests (84 total): route rules, safe redirects, 2FA steps, invite validation, link building, site URL, TOTP against the RFC test values
+  - 19 new staging tests (94 total in `npm run test:db`, including the TOTP checks): 2FA enforcement, Supabase link behaviour, and page access per role against a running staging app (`E2E_BASE_URL`)
+
+Still to do in 3b:
+- **Dashboard:** settings on staging, then production.
+- **Staging rehearsal** of the first-Admin bootstrap, plus a manual walkthrough.
+- **Production:**
+  - push the migration (after approval)
+  - run the first-Admin bootstrap (after approval)
+  - set `NEXT_PUBLIC_SITE_URL` on Vercel
+
 ## Phase 3a: Database (1 Dec 2026, branch `phase-3-auth`)
 
 Delivered:

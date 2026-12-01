@@ -9,6 +9,7 @@
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { assertNotProduction } from "@/lib/supabase/project-ref";
+import { totp } from "./totp";
 
 function env() {
   const e = process.env;
@@ -54,7 +55,38 @@ export function ok(res: { error: { message: string } | null }, what: string): vo
 }
 
 export type Role = "admin" | "analyst" | "viewer";
-export type TestUser = { id: string; email: string; client: SupabaseClient };
+export type TestUser = {
+  id: string;
+  email: string;
+  password: string;
+  /** Base32 TOTP secret (Admins only). */
+  totpSecret?: string;
+  client: SupabaseClient;
+};
+
+/** Enrols a TOTP factor for the signed-in client and verifies it (session → aal2). */
+export async function enrollAndVerifyTotp(client: SupabaseClient, label: string): Promise<string> {
+  const enrolled = must(
+    await client.auth.mfa.enroll({ factorType: "totp", friendlyName: `test-${label}` }),
+    `enrol TOTP ${label}`,
+  );
+  const secret = enrolled.totp.secret;
+  await verifyTotp(client, enrolled.id, secret, label);
+  return secret;
+}
+
+/** Challenges an existing verified TOTP factor (session → aal2). */
+export async function verifyTotp(client: SupabaseClient, factorId: string, secret: string, label: string) {
+  must(await client.auth.mfa.challengeAndVerify({ factorId, code: totp(secret) }), `verify TOTP ${label}`);
+}
+
+/** A fresh password-only session (aal1) for an existing test user. */
+export async function signInFresh(user: TestUser): Promise<SupabaseClient> {
+  const { url, publishableKey } = env();
+  const client = createClient(url, publishableKey, noSession);
+  must(await client.auth.signInWithPassword({ email: user.email, password: user.password }), "fresh sign in");
+  return client;
+}
 
 const ACTORS = {
   aAdmin: { org: "A", role: "admin" },
@@ -146,7 +178,9 @@ export async function createWorld(): Promise<World> {
 
     const client = createClient(url, publishableKey, noSession);
     must(await client.auth.signInWithPassword({ email, password }), `sign in ${name}`);
-    users[name] = { id, email, client };
+    // Admins have no database access until their session passes 2FA.
+    const totpSecret = spec.role === "admin" ? await enrollAndVerifyTotp(client, name) : undefined;
+    users[name] = { id, email, password, totpSecret, client };
   }
 
   // --- Org A content (inserted with the secret key, created_by set explicitly)
