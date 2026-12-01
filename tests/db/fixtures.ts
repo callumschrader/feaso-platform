@@ -1,0 +1,254 @@
+/**
+ * Throwaway organisations, users and rows for the RLS tests.
+ * STAGING ONLY: every entry point re-checks the production guard.
+ *
+ * Users sign in with the publishable key, exactly like the browser, so the
+ * tests exercise the real Data API + RLS path. Seeding and teardown use the
+ * secret key.
+ */
+import { randomBytes } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { assertNotProduction } from "@/lib/supabase/project-ref";
+
+function env() {
+  const e = process.env;
+  assertNotProduction({
+    testUrl: e.NEXT_PUBLIC_SUPABASE_URL,
+    declaredStagingRef: e.SUPABASE_STAGING_PROJECT_REF,
+    productionRefs: [e.SUPABASE_PRODUCTION_PROJECT_REF_FROM_ENV_LOCAL, e.SUPABASE_PRODUCTION_PROJECT_REF],
+  });
+  const url = e.NEXT_PUBLIC_SUPABASE_URL!;
+  const publishableKey = e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const secretKey = e.SUPABASE_SECRET_KEY;
+  if (!publishableKey || !secretKey) {
+    throw new Error("Fill in NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY in .env.test.local.");
+  }
+  return { url, publishableKey, secretKey };
+}
+
+const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
+
+export function adminClient(): SupabaseClient {
+  const { url, secretKey } = env();
+  return createClient(url, secretKey, noSession);
+}
+
+export function anonClient(): SupabaseClient {
+  const { url, publishableKey } = env();
+  return createClient(url, publishableKey, noSession);
+}
+
+/** Throws with the Supabase error message when a setup call fails. */
+export function must<R extends { data: unknown; error: { message: string } | null }>(
+  res: R,
+  what: string,
+): NonNullable<R["data"]> {
+  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  if (res.data == null) throw new Error(`${what}: no data returned`);
+  return res.data as NonNullable<R["data"]>;
+}
+
+/** Throws on error; for writes that return no rows. */
+export function ok(res: { error: { message: string } | null }, what: string): void {
+  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+}
+
+export type Role = "admin" | "analyst" | "viewer";
+export type TestUser = { id: string; email: string; client: SupabaseClient };
+
+const ACTORS = {
+  aAdmin: { org: "A", role: "admin" },
+  aAnalyst1: { org: "A", role: "analyst" },
+  aAnalyst2: { org: "A", role: "analyst" },
+  aViewer: { org: "A", role: "viewer" },
+  bAdmin: { org: "B", role: "admin" },
+  bAnalyst: { org: "B", role: "analyst" },
+} as const satisfies Record<string, { org: "A" | "B"; role: Role }>;
+
+type ActorName = keyof typeof ACTORS;
+
+export type World = {
+  runId: string;
+  admin: SupabaseClient;
+  orgA: string;
+  orgB: string;
+  users: Record<ActorName, TestUser>;
+  /** Org A rows, all owned by aAnalyst1 unless noted. */
+  a: {
+    privateSite: string;
+    sharedSite: string;
+    adminPrivateSite: string; // owned by aAdmin
+    scenarioShared: string;
+    scenarioPrivate: string;
+    researchShared: string;
+    salesUnlicensed: string;
+    salesLicensed: string;
+    reportPublished: string;
+    reportDraft: string;
+    lenderOrgWide: string;
+    lenderSite: string;
+  };
+  b: { site: string; scenario: string };
+};
+
+const RUN_PREFIX = /^rls-\d+-[0-9a-f]{6}/;
+
+/** Removes leftovers from earlier runs that crashed before teardown (staging only). */
+export async function sweepStale() {
+  const admin = adminClient();
+  await admin.from("organisations").delete().like("name", "rls-%");
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error || !data.users.length) break;
+    for (const u of data.users) {
+      if (u.email && RUN_PREFIX.test(u.email)) await admin.auth.admin.deleteUser(u.id);
+    }
+    if (data.users.length < 200) break;
+  }
+}
+
+export async function createWorld(): Promise<World> {
+  await sweepStale();
+  const admin = adminClient();
+  const runId = `rls-${Date.now()}-${randomBytes(3).toString("hex")}`;
+
+  const orgs = must(
+    await admin
+      .from("organisations")
+      .insert([{ name: `${runId} org A` }, { name: `${runId} org B` }])
+      .select("id, name"),
+    "create orgs",
+  );
+  const orgA = orgs.find((o) => o.name.endsWith("org A"))!.id as string;
+  const orgB = orgs.find((o) => o.name.endsWith("org B"))!.id as string;
+
+  const { url, publishableKey } = env();
+  const users = {} as Record<ActorName, TestUser>;
+
+  for (const [name, spec] of Object.entries(ACTORS) as [ActorName, (typeof ACTORS)[ActorName]][]) {
+    const email = `${runId}-${name.toLowerCase()}@example.com`;
+    const password = randomBytes(18).toString("base64url");
+    const created = must(
+      await admin.auth.admin.createUser({ email, password, email_confirm: true }),
+      `create user ${name}`,
+    );
+    const id = created.user!.id;
+
+    ok(
+      await admin.from("memberships").insert({
+        org_id: spec.org === "A" ? orgA : orgB,
+        user_id: id,
+        role: spec.role,
+        display_name: name,
+      }),
+      `membership ${name}`,
+    );
+
+    const client = createClient(url, publishableKey, noSession);
+    must(await client.auth.signInWithPassword({ email, password }), `sign in ${name}`);
+    users[name] = { id, email, client };
+  }
+
+  // --- Org A content (inserted with the secret key, created_by set explicitly)
+  const site = async (org: string, owner: string, name: string, visibility: "private" | "organisation") =>
+    must(
+      await admin
+        .from("sites")
+        .insert({ org_id: org, created_by: owner, name, address: `${name} St`, visibility })
+        .select("id")
+        .single(),
+      `site ${name}`,
+    ).id as string;
+
+  const privateSite = await site(orgA, users.aAnalyst1.id, "A private", "private");
+  const sharedSite = await site(orgA, users.aAnalyst1.id, "A shared", "organisation");
+  const adminPrivateSite = await site(orgA, users.aAdmin.id, "A admin private", "private");
+  const bSite = await site(orgB, users.bAnalyst.id, "B site", "organisation");
+
+  const scenario = async (org: string, siteId: string) =>
+    must(
+      await admin
+        .from("scenarios")
+        .insert({ org_id: org, site_id: siteId, name: "Duplex – sell both", dev_type: "duplex" })
+        .select("id")
+        .single(),
+      "scenario",
+    ).id as string;
+
+  const scenarioShared = await scenario(orgA, sharedSite);
+  const scenarioPrivate = await scenario(orgA, privateSite);
+  const bScenario = await scenario(orgB, bSite);
+
+  const researchShared = must(
+    await admin
+      .from("research_runs")
+      .insert({ org_id: orgA, site_id: sharedSite, run_by: users.aAnalyst1.id, status: "ok", cost_aud: 1.5 })
+      .select("id")
+      .single(),
+    "research run",
+  ).id as string;
+
+  const sales = must(
+    await admin
+      .from("sales_evidence")
+      .insert([
+        { org_id: orgA, site_id: sharedSite, address: "1 Open St", sold_date: "2026-06-01", price: 1_500_000, licensed: false, source: "manual" },
+        { org_id: orgA, site_id: sharedSite, address: "2 Licensed St", sold_date: "2026-06-02", price: 1_600_000, licensed: true, source: "domain" },
+      ])
+      .select("id, licensed"),
+    "sales evidence",
+  );
+
+  const reports = must(
+    await admin
+      .from("reports")
+      .insert([
+        { org_id: orgA, site_id: sharedSite, scenario_id: scenarioShared, version: 1, published: true },
+        { org_id: orgA, site_id: sharedSite, scenario_id: scenarioShared, version: 2, published: false },
+      ])
+      .select("id, published"),
+    "reports",
+  );
+
+  const lender = must(
+    await admin
+      .from("lender_terms")
+      .insert([
+        { org_id: orgA, site_id: null, lender: "Org-wide Bank" },
+        { org_id: orgA, site_id: sharedSite, lender: "Site Bank" },
+      ])
+      .select("id, site_id"),
+    "lender terms",
+  );
+
+  return {
+    runId,
+    admin,
+    orgA,
+    orgB,
+    users,
+    a: {
+      privateSite,
+      sharedSite,
+      adminPrivateSite,
+      scenarioShared,
+      scenarioPrivate,
+      researchShared,
+      salesUnlicensed: sales.find((s) => !s.licensed)!.id,
+      salesLicensed: sales.find((s) => s.licensed)!.id,
+      reportPublished: reports.find((r) => r.published)!.id,
+      reportDraft: reports.find((r) => !r.published)!.id,
+      lenderOrgWide: lender.find((l) => l.site_id === null)!.id,
+      lenderSite: lender.find((l) => l.site_id !== null)!.id,
+    },
+    b: { site: bSite, scenario: bScenario },
+  };
+}
+
+/** Deletes the test orgs (cascades to all their rows) and the test users. */
+export async function destroyWorld(world: World | undefined) {
+  if (!world) return;
+  const { admin, orgA, orgB, users } = world;
+  await admin.from("organisations").delete().in("id", [orgA, orgB]);
+  for (const u of Object.values(users)) await admin.auth.admin.deleteUser(u.id);
+}

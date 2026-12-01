@@ -40,3 +40,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.test.example
+
+# current-tool exports: real site data, read locally by the import script only
+/docs/import/
+
+# supabase CLI local state
+/supabase/.temp/
+/supabase/.branches/

@@ -1,0 +1,720 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          created_at: string
+          detail: NonNullable<Json>
+          entity: string
+          entity_id: string | null
+          id: string
+          org_id: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: NonNullable<Json>
+          entity: string
+          entity_id?: string | null
+          id?: string
+          org_id: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: NonNullable<Json>
+          entity?: string
+          entity_id?: string | null
+          id?: string
+          org_id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lender_terms: {
+        Row: {
+          conditions: NonNullable<Json>
+          created_at: string
+          equity_required: string | null
+          establishment_fee_pct: number | null
+          facility_limit: number | null
+          file_path: string | null
+          id: string
+          interest_rate_pct: number | null
+          lcr_pct: number | null
+          lender: string | null
+          line_fee_pct: number | null
+          lvr_pct: number | null
+          org_id: string
+          presales_required: string | null
+          site_id: string | null
+          term_months: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conditions?: NonNullable<Json>
+          created_at?: string
+          equity_required?: string | null
+          establishment_fee_pct?: number | null
+          facility_limit?: number | null
+          file_path?: string | null
+          id?: string
+          interest_rate_pct?: number | null
+          lcr_pct?: number | null
+          lender?: string | null
+          line_fee_pct?: number | null
+          lvr_pct?: number | null
+          org_id: string
+          presales_required?: string | null
+          site_id?: string | null
+          term_months?: number | null
+          updated_at?: string
+        }
+        Update: {
+          conditions?: NonNullable<Json>
+          created_at?: string
+          equity_required?: string | null
+          establishment_fee_pct?: number | null
+          facility_limit?: number | null
+          file_path?: string | null
+          id?: string
+          interest_rate_pct?: number | null
+          lcr_pct?: number | null
+          lender?: string | null
+          line_fee_pct?: number | null
+          lvr_pct?: number | null
+          org_id?: string
+          presales_required?: string | null
+          site_id?: string | null
+          term_months?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lender_terms_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lender_terms_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      memberships: {
+        Row: {
+          created_at: string
+          display_name: string | null
+          id: string
+          org_id: string
+          role: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          org_id: string
+          role: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          org_id?: string
+          role?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organisations: {
+        Row: {
+          created_at: string
+          defaults: NonNullable<Json>
+          id: string
+          logo_path: string | null
+          monthly_spend_cap_aud: number
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          defaults?: NonNullable<Json>
+          id?: string
+          logo_path?: string | null
+          monthly_spend_cap_aud?: number
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          defaults?: NonNullable<Json>
+          id?: string
+          logo_path?: string | null
+          monthly_spend_cap_aud?: number
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      reports: {
+        Row: {
+          created_at: string
+          docx_path: string | null
+          id: string
+          org_id: string
+          pdf_path: string | null
+          public_expires_at: string | null
+          public_token: string | null
+          published: boolean
+          scenario_id: string | null
+          site_id: string
+          snapshot: NonNullable<Json>
+          updated_at: string
+          version: number
+          xlsx_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          docx_path?: string | null
+          id?: string
+          org_id: string
+          pdf_path?: string | null
+          public_expires_at?: string | null
+          public_token?: string | null
+          published?: boolean
+          scenario_id?: string | null
+          site_id: string
+          snapshot?: NonNullable<Json>
+          updated_at?: string
+          version: number
+          xlsx_path?: string | null
+        }
+        Update: {
+          created_at?: string
+          docx_path?: string | null
+          id?: string
+          org_id?: string
+          pdf_path?: string | null
+          public_expires_at?: string | null
+          public_token?: string | null
+          published?: boolean
+          scenario_id?: string | null
+          site_id?: string
+          snapshot?: NonNullable<Json>
+          updated_at?: string
+          version?: number
+          xlsx_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_scenario_id_site_id_fkey"
+            columns: ["scenario_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "scenarios"
+            referencedColumns: ["id", "site_id"]
+          },
+          {
+            foreignKeyName: "reports_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      research_runs: {
+        Row: {
+          cost_aud: number
+          created_at: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          model: string | null
+          org_id: string
+          run_by: string | null
+          searches: number
+          site_id: string
+          started_at: string
+          status: string
+          step_claude: Json | null
+          step_planning: Json | null
+          step_sales: Json | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cost_aud?: number
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          model?: string | null
+          org_id: string
+          run_by?: string | null
+          searches?: number
+          site_id: string
+          started_at?: string
+          status?: string
+          step_claude?: Json | null
+          step_planning?: Json | null
+          step_sales?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          cost_aud?: number
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          model?: string | null
+          org_id?: string
+          run_by?: string | null
+          searches?: number
+          site_id?: string
+          started_at?: string
+          status?: string
+          step_claude?: Json | null
+          step_planning?: Json | null
+          step_sales?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_runs_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      sales_evidence: {
+        Row: {
+          address: string
+          adjustment_pct: number
+          baths: number | null
+          beds: number | null
+          cars: number | null
+          created_at: string
+          gfa_m2: number | null
+          id: string
+          included: boolean
+          land_m2: number | null
+          licensed: boolean
+          org_id: string
+          price: number | null
+          site_id: string
+          sold_date: string | null
+          source: string
+          source_url: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          adjustment_pct?: number
+          baths?: number | null
+          beds?: number | null
+          cars?: number | null
+          created_at?: string
+          gfa_m2?: number | null
+          id?: string
+          included?: boolean
+          land_m2?: number | null
+          licensed?: boolean
+          org_id: string
+          price?: number | null
+          site_id: string
+          sold_date?: string | null
+          source?: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          adjustment_pct?: number
+          baths?: number | null
+          beds?: number | null
+          cars?: number | null
+          created_at?: string
+          gfa_m2?: number | null
+          id?: string
+          included?: boolean
+          land_m2?: number | null
+          licensed?: boolean
+          org_id?: string
+          price?: number | null
+          site_id?: string
+          sold_date?: string | null
+          source?: string
+          source_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_evidence_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      scenarios: {
+        Row: {
+          created_at: string
+          dev_type: string
+          id: string
+          inputs: NonNullable<Json>
+          lender_terms_id: string | null
+          mode: string
+          name: string
+          org_id: string
+          product: NonNullable<Json>
+          results: Json | null
+          site_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dev_type: string
+          id?: string
+          inputs?: NonNullable<Json>
+          lender_terms_id?: string | null
+          mode?: string
+          name: string
+          org_id: string
+          product?: NonNullable<Json>
+          results?: Json | null
+          site_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dev_type?: string
+          id?: string
+          inputs?: NonNullable<Json>
+          lender_terms_id?: string | null
+          mode?: string
+          name?: string
+          org_id?: string
+          product?: NonNullable<Json>
+          results?: Json | null
+          site_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenarios_lender_terms_id_org_id_fkey"
+            columns: ["lender_terms_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "lender_terms"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "scenarios_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      sites: {
+        Row: {
+          active_scenario_id: string | null
+          address: string | null
+          checks: NonNullable<Json>
+          controls: NonNullable<Json>
+          council: string | null
+          created_at: string
+          created_by: string | null
+          frontage_m: number | null
+          id: string
+          lat: number | null
+          lng: number | null
+          lot_dp: string | null
+          name: string
+          org_id: string
+          pathway: string | null
+          permissibility: string | null
+          research_status: string
+          site_area_m2: number | null
+          status: string
+          updated_at: string
+          visibility: string
+          zone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_scenario_id?: string | null
+          address?: string | null
+          checks?: NonNullable<Json>
+          controls?: NonNullable<Json>
+          council?: string | null
+          created_at?: string
+          created_by?: string | null
+          frontage_m?: number | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          lot_dp?: string | null
+          name: string
+          org_id: string
+          pathway?: string | null
+          permissibility?: string | null
+          research_status?: string
+          site_area_m2?: number | null
+          status?: string
+          updated_at?: string
+          visibility?: string
+          zone?: string | null
+        }
+        Update: {
+          active_scenario_id?: string | null
+          address?: string | null
+          checks?: NonNullable<Json>
+          controls?: NonNullable<Json>
+          council?: string | null
+          created_at?: string
+          created_by?: string | null
+          frontage_m?: number | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          lot_dp?: string | null
+          name?: string
+          org_id?: string
+          pathway?: string | null
+          permissibility?: string | null
+          research_status?: string
+          site_area_m2?: number | null
+          status?: string
+          updated_at?: string
+          visibility?: string
+          zone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sites_active_scenario_fk"
+            columns: ["active_scenario_id", "id"]
+            isOneToOne: false
+            referencedRelation: "scenarios"
+            referencedColumns: ["id", "site_id"]
+          },
+          {
+            foreignKeyName: "sites_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      api_spend: {
+        Row: {
+          cost_aud: number | null
+          month: string | null
+          org_id: string | null
+          runs: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+    }
+    Functions: {
+      log_event: {
+        Args: {
+          p_action: string
+          p_detail?: Json
+          p_entity: string
+          p_entity_id?: string
+          p_org_id: string
+        }
+        Returns: string
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
