@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { normaliseEmail } from "@/lib/auth/invite";
 import { safeNextPath } from "@/lib/auth/paths";
 import { getSiteUrl } from "@/lib/auth/session";
@@ -29,10 +30,11 @@ export async function signInWithPassword(_prev: FormState, form: FormData): Prom
 
 /**
  * Emailed sign-in link. shouldCreateUser: false keeps the app invite-only even
- * if sign-ups were ever re-enabled in the dashboard. Needs custom SMTP to reach
- * anyone outside the Supabase organisation; until then, colleagues use passwords.
+ * if sign-ups were ever re-enabled in the dashboard. Off until email delivery
+ * is set up (NEXT_PUBLIC_EMAIL_LINKS, see src/lib/auth/features.ts).
  */
 export async function sendSignInLink(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!EMAIL_LINKS_ENABLED) return { error: "Email sign-in links aren't available yet. Sign in with your password." };
   const email = normaliseEmail(form.get("email"));
   if (!email) return { error: "Enter a valid email address." };
 

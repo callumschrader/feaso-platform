@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice, buttonClass, inputClass } from "@/components/ui";
+import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { inviteMember, newLink, removeMember, setRole } from "./actions";
 
 const ROLE_HELP = {
@@ -64,13 +65,15 @@ export function InviteForm() {
         <SubmitButton name="delivery" value="link" pendingLabel="Creating…">
           Create invite link
         </SubmitButton>
-        <SubmitButton name="delivery" value="email" variant="secondary" pendingLabel="Sending…">
-          Send invite email
-        </SubmitButton>
+        {EMAIL_LINKS_ENABLED && (
+          <SubmitButton name="delivery" value="email" variant="secondary" pendingLabel="Sending…">
+            Send invite email
+          </SubmitButton>
+        )}
       </div>
-      <p className="text-xs text-olive/70">
-        “Send invite email” works once custom SMTP is set up in Supabase. Until then, create a link and send it yourself.
-      </p>
+      {!EMAIL_LINKS_ENABLED && (
+        <p className="text-xs text-olive/70">Send the link to them yourself (email, text or Teams). Invite emails will come later.</p>
+      )}
     </form>
   );
 }

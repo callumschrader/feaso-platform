@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { parseInvite, parseRole } from "@/lib/auth/invite";
 import {
   banAuthUser,
@@ -43,7 +44,9 @@ export async function inviteMember(_prev: InviteState, form: FormData): Promise<
     delivery: form.get("delivery"),
   });
   if (!parsed.ok) return { error: parsed.error };
-  const { email, role, displayName, delivery } = parsed.value;
+  const { email, role, displayName } = parsed.value;
+  // Email delivery isn't set up yet: always hand out a link.
+  const delivery = EMAIL_LINKS_ENABLED ? parsed.value.delivery : "link";
 
   const supabase = await createSupabaseServerClient();
   const site = await getSiteUrl();
@@ -70,7 +73,7 @@ export async function inviteMember(_prev: InviteState, form: FormData): Promise<
     if ("error" in res) {
       return {
         error:
-          "Supabase couldn't send the invite email. Until custom SMTP is set up, use “Create invite link” instead.",
+          "Supabase couldn't send the invite email. Use “Create invite link” instead.",
       };
     }
     userId = res.userId;

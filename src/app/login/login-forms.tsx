@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice } from "@/components/ui";
+import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { sendSignInLink, signInWithPassword } from "./actions";
 
 const LINK_ERRORS: Record<string, string> = {
@@ -32,6 +33,8 @@ export function LoginForms() {
         </SubmitButton>
       </form>
 
+      {/* Hidden until email delivery is set up (NEXT_PUBLIC_EMAIL_LINKS). */}
+      {EMAIL_LINKS_ENABLED && (
       <details className="group border-t-2 border-olive/10 pt-4">
         <summary className="flex min-h-11 cursor-pointer items-center font-medium text-olive underline-offset-4 hover:underline">
           Email me a sign-in link instead
@@ -46,8 +49,12 @@ export function LoginForms() {
           </SubmitButton>
         </form>
       </details>
+      )}
 
-      <p className="text-sm text-olive/70">Access is by invitation only. Ask a JAC Projects Admin for an invite.</p>
+      <p className="text-sm text-olive/70">
+        Access is by invitation only. Ask a JAC Projects Admin for an invite, or for help if you&apos;ve forgotten your
+        password.
+      </p>
     </div>
   );
 }

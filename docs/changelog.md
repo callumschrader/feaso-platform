@@ -14,11 +14,12 @@ Delivered so far (staging):
   - RLS is the final gate
 - **Two-factor (TOTP) for Admins:** `/auth/mfa` handles both set-up (QR code + key) and the code prompt. Supabase's own QR image is used, re-encoded, so no `qrcode` package was needed. Migration `…_admin_requires_mfa` also enforces it in the database: an Admin who hasn't passed 2FA has no data access.
 - **Email links:** `/auth/confirm` verifies links (`token_hash` or `code`) when the user presses **Continue**, so email scanners can't use up one-time links.
+- **Email-dependent options are hidden** behind `NEXT_PUBLIC_EMAIL_LINKS` (off): "Email me a sign-in link" on `/login` and "Send invite email" on the Admin page. Their server actions refuse while it's off. Reason: the free plan can't edit email templates (see Open items).
 - **Passwords:** `/auth/set-password` handles new and changed passwords (12–72 characters).
 - **No membership:** signed-in users without one see `/no-access`.
 - **Admin → Users page:**
   - member list with email, last sign-in and 2FA status
-  - invite by **copy link** (works now) or **send email** (works once custom SMTP is set up; dashboard only, no code change)
+  - invite by **copy link** (sending invite emails is hidden until email delivery exists)
   - set role
   - remove (delete membership + ban sign-in)
   - new link for invitees who haven't signed in yet
@@ -29,8 +30,12 @@ Delivered so far (staging):
   - 75 new unit tests (84 total): route rules, safe redirects, 2FA steps, invite validation, link building, site URL, TOTP against the RFC test values
   - 19 new staging tests (94 total in `npm run test:db`, including the TOTP checks): 2FA enforcement, Supabase link behaviour, and page access per role against a running staging app (`E2E_BASE_URL`)
 
+Open items (carried forward):
+- **Email delivery** — decide between a **Send Email Hook + Resend** and **Supabase Pro** (custom SMTP plus template editing). Supabase's free plan can't edit email templates, so the template step was skipped. Not built yet. Until then: passwords only, and invites by copied link.
+- **Forgotten password** — Admins can't yet issue a new sign-in link to an active member.
+
 Still to do in 3b:
-- **Dashboard:** settings on staging, then production.
+- **Dashboard:** settings on staging, then production (excluding email templates).
 - **Staging rehearsal** of the first-Admin bootstrap, plus a manual walkthrough.
 - **Production:**
   - push the migration (after approval)

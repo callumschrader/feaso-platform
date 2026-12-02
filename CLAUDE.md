@@ -129,8 +129,17 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - Read the user with `supabase.auth.getClaims()` on the server, never `getSession()`.
 - Session reads sit inside `<Suspense>` (a `cacheComponents` rule) and are not cached across requests, so role changes apply at once.
 - Links in emails and copied invites go to `/auth/confirm?token_hash=…&type=…`. The user presses **Continue**, so email scanners can't use up the token.
-- Supabase's built-in email only reaches the Supabase team (2 emails per hour). Until custom SMTP is set up, Admins use **Create invite link**. Switching to SMTP is dashboard-only.
+- **Email is off for now** (`NEXT_PUBLIC_EMAIL_LINKS` unset). Colleagues sign in with a password, and Admins use **Create invite link**. The sign-in-link option and "Send invite email" are hidden, and their server actions refuse. See "Open items".
 - **Lost authenticator:** Supabase dashboard → Authentication → Users → the user → delete the MFA factor. They set up a new one at next sign-in.
+
+## Open items
+
+- **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
+  - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.
+  - **(b) Supabase Pro.** Custom SMTP plus edited templates.
+
+  Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
+- **Forgotten password (pending).** With email off, an Admin can only hand out a new link to invitees who haven't signed in yet. A "new sign-in link" for active members isn't built.
 
 ## Database changes (staging first)
 
