@@ -36,6 +36,25 @@ async function loadMembership(me: Member, membershipId: unknown) {
   return data as { id: string; user_id: string; role: string } | null;
 }
 
+/**
+ * Records a generated link as the calling Admin (action "share"). Never logs
+ * the link, its token or the email. Callers withhold the link if this fails.
+ */
+async function logLink(orgId: string, membershipId: string, delivery: "link" | "email"): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("log_event", {
+    p_org_id: orgId,
+    p_action: "share",
+    p_entity: "memberships",
+    p_entity_id: membershipId,
+    p_detail: { event: "access_link", delivery },
+  });
+  if (error) console.error("access link not recorded:", error.code);
+  return !error;
+}
+
+const NOT_LOGGED = "The link couldn't be recorded in the audit log, so it isn't shown.";
+
 export async function inviteMember(_prev: InviteState, form: FormData): Promise<InviteState> {
   const me = await requireAdmin();
   const parsed = parseInvite({
@@ -88,22 +107,39 @@ export async function inviteMember(_prev: InviteState, form: FormData): Promise<
   }
 
   // As the Admin, through RLS: the audit log records who added whom.
-  const { error: memberError } = await supabase
+  const { data: added, error: memberError } = await supabase
     .from("memberships")
-    .insert({ org_id: me.membership.orgId, user_id: userId, role, display_name: displayName });
+    .insert({ org_id: me.membership.orgId, user_id: userId, role, display_name: displayName })
+    .select("id")
+    .single();
   if (memberError) {
     if (createdNow) await deleteAuthUser(userId);
     return { error: `Couldn't add the membership: ${memberError.message}` };
   }
 
-  // Returning (previously removed or existing) account: give the Admin a fresh link.
-  if (existing && !link) {
+  revalidatePath(PAGE);
+
+  if (existing) {
     const fresh = await getAuthUser(userId);
-    const res = fresh ? await createLinkForExistingUser(fresh, site) : { error: "user not found" };
-    if (!("error" in res)) link = res.link;
+    if (!fresh) return { error: "Membership added, but the account couldn't be loaded." };
+    // Someone who has signed in before has a password. No link: it would let
+    // an Admin sign in as them.
+    if (hasSignedIn(fresh)) {
+      return { note: `${email} is a member again as ${role}. No link is needed: they sign in with their existing password.` };
+    }
+    const res = await createLinkForExistingUser(fresh, site);
+    if ("error" in res) return { error: `Membership added, but no link was created: ${res.error}` };
+    link = res.link;
   }
 
-  revalidatePath(PAGE);
+  const logged = await logLink(me.membership.orgId, added.id as string, link ? "link" : "email");
+  if (!logged) {
+    return {
+      error: link
+        ? `Membership added. ${NOT_LOGGED} Use “New invite link” to try again.`
+        : "Invite emailed, but it couldn't be recorded in the audit log.",
+    };
+  }
   if (link) {
     return {
       link,
@@ -126,6 +162,7 @@ export async function newLink(_prev: RowState, form: FormData): Promise<RowState
   if (hasSignedIn(user)) return { error: "They've already signed in, so a new invite link can't be created." };
   const res = await createLinkForExistingUser(user, await getSiteUrl());
   if ("error" in res) return { error: `Couldn't create a link: ${res.error}` };
+  if (!(await logLink(me.membership.orgId, membership.id, "link"))) return { error: NOT_LOGGED };
   return { link: res.link };
 }
 

@@ -59,6 +59,30 @@ describe("audit log", () => {
     expect(row).toMatchObject({ action: "export", user_id: w.users.aAnalyst1.id, org_id: w.orgA, detail: { format: "pdf" } });
   });
 
+  it("records an Admin adding a member and generating an access link (as inviteMember does)", async () => {
+    const c = w.users.aAdmin.client;
+    const created = await w.admin.auth.admin.createUser({ email: `rls-${Date.now()}-link@example.com`, email_confirm: false });
+    const userId = must(created, "create").user!.id;
+    try {
+      const added = must(
+        await c.from("memberships").insert({ org_id: w.orgA, user_id: userId, role: "viewer" }).select("id").single(),
+        "insert membership",
+      );
+      const id = must(
+        await c.rpc("log_event", {
+          p_org_id: w.orgA, p_action: "share", p_entity: "memberships",
+          p_entity_id: added.id, p_detail: { event: "access_link", delivery: "link" },
+        }),
+        "log_event",
+      );
+      const row = must(await w.admin.from("audit_log").select("*").eq("id", id).single(), "reload");
+      expect(row).toMatchObject({ action: "share", entity: "memberships", entity_id: added.id, user_id: w.users.aAdmin.id });
+      ok(await w.admin.from("memberships").delete().eq("id", added.id), "remove");
+    } finally {
+      await w.admin.auth.admin.deleteUser(userId);
+    }
+  });
+
   it("log_event refuses create/update/delete (those come from triggers only)", async () => {
     for (const action of ["create", "update", "delete"]) {
       const res = await w.users.aAdmin.client.rpc("log_event", { p_org_id: w.orgA, p_action: action, p_entity: "sites" });

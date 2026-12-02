@@ -23,22 +23,26 @@ Delivered so far (staging):
   - set role
   - remove (delete membership + ban sign-in)
   - new link for invitees who haven't signed in yet (enforced on the server: `newLink` refuses anyone who has already signed in, so it can't be used to sign in as them)
+  - re-inviting someone who has signed in before restores them without a link; they use their existing password
+  - every link generated there is recorded in the audit log, and withheld if it can't be
+  - links expire after 24 hours (OTP expiry 86400 s, set by the owner)
   - the Supabase status badge moved here from the old home page
 - **First Admin:** `scripts/bootstrap-admin.mts` (`npm run bootstrap:admin`) works only while the org has no Admin. It prints a one-time link and never handles a password.
 - **Staging runner:** `npm run dev:staging` (`scripts/dev-staging.mts`) runs the app against staging and refuses to start on production. `build` / `start` modes are available.
 - **Tests:**
-  - 90 new unit tests (99 total): route rules, safe redirects, 2FA steps, invite validation, link building, site URL, TOTP against the RFC test values
-  - 19 new staging tests (94 total in `npm run test:db`, including the TOTP checks): 2FA enforcement, Supabase link behaviour, and page access per role against a running staging app (`E2E_BASE_URL`)
+  - 95 new unit tests (104 total): route rules, safe redirects, 2FA steps, invite validation, link building, site URL, TOTP against the RFC test values
+  - 20 new staging tests (95 total in `npm run test:db`, including the TOTP checks): 2FA enforcement, Supabase link behaviour, and page access per role against a running staging app (`E2E_BASE_URL`)
 
 Open items (carried forward):
 - **Email delivery** — decide between a **Send Email Hook + Resend** and **Supabase Pro** (custom SMTP plus template editing). Supabase's free plan can't edit email templates, so the template step was skipped. Not built yet. Until then: passwords only, and invites by copied link.
-- **Forgotten password** — Admins can't yet issue a new sign-in link to an active member.
+- **Forgotten password** — needs email delivery. Until then a stuck user is handled by an admin reset script, to be written when needed.
 
 Done by the owner (2 Dec 2026): staging rehearsal and walkthrough (all passed), production dashboard settings, `NEXT_PUBLIC_SITE_URL` on Vercel (Production), and staging values for Vercel Preview.
 
+Migration `20261201111116_admin_requires_mfa` applied to production on 2 Dec 2026 after approval; checked read-only.
+
 Still to do in 3b:
 - **Production:**
-  - push the migration (after approval)
   - run the first-Admin bootstrap (after approval)
 
 ## Phase 3a: Database (1 Dec 2026, branch `phase-3-auth`)

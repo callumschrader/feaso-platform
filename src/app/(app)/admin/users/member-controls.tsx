@@ -30,7 +30,7 @@ export function CopyLink({ link, note }: { link: string; note?: string }) {
           {copied ? "Copied" : "Copy link"}
         </button>
       </div>
-      <p className="text-xs text-olive/70">Invite links work once and expire, so ask them to open it promptly. Anyone with the link can use it, so send it privately.</p>
+      <p className="text-xs text-olive/70">Invite links work once and expire after 24 hours. Anyone with the link can use it, so send it privately.</p>
     </div>
   );
 }
@@ -60,6 +60,7 @@ export function InviteForm() {
           <CopyLink link={state.link} note={state.note} />
         </Notice>
       )}
+      {state?.note && !state.link && <Notice tone="success">{state.note}</Notice>}
       {state?.sentTo && <Notice tone="success">Invite emailed to {state.sentTo}.</Notice>}
       <div className="flex flex-wrap gap-2">
         <SubmitButton name="delivery" value="link" pendingLabel="Creating…">

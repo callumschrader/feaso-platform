@@ -77,10 +77,12 @@ export async function sendInviteEmail(email: string, siteUrl: string) {
 }
 
 /**
- * A fresh one-time link for an existing user: an invite link if they have
- * never confirmed, otherwise a sign-in link.
+ * A fresh one-time link for an existing user who has never signed in: an
+ * invite link if they have never confirmed, otherwise a sign-in link. Refuses
+ * anyone who has signed in, so no Admin can use a link to sign in as them.
  */
 export async function createLinkForExistingUser(user: User, siteUrl: string) {
+  if (hasSignedIn(user)) return { error: "They've already signed in. They use their existing password." } as const;
   const neverConfirmed = !user.email_confirmed_at;
   const type = neverConfirmed ? "invite" : "magiclink";
   const { data, error } = await createSupabaseAdminClient().auth.admin.generateLink({
@@ -89,9 +91,8 @@ export async function createLinkForExistingUser(user: User, siteUrl: string) {
     options: { redirectTo: `${siteUrl}/auth/confirm` },
   });
   if (error) return { error: error.message } as const;
-  const next = user.last_sign_in_at ? "/" : "/auth/set-password";
   return {
-    link: buildConfirmLink(siteUrl, data.properties.hashed_token, neverConfirmed ? "invite" : "email", next),
+    link: buildConfirmLink(siteUrl, data.properties.hashed_token, neverConfirmed ? "invite" : "email", "/auth/set-password"),
   } as const;
 }
 

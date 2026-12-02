@@ -130,6 +130,9 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - Session reads sit inside `<Suspense>` (a `cacheComponents` rule) and are not cached across requests, so role changes apply at once.
 - Links in emails and copied invites go to `/auth/confirm?token_hash=…&type=…`. The user presses **Continue**, so email scanners can't use up the token.
 - **Email is off for now** (`NEXT_PUBLIC_EMAIL_LINKS` unset). Colleagues sign in with a password, and Admins use **Create invite link**. The sign-in-link option and "Send invite email" are hidden, and their server actions refuse. See "Open items".
+- **No links for anyone who has signed in before.** `createLinkForExistingUser` refuses, so an Admin can't use a link to sign in as someone. Removed people who are re-invited use their existing password.
+- **Every link made on the Admin page is audited** through `log_event` (`share` on `memberships`, detail `event: access_link`; never the link, token or email). If that fails, the link isn't shown. The bootstrap script can't use `log_event` (no signed-in user), so there only the membership creation is recorded.
+- **Links expire after 24 hours** (Supabase email OTP expiry 86400 s, set by the owner so handed-over invites last). Keep the app wording in step with that setting.
 - **Lost authenticator:** Supabase dashboard → Authentication → Users → the user → delete the MFA factor. They set up a new one at next sign-in.
 
 ## Open items
@@ -139,7 +142,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   - **(b) Supabase Pro.** Custom SMTP plus edited templates.
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
-- **Forgotten password (pending).** With email off, an Admin can only hand out a new link to invitees who haven't signed in yet (`newLink` refuses on the server once they have). A "new sign-in link" for active members isn't built.
+- **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 
 ## Database changes (staging first)
 

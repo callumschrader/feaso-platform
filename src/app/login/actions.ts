@@ -54,6 +54,6 @@ export async function sendSignInLink(_prev: FormState, form: FormData): Promise<
     if (error.status === 429) return { error: "Too many requests. Wait a few minutes and try again." };
   }
   return {
-    message: "If that email belongs to an account, a sign-in link is on its way. It works once and expires in 1 hour.",
+    message: "If that email belongs to an account, a sign-in link is on its way. It works once and expires in 24 hours.",
   };
 }
