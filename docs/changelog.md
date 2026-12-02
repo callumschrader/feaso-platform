@@ -1,8 +1,8 @@
 # Changelog
 
-## Phase 3b: Authentication (1 Dec 2026, branch `phase-3-auth`) — in progress
+## Phase 3b: Authentication (1–2 Dec 2026, branch `phase-3-auth`)
 
-Delivered so far (staging):
+Delivered (staging and production):
 - **Sign-in:**
   - email + password with one generic error message
   - "email me a sign-in link" (`shouldCreateUser: false`, so it can never create an account)
@@ -41,9 +41,7 @@ Done by the owner (2 Dec 2026): staging rehearsal and walkthrough (all passed), 
 
 Migration `20261201111116_admin_requires_mfa` applied to production on 2 Dec 2026 after approval; checked read-only.
 
-Still to do in 3b:
-- **Production:**
-  - run the first-Admin bootstrap (after approval)
+Released to production on 2 Dec 2026: PR #3 merged to `main` (`6cd00b2`) and deployed, then the owner ran the first-Admin bootstrap. Owner confirmed sign-in, 2FA set-up, and the code prompt after signing out and in. Read-only checks: 1 user, 1 JAC Projects Admin, 1 verified TOTP factor, the membership creation audited, and RLS on every public table.
 
 ## Phase 3a: Database (1 Dec 2026, branch `phase-3-auth`)
 

@@ -117,7 +117,7 @@ npm run dev                    # http://localhost:3000
 | `npm run db:types` | regenerate `database.types.ts` from staging |
 | `npm run dev:staging` | dev server against the staging project (refuses production) |
 | `E2E_BASE_URL=http://localhost:3100 npm run test:db` | also run page access tests against a running staging app (`node scripts/dev-staging.mts build` then `start --port 3100`) |
-| `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only; refuses once the org has an Admin |
+| `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
 
