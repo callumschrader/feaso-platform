@@ -69,7 +69,7 @@ Unique (org_id, user_id).
 | model | text | |
 | searches | int | |
 | cost_aud | numeric | |
-| status | text | ok / partial / failed |
+| status | text check in ('running','ok','partial','failed') | default 'running' |
 | error | text | |
 
 ### sales_evidence
@@ -109,7 +109,7 @@ Unique (site_id, address, sold_date).
 | snapshot | jsonb | frozen inputs + results + research at publish |
 | pdf_path, docx_path, xlsx_path | text | |
 | published | boolean | |
-| public_token | text null | random, for share links |
+| public_token | text null unique | random, for share links |
 | public_expires_at | timestamptz null | |
 
 ### audit_log
@@ -120,13 +120,35 @@ Unique (site_id, address, sold_date).
 | entity, entity_id | text, uuid | |
 | detail | jsonb | |
 
-### api_spend (view or table)
-Monthly totals per organisation from `research_runs.cost_aud` plus document extraction calls. Used to enforce the cap.
+### api_spend (view)
+Monthly totals per organisation (Sydney time) from `research_runs.cost_aud`: columns `org_id, month, cost_aud, runs`. `security_invoker`, so it applies the caller's RLS. Document-extraction cost is added when lender upload is built. **Enforce the cap server-side with the secret key**: an Analyst can't see other users' private runs, so their view of the total is incomplete.
 
 ## Row-level security (summary)
 - **Read:** a member of `org_id` can read sites where `visibility = 'organisation'` OR `created_by = auth.uid()`. Admins read all sites in the org. The same rule applies to child tables through `site_id`.
 - **Write:** Analysts and Admins write their own sites; Admins write any site in the org. Viewers write nothing.
 - **Public links:** served by a server route that checks `public_token` and `public_expires_at` using the service role. Never exposed through RLS.
+- **Viewer detail (approved Phase 3a):** Viewers read sites with `visibility = 'organisation'` and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend.
+- **Lender terms:** organisation-wide rows (`site_id` null) are read by Admins and Analysts and written by Admins only.
+- **Memberships:** members read their org's list; only Admins insert, update or delete.
+- **Organisations:** members read; Admins update; rows are created only with the secret key.
+- **Audit log:** Admins read; nobody writes directly.
+
+## Implementation notes (Phase 3a)
+Migrations: `supabase/migrations/2026120110*.sql`. Approved additions beyond the tables above:
+- **Same-org integrity:** child tables reference sites by `(site_id, org_id)`, so a child row can't sit in another organisation. `sites.active_scenario_id` must be a scenario of the same site; `scenarios.lender_terms_id` must be in the same org; `reports.scenario_id` must be on the same site (set null if the scenario is deleted, since the snapshot is frozen).
+- **Locked columns:** `org_id`, `site_id`, `created_by`, `run_by` (and `memberships.user_id`) can't be changed after insert (`private.lock_columns` trigger).
+- **Defaults:** `created_by` and `run_by` default to `auth.uid()`; `updated_at` is set by trigger; `sites.status` defaults to `screening`, `research_status` to `none`.
+- **Last Admin:** an organisation must keep at least one Admin (`private.keep_one_admin` trigger), except while the organisation itself is being deleted.
+- **RLS helpers** live in the `private` schema (not exposed by the Data API): `org_role`, `is_member`, `is_admin`, `can_author`, `can_read_site`, `can_write_site`. They are `security definer` with an empty `search_path`.
+- **Audit:** triggers on every table except `audit_log` record `create`, `update` (with the changed column names; no-op updates skipped) and `delete` (with a trimmed copy of the row). A report going from unpublished to published is recorded as `publish`. The app records `export`, `share`, `research` and other `publish` events with `public.log_event(p_org_id, p_action, p_entity, p_entity_id, p_detail)`, which always records the caller and refuses non-members. Access links generated on the Admin page are recorded as `share` on `memberships` with detail `{event: "access_link", delivery}`. `user_id` is null for secret-key work.
+- **Grants:** these Supabase projects don't auto-grant new tables to API roles, so every table needs explicit grants (migration `…_api_grants.sql`). `anon` has nothing. `service_role` can only read `audit_log`. **Any new table needs its own grants plus RLS policies.**
+- **Seed:** "JAC Projects" has the fixed id `a1ac0000-0000-4000-8000-000000000001`.
+
+## Authentication rules (Phase 3b)
+- **Admins need 2FA for database access** (migration `…_admin_requires_mfa.sql`). `private.org_role()` returns null for an Admin whose JWT `aal` isn't `aal2`, so every policy denies them until they've entered a TOTP code. Analysts and Viewers are unaffected. The secret key bypasses RLS as before.
+- **Everyone can read their own membership row** (`memberships_select` also allows `user_id = auth.uid()`). This lets the app tell an Admin who hasn't done 2FA that they need to.
+- **Removing a user** deletes their membership (instant loss of data access through RLS) and bans their sign-in in Supabase Auth. `created_by` on their sites is kept. Re-inviting the same email lifts the ban.
+- **Emails and sign-in status** are read from Supabase Auth with the secret key, on the server, after an Admin check. There's no email column in `memberships`.
 
 ## Defaults (organisations.defaults)
 ```json

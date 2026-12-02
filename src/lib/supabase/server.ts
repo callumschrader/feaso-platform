@@ -27,7 +27,8 @@ export async function createSupabaseServerClient() {
           );
         } catch {
           // Called from a Server Component, where cookies are read-only.
-          // Safe to ignore once session refresh is handled in proxy (auth phase).
+          // Safe to ignore: src/proxy.ts refreshes the session on every request,
+          // and Server Actions / Route Handlers can set cookies normally.
         }
       },
     },
