@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge, SupabaseStatus } from "@/components/supabase-status";
-import { getAuthUser, hasVerifiedTotp } from "@/lib/auth/members";
+import { getAuthUser, hasSignedIn, hasVerifiedTotp } from "@/lib/auth/members";
 import { requireAdmin } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { InviteForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
@@ -62,7 +62,7 @@ async function Members() {
             const isMe = m.user_id === me.id;
             const email = m.auth?.email ?? "(account missing)";
             const label = (m.display_name as string | null) ?? email;
-            const invited = !m.auth?.last_sign_in_at;
+            const invited = !m.auth || !hasSignedIn(m.auth);
             return (
               <li key={m.id as string} className="grid gap-3 p-4 md:grid-cols-[1fr_auto_auto] md:items-start">
                 <div className="min-w-0">

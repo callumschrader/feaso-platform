@@ -22,25 +22,24 @@ Delivered so far (staging):
   - invite by **copy link** (sending invite emails is hidden until email delivery exists)
   - set role
   - remove (delete membership + ban sign-in)
-  - new link for invitees who haven't signed in yet
+  - new link for invitees who haven't signed in yet (enforced on the server: `newLink` refuses anyone who has already signed in, so it can't be used to sign in as them)
   - the Supabase status badge moved here from the old home page
 - **First Admin:** `scripts/bootstrap-admin.mts` (`npm run bootstrap:admin`) works only while the org has no Admin. It prints a one-time link and never handles a password.
 - **Staging runner:** `npm run dev:staging` (`scripts/dev-staging.mts`) runs the app against staging and refuses to start on production. `build` / `start` modes are available.
 - **Tests:**
-  - 75 new unit tests (84 total): route rules, safe redirects, 2FA steps, invite validation, link building, site URL, TOTP against the RFC test values
+  - 90 new unit tests (99 total): route rules, safe redirects, 2FA steps, invite validation, link building, site URL, TOTP against the RFC test values
   - 19 new staging tests (94 total in `npm run test:db`, including the TOTP checks): 2FA enforcement, Supabase link behaviour, and page access per role against a running staging app (`E2E_BASE_URL`)
 
 Open items (carried forward):
 - **Email delivery** — decide between a **Send Email Hook + Resend** and **Supabase Pro** (custom SMTP plus template editing). Supabase's free plan can't edit email templates, so the template step was skipped. Not built yet. Until then: passwords only, and invites by copied link.
 - **Forgotten password** — Admins can't yet issue a new sign-in link to an active member.
 
+Done by the owner (2 Dec 2026): staging rehearsal and walkthrough (all passed), production dashboard settings, `NEXT_PUBLIC_SITE_URL` on Vercel (Production), and staging values for Vercel Preview.
+
 Still to do in 3b:
-- **Dashboard:** settings on staging, then production (excluding email templates).
-- **Staging rehearsal** of the first-Admin bootstrap, plus a manual walkthrough.
 - **Production:**
   - push the migration (after approval)
   - run the first-Admin bootstrap (after approval)
-  - set `NEXT_PUBLIC_SITE_URL` on Vercel
 
 ## Phase 3a: Database (1 Dec 2026, branch `phase-3-auth`)
 

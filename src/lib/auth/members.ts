@@ -35,6 +35,11 @@ export function isBanned(user: User): boolean {
   return Boolean(user.banned_until && new Date(user.banned_until).getTime() > Date.now());
 }
 
+/** Once true, a sign-in link would let an Admin sign in as this person. */
+export function hasSignedIn(user: User): boolean {
+  return Boolean(user.last_sign_in_at);
+}
+
 export function hasVerifiedTotp(user: User): boolean {
   return (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
 }

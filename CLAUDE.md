@@ -139,20 +139,20 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   - **(b) Supabase Pro.** Custom SMTP plus edited templates.
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
-- **Forgotten password (pending).** With email off, an Admin can only hand out a new link to invitees who haven't signed in yet. A "new sign-in link" for active members isn't built.
+- **Forgotten password (pending).** With email off, an Admin can only hand out a new link to invitees who haven't signed in yet (`newLink` refuses on the server once they have). A "new sign-in link" for active members isn't built.
 
 ## Database changes (staging first)
 
 Projects: **staging** `feaso-platform-staging` (`zeovvksrwujvdogppvqj`) and **production** `feaso-platform` (`mhewdwxjyokxlebrzgpi`). Both are in Sydney. Project refs aren't secret, but keys are.
 
 1. Get approval for the schema change, then run `npx supabase migration new <name>` and write the SQL.
-2. `npx supabase db push --remote=zeovvksrwujvdogppvqj --dry-run`, show the owner, then push with `--yes`.
+2. `npx supabase db push --remote=zeovvksrwujvdogppvqj --dry-run`, show the owner and **wait for approval**, then push with `--yes`. Never chain the dry run and the push.
 3. `npm run db:types`, then `npm run test:db`. All tests must pass.
 4. `npx supabase db push --remote=mhewdwxjyokxlebrzgpi --dry-run`, show the owner, and push only once approved.
 
 Notes:
 - The owner runs `npx supabase login` in their own terminal. No `link` or database password is needed.
-- The CLI labels every hosted project "production" and asks for `--yes`. Check the ref before confirming.
+- The CLI's environment label (e.g. "production", "unverified") has varied between runs and we don't know how it's chosen, so don't rely on it. Check the project ref before confirming.
 - `.env.test.local` (git-ignored, filled in by the owner) holds the staging URL and keys plus `SUPABASE_STAGING_PROJECT_REF` and `SUPABASE_PRODUCTION_PROJECT_REF`. The test fixtures refuse to run against production.
 - Tests create and remove throwaway `rls-*` orgs and users in staging.
 
@@ -160,6 +160,7 @@ Notes:
 
 - Import the GitHub repo in Vercel. The framework preset is Next.js, and no build settings need changing.
 - Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in Project Settings → Environment Variables.
+- Production holds the production Supabase values and `NEXT_PUBLIC_SITE_URL`. Preview holds the staging values.
 - `vercel.json` pins functions to `syd1`.
 - `NEXT_PUBLIC_*` values are copied into the build, so redeploy after changing them.
 

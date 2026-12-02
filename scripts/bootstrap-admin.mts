@@ -123,5 +123,5 @@ link.searchParams.set("type", linkType);
 link.searchParams.set("next", "/auth/set-password");
 
 console.log(`\n✔ ${email} is now the first Admin of ${org.name}.`);
-console.log(`\nOpen this link in your browser (works once, expires in 24 hours; don't share it):\n\n  ${link.toString()}\n`);
+console.log(`\nOpen this link in your browser (works once and expires, so open it now; don't share it):\n\n  ${link.toString()}\n`);
 console.log(`Make sure the app is running at ${siteUrl}. You'll set a password, then set up your authenticator app.\n`);

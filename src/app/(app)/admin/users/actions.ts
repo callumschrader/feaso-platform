@@ -10,6 +10,7 @@ import {
   deleteAuthUser,
   findAuthUserByEmail,
   getAuthUser,
+  hasSignedIn,
   isBanned,
   sendInviteEmail,
   unbanAuthUser,
@@ -120,6 +121,9 @@ export async function newLink(_prev: RowState, form: FormData): Promise<RowState
   if (!membership) return { error: "Member not found." };
   const user = await getAuthUser(membership.user_id);
   if (!user?.email) return { error: "Account not found." };
+  // Enforced here, not just by hiding the button: a link for someone who has
+  // already signed in would let an Admin sign in as them.
+  if (hasSignedIn(user)) return { error: "They've already signed in, so a new invite link can't be created." };
   const res = await createLinkForExistingUser(user, await getSiteUrl());
   if ("error" in res) return { error: `Couldn't create a link: ${res.error}` };
   return { link: res.link };
