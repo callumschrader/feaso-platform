@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { CHECKLIST_ITEMS, duplexSiteWithDefaults, duplexWithDefaults, EngineInputError, getModule, MODULES, runFeasibility } from ".";
+import benchmarks from "../../../docs/benchmarks.json";
+
+const site = duplexSiteWithDefaults({
+  siteArea: 600,
+  frontage: 15,
+  minLot: 450,
+  minFront: 12,
+  maxFSR: 0.6,
+  maxHt: 9.5,
+  minSub: 250,
+  permit: "Permitted",
+  zone: "R2 Low Density",
+});
+const allClear = Object.fromEntries(CHECKLIST_ITEMS.map((i) => [i, { s: "Clear / complies" }]));
+const marrickville = duplexWithDefaults(benchmarks.sites[1].inputs); // 26.4% margin
+const earlwood = duplexWithDefaults(benchmarks.sites[0].inputs); // 19.9% margin
+
+describe("module registry", () => {
+  it("has duplex and a slot for townhouses", () => {
+    expect(Object.keys(MODULES)).toEqual(["duplex", "townhouses"]);
+    expect(getModule("duplex").devType).toBe("duplex");
+  });
+
+  it("refuses townhouses until that module is built", () => {
+    expect(() => getModule("townhouses")).toThrow(/isn't available yet/);
+    expect(() => runFeasibility("townhouses", { inputs: {}, site: {} })).toThrow(/isn't available yet/);
+  });
+});
+
+describe("runFeasibility (duplex)", () => {
+  it("returns Go when everything passes and the margin beats target", () => {
+    const r = runFeasibility("duplex", { inputs: marrickville, site, checks: allClear });
+    expect(r.full.verdict).toBe("go");
+    expect(r.quick.verdict).toBe("go");
+    expect(r.standards).toHaveLength(6);
+    expect(Math.abs(r.analysis.profit - 1151913)).toBeLessThan(1);
+  });
+
+  it("is Marginal just under target", () => {
+    const r = runFeasibility("duplex", { inputs: earlwood, site, checks: allClear });
+    expect(r.full).toEqual({ verdict: "marginal", label: "Marginal", reasons: ["Margin on cost below the 20% target"] });
+    expect(r.quick.verdict).toBe("marginal");
+  });
+
+  it("is Marginal in the full view while the checklist is incomplete", () => {
+    const r = runFeasibility("duplex", { inputs: marrickville, site });
+    expect(r.full.verdict).toBe("marginal");
+    expect(r.full.reasons).toEqual(["25 of 25 checklist items not yet reviewed"]);
+    expect(r.quick.verdict).toBe("go");
+  });
+
+  it("is No-go when the proposed height exceeds the limit (full view only)", () => {
+    const r = runFeasibility("duplex", { inputs: marrickville, site: { ...site, proposedHeight: 10 }, checks: allClear });
+    expect(r.full.verdict).toBe("no-go");
+    expect(r.full.reasons).toEqual(["Fails: Height within limit"]);
+    expect(r.quick.verdict).toBe("go");
+  });
+
+  it("is No-go in both views when frontage fails", () => {
+    const r = runFeasibility("duplex", { inputs: marrickville, site: { ...site, frontage: 10 }, checks: allClear });
+    expect(r.full.verdict).toBe("no-go");
+    expect(r.quick.verdict).toBe("no-go");
+  });
+
+  it("passes the draw method option through", () => {
+    const r = runFeasibility("duplex", { inputs: marrickville, site }, { drawMethod: "sCurve" });
+    expect(r.analysis.drawMethod).toBe("sCurve");
+  });
+
+  it("refuses bad inputs or a bad site", () => {
+    expect(() => runFeasibility("duplex", { inputs: { ...marrickville, purchase: "2m" }, site })).toThrow(EngineInputError);
+    expect(() => runFeasibility("duplex", { inputs: marrickville, site: { ...site, permit: "Yes" } })).toThrow(EngineInputError);
+  });
+});

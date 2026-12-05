@@ -7,6 +7,8 @@ The engine is a pure TypeScript module: inputs in, results out, with no UI and n
 
 Units: AUD, m², months. Money is ex-GST unless stated. Percentages are stored as numbers (e.g. 2 = 2%).
 
+**Implementation:** `src/lib/engine/` (Phase 4). Section 12 records the decisions made where this spec and the reference differed or were silent.
+
 ## 1. Inputs (scenario.inputs)
 
 | Key | Meaning | Default |
@@ -55,7 +57,8 @@ Duty is the base for the bracket the value falls in, plus the rate on the amount
 | 1,290,000 | 52,237 | 5.50% |
 | 3,870,000 | 194,137 | 7.00% (premium) |
 
-- Store the table by financial year (`dutyTable`), so next year's indexation is a data change, not a code change.
+- Store the table by financial year (`dutyTable`), so next year's indexation is a data change, not a code change. Tables live in `src/lib/engine/core/duty-tables.ts`, keyed by id (`NSW-2026-27`). The id comes from the org setting `dutyTable`; an unknown id is an input error.
+- A value exactly on a threshold uses the lower bracket, as the current tool does. So $103,000 gives $1,662.50 (525 + 65,000 × 1.75%), not the table's $1,662. Every other threshold gives the same figure either way. Duty is not rounded up per $100.
 - Foreign purchaser surcharge: not included in v1.
 
 ## 3. Sales evidence statistics
@@ -128,26 +131,36 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
 
 ## 8. Derived measures
 - **Residual land value at target:** the purchase price where `profit − target/100 × TDC = 0`. Bisect 60 iterations between 0 and 1.5 × GRV. Duty is recalculated at each trial price (the duty override is ignored).
-- **Break-even price per dwelling:** the price where profit = 0. Bisect 60 iterations between 0 and 3 × price.
+- **Break-even price per dwelling:** the price where profit = 0. Bisect 60 iterations between 0 and 3 × price. The upper bounds are `max(1, 1.5 × GRV)` for the RLV, and `max(1, 3 × price)` (or $5,000,000 when the price is 0) for the break-even price.
+- **Land headroom:** residual land value − purchase price. A negative figure means the purchase price is above the RLV.
 - **Sensitivity grid:** margin on cost for sale-price changes [−10, −5, 0, +5, +10]% (columns) × build-cost changes [−10, −5, 0, +5, +10]% (rows). Price uses `pf`, build uses `cf`.
+- **Verdict labels:** Go / **Marginal** / No-go. The current tool's "Review" was renamed "Marginal" so it isn't confused with the checklist status "Needs review". Margin thresholds: Go at or above target; Marginal below target but no more than 5 points below; No-go more than 5 points below. The target is an org setting (default 20%). Margins exactly on a threshold count as the better outcome: the comparison is made in percentage points with a 1e-9 allowance for floating-point error.
 - **Verdict (full):**
-  - **No-go:** any standards test fails, any checklist item is marked Issue, or margin on cost is below target − 5 points.
-  - **Review:** otherwise, if margin is below target, any test is unresolved, or the checklist is incomplete.
+  - **No-go:** any standards test fails, any checklist item is marked Issue, margin on cost is more than 5 points below target, or the margin can't be calculated.
+  - **Marginal:** otherwise, if margin is below target, any test is unresolved, or the checklist is incomplete.
   - **Go:** otherwise.
+  - Checklist: only the 25 items of the current tool count (`core/checklist.ts`). An item is done once it has any status; as in the current tool, "Needs review" counts as done.
 - **Verdict (quick):**
-  - **No-go:** site area, frontage or permissibility fails, or margin on cost is below target − 5 points.
-  - **Review:** otherwise, if margin is below target or any check is unresolved.
+  - **No-go:** site area, frontage or permissibility fails, or margin on cost is more than 5 points below target.
+  - **Marginal:** otherwise, if margin is below target or any check is unresolved. The checks are permissibility and **sale price evidence**: evidence is unresolved when there is neither a price override nor a priced comp. The current tool's "Sample comp" rule is dropped.
   - **Go:** otherwise.
 
 ## 9. Planned improvements (options, all OFF by default)
-- `drawMethod: 'average' | 'sCurve'`. S-curve construction draw: a monthly cash flow with interest compounding on the drawn balance. The average method stays the default until the team decides otherwise.
-- `gstMode: 'marginScheme' | 'fullGST' | 'none'`.
-- `timeAdjustComps: { annualGrowthPct }`. Indexes each comp to today's date from its sale date.
-- `stagedSales` for townhouses: sales spread over mSell instead of at T.
+- `drawMethod: 'average' | 'sCurve'` (**built in Phase 4**, default `'average'`). S-curve construction draw: a monthly cash flow with interest compounding on the drawn balance. The average method stays the default until the team decides otherwise. Definition:
+  - Hard cost drawn in build month k (1..mBuild): `hard × (S(k/mBuild) − S((k−1)/mBuild))`, where `S(x) = (1 − cos πx) / 2`. The last month takes the remainder, so the draws add up to `hard` exactly. The draws are symmetric and heaviest mid-build.
+  - Land, soft and holding are timed as in the IRR cash flow (§7).
+  - Equity (`pre × (1 − lvr/100)`) pays costs first, in time order; debt pays the rest.
+  - Monthly interest is `rate/12` on the opening balance, which includes interest already capitalised. A draw made in month m accrues interest for T − m months, so draws in month T accrue none. Debt plus interest is repaid at T.
+  - Fees stay at `debt × estab/100` and bear no interest. Debt, equity and every cost line are the same as under the average method; only interest changes.
+  - Both IRRs use the S-curve cash flow, and the equity flow repays debt + interest + fees at T.
+- `gstMode: 'marginScheme' | 'fullGST' | 'none'` (not built; **needed before any deal that doesn't use the margin scheme**).
+- `timeAdjustComps: { annualGrowthPct }` (not built). Indexes each comp to today's date from its sale date.
+- `stagedSales` for townhouses (not built): sales spread over mSell instead of at T.
 
 ## 10. Product rules
 
 ### Duplex (unchanged from the current tool)
+- Exits: 'Sell both' (sold = 2) or 'Sell one, keep one' (sold = 1). Any other label is an input error. (The current tool treated any label other than 'Sell both' as keep-one.)
 - Selectors:
   - type (Attached side-by-side / Detached side-by-side / Front & back)
   - title (Torrens / Strata)
@@ -162,7 +175,7 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
   - siteArea ≥ minLot
   - frontage ≥ minFront
   - gfa ≤ siteArea × maxFSR
-  - height ≤ maxHt
+  - proposedHeight ≤ maxHt. **Changed from the current tool**, which set the proposed height to `min(maxHt, 8.5)`, so the test could never fail. `proposedHeight` is now an input (default 8.5 m). It affects only this test, so the benchmarks are unchanged.
   - siteArea / 2 ≥ minSub
 
 ### Townhouses (new in v1)
@@ -201,3 +214,23 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
   - RLV and break-even convergence
 - Benchmark tests: every value in `benchmarks.json` within $1 / 0.0001.
 - Property tests: increasing price never reduces profit; increasing build rate never increases profit.
+- Reference comparison: the engine is run against `reference-engine.js` (loaded unchanged) over 500 seeded random scenarios and must agree exactly.
+
+## 12. Implementation decisions (Phase 4, approved 6 Dec 2026)
+Where this spec and `reference-engine.js` differed or were silent:
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| D1 | Duty on a bracket threshold | Lower bracket, as the reference ($103,000 → $1,662.50). No per-$100 rounding option. |
+| D2 | Exit labels | Core takes `dwellings` and `sold` as numbers. Duplex accepts only 'Sell both' / 'Sell one, keep one'. |
+| D3 | Break-even upper bound | As the reference: `max(1, 3 × price)`, or $5m when the price is 0. |
+| D4 | RLV upper bound | As the reference: `max(1, 1.5 × GRV)`. |
+| D5 | Height test | `proposedHeight` input, default 8.5 m, so the test can fail. Benchmarks unaffected. |
+| D6 | Quick "sale price evidence" | Kept as a check: no override and no priced comp → unresolved. The "Sample comp" rule is dropped. |
+| D7 | `mBuild = 0` | Input error (`mBuild` ≥ 1). Otherwise hard costs would drop out of the IRR cash flow. |
+| Q1 | Verdict labels | "Review" renamed "Marginal". Thresholds unchanged; target from the org setting (default 20%). |
+| Q2 | S-curve | As defined in §9; off by default. |
+| Q3 | gstMode, timeAdjustComps, stagedSales | Deferred. gstMode is needed before any deal that doesn't use the margin scheme. |
+| Q4 | Inputs | Strict: numbers must be finite numbers (no strings, no NaN), with no silent coercion. `withDefaults(partial, orgSettings)` fills missing keys (scenario → org settings → §1 defaults). |
+
+Other input rules: all numeric inputs ≥ 0; months, `dwellings` and `sold` are whole numbers; `sold` ≤ `dwellings`; `lvr` ≤ 100.

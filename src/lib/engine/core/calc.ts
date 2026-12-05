@@ -1,0 +1,146 @@
+import { equityCashFlow, evenHardDraw, monthlyOutflows, projectCashFlow } from "./cashflow";
+import { compStats } from "./comps";
+import { costs } from "./costs";
+import { duty } from "./duty";
+import { averageFinance, establishmentFees, funding, type DebtAllocation } from "./finance";
+import { irr } from "./irr";
+import { revenue } from "./revenue";
+import { compoundingFinance, sCurveDraws } from "./s-curve";
+import type { CalcOverrides, CompStats, CoreInputs, DrawMethod, EngineOptions } from "./types";
+
+/** One run of the model. Money keys match docs/benchmarks.json where they overlap. */
+export interface CalcResult {
+  drawMethod: DrawMethod;
+  purchase: number;
+  comps: CompStats;
+  pricePerDwelling: number;
+  dwellings: number;
+  sold: number;
+  gfa: number;
+  months: number;
+
+  transferDuty: number;
+  landCost: number;
+  softCosts: number;
+  buildNet: number;
+  hbcf: number;
+  lsl: number;
+  contingency: number;
+  hardCosts: number;
+  holding: number;
+  preFinanceCost: number;
+
+  debt: number;
+  equity: number;
+  /** Average method only: debt per cost group (null for the S-curve). */
+  debtAllocation: DebtAllocation | null;
+  interest: number;
+  fees: number;
+  financeTotal: number;
+  totalDevelopmentCost: number;
+
+  grossRevenue: number;
+  soldRevenue: number;
+  sellingCosts: number;
+  gstMarginScheme: number;
+  retainedValue: number;
+  saleNet: number;
+  netRevenue: number;
+
+  profit: number;
+  marginOnCost: number;
+  marginOnRevenue: number;
+  returnOnEquity: number;
+  /** Keep-one exit: cost left in the kept dwelling(s) after sales. 0 when all are sold. */
+  shortfall: number;
+
+  projectIRR: number;
+  equityIRR: number;
+  projectCashFlow: number[];
+  equityCashFlow: number[];
+}
+
+/**
+ * The model (calc-spec §3–§7). Inputs must already be validated. Mirrors the
+ * reference tool's `calc` step for step, so results match it exactly when
+ * `drawMethod` is "average".
+ */
+export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOptions = {}): CalcResult {
+  const drawMethod = options.drawMethod ?? "average";
+  const P = o.purchase ?? s.purchase;
+  const cs = compStats(s.comps);
+  const price = (o.price ?? (s.priceOverride || cs.med)) * (o.pf || 1);
+  const dutyV = s.dutyOverride && o.purchase == null ? s.dutyOverride : duty(P, s.dutyTable);
+
+  const c = costs(s, P, dutyV, o.cf || 1);
+  const f = funding(s, c.pre);
+  const rev = revenue(s, price, P);
+
+  let interest: number;
+  let fees: number;
+  let allocation: DebtAllocation | null;
+  let outflows: number[];
+  if (drawMethod === "sCurve") {
+    const draws = sCurveDraws(c.hard, s.mBuild);
+    outflows = monthlyOutflows(s, c, (k) => draws[k - 1]);
+    interest = compoundingFinance(outflows, f.equity, f.r).interest;
+    fees = establishmentFees(s, f.debt);
+    allocation = null;
+  } else {
+    const a = averageFinance(s, c, f);
+    interest = a.interest;
+    fees = a.fees;
+    allocation = a.allocation;
+    outflows = monthlyOutflows(s, c, evenHardDraw(c.hard, s.mBuild));
+  }
+  const finance = interest + fees;
+  const tdc = c.pre + finance;
+  const profit = rev.netRevenue - tdc;
+
+  const pcf = projectCashFlow(outflows, rev.netRevenue);
+  const ecf = equityCashFlow(pcf, f.equity, rev.netRevenue, f.debt + finance);
+
+  return {
+    drawMethod,
+    purchase: P,
+    comps: cs,
+    pricePerDwelling: price,
+    dwellings: s.dwellings,
+    sold: s.sold,
+    gfa: c.gfa,
+    months: c.T,
+    transferDuty: dutyV,
+    landCost: c.land,
+    softCosts: c.soft,
+    buildNet: c.buildNet,
+    hbcf: c.hbcf,
+    lsl: c.lsl,
+    contingency: c.cont,
+    hardCosts: c.hard,
+    holding: c.holding,
+    preFinanceCost: c.pre,
+    debt: f.debt,
+    equity: f.equity,
+    debtAllocation: allocation,
+    interest,
+    fees,
+    financeTotal: finance,
+    totalDevelopmentCost: tdc,
+    grossRevenue: rev.grv,
+    soldRevenue: rev.soldGRV,
+    sellingCosts: rev.salesCost,
+    gstMarginScheme: rev.gst,
+    retainedValue: rev.retained,
+    saleNet: rev.saleNet,
+    netRevenue: rev.netRevenue,
+    profit,
+    marginOnCost: profit / tdc,
+    marginOnRevenue: profit / rev.grv,
+    returnOnEquity: profit / f.equity,
+    shortfall: s.sold < s.dwellings ? tdc - rev.saleNet : 0,
+    projectIRR: irr(pcf),
+    equityIRR: irr(ecf),
+    projectCashFlow: pcf,
+    equityCashFlow: ecf,
+  };
+}
