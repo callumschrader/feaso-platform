@@ -143,6 +143,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
+- **Frontage "accepted" flag (for the site edit screen; no schema change yet).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Decide how to flag it when the edit screen is built.
 
 ## Database changes (staging first)
 

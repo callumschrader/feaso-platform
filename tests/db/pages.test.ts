@@ -51,7 +51,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const cookie = await cookieFor(w.users.aAnalyst1);
     const home = await get("/", cookie);
     expect(home.status).toBe(200);
-    expect(home.body).toContain("Welcome");
+    expect(home.body).toContain("Sites, most recently updated first");
     expect(home.body).not.toContain('href="/admin/users"');
 
     const admin = await get("/admin/users", cookie);
@@ -69,7 +69,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const cookie = await cookieFor(w.users.aAdmin);
     const home = await get("/", cookie);
     expect(home.body).toContain("/auth/mfa");
-    expect(home.body).not.toContain("Welcome");
+    expect(home.body).not.toContain("Sites, most recently updated first");
 
     const admin = await get("/admin/users", cookie);
     expect(admin.body).not.toContain("Invite someone");
@@ -99,9 +99,36 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     ok(await w.admin.from("memberships").delete().eq("id", membership.id), "remove");
     const home = await get("/", cookie);
     expect(home.body).toContain("/no-access");
-    expect(home.body).not.toContain("Welcome");
+    expect(home.body).not.toContain("Sites, most recently updated first");
     const page = await get("/no-access", cookie);
     expect(page.body).toContain("isn&#x27;t part of an");
+  });
+
+  describe("Sites list", () => {
+    const shows = (body: string, name: string) => body.includes(`>${name}<`);
+
+    it("Analyst: own sites and shared sites in their org only", async () => {
+      const home = await get("/", await cookieFor(w.users.aAnalyst1));
+      expect(shows(home.body, "A private")).toBe(true);
+      expect(shows(home.body, "A shared")).toBe(true);
+      expect(shows(home.body, "A admin private")).toBe(false);
+      expect(shows(home.body, "B site")).toBe(false);
+      expect(home.body).toContain("Not calculated");
+    });
+
+    it("Viewer: shared sites only", async () => {
+      const home = await get("/", await cookieFor(w.users.aViewer));
+      expect(shows(home.body, "A shared")).toBe(true);
+      expect(shows(home.body, "A private")).toBe(false);
+      expect(shows(home.body, "A admin private")).toBe(false);
+      expect(shows(home.body, "B site")).toBe(false);
+    });
+
+    it("Admin with 2FA: every site in their org, none from another org", async () => {
+      const home = await get("/", await cookieFor(w.users.aAdmin, { mfa: true }));
+      for (const name of ["A private", "A shared", "A admin private"]) expect(shows(home.body, name)).toBe(true);
+      expect(shows(home.body, "B site")).toBe(false);
+    });
   });
 
   it("signed-in user visiting /login is sent home", async () => {
