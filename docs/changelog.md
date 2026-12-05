@@ -1,8 +1,8 @@
 # Changelog
 
-## Phase 3c: Site import and Sites list (5 Dec 2026, branch `phase-3-auth`) — in progress
+## Phase 3c: Site import and Sites list (5 Dec 2026, branch `phase-3-auth`)
 
-Delivered so far (staging):
+Delivered (staging and production):
 - **Import script:** `scripts/import-sites.mts` (`npm run import:sites`), with the mapping in `src/lib/import/`.
   - Reads the current tool's exports and the owner's corrections from `docs/import/`, which is git-ignored and never committed. No site details are in code or tests.
   - Dry run by default; writes only with `--apply`.
@@ -22,9 +22,12 @@ Delivered so far (staging):
   - 11 new staging tests (106 total): import, no re-import or overwrite, address conflict, cleanup after a failure, who can see imported sites, and the Sites list per role
 - **Staging import (5 Dec 2026, after approval):** 3 sites, 3 scenarios, 3 research runs, 13 sales. Checked read-only; a repeat dry run skips all three. The owner checked the Sites page, including the phone layout.
 
-Still to do in 3c:
-- push the branch, PR and deploy (after approval)
-- production import dry run, then the import (separate approval)
+- **Production release (5 Dec 2026):** PR #4 merged to `main` (`424b4b8`) and deployed; the owner saw "No sites yet" before the import.
+- **Production import (5 Dec 2026, after separate approval):** the dry run matched staging. Then 3 sites, 3 scenarios, 3 research runs and 13 sales were imported. Checked read-only, including that the corrections were applied; a repeat dry run skips all three. The owner confirmed the live Sites page shows all 3.
+
+Open items (carried forward):
+- **Email delivery** and **forgotten password** (see Phase 3b).
+- **Frontage "accepted" flag** for the site edit screen (two imported frontages are placeholders). No schema change yet.
 
 ## Phase 3b: Authentication (1–2 Dec 2026, branch `phase-3-auth`)
 
