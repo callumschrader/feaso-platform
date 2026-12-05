@@ -1,8 +1,8 @@
 # Changelog
 
-## Phase 3c: Site import and Sites list (5 Dec 2026, branch `phase-3-auth`) — in progress
+## Phase 3c: Site import and Sites list (5 Dec 2026, branch `phase-3-auth`)
 
-Delivered so far (staging):
+Delivered (staging and production):
 - **Import script:** `scripts/import-sites.mts` (`npm run import:sites`), with the mapping in `src/lib/import/`.
   - Reads the current tool's exports and the owner's corrections from `docs/import/`, which is git-ignored and never committed. No site details are in code or tests.
   - Dry run by default; writes only with `--apply`.
@@ -22,9 +22,25 @@ Delivered so far (staging):
   - 11 new staging tests (106 total): import, no re-import or overwrite, address conflict, cleanup after a failure, who can see imported sites, and the Sites list per role
 - **Staging import (5 Dec 2026, after approval):** 3 sites, 3 scenarios, 3 research runs, 13 sales. Checked read-only; a repeat dry run skips all three. The owner checked the Sites page, including the phone layout.
 
-Still to do in 3c:
-- push the branch, PR and deploy (after approval)
-- production import dry run, then the import (separate approval)
+- **Production release (5 Dec 2026):** PR #4 merged to `main` (`424b4b8`) and deployed; the owner saw "No sites yet" before the import.
+- **Production import (5 Dec 2026, after separate approval):** the dry run matched staging. Then 3 sites, 3 scenarios, 3 research runs and 13 sales were imported. Checked read-only, including that the corrections were applied; a repeat dry run skips all three. The owner confirmed the live Sites page shows all 3.
+
+**ITP 3 (Phase 3 hold point), 5 Dec 2026:**
+- **Cross-organisation isolation** and **Viewer can't edit:** covered by the staging tests (`npm run test:db`).
+- **Existing sites imported:** done on production (above).
+- **No secrets in the browser:** passed. Searched for the production and staging secret keys, the `sb_secret_` prefix and the name `SUPABASE_SECRET_KEY`. Results reported as found / not found only; no key material was printed.
+  - local production build, browser bundles (`.next/static`, 22 files): none found
+  - local production build, prerendered HTML and RSC payloads (50 files): none found
+  - local production build, server code (211 files): neither key value found (server code may name the variable; it doesn't hold the value)
+  - live site (https://feaso-platform.vercel.app): 7 pages and every static file they load, including chunks loaded from other chunks (18 files): none found
+  - controls: text from a client component was found both locally and live, so the searches did read the bundle contents
+  - limit: signed-out pages redirect, so the live scan didn't reach chunks used only by signed-in pages (e.g. Admin → Users). Those are covered by the local build, which used the same production settings.
+- **Phase 3 approved by the owner** on the strength of this check.
+
+Open items (carried forward):
+- **Email delivery** and **forgotten password** (see Phase 3b).
+- **Move `docs/import/` out of the project folder.** The data now lives in the platform; keep the files somewhere private outside the repo.
+- **Frontage "accepted" flag** for the site edit screen (two imported frontages are placeholders). No schema change yet.
 
 ## Phase 3b: Authentication (1–2 Dec 2026, branch `phase-3-auth`)
 
