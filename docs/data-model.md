@@ -169,9 +169,16 @@ The townhouse build rates are placeholders for Callum to confirm.
 A one-off script reads the JSON export of each current site and creates one `sites` row plus one `scenarios` row (dev_type 'duplex'). Field mapping:
 - `siteArea` → `site_area_m2`
 - `frontage` → `frontage_m`
-- `minLot/minFront/maxFSR/maxHt/minSub` → `controls` (accepted: true, source: 'imported')
+- `minLot/minFront/maxFSR/maxHt/minSub` → `controls` (accepted: true, source: 'imported'). **Approved departure (Phase 3c):** controls the owner identified as placeholders or assumptions are imported with `accepted: false`.
 - `checks` → `checks`
 - `comps` → `sales_evidence` (source 'manual')
 - `research` → `research_runs.step_claude` (status ok)
 - `product` → `scenarios.product`
-- all other numeric fields → `scenarios.inputs`
+- all other numeric fields → `scenarios.inputs`, plus the exit strategy as `inputs.scenario`
+
+As built (Phase 3c, `scripts/import-sites.mts`):
+- `sites.status` 'full', `research_status` 'done', `visibility` 'organisation', `created_by` the importing Admin. The old tool's `researched` status has no equivalent.
+- `research_runs`: status 'ok', run by the importing Admin, dated from `research.date`, cost 0.
+- `sales_evidence`: month-only sale dates are stored as the 1st; land or floor area 0 → null; `licensed` false.
+- Ids are name-based UUIDs (v5) from the organisation and the old site id, so the import can't run twice. No extra column was needed.
+- Owner corrections are applied from a git-ignored file before validation.
