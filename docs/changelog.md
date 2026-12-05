@@ -1,8 +1,34 @@
 # Changelog
 
-## Phase 3b: Authentication (1 Dec 2026, branch `phase-3-auth`) — in progress
+## Phase 3c: Site import and Sites list (5 Dec 2026, branch `phase-3-auth`) — in progress
 
 Delivered so far (staging):
+- **Import script:** `scripts/import-sites.mts` (`npm run import:sites`), with the mapping in `src/lib/import/`.
+  - Reads the current tool's exports and the owner's corrections from `docs/import/`, which is git-ignored and never committed. No site details are in code or tests.
+  - Dry run by default; writes only with `--apply`.
+  - Refuses on a project mismatch, an owner who isn't a JAC Projects Admin, any validation error, or an open "pending" correction.
+  - Fixed (name-based) ids, so a re-run skips sites already imported and never overwrites. Refuses a different site at an existing address.
+  - A site that fails partway is deleted again, along with its child rows.
+- **Approved import decisions:** status Full feasibility, research done, visibility organisation, owner the importing Admin. Sale months are stored as the 1st of the month. Comparable land or floor areas of 0 become null.
+- **Owner corrections applied in the import** (recorded in the git-ignored corrections file; figures not repeated here):
+  - one site: permissibility imported as "Check" (zoning not confirmed)
+  - one site: heritage check imported as "Not checked"
+  - one site: frontage corrected to the researched figure (the export held a test value), and its setbacks check set to "Needs review" (needs a cl 4.6 variation; explained in the existing note)
+  - two sites: placeholder or assumed controls imported with `accepted: false`
+  - purchase prices and price overrides kept as exported (the owner's latest edits)
+- **Sites page (`/`):** name, address, status, verdict ("Not calculated" until the engine exists) and last updated (Sydney time), newest first. Table on wider screens, cards on a phone. Empty and error states. RLS decides who sees which sites.
+- **Tests:**
+  - 42 new unit tests (146 total): validation, mapping, corrections, name-based ids, dates, status labels
+  - 11 new staging tests (106 total): import, no re-import or overwrite, address conflict, cleanup after a failure, who can see imported sites, and the Sites list per role
+- **Staging import (5 Dec 2026, after approval):** 3 sites, 3 scenarios, 3 research runs, 13 sales. Checked read-only; a repeat dry run skips all three. The owner checked the Sites page, including the phone layout.
+
+Still to do in 3c:
+- push the branch, PR and deploy (after approval)
+- production import dry run, then the import (separate approval)
+
+## Phase 3b: Authentication (1–2 Dec 2026, branch `phase-3-auth`)
+
+Delivered (staging and production):
 - **Sign-in:**
   - email + password with one generic error message
   - "email me a sign-in link" (`shouldCreateUser: false`, so it can never create an account)
@@ -41,9 +67,7 @@ Done by the owner (2 Dec 2026): staging rehearsal and walkthrough (all passed), 
 
 Migration `20261201111116_admin_requires_mfa` applied to production on 2 Dec 2026 after approval; checked read-only.
 
-Still to do in 3b:
-- **Production:**
-  - run the first-Admin bootstrap (after approval)
+Released to production on 2 Dec 2026: PR #3 merged to `main` (`6cd00b2`) and deployed, then the owner ran the first-Admin bootstrap. Owner confirmed sign-in, 2FA set-up, and the code prompt after signing out and in. Read-only checks: 1 user, 1 JAC Projects Admin, 1 verified TOTP factor, the membership creation audited, and RLS on every public table.
 
 ## Phase 3a: Database (1 Dec 2026, branch `phase-3-auth`)
 

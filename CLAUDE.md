@@ -68,6 +68,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  └─ lib/
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
+│     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
+│     │                      apply.ts (writes with a secret-key client; script and tests only)
+│     ├─ sites/              labels.ts (status labels, dates; pure, tested)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
 │        ├─ health.ts        server-side reachability check
@@ -78,8 +81,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ supabase/
 │  ├─ config.jsonc           CLI config (from `supabase init`)
 │  └─ migrations/            schema, RLS, grants, seed (see data-model.md)
-├─ scripts/                  bootstrap-admin.mts (first Admin, one-off), dev-staging.mts
-├─ tests/db/                 RLS, audit, 2FA, link and page tests against STAGING (`npm run test:db`)
+├─ scripts/                  bootstrap-admin.mts (first Admin, one-off), import-sites.mts (one-off), dev-staging.mts
+├─ tests/db/                 RLS, audit, 2FA, link, import and page tests against STAGING (`npm run test:db`)
 ├─ .env.example              variable names only
 ├─ .env.test.example         variable names for .env.test.local (staging)
 ├─ vercel.json               region syd1
@@ -117,7 +120,8 @@ npm run dev                    # http://localhost:3000
 | `npm run db:types` | regenerate `database.types.ts` from staging |
 | `npm run dev:staging` | dev server against the staging project (refuses production) |
 | `E2E_BASE_URL=http://localhost:3100 npm run test:db` | also run page access tests against a running staging app (`node scripts/dev-staging.mts build` then `start --port 3100`) |
-| `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only; refuses once the org has an Admin |
+| `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
+| `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
 
@@ -143,6 +147,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
+- **Frontage "accepted" flag (for the site edit screen; no schema change yet).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Decide how to flag it when the edit screen is built.
 
 ## Database changes (staging first)
 

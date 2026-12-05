@@ -12,7 +12,8 @@
     "test:db": "vitest run --config vitest.db.config.mts",
     "db:types": "supabase gen types typescript --remote=zeovvksrwujvdogppvqj --schema public > src/lib/supabase/database.types.ts",
     "bootstrap:admin": "node scripts/bootstrap-admin.mts",
-    "dev:staging": "node scripts/dev-staging.mts"
+    "dev:staging": "node scripts/dev-staging.mts",
+    "import:sites": "node scripts/import-sites.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
