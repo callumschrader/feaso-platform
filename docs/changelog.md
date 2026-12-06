@@ -2,7 +2,7 @@
 
 ## Phase 4b-3: Target margin setting, site area and frontage flags, phone layout (6 Dec 2026, branch `phase-4b3-settings`)
 
-Delivered (staging: migration applied; production: not yet. No engine change, so no recalculation needed):
+Delivered (staging and production: migration applied, 6 Dec 2026; saved results still current on both, so no recalculation needed):
 - **Migration** `20261206031519_sites_area_frontage_flags.sql`: `sites.site_area_accepted` and `sites.frontage_accepted` (boolean, default true) and `site_area_source` / `frontage_source` (text). Existing rows count as confirmed, so request hashes and saved results don't change. No new policies or grants.
 - **Settings** (`/admin/settings`, Admins with 2FA; Admin menu: Users | Settings): the target margin on cost only, 5% to 50% in steps of 0.5%.
   - Saving changes only `organisations.defaults.targetMarginPct` and is audited.
@@ -15,7 +15,6 @@ Delivered (staging: migration applied; production: not yet. No engine change, so
 - **Tests:** 1,098 unit tests; 159 database and page tests on staging, 0 skipped. New tests cover the setting under each role (forged roles and another org's Admin write nothing), other defaults kept, every site recalculated and current, the audit entry, the conflict guard, the flags through each tab, New site starting unconfirmed, the Settings page's access, the Unconfirmed pill for the Viewer and the sales cards without licensed sales.
 
 Open items:
-- Production: apply the migration (dry run first, owner approval) before merging.
 - After deploy the owner unticks the two placeholder imported frontages in the app.
 - The phone layout and the unticking rule are checked on the preview by the owner; no test drives a browser.
 
