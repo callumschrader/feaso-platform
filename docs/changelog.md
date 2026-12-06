@@ -2,7 +2,7 @@
 
 ## Phase 4b-1: Site page and results, read-only (6 Dec 2026, branch `phase-4b1-site-view`)
 
-Delivered (code only: no schema or Vercel changes; staging results not yet written):
+Delivered (no schema or Vercel changes; stored results written on staging only):
 - **Site page** `/sites/[id]`: the quick screen or the full analysis, one at a time, following the scenario's mode, as the current tool did.
   - Full analysis tabs: Research, Site & planning, Product, Sales, Costs, Finance (`?tab=`), plus results (KPIs, cost bar, 5×5 sensitivity grid, cost detail).
   - Read-only for now (editing is 4b-2). Unconfirmed values carry an **Unconfirmed** pill. The target margin shows as an organisation setting.
@@ -10,13 +10,13 @@ Delivered (code only: no schema or Vercel changes; staging results not yet writt
 - **Sites list:** names link to the site page; verdict, profit and margin on cost from each site's saved results ("Not calculated" when none).
 - **Engine 1.1.0:** unconfirmed values make the tests that use them unresolved (calc-spec §12, Q3-4b). Relative imports now carry `.ts` extensions so scripts can load the engine. Benchmarks and the reference comparison unchanged.
 - **Stored results** (`scenarios.results`, data-model "Stored results") with an engine version and request hash for staleness.
-- **`npm run recalc:results`:** backfill, dry run by default. Staging dry run: 3 sites, all new (nothing written yet).
+- **`npm run recalc:results`:** backfill, dry run by default. Run on staging (3 sites written, all current afterwards); production not yet run.
 - **`npm run test:e2e`:** builds against staging, starts the app and runs the database and page tests; the page tests fail rather than skip.
 - **Fixes found on the way:** session reads now call `connection()` first (Supabase read the clock inside the runtime App Shell prerender); page tests sign in once per user (Auth rate limit) and restore the membership the removal test deletes.
-- **Tests:** 1,051 unit tests; 124 database and page tests on staging, 0 skipped.
+- **Tests:** 1,053 unit tests, including both `benchmarks.json` sites checked value by value (and every grid cell) after the store-and-read round trip; 124 database and page tests on staging, 0 skipped.
 
 Open items:
-- Results backfill on staging (`--apply`), then production on separate approval.
+- Results backfill on production, on separate approval.
 - Consider a target margin per development type when townhouses are built.
 
 ## Phase 4: Calculation engine, duplex (6 Dec 2026, branch `phase-4-engine`)

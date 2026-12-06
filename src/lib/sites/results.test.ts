@@ -32,6 +32,30 @@ describe("evaluateSite", () => {
     expect(r.analysis!.sensitivityMarginOnCost.grid[0][0]).toBeCloseTo(e.sensitivityMarginOnCost.grid[0][0], 4);
   });
 
+  it.each([0, 1] as const)("STORED results (after the JSON round trip and readStoredResults) match every benchmark value (site %i)", (i) => {
+    const site = benchmarks.sites[i];
+    const stored = readStoredResults(JSON.parse(JSON.stringify(evaluateSite(benchmarkBundle(i), NOW))));
+    expect(stored).not.toBeNull();
+    const a = stored!.analysis as unknown as Record<string, unknown>;
+    const ratio = new Set(["marginOnCost", "marginOnRevenue", "projectIRR", "equityIRR"]);
+    const { sensitivityMarginOnCost: sens, ...scalars } = site.expected;
+    for (const [key, want] of Object.entries(scalars)) {
+      const got = a[key];
+      expect(typeof got, key).toBe("number");
+      const tol = ratio.has(key) ? benchmarks.tolerance.ratio : benchmarks.tolerance.money;
+      expect(Math.abs((got as number) - want), `${key}: got ${got}, expected ${want}`).toBeLessThanOrEqual(tol);
+    }
+    const grid = stored!.analysis!.sensitivityMarginOnCost;
+    expect(grid.rows_buildCostChange).toEqual(sens.rows_buildCostChange);
+    expect(grid.cols_salePriceChange).toEqual(sens.cols_salePriceChange);
+    sens.grid.forEach((row, r) =>
+      row.forEach((want, c) => expect(Math.abs(grid.grid[r][c]! - want), `grid[${r}][${c}]`).toBeLessThanOrEqual(benchmarks.tolerance.ratio)),
+    );
+    // The summary the Sites list shows agrees with the analysis.
+    expect(stored!.summary!.profit).toBe(a.profit);
+    expect(stored!.summary!.marginOnCost).toBe(a.marginOnCost);
+  });
+
   it("records version, time, hash and verdicts", () => {
     const r = evaluateSite(benchmarkBundle(1, { site: { checks: allClear } }), NOW);
     expect(r).toMatchObject({ schema: RESULTS_SCHEMA, engineVersion: ENGINE_VERSION, computedAt: "2026-12-06T01:02:03.000Z", issues: [], unconfirmed: [] });
