@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { revenue } from "./revenue";
-import { earlwood } from "./test-inputs";
+import { revenue } from "./revenue.ts";
+import { earlwood } from "./test-inputs.ts";
 
 describe("revenue", () => {
   it("reproduces the Earlwood sell-both figures", () => {

@@ -1,10 +1,10 @@
 /** Duplex (dual occupancy) module: two dwellings, sell both or sell one and keep one. */
-import { withDefaults, type OrgSettings } from "../core/defaults";
-import type { DevTypeModule } from "../core/module";
-import type { CoreInputs } from "../core/types";
-import { EngineInputError, validateCoreInputs } from "../core/validate";
-import type { StandardsTest } from "../core/verdict";
-import { duplexStandards, validateDuplexSite, type DuplexSite } from "./standards";
+import { withDefaults, type OrgSettings } from "../core/defaults.ts";
+import type { DevTypeModule } from "../core/module.ts";
+import type { CoreInputs } from "../core/types.ts";
+import { EngineInputError, validateCoreInputs } from "../core/validate.ts";
+import type { StandardsTest } from "../core/verdict.ts";
+import { duplexStandards, validateDuplexSite, type DuplexSite } from "./standards.ts";
 
 export const DUPLEX_DWELLINGS = 2;
 export const DUPLEX_EXITS = ["Sell both", "Sell one, keep one"] as const;

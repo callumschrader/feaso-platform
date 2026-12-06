@@ -1,9 +1,11 @@
 /**
- * Duplex planning standards (calc-spec §10). As the current tool, except the
- * height test uses a proposed height input (default 8.5 m), so it can fail.
+ * Duplex planning standards (calc-spec §10). As the current tool, except:
+ * - the height test uses a proposed height input (default 8.5 m), so it can fail;
+ * - a test that relies on an unconfirmed value (`unconfirmed`) is "unresolved"
+ *   whatever the numbers say, so the verdict is at best Marginal.
  */
-import { EngineInputError } from "../core/validate";
-import type { StandardsTest, TestStatus } from "../core/verdict";
+import { EngineInputError } from "../core/validate.ts";
+import type { StandardsTest, TestStatus } from "../core/verdict.ts";
 
 export const PERMISSIBILITY = ["Permitted", "Prohibited", "Check"] as const;
 export type Permissibility = (typeof PERMISSIBILITY)[number];
@@ -26,7 +28,23 @@ export interface DuplexSite {
   zone?: string;
   /** Proposed building height (m). */
   proposedHeight: number;
+  /** Values not yet confirmed (e.g. a placeholder control). Default none. */
+  unconfirmed?: UnconfirmableKey[];
 }
+
+/** Site values that can be marked unconfirmed. */
+export const UNCONFIRMABLE_KEYS = ["siteArea", "frontage", "minLot", "minFront", "maxFSR", "maxHt", "minSub"] as const;
+export type UnconfirmableKey = (typeof UNCONFIRMABLE_KEYS)[number];
+
+/** The site values each standards test relies on. */
+export const TEST_DEPENDS_ON: Readonly<Record<string, readonly UnconfirmableKey[]>> = {
+  permissibility: [],
+  siteArea: ["siteArea", "minLot"],
+  frontage: ["frontage", "minFront"],
+  fsr: ["siteArea", "maxFSR"],
+  height: ["maxHt"],
+  subdivision: ["siteArea", "minSub"],
+};
 
 const SITE_NUMBER_KEYS = ["siteArea", "frontage", "minLot", "minFront", "maxFSR", "maxHt", "minSub", "proposedHeight"] as const;
 
@@ -48,9 +66,23 @@ export function validateDuplexSite(x: unknown): DuplexSite {
   }
   if (!(PERMISSIBILITY as readonly unknown[]).includes(s.permit)) issues.push(`site.permit: must be one of ${PERMISSIBILITY.join(", ")}`);
   if (s.zone !== undefined && typeof s.zone !== "string") issues.push("site.zone: must be text");
+  const unconfirmed = s.unconfirmed;
+  if (unconfirmed !== undefined) {
+    if (!Array.isArray(unconfirmed)) issues.push("site.unconfirmed: must be a list");
+    else {
+      for (const k of unconfirmed) {
+        if (!(UNCONFIRMABLE_KEYS as readonly unknown[]).includes(k)) issues.push(`site.unconfirmed: "${String(k)}" can't be marked unconfirmed`);
+      }
+    }
+  }
   if (issues.length) throw new EngineInputError(issues);
-  const out = Object.fromEntries(SITE_NUMBER_KEYS.map((k) => [k, s[k]])) as Omit<DuplexSite, "permit" | "zone">;
-  return { ...out, permit: s.permit as Permissibility, ...(s.zone !== undefined ? { zone: s.zone as string } : {}) };
+  const out = Object.fromEntries(SITE_NUMBER_KEYS.map((k) => [k, s[k]])) as Omit<DuplexSite, "permit" | "zone" | "unconfirmed">;
+  return {
+    ...out,
+    permit: s.permit as Permissibility,
+    ...(s.zone !== undefined ? { zone: s.zone as string } : {}),
+    ...(Array.isArray(unconfirmed) && unconfirmed.length ? { unconfirmed: [...new Set(unconfirmed as UnconfirmableKey[])] } : {}),
+  };
 }
 
 const passFail = (ok: boolean): TestStatus => (ok ? "pass" : "fail");
@@ -59,7 +91,8 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
   const s = site;
   const fsrMax = s.siteArea * s.maxFSR;
   const g = 2 * gfaEach;
-  return [
+  const unconfirmed = new Set(s.unconfirmed ?? []);
+  const tests: StandardsTest[] = [
     {
       id: "permissibility",
       label: "Dual occupancy permitted in zone",
@@ -77,4 +110,14 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
       detail: `${Math.round(s.siteArea / 2)} / ${s.minSub} m²`,
     },
   ];
+  return markUnconfirmed(tests, unconfirmed);
+}
+
+/** A test relying on any unconfirmed value becomes unresolved, listing those values. */
+function markUnconfirmed(tests: StandardsTest[], unconfirmed: ReadonlySet<UnconfirmableKey>): StandardsTest[] {
+  if (!unconfirmed.size) return tests;
+  return tests.map((t) => {
+    const keys = (TEST_DEPENDS_ON[t.id] ?? []).filter((k) => unconfirmed.has(k));
+    return keys.length ? { ...t, status: "unresolved", unconfirmed: keys } : t;
+  });
 }

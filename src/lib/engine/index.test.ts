@@ -35,6 +35,7 @@ describe("runFeasibility (duplex)", () => {
     expect(r.full.verdict).toBe("go");
     expect(r.quick.verdict).toBe("go");
     expect(r.standards).toHaveLength(6);
+    expect(r.quickChecks.map((t) => t.id)).toEqual(["permissibility", "siteArea", "frontage", "saleEvidence"]);
     expect(Math.abs(r.analysis.profit - 1151913)).toBeLessThan(1);
   });
 
@@ -72,5 +73,15 @@ describe("runFeasibility (duplex)", () => {
   it("refuses bad inputs or a bad site", () => {
     expect(() => runFeasibility("duplex", { inputs: { ...marrickville, purchase: "2m" }, site })).toThrow(EngineInputError);
     expect(() => runFeasibility("duplex", { inputs: marrickville, site: { ...site, permit: "Yes" } })).toThrow(EngineInputError);
+  });
+});
+
+describe("runFeasibility with unconfirmed site values", () => {
+  it("caps a Go at Marginal and says why", () => {
+    const r = runFeasibility("duplex", { inputs: marrickville, site: { ...site, unconfirmed: ["maxHt"] }, checks: allClear });
+    expect(r.full).toEqual({ verdict: "marginal", label: "Marginal", reasons: ["Unconfirmed: Height within limit"] });
+    expect(r.quick.verdict).toBe("go"); // height isn't a quick-screen check
+    const q = runFeasibility("duplex", { inputs: marrickville, site: { ...site, unconfirmed: ["frontage"] }, checks: allClear });
+    expect(q.quick.verdict).toBe("marginal");
   });
 });

@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import benchmarks from "../../../docs/benchmarks.json";
-import { analyse, type Analysis } from "./core/analyse";
-import { duplexToCore, duplexWithDefaults } from "./duplex";
+import { analyse, type Analysis } from "./core/analyse.ts";
+import { duplexToCore, duplexWithDefaults } from "./duplex/index.ts";
 
 const RATIO_KEYS = new Set(["marginOnCost", "marginOnRevenue", "projectIRR", "equityIRR"]);
 const { money: MONEY_TOL, ratio: RATIO_TOL } = benchmarks.tolerance;

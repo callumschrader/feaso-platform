@@ -2,12 +2,18 @@
  * Feasibility engine: pure TypeScript, no React, Supabase or I/O.
  * Core (src/lib/engine/core) does the money; each development type is a module.
  */
-import { analyse, type Analysis } from "./core/analyse";
-import { summariseChecklist, type Checks } from "./core/checklist";
-import type { DevType, DevTypeModule } from "./core/module";
-import type { EngineOptions } from "./core/types";
-import { fullVerdict, quickVerdict, type StandardsTest, type VerdictResult } from "./core/verdict";
-import { duplexModule } from "./duplex";
+import { analyse, type Analysis } from "./core/analyse.ts";
+import { summariseChecklist, type Checks } from "./core/checklist.ts";
+import type { DevType, DevTypeModule } from "./core/module.ts";
+import type { EngineOptions } from "./core/types.ts";
+import { fullVerdict, quickVerdict, type StandardsTest, type VerdictResult } from "./core/verdict.ts";
+import { duplexModule } from "./duplex/index.ts";
+
+/**
+ * Bump when a change could alter results, so stored results are recalculated.
+ * 1.0.0 Phase 4; 1.1.0 unconfirmed site values (Phase 4b).
+ */
+export const ENGINE_VERSION = "1.1.0";
 
 /**
  * Development types the engine can run. Townhouses will be added here as a
@@ -37,6 +43,8 @@ export interface FeasibilityResult {
   devType: DevType;
   analysis: Analysis;
   standards: StandardsTest[];
+  /** Quick-screen checks: the gating tests, then the others (e.g. sale price evidence). */
+  quickChecks: StandardsTest[];
   quick: VerdictResult;
   full: VerdictResult;
 }
@@ -53,6 +61,7 @@ export function runFeasibility(devType: DevType, req: FeasibilityRequest, option
     devType,
     analysis,
     standards,
+    quickChecks: [...qc.gating, ...qc.other],
     quick: quickVerdict({ marginOnCost: analysis.marginOnCost, targetPct: inputs.target, gatingTests: qc.gating, otherChecks: qc.other }),
     full: fullVerdict({
       marginOnCost: analysis.marginOnCost,
@@ -63,16 +72,24 @@ export function runFeasibility(devType: DevType, req: FeasibilityRequest, option
   };
 }
 
-export { analyse, type Analysis } from "./core/analyse";
-export { calc, type CalcResult } from "./core/calc";
-export { CHECKLIST, CHECKLIST_ITEMS, type Checks } from "./core/checklist";
-export { SPEC_DEFAULTS, withDefaults, type OrgSettings } from "./core/defaults";
-export { DUTY_TABLES, DEFAULT_DUTY_TABLE } from "./core/duty-tables";
-export { duty } from "./core/duty";
-export { DEV_TYPES, type DevType, type DevTypeModule } from "./core/module";
-export type { CoreInputs, DrawMethod, EngineOptions } from "./core/types";
-export { EngineInputError } from "./core/validate";
-export { VERDICT_LABELS, type Verdict, type VerdictResult, type StandardsTest } from "./core/verdict";
-export { DUPLEX_EXITS, duplexWithDefaults, type DuplexInputs } from "./duplex";
-export { applyDuplexProduct, DEFAULT_DUPLEX_RATES, type DuplexProduct, type DuplexRates } from "./duplex/product";
-export { duplexSiteWithDefaults, type DuplexSite } from "./duplex/standards";
+export { analyse, type Analysis } from "./core/analyse.ts";
+export { calc, type CalcResult } from "./core/calc.ts";
+export { CHECKLIST, CHECKLIST_ITEMS, type Checks } from "./core/checklist.ts";
+export { SPEC_DEFAULTS, withDefaults, type OrgSettings } from "./core/defaults.ts";
+export { DUTY_TABLES, DEFAULT_DUTY_TABLE } from "./core/duty-tables.ts";
+export { duty } from "./core/duty.ts";
+export { DEV_TYPES, type DevType, type DevTypeModule } from "./core/module.ts";
+export type { CoreInputs, DrawMethod, EngineOptions } from "./core/types.ts";
+export { EngineInputError } from "./core/validate.ts";
+export { VERDICT_LABELS, type Verdict, type VerdictResult, type StandardsTest } from "./core/verdict.ts";
+export { DUPLEX_EXITS, duplexWithDefaults, type DuplexInputs } from "./duplex/index.ts";
+export { applyDuplexProduct, DEFAULT_DUPLEX_RATES, type DuplexProduct, type DuplexRates } from "./duplex/product.ts";
+export {
+  duplexSiteWithDefaults,
+  DEFAULT_PROPOSED_HEIGHT,
+  UNCONFIRMABLE_KEYS,
+  type DuplexSite,
+  type UnconfirmableKey,
+} from "./duplex/standards.ts";
+export { DUPLEX_TYPES, DUPLEX_TITLES, QUALITIES, POOLS } from "./duplex/product.ts";
+export type { SensitivityGrid } from "./core/sensitivity.ts";

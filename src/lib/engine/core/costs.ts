@@ -1,4 +1,4 @@
-import type { CoreInputs } from "./types";
+import type { CoreInputs } from "./types.ts";
 
 /** Long service levy applies only when buildNet reaches this amount. */
 export const LSL_THRESHOLD = 250000;

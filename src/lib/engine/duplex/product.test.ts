@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EngineInputError } from "../core/validate";
-import { applyDuplexProduct, type DuplexProduct, validateDuplexProduct } from "./product";
+import { EngineInputError } from "../core/validate.ts";
+import { applyDuplexProduct, type DuplexProduct, validateDuplexProduct } from "./product.ts";
 
 const base: DuplexProduct = { type: "Attached side-by-side", title: "Torrens", quality: "Standard", beds: 4, baths: 2, cars: 1, pool: "None" };
 const big = { siteArea: 1000, maxFSR: 0.5 };

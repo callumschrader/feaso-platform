@@ -28,6 +28,3 @@ export function formatUpdated(iso: string | null | undefined): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "—" : updatedFmt.format(d);
 }
-
-/** Until the engine exists (Phase 4) every site shows this. */
-export const VERDICT_PLACEHOLDER = "Not calculated";

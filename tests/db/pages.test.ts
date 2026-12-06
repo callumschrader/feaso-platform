@@ -1,8 +1,8 @@
 /**
- * Page-level access checks against a RUNNING app that uses STAGING:
- *   node scripts/dev-staging.mts build && node scripts/dev-staging.mts start --port 3100
- *   E2E_BASE_URL=http://localhost:3100 npm run test:db
- * Skipped when E2E_BASE_URL is not set.
+ * Page-level access checks against a RUNNING app that uses STAGING.
+ * Run them with `npm run test:e2e` (builds, starts on :3100, runs, stops).
+ * Under `npm run test:db` alone they're skipped, unless E2E_REQUIRED is set,
+ * in which case a missing E2E_BASE_URL is a failure, not a skip.
  *
  * Sessions are real @supabase/ssr cookies for throwaway users. Pages stream
  * behind Suspense, so a redirect inside a page arrives in the body (status 200)
@@ -11,12 +11,27 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
+import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { totp } from "./totp";
 
 const BASE = process.env.E2E_BASE_URL;
+if (process.env.E2E_REQUIRED && !BASE) {
+  throw new Error("E2E_REQUIRED is set but E2E_BASE_URL isn't: the page tests must run. Use `npm run test:e2e`.");
+}
 let w: World;
 
-async function cookieFor(user: TestUser, opts: { mfa?: boolean } = {}) {
+/**
+ * One sign-in per user (and 2FA state) per run: Supabase Auth rate-limits
+ * sign-ins per IP, and the sessions last an hour.
+ */
+const cookieCache = new Map<string, Promise<string>>();
+function cookieFor(user: TestUser, opts: { mfa?: boolean } = {}) {
+  const key = `${user.email}|${opts.mfa ? "aal2" : "aal1"}`;
+  if (!cookieCache.has(key)) cookieCache.set(key, signInCookie(user, opts));
+  return cookieCache.get(key)!;
+}
+
+async function signInCookie(user: TestUser, opts: { mfa?: boolean }) {
   const jar = new Map<string, string>();
   const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {
@@ -41,6 +56,7 @@ async function get(path: string, cookie?: string) {
 describe.skipIf(!BASE)("pages as each kind of user", () => {
   beforeAll(async () => {
     w = await createWorld();
+    await seedFeasoSites(w);
   });
 
   afterAll(async () => {
@@ -97,11 +113,19 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     );
     const cookie = await cookieFor(w.users.aAnalyst2);
     ok(await w.admin.from("memberships").delete().eq("id", membership.id), "remove");
-    const home = await get("/", cookie);
-    expect(home.body).toContain("/no-access");
-    expect(home.body).not.toContain("Sites, most recently updated first");
-    const page = await get("/no-access", cookie);
-    expect(page.body).toContain("isn&#x27;t part of an");
+    try {
+      const home = await get("/", cookie);
+      expect(home.body).toContain("/no-access");
+      expect(home.body).not.toContain("Sites, most recently updated first");
+      const page = await get("/no-access", cookie);
+      expect(page.body).toContain("isn&#x27;t part of an");
+    } finally {
+      // Put them back: later tests use aAnalyst2 as "another Analyst in the org".
+      ok(
+        await w.admin.from("memberships").insert({ org_id: w.orgA, user_id: w.users.aAnalyst2.id, role: "analyst", display_name: "aAnalyst2" }),
+        "restore membership",
+      );
+    }
   });
 
   describe("Sites list", () => {
@@ -128,6 +152,103 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const home = await get("/", await cookieFor(w.users.aAdmin, { mfa: true }));
       for (const name of ["A private", "A shared", "A admin private"]) expect(shows(home.body, name)).toBe(true);
       expect(shows(home.body, "B site")).toBe(false);
+    });
+  });
+
+  describe("Site page", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    // Match the rendered HTML attribute: the words alone could come from an RSC payload.
+    const NOT_FOUND = 'data-testid="site-not-found"';
+
+    it("Sites list links each site and shows its saved verdict, profit and margin", async () => {
+      const home = await get("/", await cookieFor(w.users.aAnalyst1));
+      expect(home.body).toContain(`href="/sites/${w.a.sharedSite}"`);
+      expect(home.body).toContain(`href="/sites/${w.a.privateSite}"`);
+      expect(home.body).toContain(">Marginal<"); // shared: saved, minFront unconfirmed
+      expect(home.body).toContain("$1,151,913");
+      expect(home.body).toContain("26.4%");
+      expect(home.body).toContain("Not calculated"); // private: nothing saved yet
+    });
+
+    it("Analyst (owner), full view: tabs, research and saved results; no quick view", async () => {
+      const page = await get(site(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-view="full"');
+      expect(page.body).not.toContain('data-view="quick"');
+      expect(page.body).toContain("Full analysis sections");
+      expect(page.body).toContain(FINDINGS);
+      expect(page.body).toContain("Saved results, calculated");
+      expect(page.body).toContain("Sensitivity: margin on cost");
+      expect(page.body).toContain('data-verdict="marginal"');
+      expect(page.body).toContain("Unconfirmed: Frontage ≥ min");
+    });
+
+    it("Site & planning tab flags the unconfirmed control and lists the standards", async () => {
+      const page = await get(site(w.a.sharedSite, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain("Standards test");
+      expect(page.body).toContain(">Unconfirmed<");
+      expect(page.body).toContain("Outside the flood map");
+      expect(page.body).toContain("Proposed height");
+    });
+
+    it("Sales tab: the Analyst sees licensed sales, the Viewer doesn't", async () => {
+      const analyst = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aAnalyst1));
+      expect(analyst.body).toContain("1 Open St");
+      expect(analyst.body).toContain("2 Licensed St");
+      const viewer = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain("1 Open St");
+      expect(viewer.body).not.toContain("2 Licensed St");
+      expect(viewer.body).toContain("Licensed sales data isn");
+    });
+
+    it("Viewer: saved results, but no research", async () => {
+      const cookie = await cookieFor(w.users.aViewer);
+      const page = await get(site(w.a.sharedSite), cookie);
+      expect(page.body).toContain("Saved results, calculated");
+      expect(page.body).toContain("$1,151,913");
+      expect(page.body).toContain("Research is visible to Analysts and Admins.");
+      expect(page.body).not.toContain(FINDINGS);
+    });
+
+    it("quick view: only the quick screen, calculated live when nothing is saved", async () => {
+      const page = await get(site(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-view="quick"');
+      expect(page.body).not.toContain('data-view="full"');
+      expect(page.body).not.toContain("Full analysis sections");
+      expect(page.body).toContain("Calculated just now");
+      expect(page.body).toContain("Most you can pay for the site");
+    });
+
+    it("no access: another Analyst's private site, another org's site, a bad id", async () => {
+      const analyst2 = await cookieFor(w.users.aAnalyst2);
+      const priv = await get(site(w.a.privateSite), analyst2);
+      expect(priv.body).toContain(NOT_FOUND);
+      expect(priv.body).not.toContain("A private");
+      const shared = await get(site(w.a.sharedSite), analyst2);
+      expect(shared.body).not.toContain(NOT_FOUND);
+      expect(shared.body).toContain('data-view="full"');
+
+      const other = await get(site(w.a.sharedSite), await cookieFor(w.users.bAnalyst));
+      expect(other.body).toContain(NOT_FOUND);
+      expect(other.body).not.toContain("$1,151,913");
+
+      const viewerPrivate = await get(site(w.a.privateSite), await cookieFor(w.users.aViewer));
+      expect(viewerPrivate.body).toContain(NOT_FOUND);
+
+      expect((await get("/sites/not-a-uuid", analyst2)).body).toContain(NOT_FOUND);
+    });
+
+    it("Admin with 2FA: sees a private site; without 2FA is sent to /auth/mfa", async () => {
+      const page = await get(site(w.a.privateSite), await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(page.body).toContain('data-view="quick"');
+      const pending = await get(site(w.a.privateSite), await cookieFor(w.users.aAdmin));
+      expect(pending.body).toContain("/auth/mfa");
+      expect(pending.body).not.toContain('data-view="quick"');
+    });
+
+    it("signed out: sent to sign in", async () => {
+      const res = await get(site(w.a.sharedSite));
+      expect(res.status).toBe(307);
+      expect(new URL(res.location!, BASE).pathname).toBe("/login");
     });
   });
 

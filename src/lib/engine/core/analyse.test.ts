@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { analyse } from "./analyse";
-import { calc } from "./calc";
-import { earlwood } from "./test-inputs";
-import { EngineInputError } from "./validate";
+import { analyse } from "./analyse.ts";
+import { calc } from "./calc.ts";
+import { earlwood } from "./test-inputs.ts";
+import { EngineInputError } from "./validate.ts";
 
 describe("analyse", () => {
   it("adds the derived measures to the model result", () => {

@@ -1,8 +1,8 @@
-import { calc, type CalcResult } from "./calc";
-import { sensitivity, type SensitivityGrid } from "./sensitivity";
-import { breakEvenPrice, residualLandValue } from "./solvers";
-import type { CoreInputs, EngineOptions } from "./types";
-import { validateCoreInputs } from "./validate";
+import { calc, type CalcResult } from "./calc.ts";
+import { sensitivity, type SensitivityGrid } from "./sensitivity.ts";
+import { breakEvenPrice, residualLandValue } from "./solvers.ts";
+import type { CoreInputs, EngineOptions } from "./types.ts";
+import { validateCoreInputs } from "./validate.ts";
 
 export interface Analysis extends CalcResult {
   residualLandValueAtTarget: number;

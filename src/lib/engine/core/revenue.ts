@@ -1,4 +1,4 @@
-import type { CoreInputs } from "./types";
+import type { CoreInputs } from "./types.ts";
 
 export interface Revenue {
   /** Gross realisation: price × all dwellings. */

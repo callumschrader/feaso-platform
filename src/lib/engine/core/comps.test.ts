@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compStats } from "./comps";
+import { compStats } from "./comps.ts";
 
 describe("compStats", () => {
   it("returns zeros with no priced comps", () => {

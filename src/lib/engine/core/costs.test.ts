@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { costs, LSL_THRESHOLD } from "./costs";
-import { earlwood } from "./test-inputs";
+import { costs, LSL_THRESHOLD } from "./costs.ts";
+import { earlwood } from "./test-inputs.ts";
 
 describe("costs", () => {
   const c = costs(earlwood(), 2100000, 96787);

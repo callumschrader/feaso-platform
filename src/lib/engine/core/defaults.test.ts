@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orgDefaults, SPEC_DEFAULTS, withDefaults } from "./defaults";
+import { orgDefaults, SPEC_DEFAULTS, withDefaults } from "./defaults.ts";
 
 describe("withDefaults", () => {
   it("fills missing inputs from the spec defaults", () => {

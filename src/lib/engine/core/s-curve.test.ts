@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compoundingFinance, sCurveCumulative, sCurveDraws } from "./s-curve";
+import { compoundingFinance, sCurveCumulative, sCurveDraws } from "./s-curve.ts";
 
 describe("sCurveCumulative", () => {
   it("runs from 0 to 1 and is half-way at mid-build", () => {

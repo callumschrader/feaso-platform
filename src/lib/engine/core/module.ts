@@ -3,9 +3,9 @@
  * money; a module turns its own scenario inputs into core inputs and supplies
  * its planning standards and quick-screen checks.
  */
-import type { Analysis } from "./analyse";
-import type { CoreInputs } from "./types";
-import type { StandardsTest } from "./verdict";
+import type { Analysis } from "./analyse.ts";
+import type { CoreInputs } from "./types.ts";
+import type { StandardsTest } from "./verdict.ts";
 
 export const DEV_TYPES = ["duplex", "townhouses"] as const;
 export type DevType = (typeof DEV_TYPES)[number];

@@ -3,9 +3,9 @@
  * higher build rate never increases it. Seeded sweeps, no extra dependency.
  */
 import { describe, expect, it } from "vitest";
-import { calc } from "./core/calc";
-import { earlwood } from "./core/test-inputs";
-import type { CoreInputs, DrawMethod } from "./core/types";
+import { calc } from "./core/calc.ts";
+import { earlwood } from "./core/test-inputs.ts";
+import type { CoreInputs, DrawMethod } from "./core/types.ts";
 
 function rng(seed: number) {
   let a = seed >>> 0;

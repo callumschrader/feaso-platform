@@ -1,5 +1,5 @@
-import type { Costs } from "./costs";
-import type { CoreInputs } from "./types";
+import type { Costs } from "./costs.ts";
+import type { CoreInputs } from "./types.ts";
 
 export interface DebtAllocation {
   /** Part of land funded by debt. */
