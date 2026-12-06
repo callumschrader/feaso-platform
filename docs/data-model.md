@@ -35,6 +35,10 @@ Unique (org_id, user_id).
 | council | text | e.g. "Canterbury-Bankstown LEP 2023 / DCP 2023" |
 | site_area_m2 | numeric | |
 | frontage_m | numeric | |
+| site_area_accepted | boolean not null default true | Phase 4b-3. false = site area not yet confirmed: standards tests using it are unresolved (calc-spec §12, Q3-4b). New sites start false |
+| site_area_source | text | Phase 4b-3. Where the site area came from (e.g. "Entered on New site", "Survey") |
+| frontage_accepted | boolean not null default true | Phase 4b-3. As `site_area_accepted`, for frontage |
+| frontage_source | text | Phase 4b-3. As `site_area_source`, for frontage |
 | zone | text | e.g. "R2 Low Density" |
 | permissibility | text check in ('Permitted','Prohibited','Check') | |
 | pathway | text | DA / CDC / Housing SEPP LMR |

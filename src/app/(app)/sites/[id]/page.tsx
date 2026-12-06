@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Notice } from "@/components/ui";
-import { FullResults, QuickResults, type ResultsSource } from "@/components/feaso/results";
+import { FullResults, PhoneSummary, QuickResults, type ResultsSource } from "@/components/feaso/results";
 import { requireUser } from "@/lib/auth/session";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { statusLabel } from "@/lib/sites/labels";
@@ -17,6 +17,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SiteNotFound } from "./site-not-found";
 import { CostsPanel, FinancePanel, ProductPanel, QuickInputs, ResearchPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
 import { TABS, type Tab } from "./tabs";
+import { TabBar } from "./tab-bar";
 import { SiteWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Site · Initial Feaso" };
@@ -119,15 +120,17 @@ async function SiteContent({ params, searchParams }: Props) {
         />
       ) : view === "quick" ? (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
+          <PhoneSummary results={results} view="quick" stale={stale} />
           <QuickInputs {...panel} />
-          <aside aria-label="Quick screen result">
+          <aside id="results" aria-label="Quick screen result" className="scroll-mt-4">
             <QuickResults results={results} source={source} exit={exit} flags={flags} stale={stale} />
           </aside>
         </div>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="full">
+          <PhoneSummary results={results} view="full" stale={stale} />
           <FullView panel={panel} tab={tab} siteId={s.id} author={author} research={research} />
-          <aside aria-label="Results" className="lg:sticky lg:top-4 lg:self-start">
+          <aside id="results" aria-label="Results" className="scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
             <FullResults results={results} source={source} exit={exit} flags={flags} stale={stale} />
           </aside>
         </div>
@@ -144,23 +147,7 @@ function readTab(v: string | string[] | undefined): Tab {
 function FullView({ panel, tab, siteId, author, research }: { panel: PanelProps; tab: Tab; siteId: string; author: boolean; research: ReactNode }) {
   return (
     <div className="min-w-0 space-y-6">
-      <nav aria-label="Full analysis sections" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex gap-1 border-b-2 border-olive/10">
-          {TABS.map(([key, label]) => (
-            <li key={key}>
-              <Link
-                href={`/sites/${siteId}?tab=${key}`}
-                aria-current={key === tab ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center px-3 font-medium whitespace-nowrap ${
-                  key === tab ? "-mb-0.5 border-b-4 border-tan" : "text-olive/75 hover:text-olive"
-                }`}
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabBar siteId={siteId} tab={tab} />
       {tab === "research" && research}
       {tab === "site" && <SitePanel {...panel} />}
       {tab === "product" && <ProductPanel {...panel} />}

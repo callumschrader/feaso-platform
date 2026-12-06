@@ -84,6 +84,16 @@ describe("parseEdit: what each tab may change", () => {
     expect(errs(parseEdit("site", { site: { address: "x".repeat(201) } }))).toEqual(["Address: at most 200 characters"]);
   });
 
+  it("site area and frontage carry a Confirmed flag and a source (4b-3)", () => {
+    const v = ok(parseEdit("site", { site: { frontage_m: 14, frontage_accepted: false, frontage_source: " Survey " } }));
+    expect(v.site).toEqual({ frontage_m: 14, frontage_accepted: false, frontage_source: "Survey" });
+    expect(ok(parseEdit("quick", { site: { site_area_m2: 610, site_area_accepted: false } })).site).toEqual({ site_area_m2: 610, site_area_accepted: false });
+    expect(errs(parseEdit("site", { site: { frontage_accepted: "no" } }))).toEqual(["Frontage confirmed: must be yes or no"]);
+    expect(errs(parseEdit("quick", { site: { frontage_source: "x" } }))).toEqual([`This tab can't change "frontage_source"`]);
+    const a = applyEdit(benchmarkBundle(1), v);
+    expect(evaluateSite(a.bundle).standards!.find((t) => t.id === "frontage")!.unconfirmed).toEqual(["frontage"]);
+  });
+
   it("controls carry value, source and an explicit confirmed flag", () => {
     const v = ok(parseEdit("site", { controls: { minFront: { value: 12, source: "DCP", accepted: false } } }));
     expect(v.controls).toEqual({ minFront: { value: 12, source: "DCP", accepted: false } });

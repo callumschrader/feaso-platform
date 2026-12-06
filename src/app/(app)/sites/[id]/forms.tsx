@@ -208,7 +208,7 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
           prefix="fin"
         />
         <Note>
-          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}. This is an organisation setting, the same for every site.
+          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}. This is an organisation setting, the same for every site; Admins change it under Admin → Settings.
         </Note>
       </Section>
     </div>
@@ -475,19 +475,28 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const rec = s as unknown as Record<string, unknown>;
   const site = useFields({
     ...Object.fromEntries(SITE_TEXT.map(([k]) => [k, str(rec[k])])),
-    site_area_m2: str(s.site_area_m2),
-    frontage_m: str(s.frontage_m),
     permissibility: s.permissibility ?? "",
   });
   const startControls = readControls(s.controls);
-  const ctrlInitial = Object.fromEntries(
-    CONTROL_KEYS.flatMap((k) => [
-      [`${k}.value`, str(startControls[k]?.value)],
-      [`${k}.source`, startControls[k]?.source ?? ""],
-      [`${k}.accepted`, startControls[k]?.accepted === false ? "no" : startControls[k] ? "yes" : "no"],
-    ]),
-  );
+  // Site area, frontage and the planning controls: value, source, Confirmed ("yes"/"no").
+  const ctrlInitial: Record<string, string> = {
+    "siteArea.value": str(s.site_area_m2),
+    "siteArea.source": s.site_area_source ?? "",
+    "siteArea.accepted": s.site_area_accepted === false ? "no" : "yes",
+    "frontage.value": str(s.frontage_m),
+    "frontage.source": s.frontage_source ?? "",
+    "frontage.accepted": s.frontage_accepted === false ? "no" : "yes",
+    ...Object.fromEntries(
+      CONTROL_KEYS.flatMap((k) => [
+        [`${k}.value`, str(startControls[k]?.value)],
+        [`${k}.source`, startControls[k]?.source ?? ""],
+        [`${k}.accepted`, startControls[k]?.accepted === false ? "no" : startControls[k] ? "yes" : "no"],
+      ]),
+    ),
+  };
   const ctrl = useFields(ctrlInitial);
+  // Q2 (4b-3): the tick applies to the value that was checked, so changing the value unticks it.
+  const setValue = (k: string, v: string) => build(undefined, ctrl.setMany({ [`${k}.value`]: v, [`${k}.accepted`]: "no" }));
   const scen = useFields({ proposedHeight: str(inputs.proposedHeight ?? (bundle.scenario?.inputs as Record<string, unknown> | null)?.proposedHeight ?? 8.5), gfaEach: str(inputs.gfaEach) });
   const startChecks = readChecks(s.checks);
   const [checks, setChecks] = useState(startChecks);
@@ -495,7 +504,15 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks) => {
     const sitePatch: NonNullable<SiteEdit["site"]> = {};
     for (const [k] of SITE_TEXT) if (sv[k] !== site.initial[k]) sitePatch[k as "name"] = sv[k];
-    for (const k of ["site_area_m2", "frontage_m"] as const) if (sv[k] !== site.initial[k]) sitePatch[k] = numberFromField(sv[k]);
+    for (const [k, col] of [
+      ["siteArea", "site_area"],
+      ["frontage", "frontage"],
+    ] as const) {
+      const num = k === "siteArea" ? "site_area_m2" : "frontage_m";
+      if (cv[`${k}.value`] !== ctrlInitial[`${k}.value`]) sitePatch[num] = numberFromField(cv[`${k}.value`]);
+      if (cv[`${k}.source`] !== ctrlInitial[`${k}.source`]) sitePatch[`${col}_source`] = cv[`${k}.source`].trim() || null;
+      if (cv[`${k}.accepted`] !== ctrlInitial[`${k}.accepted`]) sitePatch[`${col}_accepted`] = cv[`${k}.accepted`] === "yes";
+    }
     if (sv.permissibility !== site.initial.permissibility) sitePatch.permissibility = sv.permissibility || null;
     const controls: NonNullable<SiteEdit["controls"]> = {};
     for (const k of CONTROL_KEYS) {
@@ -520,8 +537,6 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
           {SITE_TEXT.map(([k, label]) => (
             <TextInput key={k} id={`site-${k}`} label={label} value={site.values[k]} changed={site.changed(k)} onChange={(v) => build(site.set(k, v))} />
           ))}
-          <NumberInput id="site-area" label="Site area" unit="m²" value={site.values.site_area_m2} changed={site.changed("site_area_m2")} onChange={(v) => build(site.set("site_area_m2", v))} />
-          <NumberInput id="site-frontage" label="Frontage" unit="m" value={site.values.frontage_m} changed={site.changed("frontage_m")} onChange={(v) => build(site.set("frontage_m", v))} />
           <SelectInput
             id="site-permit"
             label="Dual occupancy in land use table"
@@ -531,36 +546,33 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
             onChange={(v) => build(site.set("permissibility", v))}
           />
         </InputList>
+        <ul className="space-y-3">
+          {(
+            [
+              ["siteArea", "Site area", "m²"],
+              ["frontage", "Frontage", "m"],
+            ] as const
+          ).map(([k, label, unit]) => (
+            <ConfirmableRow key={k} k={k} label={label} unit={unit} ctrl={ctrl} setValue={setValue} build={(cv) => build(undefined, cv)} />
+          ))}
+        </ul>
       </Section>
 
-      <Section title="Development standards" intro="Tick Confirmed once you've checked a value against the LEP or DCP. Unconfirmed values hold the verdict at Marginal at best.">
+      <Section
+        title="Development standards"
+        intro="Tick Confirmed once you've checked a value against the LEP or DCP. Changing a value unticks it. Unconfirmed values hold the verdict at Marginal at best."
+      >
         <ul className="space-y-3">
           {CONTROL_KEYS.map((k) => (
-            <li key={k} className="grid gap-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
-              <p className="text-sm font-medium sm:self-center">{CONTROL_LABELS[k]}</p>
-              <label className="space-y-1 text-sm">
-                <span>Value ({k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" ? "m" : "m²"})</span>
-                <input
-                  inputMode="decimal"
-                  className={`${inputClass} text-right tabular-nums`}
-                  value={ctrl.values[`${k}.value`]}
-                  onChange={(e) => build(undefined, ctrl.set(`${k}.value`, e.target.value))}
-                />
-              </label>
-              <label className="space-y-1 text-sm">
-                <span>Source</span>
-                <input className={inputClass} value={ctrl.values[`${k}.source`]} onChange={(e) => build(undefined, ctrl.set(`${k}.source`, e.target.value))} />
-              </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-olive"
-                  checked={ctrl.values[`${k}.accepted`] === "yes"}
-                  onChange={(e) => build(undefined, ctrl.set(`${k}.accepted`, e.target.checked ? "yes" : "no"))}
-                />
-                Confirmed
-              </label>
-            </li>
+            <ConfirmableRow
+              key={k}
+              k={k}
+              label={CONTROL_LABELS[k]}
+              unit={k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" ? "m" : "m²"}
+              ctrl={ctrl}
+              setValue={setValue}
+              build={(cv) => build(undefined, cv)}
+            />
           ))}
         </ul>
         <InputList>
@@ -621,6 +633,55 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   );
 }
 
+/** One value with its source and an explicit Confirmed checkbox. */
+function ConfirmableRow({
+  k,
+  label,
+  unit,
+  ctrl,
+  setValue,
+  build,
+}: {
+  k: string;
+  label: string;
+  unit: string;
+  ctrl: ReturnType<typeof useFields>;
+  setValue: (k: string, v: string) => void;
+  build: (cv: Record<string, string>) => void;
+}) {
+  const confirmed = ctrl.values[`${k}.accepted`] === "yes";
+  return (
+    <li className="grid gap-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end" data-confirmable={k}>
+      <p className="text-sm font-medium sm:self-center">
+        {label}
+        {ctrl.changed(`${k}.value`) && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs font-medium">changed</span>}
+      </p>
+      <label className="space-y-1 text-sm">
+        <span>Value ({unit})</span>
+        <input inputMode="decimal" className={`${inputClass} text-right tabular-nums`} value={ctrl.values[`${k}.value`]} onChange={(e) => setValue(k, e.target.value)} />
+      </label>
+      <label className="space-y-1 text-sm">
+        <span>Source</span>
+        <input className={inputClass} value={ctrl.values[`${k}.source`]} onChange={(e) => build(ctrl.set(`${k}.source`, e.target.value))} />
+      </label>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5 accent-olive" checked={confirmed} onChange={(e) => build(ctrl.set(`${k}.accepted`, e.target.checked ? "yes" : "no"))} />
+        Confirmed
+      </label>
+    </li>
+  );
+}
+
+function ConfirmedBox({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label htmlFor={id} className="flex min-h-11 items-center gap-2 px-3 text-sm text-olive/85">
+      <input id={id} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+      {!checked && <span className="text-xs text-olive/60">(unconfirmed values hold the verdict at Marginal at best)</span>}
+    </label>
+  );
+}
+
 /* ---------------- Quick screen ---------------- */
 
 export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
@@ -631,13 +692,17 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     priceOverride: str(inputs.priceOverride),
     site_area_m2: str(bundle.site.site_area_m2),
     frontage_m: str(bundle.site.frontage_m),
+    site_area_accepted: bundle.site.site_area_accepted === false ? "no" : "yes",
+    frontage_accepted: bundle.site.frontage_accepted === false ? "no" : "yes",
     total: startTotal,
     permissibility: bundle.site.permissibility ?? "",
     quality: product.quality,
     beds: product.beds,
   });
   const change = (k: string, v: string) => {
-    const n = f.set(k, v);
+    // Q2 (4b-3): changing site area or frontage unticks its Confirmed box.
+    const n =
+      k === "site_area_m2" ? f.setMany({ [k]: v, site_area_accepted: "no" }) : k === "frontage_m" ? f.setMany({ [k]: v, frontage_accepted: "no" }) : f.set(k, v);
     const inputsEdit = changedInputs(n, f.initial, ["purchase", "priceOverride"]) ?? {};
     if (n.total !== f.initial.total) {
       const t = numberFromField(n.total);
@@ -648,6 +713,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     }
     const site: NonNullable<SiteEdit["site"]> = {};
     for (const key of ["site_area_m2", "frontage_m"] as const) if (n[key] !== f.initial[key]) site[key] = numberFromField(n[key]);
+    for (const key of ["site_area_accepted", "frontage_accepted"] as const) if (n[key] !== f.initial[key]) site[key] = n[key] === "yes";
     if (n.permissibility !== f.initial.permissibility) site.permissibility = n.permissibility || null;
     const productChanged = n.quality !== product.quality || n.beds !== product.beds;
     const edit: SiteEdit = {
@@ -671,7 +737,9 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
           onChange={(v) => change("priceOverride", v)}
         />
         <NumberInput id="q-area" label="Site area" unit="m²" value={f.values.site_area_m2} changed={f.changed("site_area_m2")} onChange={(v) => change("site_area_m2", v)} />
+        <ConfirmedBox id="q-area-ok" label="Site area confirmed" checked={f.values.site_area_accepted === "yes"} onChange={(on) => change("site_area_accepted", on ? "yes" : "no")} />
         <NumberInput id="q-frontage" label="Frontage" unit="m" value={f.values.frontage_m} changed={f.changed("frontage_m")} onChange={(v) => change("frontage_m", v)} />
+        <ConfirmedBox id="q-frontage-ok" label="Frontage confirmed" checked={f.values.frontage_accepted === "yes"} onChange={(on) => change("frontage_accepted", on ? "yes" : "no")} />
         <NumberInput id="q-total" label="Programme" hint="Total months, split the standard way" unit="months" value={f.values.total} changed={f.changed("total")} onChange={(v) => change("total", v)} />
         <SelectInput
           id="q-permit"

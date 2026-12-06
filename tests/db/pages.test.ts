@@ -342,6 +342,60 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
   });
 
+  describe("Settings, flags and phone layout (4b-3)", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const FORM = 'id="target-margin"';
+
+    it("Settings: only an Admin with 2FA gets the form; Analysts, Viewers and an Admin without 2FA don't", async () => {
+      const admin = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(admin.body).toContain(FORM);
+      expect(admin.body).toContain("Save and recalculate");
+      expect(admin.body).toContain('href="/admin/settings"');
+      expect((await get("/admin/users", await cookieFor(w.users.aAdmin, { mfa: true }))).body).toContain('href="/admin/settings"');
+
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer)]) {
+        const page = await get("/admin/settings", cookie);
+        expect(page.body).not.toContain(FORM);
+      }
+      const noMfa = await get("/admin/settings", await cookieFor(w.users.aAdmin));
+      expect(noMfa.body).not.toContain(FORM);
+      expect(noMfa.body).toContain("/auth/mfa");
+
+      expect((await get("/admin/settings")).status).toBe(307);
+    });
+
+    it("an unconfirmed frontage shows its source and the Unconfirmed pill, to the Viewer too; the owner gets an unticked Confirmed box", async () => {
+      ok(await w.admin.from("sites").update({ frontage_accepted: false, frontage_source: "Placeholder frontage" }).eq("id", w.a.sharedSite), "unconfirm frontage");
+      expect(await storeResults(w.admin, w.a.sharedSite)).toBe(true);
+
+      const viewer = await get(site(w.a.sharedSite, "site"), await cookieFor(w.users.aViewer));
+      const at = viewer.body.indexOf("Placeholder frontage");
+      expect(at).toBeGreaterThan(-1);
+      expect(viewer.body.slice(at, at + 800)).toContain(">Unconfirmed<");
+
+      const owner = await get(site(w.a.sharedSite, "site"), await cookieFor(w.users.aAnalyst1));
+      const row = owner.body.indexOf('data-confirmable="frontage"');
+      expect(row).toBeGreaterThan(-1);
+      const rowHtml = owner.body.slice(row, owner.body.indexOf("</li>", row));
+      expect(rowHtml).toContain("Placeholder frontage");
+      expect(rowHtml).toContain('type="checkbox"');
+      expect(rowHtml).not.toMatch(/type="checkbox"[^>]*checked/);
+    });
+
+    it("phone layout: the verdict summary is on the page, and sales come as cards too, without licensed sales for the Viewer", async () => {
+      const viewer = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain('data-testid="phone-summary"');
+      expect(viewer.body).toContain('id="results"');
+      const cards = viewer.body.slice(viewer.body.indexOf('data-testid="sales-cards"'));
+      expect(viewer.body).toContain('data-testid="sales-cards"');
+      expect(cards).toContain("1 Open St");
+      expect(viewer.body).not.toContain("2 Licensed St");
+
+      const owner = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aAnalyst1));
+      expect(owner.body).toContain('data-testid="phone-summary"');
+    });
+  });
+
   it("signed-in user visiting /login is sent home", async () => {
     const res = await get("/login", await cookieFor(w.users.aViewer));
     expect(res.status).toBe(307);

@@ -1,8 +1,27 @@
 # Changelog
 
+## Phase 4b-3: Target margin setting, site area and frontage flags, phone layout (6 Dec 2026, branch `phase-4b3-settings`)
+
+Delivered (staging: migration applied; production: not yet. No engine change, so no recalculation needed):
+- **Migration** `20261206031519_sites_area_frontage_flags.sql`: `sites.site_area_accepted` and `sites.frontage_accepted` (boolean, default true) and `site_area_source` / `frontage_source` (text). Existing rows count as confirmed, so request hashes and saved results don't change. No new policies or grants.
+- **Settings** (`/admin/settings`, Admins with 2FA; Admin menu: Users | Settings): the target margin on cost only, 5% to 50% in steps of 0.5%.
+  - Saving changes only `organisations.defaults.targetMarginPct` and is audited.
+  - Then every site in the organisation is recalculated with the Admin's own client, and the page reports how many.
+  - Refused with "Someone else changed the settings. Reload to see their changes." if they changed since the page loaded.
+- **Site area and frontage Confirmed flags:** a source and a Confirmed checkbox on the Site & planning tab; a Confirmed checkbox on the quick screen; an **Unconfirmed** pill (and the source) on the read-only pages, Viewers included. An unconfirmed value makes the tests that use it unresolved (verdict Marginal at best).
+  - New sites start with both unconfirmed, source "Entered on New site".
+  - **Changed from 4b-2:** changing a value (site area, frontage or a planning control) now unticks its Confirmed box; the user re-ticks it before saving once checked. Changing only the source leaves it ticked.
+- **Phone layout:** verdict, profit and margin at the top of the site page, linking to the results; comparable sales as cards; standards test rows stacked; the tab bar fades at the edge and scrolls the current tab into view; a smaller sensitivity grid; full-width Save and Discard.
+- **Tests:** 1,098 unit tests; 159 database and page tests on staging, 0 skipped. New tests cover the setting under each role (forged roles and another org's Admin write nothing), other defaults kept, every site recalculated and current, the audit entry, the conflict guard, the flags through each tab, New site starting unconfirmed, the Settings page's access, the Unconfirmed pill for the Viewer and the sales cards without licensed sales.
+
+Open items:
+- Production: apply the migration (dry run first, owner approval) before merging.
+- After deploy the owner unticks the two placeholder imported frontages in the app.
+- The phone layout and the unticking rule are checked on the preview by the owner; no test drives a browser.
+
 ## Phase 4b-2: Editing, New site, variation sought (6 Dec 2026, branch `phase-4b2-editing`)
 
-Delivered (staging: migration applied and results recalculated with engine 1.2.0, figures unchanged; production: migration applied, results recalc after merge):
+Delivered (staging and production: migration applied and results recalculated with engine 1.2.0, figures unchanged):
 - **Migration** `20261206012051_sites_variations.sql`: `sites.variations jsonb not null default '{}'`, with a check on shape and keys. No new policies or grants (the `sites` policies and table grants cover it; the audit trigger records it).
 - **Engine 1.2.0:** variation sought on a failed standard (calc-spec §12, V-4b). Benchmarks and the reference comparison unchanged.
 - **Editing** (Admins; Analysts on sites they created): Site & planning, Product, Sales, Costs, Finance and the quick screen, each with Save per tab, a live preview calculated in the browser, an "Unsaved changes" marker, Discard, and a warning before leaving with unsaved changes.
@@ -17,7 +36,6 @@ Delivered (staging: migration applied and results recalculated with engine 1.2.0
 - **Tests:** 1,090 unit tests; 148 database and page tests on staging, 0 skipped. New database tests cover each tab's save under RLS, a forged role writing nothing, the conflict guard, audit entries (create/update/delete), variations (including the database check), mode and status, New site (rollback, no forged owner) and the out-of-date check returning booleans only.
 
 Open items:
-- Production: `recalc:results` after the merge (engine 1.2.0 marks the saved results out of date), on the owner's approval.
 - The live preview and the save flow are covered by unit, database and page-render tests, not by tests that drive a browser.
 
 ## Phase 4b-1: Site page and results, read-only (6 Dec 2026, branch `phase-4b1-site-view`)

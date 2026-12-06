@@ -78,10 +78,17 @@ export function readControls(controls: Json): Record<string, ControlEntry> {
   return out;
 }
 
-/** Values marked unconfirmed. Missing `accepted` counts as confirmed (imported convention). */
+/**
+ * Values marked unconfirmed: site area and frontage (their *_accepted columns,
+ * 4b-3) and the controls. Missing `accepted` counts as confirmed (imported
+ * convention), so a site with everything confirmed adds nothing to the request.
+ */
 export function unconfirmedKeys(bundle: SiteBundle): UnconfirmableKey[] {
   const c = readControls(bundle.site.controls);
-  return CONTROL_KEYS.filter((k) => c[k]?.accepted === false);
+  const out: UnconfirmableKey[] = [];
+  if (bundle.site.site_area_accepted === false) out.push("siteArea");
+  if (bundle.site.frontage_accepted === false) out.push("frontage");
+  return [...out, ...CONTROL_KEYS.filter((k) => c[k]?.accepted === false)];
 }
 
 /** sites.variations → { testId: entry } for the tests that can be varied; anything else is ignored. */

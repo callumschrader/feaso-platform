@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { Note, Section, TestPill } from "@/components/feaso/bits";
-import { FullResults, QuickResults, type ResultsSource } from "@/components/feaso/results";
+import { FullResults, PhoneSummary, QuickResults, type ResultsSource } from "@/components/feaso/results";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { VARIABLE_TESTS } from "@/lib/engine/duplex/standards";
 import { applyEdit, DEFAULT_VARIATION_CLAUSE, SITE_STATUSES, VARIATION_REMINDER, type SiteEdit } from "@/lib/sites/edit";
@@ -14,7 +13,8 @@ import { statusLabel } from "@/lib/sites/labels";
 import { evaluateSite, type StoredResults } from "@/lib/sites/results";
 import type { SiteBundle } from "@/lib/sites/types";
 import { saveTabAction, setModeAction, setStatusAction, setVariationAction } from "./actions";
-import { TABS, type Tab } from "./tabs";
+import { TabBar } from "./tab-bar";
+import { type Tab } from "./tabs";
 import { CostsForm, FinanceForm, ProductForm, QuickForm, SalesForm, SiteForm, type FormProps } from "./forms";
 
 /**
@@ -120,28 +120,11 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
     <div className="space-y-6">
       <HeaderActions bundle={bundle} token={token} view={view} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
 
+      <PhoneSummary results={shown} view={view} stale={!preview && stale} preview={!!preview} />
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view={view}>
         <div className="min-w-0 space-y-6">
-          {view === "full" && (
-            <nav aria-label="Full analysis sections" className="-mx-4 overflow-x-auto px-4">
-              <ul className="flex gap-1 border-b-2 border-olive/10">
-                {TABS.map(([key, label]) => (
-                  <li key={key}>
-                    <Link
-                      href={`/sites/${bundle.site.id}?tab=${key}`}
-                      onClick={guard}
-                      aria-current={key === tab ? "page" : undefined}
-                      className={`inline-flex min-h-11 items-center px-3 font-medium whitespace-nowrap ${
-                        key === tab ? "-mb-0.5 border-b-4 border-tan" : "text-olive/75 hover:text-olive"
-                      }`}
-                    >
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
+          {view === "full" && <TabBar siteId={bundle.site.id} tab={tab} onNavigate={guard} />}
 
           {editTab === "research" ? (
             research
@@ -155,7 +138,7 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
             </>
           )}
         </div>
-        <aside aria-label={view === "quick" ? "Quick screen result" : "Results"} className="lg:sticky lg:top-4 lg:self-start">
+        <aside id="results" aria-label={view === "quick" ? "Quick screen result" : "Results"} className="scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
           {resultsPanel}
         </aside>
       </div>
@@ -179,7 +162,10 @@ function SaveBar({
   onDiscard: () => void;
 }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t-2 border-olive/10 bg-cream/95 px-4 py-3 backdrop-blur" data-testid="save-bar">
+    <div
+      className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t-2 border-olive/10 bg-cream/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur"
+      data-testid="save-bar"
+    >
       {problem && (
         <Notice tone="error">
           <p className="font-medium">{problem.error}</p>
@@ -192,14 +178,14 @@ function SaveBar({
           )}
         </Notice>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={buttonClass.primary} onClick={onSave} disabled={!dirty || pending}>
+      <div className="grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
+        <button type="button" className={`${buttonClass.primary} w-full sm:w-auto`} onClick={onSave} disabled={!dirty || pending}>
           {pending ? "Saving…" : "Save"}
         </button>
-        <button type="button" className={buttonClass.quiet} onClick={onDiscard} disabled={!dirty || pending}>
+        <button type="button" className={`${buttonClass.quiet} w-full sm:w-auto`} onClick={onDiscard} disabled={!dirty || pending}>
           Discard changes
         </button>
-        <p role="status" className="text-sm">
+        <p role="status" className="col-span-2 text-sm">
           {dirty ? <span className="rounded bg-tan/25 px-2 py-0.5 font-medium">Unsaved changes</span> : saved ? "Saved." : ""}
         </p>
       </div>

@@ -48,7 +48,12 @@ export const SITE_TEXT_FIELDS = ["name", "address", "council", "lot_dp", "zone",
 export const SITE_NUMBER_FIELDS = ["site_area_m2", "frontage_m"] as const;
 type SiteTextField = (typeof SITE_TEXT_FIELDS)[number];
 type SiteNumberField = (typeof SITE_NUMBER_FIELDS)[number];
-type SiteField = SiteTextField | SiteNumberField | "permissibility";
+/** Confirmed flags and sources for site area and frontage (4b-3). */
+export const SITE_FLAG_FIELDS = ["site_area_accepted", "frontage_accepted"] as const;
+export const SITE_SOURCE_FIELDS = ["site_area_source", "frontage_source"] as const;
+type SiteFlagField = (typeof SITE_FLAG_FIELDS)[number];
+type SiteSourceField = (typeof SITE_SOURCE_FIELDS)[number];
+type SiteField = SiteTextField | SiteNumberField | SiteFlagField | SiteSourceField | "permissibility";
 
 export type ControlDraft = { value: number | null; source: string | null; accepted: boolean };
 
@@ -70,7 +75,7 @@ export type SaleDraft = {
 };
 
 export type SiteEdit = {
-  site?: Partial<Record<SiteField, string | number | null>>;
+  site?: Partial<Record<SiteField, string | number | boolean | null>>;
   /** Replaces the named controls. */
   controls?: Partial<Record<ControlKey, ControlDraft>>;
   /** Replaces the whole checklist. */
@@ -141,12 +146,12 @@ export const TAB_INPUTS: Record<EditTab, readonly string[]> = {
 };
 
 const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
-  site: [...SITE_TEXT_FIELDS, ...SITE_NUMBER_FIELDS, "permissibility"],
+  site: [...SITE_TEXT_FIELDS, ...SITE_NUMBER_FIELDS, ...SITE_FLAG_FIELDS, ...SITE_SOURCE_FIELDS, "permissibility"],
   product: [],
   sales: [],
   costs: [],
   finance: [],
-  quick: ["site_area_m2", "frontage_m", "permissibility"],
+  quick: ["site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS, "permissibility"],
 };
 
 const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean }> = {
@@ -167,6 +172,10 @@ const SITE_LABELS: Record<SiteField, string> = {
   pathway: "Approval pathway",
   site_area_m2: "Site area",
   frontage_m: "Frontage",
+  site_area_accepted: "Site area confirmed",
+  frontage_accepted: "Frontage confirmed",
+  site_area_source: "Site area source",
+  frontage_source: "Frontage source",
   permissibility: "Dual occupancy permitted",
 };
 
@@ -295,7 +304,10 @@ export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
         }
         const label = SITE_LABELS[f];
         if ((SITE_NUMBER_FIELDS as readonly string[]).includes(f)) site[f] = number(v, label, errors, { max: 1e6 });
-        else if (f === "permissibility") {
+        else if ((SITE_FLAG_FIELDS as readonly string[]).includes(f)) {
+          if (typeof v !== "boolean") errors.push(`${label}: must be yes or no`);
+          site[f] = v === true;
+        } else if (f === "permissibility") {
           if (v !== null && !(PERMISSIBILITY as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${PERMISSIBILITY.join(", ")}`);
           site[f] = (v as string | null) ?? null;
         } else {

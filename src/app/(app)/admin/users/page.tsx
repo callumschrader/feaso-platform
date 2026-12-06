@@ -4,6 +4,7 @@ import { Badge, SupabaseStatus } from "@/components/supabase-status";
 import { getAuthUser, hasSignedIn, hasVerifiedTotp } from "@/lib/auth/members";
 import { requireAdmin } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AdminNav } from "../admin-nav";
 import { InviteForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
 
 export const metadata: Metadata = { title: "Users · Admin · Initial Feaso" };
@@ -11,9 +12,12 @@ export const metadata: Metadata = { title: "Users · Admin · Initial Feaso" };
 export default function AdminUsersPage() {
   return (
     <div className="space-y-10">
-      <div>
-        <p className="text-sm font-medium uppercase tracking-widest text-tan">Admin</p>
-        <h1 className="text-3xl font-semibold">Users</h1>
+      <div className="space-y-4">
+        <div>
+          <p className="text-sm font-medium uppercase tracking-widest text-tan">Admin</p>
+          <h1 className="text-3xl font-semibold">Users</h1>
+        </div>
+        <AdminNav current="users" />
       </div>
       <Suspense fallback={<p className="text-olive/70">Loading members…</p>}>
         <Members />

@@ -236,7 +236,7 @@ Where this spec and `reference-engine.js` differed or were silent:
 ### Phase 4b-1 additions (approved 6 Dec 2026)
 | # | Topic | Decision |
 | --- | --- | --- |
-| Q3-4b | Unconfirmed values | `site.unconfirmed` lists values not yet confirmed (siteArea, frontage, minLot, minFront, maxFSR, maxHt, minSub). A standards test that depends on one is reported "unresolved" with `unconfirmed` set, so the verdict is at best Marginal. Dependencies: siteArea → siteArea, minLot; frontage → frontage, minFront; fsr → siteArea, maxFSR; height → maxHt; subdivision → siteArea, minSub; permissibility → none. Absent list → no change (benchmarks and reference unaffected). |
+| Q3-4b | Unconfirmed values | `site.unconfirmed` lists values not yet confirmed (siteArea, frontage, minLot, minFront, maxFSR, maxHt, minSub). A standards test that depends on one is reported "unresolved" with `unconfirmed` set, so the verdict is at best Marginal. Dependencies: siteArea → siteArea, minLot; frontage → frontage, minFront; fsr → siteArea, maxFSR; height → maxHt; subdivision → siteArea, minSub; permissibility → none. Absent list → no change (benchmarks and reference unaffected). The app builds the list from `sites.site_area_accepted` / `sites.frontage_accepted` (4b-3) and each control's `accepted`; a missing flag counts as confirmed. Changing a value in the app unticks its Confirmed box; the user re-ticks it once checked. |
 | V | `ENGINE_VERSION` | Exported from `index.ts` and stored with each saved result. Bump it whenever any result could change; saved results then show as out of date until recalculated. 1.1.0 (4b-1, unconfirmed values); 1.2.0 (4b-2, variation sought). |
 
 ### Phase 4b-2 additions (approved 6 Dec 2026)

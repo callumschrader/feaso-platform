@@ -20,6 +20,11 @@ export type SiteRow = {
   council: string | null;
   site_area_m2: number | null;
   frontage_m: number | null;
+  /** false = not yet confirmed (4b-3). */
+  site_area_accepted: boolean;
+  site_area_source: string | null;
+  frontage_accepted: boolean;
+  frontage_source: string | null;
   zone: string | null;
   permissibility: string | null;
   pathway: string | null;
@@ -35,7 +40,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, zone, permissibility, pathway, controls, checks, variations, status, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, status, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;
