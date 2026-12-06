@@ -2,7 +2,7 @@
 
 ## Phase 4b-2: Editing, New site, variation sought (6 Dec 2026, branch `phase-4b2-editing`)
 
-Delivered (staging migration applied; production migration not yet applied):
+Delivered (staging: migration applied and results recalculated with engine 1.2.0, figures unchanged; production: not yet):
 - **Migration** `20261206012051_sites_variations.sql`: `sites.variations jsonb not null default '{}'`, with a check on shape and keys. No new policies or grants (the `sites` policies and table grants cover it; the audit trigger records it).
 - **Engine 1.2.0:** variation sought on a failed standard (calc-spec §12, V-4b). Benchmarks and the reference comparison unchanged.
 - **Editing** (Admins; Analysts on sites they created): Site & planning, Product, Sales, Costs, Finance and the quick screen, each with Save per tab, a live preview calculated in the browser, an "Unsaved changes" marker, Discard, and a warning before leaving with unsaved changes.
