@@ -43,6 +43,7 @@ export const CONFLICT = "Someone else changed this site. Reload to see their cha
 export const NOT_FOUND = "Site not found.";
 export const NOT_ALLOWED = "You can't edit this site.";
 const FAILED = "Couldn't save. Try again.";
+export const NEW_SITE_SOURCE = "Entered on New site";
 
 /** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. */
 export function canEdit(actor: Actor, site: Pick<SiteRow, "org_id" | "created_by">): boolean {
@@ -228,6 +229,11 @@ export async function createSite(
       address: n.address,
       site_area_m2: n.siteArea,
       frontage_m: n.frontage,
+      // Typed on the form, not yet checked (4b-3, Q1).
+      site_area_accepted: false,
+      site_area_source: NEW_SITE_SOURCE,
+      frontage_accepted: false,
+      frontage_source: NEW_SITE_SOURCE,
       permissibility: "Check",
       controls,
       visibility: n.share ? "organisation" : "private",

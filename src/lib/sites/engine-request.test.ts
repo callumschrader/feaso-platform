@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildEngineRequest, orgSettingsFrom, readChecks, readControls, readVariations, targetMarginPct, unconfirmedKeys } from "./engine-request";
+import { evaluateSite, isCurrent } from "./results";
 import { benchmarkBundle, CONTROLS, ORG_DEFAULTS } from "./test-bundle";
 
 describe("orgSettingsFrom", () => {
@@ -101,5 +102,28 @@ describe("variations (4b-2)", () => {
   it("adds nothing when there are none (request unchanged)", () => {
     expect("variations" in buildEngineRequest(benchmarkBundle(1)).site).toBe(false);
     expect(readVariations(null)).toEqual({});
+  });
+});
+
+describe("site area and frontage flags (4b-3)", () => {
+  it("passes unconfirmed site area and frontage to the engine, before the controls", () => {
+    const b = benchmarkBundle(1, {
+      site: { site_area_accepted: false, frontage_accepted: false, controls: { ...CONTROLS, maxHt: { value: 9.5, source: "LEP", accepted: false } } },
+    });
+    expect(unconfirmedKeys(b)).toEqual(["siteArea", "frontage", "maxHt"]);
+    expect(buildEngineRequest(b).site.unconfirmed).toEqual(["siteArea", "frontage", "maxHt"]);
+  });
+
+  it("adds nothing when both are confirmed, so saved results stay current after the migration", () => {
+    const b = benchmarkBundle(1);
+    expect("unconfirmed" in buildEngineRequest(b).site).toBe(false);
+    const before = evaluateSite(b);
+    expect(isCurrent(before, benchmarkBundle(1, { site: { site_area_source: "Survey", frontage_source: "Survey" } }))).toBe(true);
+  });
+
+  it("an unconfirmed frontage makes the frontage test unresolved (Marginal at best)", () => {
+    const r = evaluateSite(benchmarkBundle(1, { site: { frontage_accepted: false } }));
+    expect(r.standards!.find((t) => t.id === "frontage")).toMatchObject({ status: "unresolved", unconfirmed: ["frontage"] });
+    expect(r.summary!.verdictFull).not.toBe("go");
   });
 });

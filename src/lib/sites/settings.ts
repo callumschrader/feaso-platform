@@ -1,0 +1,80 @@
+/**
+ * Organisation settings (Phase 4b-3): the target margin on cost only.
+ *
+ * Saving takes the caller's database client. In the app that's the Admin's
+ * RLS client, so `organisations_update` (Admins only) is the final gate, and
+ * the audit trigger records the change. A new target changes every site's
+ * request hash, so the save then recalculates every site in the organisation
+ * with the same client (Admins can read and write all of them).
+ *
+ * Not one transaction: if the recalculation fails partway, the remaining
+ * sites show "Results out of date" until they're next saved.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { applyRecalc, planRecalc } from "./recalc.ts";
+import { TARGET_MAX, TARGET_MIN, TARGET_STEP } from "./settings-limits.ts";
+import type { Json } from "./types.ts";
+
+export { TARGET_MAX, TARGET_MIN, TARGET_STEP };
+
+export const SETTINGS_CONFLICT = "Someone else changed the settings. Reload to see their changes.";
+export const SETTINGS_NOT_ALLOWED = "Only Admins can change settings.";
+const FAILED = "Couldn't save. Try again.";
+
+export type ParsedTarget = { ok: true; value: number } | { ok: false; error: string };
+
+/** "18.5", "18.5%" or 18.5 → 18.5. 5 to 50 in steps of 0.5 (owner decision, 4b-3 Q3). */
+export function parseTargetMargin(raw: unknown): ParsedTarget {
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim().replace(/%$/, "").trim() : "";
+  const value = text === "" ? Number.NaN : Number(text);
+  if (!Number.isFinite(value)) return { ok: false, error: "Target margin: enter a number, e.g. 20" };
+  if (value < TARGET_MIN || value > TARGET_MAX) return { ok: false, error: `Target margin: must be between ${TARGET_MIN}% and ${TARGET_MAX}%` };
+  if (Math.abs(value / TARGET_STEP - Math.round(value / TARGET_STEP)) > 1e-9) return { ok: false, error: `Target margin: use steps of ${TARGET_STEP}%` };
+  return { ok: true, value: Math.round(value / TARGET_STEP) * TARGET_STEP };
+}
+
+/** The defaults with only targetMarginPct replaced; every other key is kept as it was. */
+export function withTargetMargin(defaults: Json, value: number): Record<string, Json> {
+  const base = defaults && typeof defaults === "object" && !Array.isArray(defaults) ? (defaults as Record<string, Json>) : {};
+  return { ...base, targetMarginPct: value };
+}
+
+export type SettingsActor = { orgId: string; role: "admin" | "analyst" | "viewer" };
+
+export type SaveSettingsResult =
+  | { ok: true; recalculated: number; outOfDate: number }
+  | { ok: false; error: string };
+
+/**
+ * Saves the target margin, guarded by the organisation's updated_at as the
+ * page read it, then recalculates every site's stored results.
+ */
+export async function saveTargetMargin(db: SupabaseClient, actor: SettingsActor, raw: unknown, seenUpdatedAt: string, now: Date = new Date()): Promise<SaveSettingsResult> {
+  if (actor.role !== "admin") return { ok: false, error: SETTINGS_NOT_ALLOWED };
+  const parsed = parseTargetMargin(raw);
+  if (!parsed.ok) return parsed;
+  try {
+    const org = await db.from("organisations").select("defaults, updated_at").eq("id", actor.orgId).maybeSingle();
+    if (org.error || !org.data) return { ok: false, error: SETTINGS_NOT_ALLOWED };
+    if (org.data.updated_at !== seenUpdatedAt) return { ok: false, error: SETTINGS_CONFLICT };
+    const res = await db
+      .from("organisations")
+      .update({ defaults: withTargetMargin(org.data.defaults as Json, parsed.value) })
+      .eq("id", actor.orgId)
+      .eq("updated_at", seenUpdatedAt)
+      .select("id");
+    if (res.error) {
+      console.error("settings save failed:", res.error.code);
+      return { ok: false, error: FAILED };
+    }
+    // RLS hides the row from non-Admins, and a changed updated_at matches nothing.
+    if (!res.data?.length) return { ok: false, error: SETTINGS_CONFLICT };
+
+    const plan = await planRecalc(db, actor.orgId, now);
+    const applied = await applyRecalc(db, plan);
+    return { ok: true, recalculated: applied.written, outOfDate: applied.changedMeanwhile.length };
+  } catch (e) {
+    console.error("settings save failed:", e instanceof Error ? e.message : "unknown");
+    return { ok: false, error: FAILED };
+  }
+}

@@ -57,7 +57,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
-│  ├─ app/                   App Router routes
+│  ├─ app/                   App Router routes (admin/: users and settings, with the Users | Settings menu)
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
 │  │  ├─ login/              password + sign-in link (public)
@@ -80,7 +80,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: labels, format, programme, research,
-│     │                      engine-request (database rows → engine request), results (evaluate,
+│     │                      engine-request (database rows → engine request), settings (target margin; saving
+│     │                      recalculates every site), results (evaluate,
 │     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
 │     │                      token; runs in the browser for the preview and on the server).
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
@@ -120,6 +121,7 @@ Planned: `src/lib/engine/townhouses/` (a later package). Engine modules are pure
 - **Stored results.** The app saves each scenario's result in `scenarios.results` (shape in `docs/data-model.md`) with `engineVersion` and a `requestHash` of the engine request. Results are out of date when either changes. **Bump `ENGINE_VERSION` in `index.ts` whenever results could change**, then run `recalc:results` (staging, then production on approval). Viewers always see the saved results (they can't read licensed sales); Analysts and Admins see a fresh calculation when the saved one is out of date.
 - **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b). Users tick "Confirmed" themselves; editing a value doesn't tick it.
 - **Variation sought** (`sites.variations`, engine 1.2.0): a failed standard with a variation shows "Fails: variation sought" and counts as unresolved (calc-spec §12, V-4b).
+- **Site area and frontage** have their own Confirmed flags (`sites.site_area_accepted` / `frontage_accepted`, 4b-3), fed into `site.unconfirmed` by `unconfirmedKeys`. Changing any confirmable value in the app (site area, frontage, a control) unticks its box; the user re-ticks it. New sites start unconfirmed.
 
 ## Editing sites (Phase 4b-2)
 
@@ -181,9 +183,9 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
-- **Target margin per development type (when townhouses are built).** The target is one org-wide setting (`organisations.defaults.targetMarginPct`); consider a target per development type.
-- **Frontage and site-area "accepted" flags (planned for 4b-3, approved option A: `frontage_accepted`/`frontage_source` and the same pair for site area; migration to be shown first).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Until then, site area and frontage typed on the New site form count as confirmed.
-- **Deploy order for 4b-2:** the `sites_variations` migration is applied to production (6 Dec 2026). After merging, run `recalc:results` on production (engine 1.2.0 marks saved results out of date), on the owner's approval.
+- **Target margin per development type (when townhouses are built).** The target is one org-wide setting (`organisations.defaults.targetMarginPct`), set by Admins at `/admin/settings` (5–50% in 0.5 steps; saving recalculates every site). Consider a target per development type.
+- **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
+- **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.
 
 ## Database changes (staging first)
 

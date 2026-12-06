@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { heatColour, money, pct, quantity } from "@/lib/sites/format";
 import type { StoredResults } from "@/lib/sites/results";
-import { Note, OutOfDatePill, Stat, StatGrid, TAX_NOTE, TestPill, VerdictBanner } from "./bits";
+import { Note, OutOfDatePill, Stat, StatGrid, TAX_NOTE, TestPill, VerdictBanner, VerdictChip } from "./bits";
 
 /**
  * Where the figures on screen come from: the saved results; (for Analysts and
@@ -262,7 +262,7 @@ export function SensitivityGrid({
     <div className="space-y-1">
       <h3 className="font-semibold">Sensitivity: margin on cost</h3>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[18rem] border-separate border-spacing-0.5 text-center text-sm tabular-nums">
+        <table className="w-full min-w-[18rem] border-separate border-spacing-0.5 text-center text-xs tabular-nums sm:text-sm">
           <caption className="sr-only">Margin on cost by build-cost change (rows) and sale-price change (columns)</caption>
           <thead>
             <tr>
@@ -306,5 +306,30 @@ export function SensitivityGrid({
         <span>Target {targetPct}%+</span>
       </p>
     </div>
+  );
+}
+
+/**
+ * Phone only (hidden from lg up, where the results sit alongside): the verdict,
+ * profit and margin at the top of the page, linking down to the full results.
+ */
+export function PhoneSummary({ results, view, stale, preview }: { results: StoredResults | null; view: "quick" | "full"; stale?: boolean; preview?: boolean }) {
+  const verdict = results ? (view === "quick" ? results.quick?.verdict : results.full?.verdict) : null;
+  const s = results?.summary;
+  return (
+    <a
+      href="#results"
+      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 border-olive/15 bg-white/60 px-3 py-2 lg:hidden"
+      data-testid="phone-summary"
+    >
+      <VerdictChip verdict={verdict ?? null} incomplete={!!results && !verdict} />
+      {s && (
+        <span className="text-sm tabular-nums">
+          <strong>{money(s.profit)}</strong> profit · {pct(s.marginOnCost)} on cost
+        </span>
+      )}
+      {preview ? <span className="text-xs text-olive/70">(unsaved preview)</span> : stale ? <span className="text-xs text-olive/70">(out of date)</span> : null}
+      <span className="ml-auto text-sm font-medium underline">Results ↓</span>
+    </a>
   );
 }

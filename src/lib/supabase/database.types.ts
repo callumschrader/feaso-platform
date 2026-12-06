@@ -480,7 +480,9 @@ export type Database = {
           council: string | null
           created_at: string
           created_by: string | null
+          frontage_accepted: boolean
           frontage_m: number | null
+          frontage_source: string | null
           id: string
           lat: number | null
           lng: number | null
@@ -490,7 +492,9 @@ export type Database = {
           pathway: string | null
           permissibility: string | null
           research_status: string
+          site_area_accepted: boolean
           site_area_m2: number | null
+          site_area_source: string | null
           status: string
           updated_at: string
           variations: NonNullable<Json>
@@ -506,7 +510,9 @@ export type Database = {
           council?: string | null
           created_at?: string
           created_by?: string | null
+          frontage_accepted?: boolean
           frontage_m?: number | null
+          frontage_source?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
@@ -516,7 +522,9 @@ export type Database = {
           pathway?: string | null
           permissibility?: string | null
           research_status?: string
+          site_area_accepted?: boolean
           site_area_m2?: number | null
+          site_area_source?: string | null
           status?: string
           updated_at?: string
           variations?: NonNullable<Json>
@@ -531,7 +539,9 @@ export type Database = {
           council?: string | null
           created_at?: string
           created_by?: string | null
+          frontage_accepted?: boolean
           frontage_m?: number | null
+          frontage_source?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
@@ -541,7 +551,9 @@ export type Database = {
           pathway?: string | null
           permissibility?: string | null
           research_status?: string
+          site_area_accepted?: boolean
           site_area_m2?: number | null
+          site_area_source?: string | null
           status?: string
           updated_at?: string
           variations?: NonNullable<Json>

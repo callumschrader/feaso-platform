@@ -116,8 +116,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             ["Address", s.address ?? "—"],
             ["Council / LEP", s.council ?? "—"],
             ["Lot / DP", s.lot_dp ?? "—"],
-            ["Site area", quantity(s.site_area_m2, "m²")],
-            ["Frontage", quantity(s.frontage_m, "m")],
+            ...siteMeasureRows(s),
             ["Zoning", s.zone ?? "—"],
             ["Dual occupancy in land use table", s.permissibility ?? "—"],
             ["Approval pathway", s.pathway ?? "—"],
@@ -157,7 +156,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
           <div className="overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Planning standards test</caption>
-              <thead className="border-b-2 border-olive/10 text-olive/80">
+              <thead className="hidden border-b-2 border-olive/10 text-olive/80 sm:table-header-group">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-medium">Test</th>
                   <th scope="col" className="px-3 py-2 font-medium">Result</th>
@@ -166,9 +165,9 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
               </thead>
               <tbody className="divide-y divide-olive/10">
                 {results.standards.map((t) => (
-                  <tr key={t.id}>
-                    <td className="px-3 py-2">{t.label}</td>
-                    <td className="px-3 py-2">
+                  <tr key={t.id} className="block px-3 py-2 sm:table-row sm:p-0">
+                    <td className="block font-medium sm:table-cell sm:px-3 sm:py-2 sm:font-normal">{t.label}</td>
+                    <td className="block py-1 sm:table-cell sm:px-3 sm:py-2">
                       <TestPill status={t.status} unconfirmed={!!t.unconfirmed?.length} variation={t.variation} />
                       {t.variation === "sought" && variations[t.id] && (
                         <p className="mt-1 text-xs text-olive/80">
@@ -177,7 +176,10 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                       )}
                       {t.variation === "not-needed" && <p className="mt-1 text-xs text-olive/70">Variation recorded but not needed: the test passes.</p>}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{t.detail}</td>
+                    <td className="block text-olive/85 tabular-nums sm:table-cell sm:px-3 sm:py-2 sm:text-right sm:text-olive">
+                      <span className="sm:sr-only">Site / control: </span>
+                      {t.detail}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -279,7 +281,43 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
         {bundle.sales.length === 0 ? (
           <Note>No sales on file.</Note>
         ) : (
-          <div className="overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50">
+          <>
+            <ul className="space-y-2 sm:hidden" data-testid="sales-cards" aria-label="Comparable sales">
+              {bundle.sales.map((c) => {
+                const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
+                const match = beds !== null && c.beds === beds;
+                return (
+                  <li key={c.id} className={`rounded-lg border-2 border-olive/10 p-3 text-sm ${match ? "bg-tan/10" : "bg-white/50"}`}>
+                    <p className="font-medium">
+                      {c.address}
+                      {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs font-normal">Licensed</span>}
+                    </p>
+                    <p className="text-olive/80">
+                      {monthYear(c.sold_date)} · <strong className="text-olive tabular-nums">{money(c.price)}</strong>
+                      {match && " · same bedrooms"}
+                    </p>
+                    <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 tabular-nums">
+                      {(
+                        [
+                          ["Land", c.land_m2 === null ? "—" : `${quantity(c.land_m2)} m²`],
+                          ["GFA", c.gfa_m2 === null ? "—" : `${quantity(c.gfa_m2)} m²`],
+                          ["Beds", c.beds ?? "—"],
+                          ["Adj", c.adjustment_pct === null ? "—" : `${quantity(c.adjustment_pct)}%`],
+                          ["Adj. $/m²", adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"],
+                          ["Used", c.included ? "Yes" : "No"],
+                        ] as const
+                      ).map(([k, v]) => (
+                        <div key={k}>
+                          <dt className="text-xs text-olive/70">{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </li>
+                );
+              })}
+            </ul>
+          <div className="hidden overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50 sm:block">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <caption className="sr-only">Comparable sales. Rows with the same bedroom count as the product are marked.</caption>
               <thead className="border-b-2 border-olive/10 text-olive/80">
@@ -320,6 +358,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
               </tbody>
             </table>
           </div>
+          </>
         )}
         {!canSeeLicensed && <Note>Licensed sales data isn&apos;t shown to Viewers.</Note>}
         <Fields
@@ -471,8 +510,7 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
             "Expected sale price per dwelling",
             override > 0 ? money(override) : stats?.n ? `${money(stats.med)} (median of ${stats.n} sales)` : "No price yet",
           ],
-          ["Site area", quantity(bundle.site.site_area_m2, "m²")],
-          ["Frontage", quantity(bundle.site.frontage_m, "m")],
+          ...siteMeasureRows(bundle.site),
           ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`],
           ["Dual occupancy permitted in the zone?", bundle.site.permissibility ?? "—"],
           ["Finish level", p.quality || "—"],
@@ -482,4 +520,21 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
       <Note>Margins use the organisation target of {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}.</Note>
     </Section>
   );
+}
+
+/** Site area and frontage, with their source and an Unconfirmed pill (4b-3). */
+function siteMeasureRows(s: SiteBundle["site"]): [ReactNode, ReactNode, ReactNode?][] {
+  return (
+    [
+      ["Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted],
+      ["Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted],
+    ] as const
+  ).map(([label, value, unit, source, accepted]) => [
+    <>
+      {label}
+      {source && <span className="block text-xs text-olive/60">Source: {source}</span>}
+    </>,
+    quantity(value, unit),
+    accepted === false ? <UnconfirmedPill key="u" /> : undefined,
+  ]);
 }
