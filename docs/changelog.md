@@ -1,5 +1,25 @@
 # Changelog
 
+## Phase 4b-2: Editing, New site, variation sought (6 Dec 2026, branch `phase-4b2-editing`)
+
+Delivered (staging: migration applied and results recalculated with engine 1.2.0, figures unchanged; production: migration applied, results recalc after merge):
+- **Migration** `20261206012051_sites_variations.sql`: `sites.variations jsonb not null default '{}'`, with a check on shape and keys. No new policies or grants (the `sites` policies and table grants cover it; the audit trigger records it).
+- **Engine 1.2.0:** variation sought on a failed standard (calc-spec §12, V-4b). Benchmarks and the reference comparison unchanged.
+- **Editing** (Admins; Analysts on sites they created): Site & planning, Product, Sales, Costs, Finance and the quick screen, each with Save per tab, a live preview calculated in the browser, an "Unsaved changes" marker, Discard, and a warning before leaving with unsaved changes.
+  - Development standards have value, source and an explicit **Confirmed** checkbox that the user ticks (it doesn't tick itself).
+  - Sales: add, edit and remove, with Use in the price and Licensed flags.
+  - A changed product applies its cost lines (build rate, GFA, subdivision, extras) from the organisation's build rates.
+  - Refused with "Someone else changed this site. Reload to see their changes." if the site changed since the page loaded.
+- **Variation sought:** "Seek variation" on a failed standard (clause defaulting to cl 4.6, required note, the reminder "Check the LEP doesn't exclude this standard from cl 4.6."), "Clear variation", and "Fails: variation sought" with the note for everyone, Viewers included.
+- **Status select** and **Move to full analysis** (sets a Screening site to Full feasibility) / **Back to quick screen** (mode only).
+- **New site** (`/sites/new`, Analysts and Admins): name, address, site area, frontage; private unless "Share with the organisation" is ticked; quick duplex scenario from the defaults; planning controls empty and unconfirmed; permissibility "Check". A failed step deletes the site again.
+- **Results out of date** wherever saved results show: the site page (Viewers included) and the Sites list. For Viewers the check runs server-side and returns only a yes/no, after their own RLS client confirms they can read the site.
+- **Tests:** 1,090 unit tests; 148 database and page tests on staging, 0 skipped. New database tests cover each tab's save under RLS, a forged role writing nothing, the conflict guard, audit entries (create/update/delete), variations (including the database check), mode and status, New site (rollback, no forged owner) and the out-of-date check returning booleans only.
+
+Open items:
+- Production: `recalc:results` after the merge (engine 1.2.0 marks the saved results out of date), on the owner's approval.
+- The live preview and the save flow are covered by unit, database and page-render tests, not by tests that drive a browser.
+
 ## Phase 4b-1: Site page and results, read-only (6 Dec 2026, branch `phase-4b1-site-view`)
 
 Delivered (no schema or Vercel changes; stored results written on staging only):

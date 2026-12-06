@@ -32,6 +32,11 @@ export interface StandardsTest {
   detail: string;
   /** Unconfirmed values this test relies on (it is then "unresolved"). */
   unconfirmed?: string[];
+  /**
+   * "sought": the test fails, but a variation is sought (it is then "unresolved").
+   * "not-needed": a variation was recorded, but the test passes.
+   */
+  variation?: "sought" | "not-needed";
 }
 
 export interface VerdictResult {
@@ -51,6 +56,7 @@ function marginReasons(moc: number, targetPct: number): { noGo: string[]; margin
 }
 
 function unresolvedReason(t: StandardsTest): string {
+  if (t.variation === "sought") return `Fails: ${t.label} (variation sought)`;
   return t.unconfirmed?.length ? `Unconfirmed: ${t.label}` : `Unresolved: ${t.label}`;
 }
 

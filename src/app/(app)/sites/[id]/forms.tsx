@@ -1,0 +1,690 @@
+"use client";
+
+import { useState } from "react";
+import { InputList, NumberInput, SelectInput, TextInput } from "@/components/feaso/inputs";
+import { Note, Section } from "@/components/feaso/bits";
+import { buttonClass, inputClass } from "@/components/ui";
+import { CHECKLIST } from "@/lib/engine/core/checklist";
+import { DUPLEX_EXITS } from "@/lib/engine/duplex/index";
+import { validateDuplexProduct } from "@/lib/engine/duplex/product";
+import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
+import {
+  CHECK_STATUSES,
+  CONTROL_LABELS,
+  duplexRatesFrom,
+  numberFromField,
+  PRODUCT_OPTIONS,
+  productFromJson,
+  productLines,
+  type SaleDraft,
+  type SiteEdit,
+} from "@/lib/sites/edit";
+import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
+import { money, pct } from "@/lib/sites/format";
+import { splitProgramme, totalMonths } from "@/lib/sites/programme";
+import { CONTROL_KEYS, type SiteBundle } from "@/lib/sites/types";
+
+/**
+ * Editing forms, one per tab (Phase 4b-2). Each keeps its own field values
+ * and reports the edit to the workspace on every change: only the fields
+ * that differ from the saved site, or null when nothing does. The workspace
+ * previews the edit and saves it.
+ */
+
+export type FormProps = {
+  bundle: SiteBundle;
+  /** Effective engine inputs for the saved site (defaults filled in). */
+  inputs: Record<string, unknown>;
+  onDraft: (edit: SiteEdit | null) => void;
+};
+
+const str = (v: unknown): string => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" ? v : "");
+const isEmpty = (e: SiteEdit) => Object.values(e).every((v) => v === undefined);
+
+/** String state for a set of fields, with "changed" relative to the starting values. */
+function useFields(initial: Record<string, string>) {
+  const [values, setValues] = useState(initial);
+  return {
+    values,
+    changed: (k: string) => values[k] !== initial[k],
+    set: (k: string, v: string) => {
+      const next = { ...values, [k]: v };
+      setValues(next);
+      return next;
+    },
+    setMany: (patch: Record<string, string>) => {
+      const next = { ...values, ...patch };
+      setValues(next);
+      return next;
+    },
+    initial,
+  };
+}
+
+function changedInputs(values: Record<string, string>, initial: Record<string, string>, keys: readonly string[], textKeys: readonly string[] = []) {
+  const out: Record<string, number | string | null> = {};
+  for (const k of keys) {
+    if (values[k] === initial[k]) continue;
+    out[k] = textKeys.includes(k) ? values[k] : numberFromField(values[k]);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+type Row = [key: string, label: string, unit?: string, hint?: string];
+
+function NumberRows({ rows, f, onChange, prefix }: { rows: Row[]; f: ReturnType<typeof useFields>; onChange: (k: string, v: string) => void; prefix: string }) {
+  return (
+    <InputList>
+      {rows.map(([k, label, unit, hint]) => (
+        <NumberInput key={k} id={`${prefix}-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} changed={f.changed(k)} onChange={(v) => onChange(k, v)} />
+      ))}
+    </InputList>
+  );
+}
+
+/* ---------------- Costs ---------------- */
+
+const COST_GROUPS: [title: string, rows: Row[], note?: string][] = [
+  [
+    "Acquisition",
+    [
+      ["purchase", "Purchase price", "$"],
+      ["dutyOverride", "Transfer duty override", "$", "0 = calculated on the NSW general rates"],
+      ["purchLegal", "Purchase legals & conveyancing", "$"],
+      ["dd", "Due diligence (s10.7, survey, B&P, asbestos)", "$"],
+    ],
+  ],
+  [
+    "Consultants & authorities",
+    [
+      ["architect", "Architect & design", "$"],
+      ["engineers", "Structural / civil / hydraulic", "$"],
+      ["surveyor", "Survey (detail & ID)", "$"],
+      ["reports", "BASIX, arborist, geotech, acoustic, landscape", "$"],
+      ["approval", "DA / CDC fees, PCA & certification", "$"],
+      ["contrib", "Section 7.11 / 7.12 contributions", "$"],
+      ["services", "Sydney Water s73, Ausgrid, NBN", "$"],
+      ["subdiv", "Subdivision (plans, council, registration)", "$"],
+    ],
+  ],
+  [
+    "Construction",
+    [
+      ["demo", "Demolition incl. asbestos removal", "$"],
+      ["buildRate", "Build rate on GFA (trade cost)", "$/m²"],
+      ["external", "External works, driveways, fences, landscape", "$"],
+      ["extras", "Pools & extras", "$"],
+      ["prelims", "Site preliminaries", "%"],
+      ["hbcf", "Home warranty (HBCF)", "%"],
+      ["lsl", "Long service levy", "%"],
+      ["cont", "Contingency", "%"],
+    ],
+    "No builder margin: your company builds it, so the margin shows up as profit.",
+  ],
+  [
+    "Holding costs (per year)",
+    [
+      ["rates", "Council & water rates", "$"],
+      ["landTax", "Land tax", "$"],
+      ["insur", "Insurance (incl. construction works)", "$"],
+    ],
+  ],
+];
+const COST_KEYS = COST_GROUPS.flatMap(([, rows]) => rows.map(([k]) => k));
+
+export function CostsForm({ inputs, onDraft }: FormProps) {
+  const f = useFields(Object.fromEntries(COST_KEYS.map((k) => [k, str(inputs[k])])));
+  const change = (k: string, v: string) => {
+    const next = f.set(k, v);
+    const edit: SiteEdit = { inputs: changedInputs(next, f.initial, COST_KEYS) };
+    onDraft(isEmpty(edit) ? null : edit);
+  };
+  return (
+    <div className="space-y-8">
+      {COST_GROUPS.map(([title, rows, note]) => (
+        <Section key={title} title={title}>
+          <NumberRows rows={rows} f={f} onChange={change} prefix="cost" />
+          {note && <Note>{note}</Note>}
+        </Section>
+      ))}
+      <Note>Clear a field to go back to the organisation&apos;s default.</Note>
+    </div>
+  );
+}
+
+/* ---------------- Finance ---------------- */
+
+const FINANCE_KEYS = ["mApprove", "mBuild", "mSell", "lvr", "rate", "estab"];
+
+export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
+  const f = useFields(Object.fromEntries(FINANCE_KEYS.map((k) => [k, str(inputs[k])])));
+  const report = (next: Record<string, string>) => {
+    const edit: SiteEdit = { inputs: changedInputs(next, f.initial, FINANCE_KEYS) };
+    onDraft(isEmpty(edit) ? null : edit);
+  };
+  const months = { approve: Number(f.values.mApprove) || 0, build: Number(f.values.mBuild) || 0, sell: Number(f.values.mSell) || 0 };
+  const [total, setTotal] = useState(String(totalMonths(months)));
+  const applyTotal = () => {
+    const t = numberFromField(total);
+    if (t === null || !Number.isFinite(t)) return;
+    const s = splitProgramme(t);
+    report(f.setMany({ mApprove: String(s.approve), mBuild: String(s.build), mSell: String(s.sell) }));
+  };
+  return (
+    <div className="space-y-8">
+      <Section title="Programme">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <label htmlFor="fin-total" className="block text-sm font-medium">
+              Total months
+            </label>
+            <input id="fin-total" inputMode="numeric" className={`${inputClass} w-28 text-right`} value={total} onChange={(e) => setTotal(e.target.value)} />
+          </div>
+          <button type="button" className={buttonClass.secondary} onClick={applyTotal}>
+            Use the standard split
+          </button>
+        </div>
+        <Note>The standard split of 15 months is 3 / 10 / 2. You can override each period below.</Note>
+        <NumberRows
+          rows={[
+            ["mApprove", "Purchase → approval", "months"],
+            ["mBuild", "Demolition & build", "months"],
+            ["mSell", "Sales period", "months"],
+          ]}
+          f={f}
+          onChange={(k, v) => report(f.set(k, v))}
+          prefix="fin"
+        />
+      </Section>
+      <Section title="Finance">
+        <NumberRows
+          rows={[
+            ["lvr", "Debt share of costs (LCR)", "%"],
+            ["rate", "Interest rate", "% p.a."],
+            ["estab", "Establishment & line fees", "%"],
+          ]}
+          f={f}
+          onChange={(k, v) => report(f.set(k, v))}
+          prefix="fin"
+        />
+        <Note>
+          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}. This is an organisation setting, the same for every site.
+        </Note>
+      </Section>
+    </div>
+  );
+}
+
+/* ---------------- Product ---------------- */
+
+const PRODUCT_FIELDS: [key: string, label: string, options: readonly string[]][] = [
+  ["type", "Dwelling type", PRODUCT_OPTIONS.type],
+  ["title", "Title", PRODUCT_OPTIONS.title],
+  ["quality", "Finish level", PRODUCT_OPTIONS.quality],
+  ["beds", "Bedrooms (each)", ["3", "4", "5"]],
+  ["baths", "Bathrooms (each)", ["2", "3", "4"]],
+  ["cars", "Car spaces (each)", ["1", "2"]],
+  ["pool", "Pools", PRODUCT_OPTIONS.pool],
+];
+
+export function ProductForm({ bundle, onDraft }: FormProps) {
+  const start = productFromJson(bundle.scenario?.product).stored;
+  const f = useFields(start);
+  const change = (k: string, v: string) => {
+    const next = f.set(k, v);
+    const changed = PRODUCT_FIELDS.some(([key]) => next[key] !== start[key as keyof typeof start]);
+    onDraft(changed ? { product: next } : null);
+  };
+  let lines: ReturnType<typeof productLines> | null = null;
+  try {
+    const c = readControls(bundle.site.controls);
+    lines = productLines(validateDuplexProduct(productFromJson(f.values).typed), bundle.site.site_area_m2, c.maxFSR?.value ?? null, duplexRatesFrom(bundle.orgDefaults));
+  } catch {
+    lines = null;
+  }
+  return (
+    <div className="space-y-8">
+      <Section title="Product">
+        <InputList>
+          {PRODUCT_FIELDS.map(([k, label, options]) => (
+            <SelectInput
+              key={k}
+              id={`product-${k}`}
+              label={label}
+              value={f.values[k] ?? ""}
+              changed={f.changed(k)}
+              options={f.values[k] && !options.includes(f.values[k]) ? [f.values[k], ...options] : options}
+              onChange={(v) => change(k, v)}
+            />
+          ))}
+        </InputList>
+      </Section>
+      <Section title="What the product sets" intro="Applied when you save a changed product. You can still adjust each line on the Costs tab afterwards.">
+        {lines ? (
+          <InputList>
+            {[
+              ["Build rate", `${money(lines.buildRate)}/m²`],
+              ["GFA per dwelling", `${lines.gfaEach} m²`],
+              ["Subdivision", money(lines.subdiv)],
+              ["Pools & extras", money(lines.extras)],
+            ].map(([l, v]) => (
+              <div key={l} className="flex justify-between gap-4 px-3 py-2 text-sm">
+                <span>{l}</span>
+                <span className="font-medium tabular-nums">{v}</span>
+              </div>
+            ))}
+          </InputList>
+        ) : (
+          <Note>Choose every option to see what the product sets.</Note>
+        )}
+        {readControls(bundle.site.controls).maxFSR?.value == null && <Note>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</Note>}
+        {f.values.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15 && (
+          <Note>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</Note>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+/* ---------------- Sales ---------------- */
+
+type SaleRowState = { key: string; id?: string; address: string; sold_date: string; price: string; land_m2: string; gfa_m2: string; beds: string; baths: string; cars: string; adjustment_pct: string; source_url: string; licensed: boolean; included: boolean };
+
+const EXIT_KEYS = ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"];
+
+function rowsFrom(bundle: SiteBundle): SaleRowState[] {
+  return bundle.sales.map((s) => ({
+    key: s.id,
+    id: s.id,
+    address: s.address,
+    sold_date: s.sold_date ?? "",
+    price: str(s.price),
+    land_m2: str(s.land_m2),
+    gfa_m2: str(s.gfa_m2),
+    beds: str(s.beds),
+    baths: str(s.baths),
+    cars: str(s.cars),
+    adjustment_pct: str(s.adjustment_pct),
+    source_url: s.source_url ?? "",
+    licensed: s.licensed,
+    included: s.included,
+  }));
+}
+
+function draftFrom(r: SaleRowState): SaleDraft {
+  return {
+    ...(r.id ? { id: r.id } : {}),
+    address: r.address,
+    sold_date: r.sold_date || null,
+    price: numberFromField(r.price),
+    land_m2: numberFromField(r.land_m2),
+    gfa_m2: numberFromField(r.gfa_m2),
+    beds: numberFromField(r.beds),
+    baths: numberFromField(r.baths),
+    cars: numberFromField(r.cars),
+    adjustment_pct: numberFromField(r.adjustment_pct) ?? 0,
+    source_url: r.source_url.trim() || null,
+    licensed: r.licensed,
+    included: r.included,
+  };
+}
+
+export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
+  const startRows = rowsFrom(bundle);
+  const [rows, setRows] = useState(startRows);
+  const [nextKey, setNextKey] = useState(0);
+  const f = useFields(Object.fromEntries(EXIT_KEYS.map((k) => [k, str(inputs[k])])));
+  const salesChanged = (rs: SaleRowState[]) => JSON.stringify(rs.map(draftFrom)) !== JSON.stringify(startRows.map(draftFrom));
+
+  const report = (rs: SaleRowState[], values: Record<string, string>) => {
+    const edit: SiteEdit = {
+      inputs: changedInputs(values, f.initial, EXIT_KEYS, ["scenario"]),
+      sales: salesChanged(rs) ? rs.map(draftFrom) : undefined,
+    };
+    onDraft(isEmpty(edit) ? null : edit);
+  };
+  const updateRow = (key: string, patch: Partial<SaleRowState>) => {
+    const next = rows.map((r) => (r.key === key ? { ...r, ...patch } : r));
+    setRows(next);
+    report(next, f.values);
+  };
+  const addRow = () => {
+    const next = [
+      ...rows,
+      { key: `new-${nextKey}`, address: "", sold_date: "", price: "", land_m2: "", gfa_m2: "", beds: "", baths: "", cars: "", adjustment_pct: "0", source_url: "", licensed: false, included: true },
+    ];
+    setNextKey(nextKey + 1);
+    setRows(next);
+    report(next, f.values);
+  };
+  const removeRow = (key: string) => {
+    const next = rows.filter((r) => r.key !== key);
+    setRows(next);
+    report(next, f.values);
+  };
+  const cell = `${inputClass} min-w-0 px-2 text-sm`;
+
+  return (
+    <div className="space-y-8">
+      <Section
+        title="Comparable sales"
+        intro="Recent sales of new or near-new duplexes and semis nearby, ideally within 12 months and 1.5 km. Adjust % normalises each sale to your product (+ if your dwelling is better)."
+      >
+        {rows.length === 0 && <Note>No sales yet. Add the first one below.</Note>}
+        <ul className="space-y-3">
+          {rows.map((r, i) => (
+            <li key={r.key} className="space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium">
+                  Sale {i + 1}
+                  {!r.id && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs">new</span>}
+                </p>
+                <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
+                  Remove
+                </button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
+                <label className="space-y-1 text-sm">
+                  <span>Address</span>
+                  <input className={cell} value={r.address} onChange={(e) => updateRow(r.key, { address: e.target.value })} />
+                </label>
+                <label className="space-y-1 text-sm">
+                  <span>Sold</span>
+                  <input type="date" className={cell} value={r.sold_date} onChange={(e) => updateRow(r.key, { sold_date: e.target.value })} />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {(
+                  [
+                    ["price", "Price $"],
+                    ["land_m2", "Land m²"],
+                    ["gfa_m2", "GFA m²"],
+                    ["beds", "Beds"],
+                    ["baths", "Baths"],
+                    ["cars", "Cars"],
+                    ["adjustment_pct", "Adjust %"],
+                  ] as const
+                ).map(([k, label]) => (
+                  <label key={k} className="space-y-1 text-sm">
+                    <span>{label}</span>
+                    <input inputMode="decimal" className={`${cell} text-right tabular-nums`} value={r[k]} onChange={(e) => updateRow(r.key, { [k]: e.target.value })} />
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" className="size-5 accent-olive" checked={r.included} onChange={(e) => updateRow(r.key, { included: e.target.checked })} />
+                  Use in the price
+                </label>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" className="size-5 accent-olive" checked={r.licensed} onChange={(e) => updateRow(r.key, { licensed: e.target.checked })} />
+                  Licensed data (hidden from Viewers)
+                </label>
+                <label className="flex min-w-60 flex-1 items-center gap-2 text-sm">
+                  <span className="shrink-0">Link</span>
+                  <input className={cell} value={r.source_url} placeholder="https://…" onChange={(e) => updateRow(r.key, { source_url: e.target.value })} />
+                </label>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className={buttonClass.secondary} onClick={addRow}>
+          Add a sale
+        </button>
+      </Section>
+      <Section title="Exit">
+        <InputList>
+          <SelectInput
+            id="exit-scenario"
+            label="Exit strategy"
+            value={f.values.scenario}
+            changed={f.changed("scenario")}
+            options={DUPLEX_EXITS}
+            onChange={(v) => report(rows, f.set("scenario", v))}
+          />
+        </InputList>
+        <NumberRows
+          rows={[
+            ["priceOverride", "Sale price per dwelling (override)", "$", "0 = use the median of the sales"],
+            ["agentPct", "Agent commission", "%"],
+            ["marketing", "Marketing & styling", "$"],
+            ["saleLegal", "Sale legals per dwelling", "$"],
+          ]}
+          f={f}
+          onChange={(k, v) => report(rows, f.set(k, v))}
+          prefix="exit"
+        />
+      </Section>
+    </div>
+  );
+}
+
+/* ---------------- Site & planning ---------------- */
+
+const SITE_TEXT: [key: string, label: string][] = [
+  ["name", "Site name"],
+  ["address", "Address"],
+  ["council", "Council / LEP"],
+  ["lot_dp", "Lot / DP"],
+  ["zone", "Zoning"],
+  ["pathway", "Approval pathway"],
+];
+
+export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
+  const s = bundle.site;
+  const rec = s as unknown as Record<string, unknown>;
+  const site = useFields({
+    ...Object.fromEntries(SITE_TEXT.map(([k]) => [k, str(rec[k])])),
+    site_area_m2: str(s.site_area_m2),
+    frontage_m: str(s.frontage_m),
+    permissibility: s.permissibility ?? "",
+  });
+  const startControls = readControls(s.controls);
+  const ctrlInitial = Object.fromEntries(
+    CONTROL_KEYS.flatMap((k) => [
+      [`${k}.value`, str(startControls[k]?.value)],
+      [`${k}.source`, startControls[k]?.source ?? ""],
+      [`${k}.accepted`, startControls[k]?.accepted === false ? "no" : startControls[k] ? "yes" : "no"],
+    ]),
+  );
+  const ctrl = useFields(ctrlInitial);
+  const scen = useFields({ proposedHeight: str(inputs.proposedHeight ?? (bundle.scenario?.inputs as Record<string, unknown> | null)?.proposedHeight ?? 8.5), gfaEach: str(inputs.gfaEach) });
+  const startChecks = readChecks(s.checks);
+  const [checks, setChecks] = useState(startChecks);
+
+  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks) => {
+    const sitePatch: NonNullable<SiteEdit["site"]> = {};
+    for (const [k] of SITE_TEXT) if (sv[k] !== site.initial[k]) sitePatch[k as "name"] = sv[k];
+    for (const k of ["site_area_m2", "frontage_m"] as const) if (sv[k] !== site.initial[k]) sitePatch[k] = numberFromField(sv[k]);
+    if (sv.permissibility !== site.initial.permissibility) sitePatch.permissibility = sv.permissibility || null;
+    const controls: NonNullable<SiteEdit["controls"]> = {};
+    for (const k of CONTROL_KEYS) {
+      if ([".value", ".source", ".accepted"].some((x) => cv[k + x] !== ctrlInitial[k + x])) {
+        controls[k] = { value: numberFromField(cv[`${k}.value`]), source: cv[`${k}.source`].trim() || null, accepted: cv[`${k}.accepted`] === "yes" };
+      }
+    }
+    const checksChanged = JSON.stringify(ch) !== JSON.stringify(startChecks);
+    const edit: SiteEdit = {
+      site: Object.keys(sitePatch).length ? sitePatch : undefined,
+      controls: Object.keys(controls).length ? controls : undefined,
+      checks: checksChanged ? (Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, { s: v?.s ?? "", n: v?.n ?? "" }])) as SiteEdit["checks"]) : undefined,
+      inputs: changedInputs(scv, scen.initial, ["proposedHeight", "gfaEach"]),
+    };
+    onDraft(isEmpty(edit) ? null : edit);
+  };
+
+  return (
+    <div className="space-y-8">
+      <Section title="Site">
+        <InputList>
+          {SITE_TEXT.map(([k, label]) => (
+            <TextInput key={k} id={`site-${k}`} label={label} value={site.values[k]} changed={site.changed(k)} onChange={(v) => build(site.set(k, v))} />
+          ))}
+          <NumberInput id="site-area" label="Site area" unit="m²" value={site.values.site_area_m2} changed={site.changed("site_area_m2")} onChange={(v) => build(site.set("site_area_m2", v))} />
+          <NumberInput id="site-frontage" label="Frontage" unit="m" value={site.values.frontage_m} changed={site.changed("frontage_m")} onChange={(v) => build(site.set("frontage_m", v))} />
+          <SelectInput
+            id="site-permit"
+            label="Dual occupancy in land use table"
+            value={site.values.permissibility}
+            changed={site.changed("permissibility")}
+            options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
+            onChange={(v) => build(site.set("permissibility", v))}
+          />
+        </InputList>
+      </Section>
+
+      <Section title="Development standards" intro="Tick Confirmed once you've checked a value against the LEP or DCP. Unconfirmed values hold the verdict at Marginal at best.">
+        <ul className="space-y-3">
+          {CONTROL_KEYS.map((k) => (
+            <li key={k} className="grid gap-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
+              <p className="text-sm font-medium sm:self-center">{CONTROL_LABELS[k]}</p>
+              <label className="space-y-1 text-sm">
+                <span>Value ({k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" ? "m" : "m²"})</span>
+                <input
+                  inputMode="decimal"
+                  className={`${inputClass} text-right tabular-nums`}
+                  value={ctrl.values[`${k}.value`]}
+                  onChange={(e) => build(undefined, ctrl.set(`${k}.value`, e.target.value))}
+                />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Source</span>
+                <input className={inputClass} value={ctrl.values[`${k}.source`]} onChange={(e) => build(undefined, ctrl.set(`${k}.source`, e.target.value))} />
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-5 accent-olive"
+                  checked={ctrl.values[`${k}.accepted`] === "yes"}
+                  onChange={(e) => build(undefined, ctrl.set(`${k}.accepted`, e.target.checked ? "yes" : "no"))}
+                />
+                Confirmed
+              </label>
+            </li>
+          ))}
+        </ul>
+        <InputList>
+          <NumberInput id="site-gfa" label="Proposed GFA per dwelling" unit="m²" value={scen.values.gfaEach} changed={scen.changed("gfaEach")} onChange={(v) => build(undefined, undefined, scen.set("gfaEach", v))} />
+          <NumberInput
+            id="site-height"
+            label="Proposed height"
+            hint="Default 8.5 m unless set"
+            unit="m"
+            value={scen.values.proposedHeight}
+            changed={scen.changed("proposedHeight")}
+            onChange={(v) => build(undefined, undefined, scen.set("proposedHeight", v))}
+          />
+        </InputList>
+      </Section>
+
+      <Section title="Constraints, DCP and due diligence">
+        {Object.entries(CHECKLIST).map(([group, items]) => (
+          <div key={group} className="space-y-2">
+            <h3 className="font-semibold">{group}</h3>
+            <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
+              {items.map((item, i) => {
+                const c = checks[item];
+                const id = `check-${group.length}-${i}`;
+                const setItem = (patch: { s?: string; n?: string }) => {
+                  const next = { ...checks, [item]: { s: c?.s ?? "", n: c?.n ?? "", ...patch } };
+                  if (!next[item]!.s && !next[item]!.n) delete next[item];
+                  setChecks(next);
+                  build(undefined, undefined, undefined, next);
+                };
+                return (
+                  <li key={item} className="grid gap-2 px-3 py-2 text-sm sm:grid-cols-[1fr_12rem]">
+                    <label htmlFor={id} className="self-center">
+                      {item}
+                    </label>
+                    <select id={id} className={inputClass} value={c?.s ?? ""} onChange={(e) => setItem({ s: e.target.value })}>
+                      {CHECK_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st || "Not checked"}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      aria-label={`${item}: note`}
+                      className={`${inputClass} sm:col-span-2`}
+                      placeholder="Note"
+                      value={c?.n ?? ""}
+                      onChange={(e) => setItem({ n: e.target.value })}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </Section>
+    </div>
+  );
+}
+
+/* ---------------- Quick screen ---------------- */
+
+export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
+  const product = productFromJson(bundle.scenario?.product).stored;
+  const startTotal = String(totalMonths({ approve: Number(inputs.mApprove) || 0, build: Number(inputs.mBuild) || 0, sell: Number(inputs.mSell) || 0 }));
+  const f = useFields({
+    purchase: str(inputs.purchase),
+    priceOverride: str(inputs.priceOverride),
+    site_area_m2: str(bundle.site.site_area_m2),
+    frontage_m: str(bundle.site.frontage_m),
+    total: startTotal,
+    permissibility: bundle.site.permissibility ?? "",
+    quality: product.quality,
+    beds: product.beds,
+  });
+  const change = (k: string, v: string) => {
+    const n = f.set(k, v);
+    const inputsEdit = changedInputs(n, f.initial, ["purchase", "priceOverride"]) ?? {};
+    if (n.total !== f.initial.total) {
+      const t = numberFromField(n.total);
+      if (t !== null && Number.isFinite(t)) {
+        const s = splitProgramme(t);
+        Object.assign(inputsEdit, { mApprove: s.approve, mBuild: s.build, mSell: s.sell });
+      } else Object.assign(inputsEdit, { mBuild: Number.NaN });
+    }
+    const site: NonNullable<SiteEdit["site"]> = {};
+    for (const key of ["site_area_m2", "frontage_m"] as const) if (n[key] !== f.initial[key]) site[key] = numberFromField(n[key]);
+    if (n.permissibility !== f.initial.permissibility) site.permissibility = n.permissibility || null;
+    const productChanged = n.quality !== product.quality || n.beds !== product.beds;
+    const edit: SiteEdit = {
+      inputs: Object.keys(inputsEdit).length ? inputsEdit : undefined,
+      site: Object.keys(site).length ? site : undefined,
+      product: productChanged ? { ...product, quality: n.quality, beds: n.beds } : undefined,
+    };
+    onDraft(isEmpty(edit) ? null : edit);
+  };
+  return (
+    <Section title="Quick screen" intro="A handful of inputs and a first answer. Everything else uses standard assumptions, listed under the result.">
+      <InputList>
+        <NumberInput id="q-purchase" label="Purchase / asking price" unit="$" value={f.values.purchase} changed={f.changed("purchase")} onChange={(v) => change("purchase", v)} />
+        <NumberInput
+          id="q-price"
+          label="Expected sale price per dwelling"
+          hint="0 = use the median of the sales on file"
+          unit="$"
+          value={f.values.priceOverride}
+          changed={f.changed("priceOverride")}
+          onChange={(v) => change("priceOverride", v)}
+        />
+        <NumberInput id="q-area" label="Site area" unit="m²" value={f.values.site_area_m2} changed={f.changed("site_area_m2")} onChange={(v) => change("site_area_m2", v)} />
+        <NumberInput id="q-frontage" label="Frontage" unit="m" value={f.values.frontage_m} changed={f.changed("frontage_m")} onChange={(v) => change("frontage_m", v)} />
+        <NumberInput id="q-total" label="Programme" hint="Total months, split the standard way" unit="months" value={f.values.total} changed={f.changed("total")} onChange={(v) => change("total", v)} />
+        <SelectInput
+          id="q-permit"
+          label="Dual occupancy permitted in the zone?"
+          value={f.values.permissibility}
+          changed={f.changed("permissibility")}
+          options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
+          onChange={(v) => change("permissibility", v)}
+        />
+        <SelectInput id="q-quality" label="Finish level" value={f.values.quality} changed={f.changed("quality")} options={PRODUCT_OPTIONS.quality} onChange={(v) => change("quality", v)} />
+        <SelectInput id="q-beds" label="Bedrooms per dwelling" value={f.values.beds} changed={f.changed("beds")} options={["3", "4", "5"]} onChange={(v) => change("beds", v)} />
+      </InputList>
+      <Note>Margins use the organisation target of {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}.</Note>
+    </Section>
+  );
+}

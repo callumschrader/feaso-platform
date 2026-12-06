@@ -493,6 +493,7 @@ export type Database = {
           site_area_m2: number | null
           status: string
           updated_at: string
+          variations: NonNullable<Json>
           visibility: string
           zone: string | null
         }
@@ -518,6 +519,7 @@ export type Database = {
           site_area_m2?: number | null
           status?: string
           updated_at?: string
+          variations?: NonNullable<Json>
           visibility?: string
           zone?: string | null
         }
@@ -542,6 +544,7 @@ export type Database = {
           site_area_m2?: number | null
           status?: string
           updated_at?: string
+          variations?: NonNullable<Json>
           visibility?: string
           zone?: string | null
         }

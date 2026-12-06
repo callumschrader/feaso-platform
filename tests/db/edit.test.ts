@@ -1,0 +1,287 @@
+/**
+ * Site editing (Phase 4b-2) against STAGING, run as each role's RLS client:
+ * saves per tab, the conflict guard, RLS as the final gate (even with a forged
+ * role), audit entries, variations, quick ↔ full, status, New site, and the
+ * Viewer "Results out of date" check (booleans only).
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { versionToken } from "@/lib/sites/edit";
+import { loadSiteBundle } from "@/lib/sites/load";
+import { isCurrent, readStoredResults } from "@/lib/sites/results";
+import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, saveEdit, setMode, setStatus, setVariation, type Actor } from "@/lib/sites/save";
+import { resultsCurrent } from "@/lib/sites/staleness";
+import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { MARRICKVILLE, PRODUCT, seedFeasoSites } from "./feaso-fixtures";
+
+let w: World;
+const actor = (u: TestUser, role: Actor["role"], org?: string): Actor => ({ userId: u.id, orgId: org ?? w.orgA, role });
+const token = async (db: SupabaseClient, siteId: string) => versionToken((await loadSiteBundle(db, siteId, { includeResearch: false }))!);
+const inputsOf = async (scenarioId: string) =>
+  must(await w.admin.from("scenarios").select("inputs, product, mode, results, updated_at").eq("id", scenarioId).single(), "scenario") as {
+    inputs: Record<string, unknown>;
+    product: Record<string, string>;
+    mode: string;
+    results: unknown;
+    updated_at: string;
+  };
+const siteRow = async (id: string) => must(await w.admin.from("sites").select("*").eq("id", id).single(), "site") as Record<string, unknown>;
+const audit = async (entity: string, entityId: string) =>
+  must(await w.admin.from("audit_log").select("action, user_id, detail").eq("entity", entity).eq("entity_id", entityId), "audit") as {
+    action: string;
+    user_id: string | null;
+    detail: { changed?: string[] };
+  }[];
+
+beforeAll(async () => {
+  w = await createWorld();
+  await seedFeasoSites(w);
+});
+
+afterAll(async () => {
+  await destroyWorld(w);
+});
+
+describe("saving a tab", () => {
+  it("owner Analyst saves costs: inputs written, results stored and current, audited as them", async () => {
+    const db = w.users.aAnalyst1.client;
+    const r = await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "costs", { inputs: { purchase: 2300000 } });
+    expect(r).toEqual({ ok: true });
+    const scen = await inputsOf(w.a.scenarioShared);
+    expect(scen.inputs.purchase).toBe(2300000);
+    const b = await loadSiteBundle(w.admin, w.a.sharedSite, { includeResearch: false });
+    expect(isCurrent(readStoredResults(scen.results), b!)).toBe(true);
+    const rows = await audit("scenarios", w.a.scenarioShared);
+    expect(rows.some((x) => x.action === "update" && x.user_id === w.users.aAnalyst1.id && x.detail.changed?.includes("inputs"))).toBe(true);
+  });
+
+  it("refuses with the reload message if the site changed since the page loaded", async () => {
+    const db = w.users.aAnalyst1.client;
+    const stale = await token(db, w.a.sharedSite);
+    must(await w.admin.from("sites").update({ zone: "R3 Medium Density" }).eq("id", w.a.sharedSite).select("id"), "someone else edits");
+    const before = (await inputsOf(w.a.scenarioShared)).inputs.purchase;
+    expect(await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, stale, "costs", { inputs: { purchase: 1 } })).toEqual({ ok: false, error: CONFLICT });
+    expect(CONFLICT).toBe("Someone else changed this site. Reload to see their changes.");
+    expect((await inputsOf(w.a.scenarioShared)).inputs.purchase).toBe(before);
+  });
+
+  it("refuses invalid values and anything the tab doesn't own", async () => {
+    const db = w.users.aAnalyst1.client;
+    const t = await token(db, w.a.sharedSite);
+    const r = await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, t, "finance", { inputs: { mBuild: 0, purchase: 5 } });
+    expect(r).toMatchObject({ ok: false, errors: ["Build months: must be 1 or more", 'This tab can\'t change "Purchase price"'] });
+  });
+
+  it("another Analyst, a Viewer and the other org can't save", async () => {
+    const t = await token(w.admin, w.a.sharedSite);
+    const edit = { inputs: { purchase: 1 } };
+    expect(await saveEdit(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), w.a.sharedSite, t, "costs", edit)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect(await saveEdit(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, t, "costs", edit)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect(await saveEdit(w.users.bAnalyst.client, actor(w.users.bAnalyst, "analyst", w.orgB), w.a.sharedSite, t, "costs", edit)).toEqual({ ok: false, error: NOT_FOUND });
+    expect(await saveEdit(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), w.a.privateSite, t, "costs", edit)).toEqual({ ok: false, error: NOT_FOUND });
+  });
+
+  it("RLS is the final gate: a forged Admin role writes nothing", async () => {
+    for (const u of [w.users.aAnalyst2, w.users.aViewer]) {
+      const t = await token(u.client, w.a.sharedSite);
+      const before = await inputsOf(w.a.scenarioShared);
+      const r = await saveEdit(u.client, actor(u, "admin"), w.a.sharedSite, t, "costs", { inputs: { purchase: 7 } });
+      expect(r.ok).toBe(false);
+      expect((await inputsOf(w.a.scenarioShared)).updated_at).toBe(before.updated_at);
+    }
+  });
+
+  it("Admin (2FA) can edit an Analyst's site", async () => {
+    const db = w.users.aAdmin.client;
+    expect(await saveEdit(db, actor(w.users.aAdmin, "admin"), w.a.sharedSite, await token(db, w.a.sharedSite), "finance", { inputs: { rate: 7.5 } })).toEqual({ ok: true });
+    expect((await inputsOf(w.a.scenarioShared)).inputs.rate).toBe(7.5);
+  });
+
+  it("site tab: controls keep the explicit Confirmed flag; checklist saved; audited", async () => {
+    const db = w.users.aAnalyst1.client;
+    const r = await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "site", {
+      controls: { maxHt: { value: 9, source: "LEP map", accepted: false } },
+      checks: { "Flood planning area": { s: "Issue", n: "In the flood map" } },
+    });
+    expect(r).toEqual({ ok: true });
+    const site = await siteRow(w.a.sharedSite);
+    expect((site.controls as Record<string, unknown>).maxHt).toEqual({ value: 9, source: "LEP map", accepted: false });
+    expect((site.controls as Record<string, unknown>).minLot).toMatchObject({ value: 450 }); // untouched
+    expect(site.checks).toEqual({ "Flood planning area": { s: "Issue", n: "In the flood map" } });
+    expect((await audit("sites", w.a.sharedSite)).some((x) => x.detail.changed?.includes("controls"))).toBe(true);
+  });
+
+  it("product tab: a changed selector applies its cost lines", async () => {
+    const db = w.users.aAnalyst1.client;
+    const p = (await inputsOf(w.a.scenarioShared)).product;
+    const r = await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "product", { product: { ...p, quality: "Luxury" } });
+    expect(r).toEqual({ ok: true });
+    const s = await inputsOf(w.a.scenarioShared);
+    expect(s.product.quality).toBe("Luxury");
+    expect(s.inputs.buildRate).toBe(5200);
+  });
+
+  it("sales tab: add, edit and remove sales, each audited", async () => {
+    const db = w.users.aAnalyst1.client;
+    const b = (await loadSiteBundle(db, w.a.sharedSite, { includeResearch: false }))!;
+    const open = b.sales.find((s) => s.address === "1 Open St")!;
+    const keep = { ...open, price: 2950000 };
+    const drafts = [
+      { id: keep.id, address: keep.address, sold_date: keep.sold_date, price: keep.price, land_m2: keep.land_m2, gfa_m2: keep.gfa_m2, beds: keep.beds, baths: keep.baths, cars: keep.cars, adjustment_pct: keep.adjustment_pct, source_url: keep.source_url, licensed: keep.licensed, included: keep.included },
+      { address: "3 New St", sold_date: "2026-06-01", price: 3100000, land_m2: 310, gfa_m2: 210, beds: 4, baths: 3, cars: 1, adjustment_pct: 0, source_url: null, licensed: true, included: true },
+    ];
+    const r = await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, versionToken(b), "sales", { sales: drafts, inputs: { agentPct: 2.2 } });
+    expect(r).toEqual({ ok: true });
+    const after = must(await w.admin.from("sales_evidence").select("id, address, price, licensed, source").eq("site_id", w.a.sharedSite).order("address"), "sales") as {
+      id: string;
+      address: string;
+      price: number;
+      licensed: boolean;
+      source: string;
+    }[];
+    expect(after.map((s) => [s.address, Number(s.price), s.licensed, s.source])).toEqual([
+      ["1 Open St", 2950000, false, "manual"],
+      ["3 New St", 3100000, true, "manual"],
+    ]);
+    const removedId = b.sales.find((s) => s.address === "2 Licensed St")!.id;
+    expect((await audit("sales_evidence", removedId)).map((x) => x.action)).toContain("delete");
+    expect((await audit("sales_evidence", open.id)).some((x) => x.action === "update" && x.detail.changed?.includes("price"))).toBe(true);
+    const added = after.find((s) => s.address === "3 New St")!;
+    expect((await audit("sales_evidence", added.id)).map((x) => x.action)).toContain("create");
+  });
+});
+
+describe("variation sought", () => {
+  beforeAll(async () => {
+    // Back to the viable benchmark scenario (earlier tests made it uneconomic).
+    must(await w.admin.from("scenarios").update({ inputs: MARRICKVILLE, product: PRODUCT }).eq("id", w.a.scenarioShared).select("id"), "reset scenario");
+  });
+
+  it("can't be sought on a test that passes, or on permissibility", async () => {
+    const db = w.users.aAnalyst1.client;
+    const t = await token(db, w.a.sharedSite);
+    expect(await setVariation(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, t, "siteArea", { clause: "cl 4.6", note: "x" })).toEqual({
+      ok: false,
+      error: "This test passes, so no variation is needed.",
+    });
+    expect((await setVariation(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, t, "permissibility", { note: "x" })).ok).toBe(false);
+  });
+
+  it("on a failed frontage: stored with who and when; verdict Marginal instead of No-go", async () => {
+    const db = w.users.aAnalyst1.client;
+    // Confirm every control and make the frontage fail.
+    const confirm = Object.fromEntries(["minLot", "minFront", "maxFSR", "maxHt", "minSub"].map((k) => [k, { value: { minLot: 450, minFront: 12, maxFSR: 0.6, maxHt: 9.5, minSub: 250 }[k], source: "LEP", accepted: true }]));
+    expect(await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "site", { site: { frontage_m: 10 }, controls: confirm, checks: {} })).toEqual({ ok: true });
+    const before = readStoredResults((await inputsOf(w.a.scenarioShared)).results)!;
+    expect(before.standards!.find((t) => t.id === "frontage")!.status).toBe("fail");
+    expect(before.summary!.verdictFull).toBe("no-go");
+
+    const r = await setVariation(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "frontage", {
+      clause: "cl 4.6",
+      note: "Frontage 10 m; neighbouring lots are similar",
+      setBy: "someone-else", // ignored: the server sets who and when
+    });
+    expect(r).toEqual({ ok: true });
+    const v = (await siteRow(w.a.sharedSite)).variations as Record<string, Record<string, string>>;
+    expect(v.frontage).toMatchObject({ clause: "cl 4.6", note: "Frontage 10 m; neighbouring lots are similar", setBy: w.users.aAnalyst1.id });
+    expect(Date.parse(v.frontage.setAt)).toBeGreaterThan(Date.now() - 60_000);
+    const res = readStoredResults((await inputsOf(w.a.scenarioShared)).results)!;
+    expect(res.standards!.find((t) => t.id === "frontage")).toMatchObject({ status: "unresolved", variation: "sought" });
+    expect(res.summary!.verdictFull).toBe("marginal");
+    expect(res.full!.reasons).toContain("Fails: Frontage ≥ min (variation sought)");
+    expect((await audit("sites", w.a.sharedSite)).some((x) => x.detail.changed?.includes("variations"))).toBe(true);
+  });
+
+  it("needs a note; a Viewer can't set one; it can be cleared", async () => {
+    const db = w.users.aAnalyst1.client;
+    expect(await setVariation(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "height", { note: " " })).toMatchObject({
+      ok: false,
+      errors: ["Note: say why a variation is justified"],
+    });
+    const vt = await token(w.users.aViewer.client, w.a.sharedSite);
+    expect(await setVariation(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, vt, "frontage", null)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect(await setVariation(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "frontage", null)).toEqual({ ok: true });
+    expect((await siteRow(w.a.sharedSite)).variations).toEqual({});
+  });
+
+  it("the database refuses unknown keys and non-objects", async () => {
+    for (const bad of [{ permissibility: { note: "x" } }, { junk: {} }, [], "x"]) {
+      const res = await w.admin.from("sites").update({ variations: bad }).eq("id", w.a.sharedSite).select("id");
+      expect(res.error?.code, JSON.stringify(bad)).toBe("23514");
+    }
+  });
+});
+
+describe("quick ↔ full and status", () => {
+  it("Move to full analysis sets a Screening site to Full feasibility; back to quick changes the mode only", async () => {
+    const db = w.users.aAnalyst1.client;
+    must(await w.admin.from("sites").update({ status: "screening" }).eq("id", w.a.privateSite).select("id"), "screening");
+    const me = actor(w.users.aAnalyst1, "analyst");
+    expect(await setMode(db, me, w.a.privateSite, await token(db, w.a.privateSite), "full")).toEqual({ ok: true });
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("full");
+    expect((await siteRow(w.a.privateSite)).status).toBe("full");
+    expect(await setMode(db, me, w.a.privateSite, await token(db, w.a.privateSite), "quick")).toEqual({ ok: true });
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("quick");
+    expect((await siteRow(w.a.privateSite)).status).toBe("full");
+  });
+
+  it("status select: any of the five; refuses others and other people", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    expect(await setStatus(db, me, w.a.privateSite, await token(db, w.a.privateSite), "offer")).toEqual({ ok: true });
+    expect((await siteRow(w.a.privateSite)).status).toBe("offer");
+    expect((await setStatus(db, me, w.a.privateSite, await token(db, w.a.privateSite), "sold")).ok).toBe(false);
+    const vt = await token(w.users.aViewer.client, w.a.sharedSite);
+    expect(await setStatus(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, vt, "acquired")).toEqual({ ok: false, error: NOT_ALLOWED });
+  });
+});
+
+describe("New site", () => {
+  it("Analyst: private by default, created_by them, quick duplex scenario, unconfirmed empty controls, results stored", async () => {
+    const db = w.users.aAnalyst2.client;
+    const r = await createSite(db, actor(w.users.aAnalyst2, "analyst"), { name: "N private", address: "5 Test St", siteArea: 650, frontage: 16, share: false });
+    expect(r.ok).toBe(true);
+    const id = (r as { siteId: string }).siteId;
+    const site = await siteRow(id);
+    expect(site).toMatchObject({ created_by: w.users.aAnalyst2.id, visibility: "private", permissibility: "Check", status: "screening", site_area_m2: 650, frontage_m: 16 });
+    expect((site.controls as Record<string, { accepted: boolean; value: null }>).minFront).toEqual({ value: null, source: "Not yet entered", accepted: false });
+    const scen = must(await w.admin.from("scenarios").select("id, dev_type, mode, results").eq("site_id", id).single(), "scenario") as { id: string; dev_type: string; mode: string; results: unknown };
+    expect(site.active_scenario_id).toBe(scen.id);
+    expect(scen).toMatchObject({ dev_type: "duplex", mode: "quick" });
+    expect(readStoredResults(scen.results)!.status).toBe("incomplete");
+    expect(await loadSiteBundle(w.users.aAnalyst1.client, id, { includeResearch: false })).toBeNull(); // private
+    expect((await audit("sites", id)).map((x) => x.action)).toContain("create");
+  });
+
+  it("shared when asked; Viewers can't create; a forged owner is refused by RLS and leaves nothing", async () => {
+    const shared = await createSite(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), { name: "N shared", share: true });
+    expect(shared.ok).toBe(true);
+    expect((await siteRow((shared as { siteId: string }).siteId)).visibility).toBe("organisation");
+
+    expect(await createSite(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), { name: "V" })).toEqual({ ok: false, error: "You can't add sites." });
+    const forged = await createSite(w.users.aViewer.client, actor(w.users.aViewer, "analyst"), { name: "Forged viewer" });
+    expect(forged.ok).toBe(false);
+    const spoof = await createSite(w.users.aAnalyst2.client, { ...actor(w.users.aAnalyst2, "analyst"), userId: w.users.aAnalyst1.id }, { name: "Spoofed owner" });
+    expect(spoof.ok).toBe(false);
+    const left = must(await w.admin.from("sites").select("id").in("name", ["Forged viewer", "Spoofed owner"]).eq("org_id", w.orgA), "leftovers");
+    expect(left).toEqual([]);
+  });
+});
+
+describe("Results out of date for Viewers (resultsCurrent)", () => {
+  it("answers only for sites the user can read, with booleans only", async () => {
+    const r = await resultsCurrent(w.users.aViewer.client, w.admin, [w.a.sharedSite, w.a.privateSite, w.b.site, "not-a-uuid"]);
+    expect([...r.keys()]).toEqual([w.a.sharedSite]);
+    for (const v of r.values()) expect(typeof v).toBe("boolean");
+    expect(JSON.stringify([...r])).toBe(JSON.stringify([[w.a.sharedSite, r.get(w.a.sharedSite)]]));
+    expect((await resultsCurrent(w.users.bAnalyst.client, w.admin, [w.a.sharedSite])).size).toBe(0);
+  });
+
+  it("turns false when inputs change after saving (including a licensed sale the Viewer can't see)", async () => {
+    const db = w.users.aAnalyst1.client;
+    expect(await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), "costs", { inputs: { demo: 50000 } })).toEqual({ ok: true });
+    expect((await resultsCurrent(w.users.aViewer.client, w.admin, [w.a.sharedSite])).get(w.a.sharedSite)).toBe(true);
+    must(await w.admin.from("sales_evidence").update({ price: 3300000 }).eq("site_id", w.a.sharedSite).eq("licensed", true).select("id"), "licensed price");
+    expect((await resultsCurrent(w.users.aViewer.client, w.admin, [w.a.sharedSite])).get(w.a.sharedSite)).toBe(false);
+  });
+});

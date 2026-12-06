@@ -2,7 +2,10 @@
  * Duplex planning standards (calc-spec §10). As the current tool, except:
  * - the height test uses a proposed height input (default 8.5 m), so it can fail;
  * - a test that relies on an unconfirmed value (`unconfirmed`) is "unresolved"
- *   whatever the numbers say, so the verdict is at best Marginal.
+ *   whatever the numbers say, so the verdict is at best Marginal;
+ * - a failed test for which a variation is sought (`variations`, e.g. under
+ *   cl 4.6) is "unresolved" with `variation: "sought"` instead of a fail. On a
+ *   test that passes, the variation is ignored (`variation: "not-needed"`).
  */
 import { EngineInputError } from "../core/validate.ts";
 import type { StandardsTest, TestStatus } from "../core/verdict.ts";
@@ -30,7 +33,13 @@ export interface DuplexSite {
   proposedHeight: number;
   /** Values not yet confirmed (e.g. a placeholder control). Default none. */
   unconfirmed?: UnconfirmableKey[];
+  /** Tests for which a variation is sought. Default none. */
+  variations?: VariableTestId[];
 }
+
+/** Standards tests a variation can be sought for (never permissibility). */
+export const VARIABLE_TESTS = ["siteArea", "frontage", "fsr", "height", "subdivision"] as const;
+export type VariableTestId = (typeof VARIABLE_TESTS)[number];
 
 /** Site values that can be marked unconfirmed. */
 export const UNCONFIRMABLE_KEYS = ["siteArea", "frontage", "minLot", "minFront", "maxFSR", "maxHt", "minSub"] as const;
@@ -75,6 +84,15 @@ export function validateDuplexSite(x: unknown): DuplexSite {
       }
     }
   }
+  const variations = s.variations;
+  if (variations !== undefined) {
+    if (!Array.isArray(variations)) issues.push("site.variations: must be a list");
+    else {
+      for (const k of variations) {
+        if (!(VARIABLE_TESTS as readonly unknown[]).includes(k)) issues.push(`site.variations: no variation can be sought for "${String(k)}"`);
+      }
+    }
+  }
   if (issues.length) throw new EngineInputError(issues);
   const out = Object.fromEntries(SITE_NUMBER_KEYS.map((k) => [k, s[k]])) as Omit<DuplexSite, "permit" | "zone" | "unconfirmed">;
   return {
@@ -82,6 +100,7 @@ export function validateDuplexSite(x: unknown): DuplexSite {
     permit: s.permit as Permissibility,
     ...(s.zone !== undefined ? { zone: s.zone as string } : {}),
     ...(Array.isArray(unconfirmed) && unconfirmed.length ? { unconfirmed: [...new Set(unconfirmed as UnconfirmableKey[])] } : {}),
+    ...(Array.isArray(variations) && variations.length ? { variations: [...new Set(variations as VariableTestId[])] } : {}),
   };
 }
 
@@ -110,7 +129,16 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
       detail: `${Math.round(s.siteArea / 2)} / ${s.minSub} m²`,
     },
   ];
-  return markUnconfirmed(tests, unconfirmed);
+  return markUnconfirmed(markVariations(tests, new Set(s.variations ?? [])), unconfirmed);
+}
+
+/** A failed test with a variation sought becomes unresolved; on a pass the variation isn't needed. */
+function markVariations(tests: StandardsTest[], variations: ReadonlySet<string>): StandardsTest[] {
+  if (!variations.size) return tests;
+  return tests.map((t) => {
+    if (!variations.has(t.id)) return t;
+    return t.status === "fail" ? { ...t, status: "unresolved", variation: "sought" } : { ...t, variation: "not-needed" };
+  });
 }
 
 /** A test relying on any unconfirmed value becomes unresolved, listing those values. */

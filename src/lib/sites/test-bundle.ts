@@ -52,6 +52,7 @@ export function benchmarkBundle(index: 0 | 1, overrides: { site?: Partial<SiteBu
     source_url: null,
     licensed: false,
     included: true,
+    updated_at: "2026-12-06T00:00:00Z",
   }));
   return {
     site: {
@@ -69,6 +70,7 @@ export function benchmarkBundle(index: 0 | 1, overrides: { site?: Partial<SiteBu
       pathway: null,
       controls: CONTROLS,
       checks: {},
+      variations: {},
       status: "full",
       research_status: "done",
       visibility: "organisation",

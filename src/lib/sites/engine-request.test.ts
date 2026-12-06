@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEngineRequest, orgSettingsFrom, readChecks, readControls, targetMarginPct, unconfirmedKeys } from "./engine-request";
+import { buildEngineRequest, orgSettingsFrom, readChecks, readControls, readVariations, targetMarginPct, unconfirmedKeys } from "./engine-request";
 import { benchmarkBundle, CONTROLS, ORG_DEFAULTS } from "./test-bundle";
 
 describe("orgSettingsFrom", () => {
@@ -86,5 +86,20 @@ describe("buildEngineRequest", () => {
     const b = benchmarkBundle(1);
     b.scenario = null;
     expect(buildEngineRequest(b).inputs).toMatchObject({ scenario: "Sell both", comps: expect.any(Array) });
+  });
+});
+
+describe("variations (4b-2)", () => {
+  it("passes recorded variations to the engine and ignores unknown keys", () => {
+    const b = benchmarkBundle(1, {
+      site: { variations: { frontage: { clause: "cl 4.6", note: "n", setBy: "u", setAt: "t" }, permissibility: { note: "x" }, junk: 1 } },
+    });
+    expect(buildEngineRequest(b).site.variations).toEqual(["frontage"]);
+    expect(readVariations(b.site.variations)).toEqual({ frontage: { clause: "cl 4.6", note: "n", setBy: "u", setAt: "t" } });
+  });
+
+  it("adds nothing when there are none (request unchanged)", () => {
+    expect("variations" in buildEngineRequest(benchmarkBundle(1)).site).toBe(false);
+    expect(readVariations(null)).toEqual({});
   });
 });

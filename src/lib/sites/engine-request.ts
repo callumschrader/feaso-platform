@@ -6,12 +6,13 @@
  * - target margin: always the organisation's setting (Phase 4b decision Q4).
  * - site: site_area_m2, frontage_m, permissibility, zone, controls.*.value and
  *   inputs.proposedHeight (default 8.5 m); controls with accepted: false are
- *   passed as unconfirmed (decision Q3).
+ *   passed as unconfirmed (decision Q3); sites.variations keys are passed as
+ *   variations sought (4b-2).
  */
 import { duplexWithDefaults, type OrgSettings } from "../engine/index.ts";
-import { DEFAULT_PROPOSED_HEIGHT, type UnconfirmableKey } from "../engine/duplex/standards.ts";
+import { DEFAULT_PROPOSED_HEIGHT, VARIABLE_TESTS, type UnconfirmableKey, type VariableTestId } from "../engine/duplex/standards.ts";
 import type { Checks } from "../engine/core/checklist.ts";
-import { CONTROL_KEYS, type ControlEntry, type Json, type SiteBundle } from "./types.ts";
+import { CONTROL_KEYS, type ControlEntry, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
 export const DEFAULT_TARGET_MARGIN_PCT = 20;
 
@@ -83,6 +84,24 @@ export function unconfirmedKeys(bundle: SiteBundle): UnconfirmableKey[] {
   return CONTROL_KEYS.filter((k) => c[k]?.accepted === false);
 }
 
+/** sites.variations → { testId: entry } for the tests that can be varied; anything else is ignored. */
+export function readVariations(variations: Json): Partial<Record<VariableTestId, VariationEntry>> {
+  const out: Partial<Record<VariableTestId, VariationEntry>> = {};
+  if (!isObj(variations)) return out;
+  for (const k of VARIABLE_TESTS) {
+    const e = variations[k];
+    if (isObj(e)) {
+      out[k] = {
+        clause: typeof e.clause === "string" ? e.clause : "",
+        note: typeof e.note === "string" ? e.note : "",
+        setBy: typeof e.setBy === "string" ? e.setBy : null,
+        setAt: typeof e.setAt === "string" ? e.setAt : null,
+      };
+    }
+  }
+  return out;
+}
+
 export function readChecks(checks: Json): Checks {
   if (!isObj(checks)) return {};
   const out: Checks = {};
@@ -120,6 +139,8 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   if (site.zone) siteInput.zone = site.zone;
   const unconfirmed = unconfirmedKeys(bundle);
   if (unconfirmed.length) siteInput.unconfirmed = unconfirmed;
+  const variations = VARIABLE_TESTS.filter((k) => readVariations(site.variations)[k]);
+  if (variations.length) siteInput.variations = variations;
 
   return { inputs, site: siteInput, checks: readChecks(site.checks) };
 }

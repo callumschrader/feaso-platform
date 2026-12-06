@@ -63,9 +63,10 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  ├─ login/              password + sign-in link (public)
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
-│  │  └─ (app)/              signed-in area: header layout, Sites (/), sites/[id] (site page), admin/users
+│  │  └─ (app)/              signed-in area: header layout, Sites (/), sites/[id] (site page: read-only
+│  │                          panels, or the editing workspace + forms + actions), sites/new, admin/users
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
-│  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid)
+│  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
 │  └─ lib/
 │     ├─ engine/             feasibility engine, pure TS (see "Calculation engine")
 │     │  ├─ index.ts         runFeasibility(devType, …), module registry, public exports
@@ -80,8 +81,11 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: labels, format, programme, research,
 │     │                      engine-request (database rows → engine request), results (evaluate,
-│     │                      store, staleness), list. load.ts (loadSiteBundle, RLS client),
-│     │                      recalc.ts (backfill; tested against staging)
+│     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
+│     │                      token; runs in the browser for the preview and on the server).
+│     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
+│     │                      save.ts (saves, variations, mode, status, New site), recalc.ts (backfill),
+│     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date")
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
 │        ├─ health.ts        server-side reachability check
@@ -114,7 +118,17 @@ Planned: `src/lib/engine/townhouses/` (a later package). Engine modules are pure
 - Adding a development type: implement `DevTypeModule` (`core/module.ts`) in a new folder and register it in `MODULES`. Core already handles any number of dwellings, and any `sold` count.
 - Decisions taken where the spec and the reference differed: `docs/calc-spec.md` §12.
 - **Stored results.** The app saves each scenario's result in `scenarios.results` (shape in `docs/data-model.md`) with `engineVersion` and a `requestHash` of the engine request. Results are out of date when either changes. **Bump `ENGINE_VERSION` in `index.ts` whenever results could change**, then run `recalc:results` (staging, then production on approval). Viewers always see the saved results (they can't read licensed sales); Analysts and Admins see a fresh calculation when the saved one is out of date.
-- **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b).
+- **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b). Users tick "Confirmed" themselves; editing a value doesn't tick it.
+- **Variation sought** (`sites.variations`, engine 1.2.0): a failed standard with a variation shows "Fails: variation sought" and counts as unresolved (calc-spec §12, V-4b).
+
+## Editing sites (Phase 4b-2)
+
+- **Who:** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. Enforced three times: the page only renders the editor for editors, `save.ts` checks `canEdit`, and RLS refuses the write anyway (tested with a forged role).
+- **Save per tab** through the server actions in `sites/[id]/actions.ts`, which call `requireUser()` then `src/lib/sites/save.ts` with the user's RLS client. `parseEdit` refuses anything the tab doesn't own. The target margin is never editable per site.
+- **Conflicts:** each page carries a version token (site, scenario and sales `updated_at`). A save made from an older page is refused with "Someone else changed this site. Reload to see their changes.", and every row write is also guarded by the `updated_at` it was read with.
+- **Not one transaction:** a save writes inputs first, then the results. If the results write fails, the results are just out of date until the next save.
+- **Results out of date:** shown wherever saved results appear. Viewers can't rebuild the request hash (licensed sales are hidden from them), so `staleness.server.ts` first checks with their own RLS client that they can read the site, then compares with the secret-key client and returns only a boolean.
+- **Audit:** the database triggers record every insert (`create`), update and delete; tests check each kind of save.
 - Engine and `src/lib/sites` files use relative imports with `.ts` extensions, so scripts can run them with Node's type stripping (no `@/` alias, no parameter properties).
 
 ## Run locally
@@ -168,7 +182,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Target margin per development type (when townhouses are built).** The target is one org-wide setting (`organisations.defaults.targetMarginPct`); consider a target per development type.
-- **Frontage "accepted" flag (planned for 4b-3, approved option A: `frontage_accepted`/`frontage_source` and the same pair for site area; migration to be shown first).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Decide how to flag it when the edit screen is built.
+- **Frontage and site-area "accepted" flags (planned for 4b-3, approved option A: `frontage_accepted`/`frontage_source` and the same pair for site area; migration to be shown first).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Until then, site area and frontage typed on the New site form count as confirmed.
+- **Deploy order for 4b-2:** the `sites_variations` migration is applied to production (6 Dec 2026). After merging, run `recalc:results` on production (engine 1.2.0 marks saved results out of date), on the owner's approval.
 
 ## Database changes (staging first)
 

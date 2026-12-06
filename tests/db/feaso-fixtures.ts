@@ -12,7 +12,8 @@ import { ok, type World } from "./fixtures";
 
 export const FINDINGS = "Dual occupancy is permitted with consent under the LEP.";
 
-const { comps: _comps, id: _id, name: _name, ...MARRICKVILLE } = benchmarks.sites[1].inputs;
+const { comps: _comps, id: _id, name: _name, ...rest } = benchmarks.sites[1].inputs;
+export const MARRICKVILLE = rest;
 void _comps;
 void _id;
 void _name;
@@ -25,7 +26,7 @@ const controls = (minFrontAccepted: boolean) => ({
   minSub: { value: 250, source: "LEP", accepted: true },
 });
 
-const product = { type: "Attached side-by-side", title: "Torrens", quality: "Standard", beds: "4", baths: "3", cars: "1", pool: "None" };
+export const PRODUCT = { type: "Attached side-by-side", title: "Torrens", quality: "Standard", beds: "4", baths: "3", cars: "1", pool: "None" };
 
 export async function seedFeasoSites(w: World) {
   const db = w.admin;
@@ -45,8 +46,8 @@ export async function seedFeasoSites(w: World) {
   ok(await site(w.a.sharedSite, false), "seed shared site");
   ok(await site(w.a.privateSite, true), "seed private site");
 
-  ok(await db.from("scenarios").update({ inputs: MARRICKVILLE, product, mode: "full" }).eq("id", w.a.scenarioShared), "seed shared scenario");
-  ok(await db.from("scenarios").update({ inputs: MARRICKVILLE, product, mode: "quick" }).eq("id", w.a.scenarioPrivate), "seed private scenario");
+  ok(await db.from("scenarios").update({ inputs: MARRICKVILLE, product: PRODUCT, mode: "full" }).eq("id", w.a.scenarioShared), "seed shared scenario");
+  ok(await db.from("scenarios").update({ inputs: MARRICKVILLE, product: PRODUCT, mode: "quick" }).eq("id", w.a.scenarioPrivate), "seed private scenario");
   ok(await db.from("sites").update({ active_scenario_id: w.a.scenarioShared }).eq("id", w.a.sharedSite), "active shared");
   ok(await db.from("sites").update({ active_scenario_id: w.a.scenarioPrivate }).eq("id", w.a.privateSite), "active private");
 

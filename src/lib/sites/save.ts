@@ -1,0 +1,270 @@
+/**
+ * Saving site edits (Phase 4b-2). Takes the caller's database client: in the
+ * app that's the signed-in user's RLS client, so the database permissions are
+ * the final gate; tests run it with each role's client against staging.
+ *
+ * Every save:
+ *  1. loads the site as this user (not found → "Site not found");
+ *  2. checks they may edit it (Admins; Analysts on sites they created);
+ *  3. refuses if the site changed since their page loaded (version token);
+ *  4. validates the edit for that tab, then writes, each row guarded by the
+ *     updated_at it was read with;
+ *  5. recalculates and stores the results.
+ * The audit triggers record every insert, update and delete.
+ *
+ * The writes aren't one transaction: if a later step fails, earlier writes
+ * stay and the stored results are simply out of date until the next save.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { VARIABLE_TESTS, type VariableTestId } from "../engine/duplex/standards.ts";
+import {
+  applyEdit,
+  DEFAULT_EXIT,
+  DEFAULT_PRODUCT,
+  duplexRatesFrom,
+  parseEdit,
+  parseNewSite,
+  parseVariation,
+  productFromJson,
+  productLines,
+  SITE_STATUSES,
+  versionToken,
+} from "./edit.ts";
+import { validateDuplexProduct } from "../engine/duplex/product.ts";
+import { loadSiteBundle } from "./load.ts";
+import { evaluateSite } from "./results.ts";
+import { CONTROL_KEYS, type Json, type SiteBundle, type SiteRow } from "./types.ts";
+
+export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
+
+export type SaveResult = { ok: true } | { ok: false; error: string; errors?: string[] };
+
+export const CONFLICT = "Someone else changed this site. Reload to see their changes.";
+export const NOT_FOUND = "Site not found.";
+export const NOT_ALLOWED = "You can't edit this site.";
+const FAILED = "Couldn't save. Try again.";
+
+/** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. */
+export function canEdit(actor: Actor, site: Pick<SiteRow, "org_id" | "created_by">): boolean {
+  if (site.org_id !== actor.orgId) return false;
+  return actor.role === "admin" || (actor.role === "analyst" && site.created_by === actor.userId);
+}
+
+export function canCreate(actor: Actor): boolean {
+  return actor.role === "admin" || actor.role === "analyst";
+}
+
+type Loaded = { ok: true; bundle: SiteBundle } | { ok: false; result: SaveResult };
+
+async function loadForEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
+  const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
+  if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, result: { ok: false, error: NOT_FOUND } };
+  if (!canEdit(actor, bundle.site)) return { ok: false, result: { ok: false, error: NOT_ALLOWED } };
+  if (versionToken(bundle) !== token) return { ok: false, result: { ok: false, error: CONFLICT } };
+  return { ok: true, bundle };
+}
+
+/** Updates one row only if it's unchanged since it was read. False when nothing was updated. */
+async function guardedUpdate(db: SupabaseClient, table: string, id: string, seenUpdatedAt: string, patch: Record<string, unknown>): Promise<boolean> {
+  const res = await db.from(table).update(patch).eq("id", id).eq("updated_at", seenUpdatedAt).select("id");
+  if (res.error) throw new SaveError(res.error.code === "23505" ? "A sale at that address and date is already listed." : FAILED, res.error.code);
+  return (res.data?.length ?? 0) > 0;
+}
+
+class SaveError extends Error {
+  readonly code: string | undefined;
+  // No parameter properties: scripts may load this file with Node's type stripping.
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** Recalculates and stores the site's results (skipped if the scenario changed meanwhile). */
+export async function storeResults(db: SupabaseClient, siteId: string, now: Date = new Date()): Promise<boolean> {
+  const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
+  if (!bundle?.scenario) return false;
+  const results = evaluateSite(bundle, now);
+  const res = await db.from("scenarios").update({ results }).eq("id", bundle.scenario.id).eq("updated_at", bundle.scenario.updated_at).select("id");
+  return !res.error && (res.data?.length ?? 0) > 0;
+}
+
+async function run(fn: () => Promise<SaveResult>): Promise<SaveResult> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof SaveError) {
+      if (e.code) console.error("site save failed:", e.code);
+      return { ok: false, error: e.message };
+    }
+    console.error("site save failed:", e instanceof Error ? e.message : "unknown");
+    return { ok: false, error: FAILED };
+  }
+}
+
+/** Saves one tab's edits. */
+export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string, tab: string, raw: unknown, now = new Date()): Promise<SaveResult> {
+  return run(async () => {
+    const parsed = parseEdit(tab, raw);
+    if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    const applied = applyEdit(bundle, parsed.value);
+    if (applied.issues.length) return { ok: false, error: CONFLICT, errors: applied.issues };
+
+    if (applied.scenarioPatch && bundle.scenario) {
+      if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, applied.scenarioPatch))) return { ok: false, error: CONFLICT };
+    }
+    if (applied.sitePatch) {
+      if (!(await guardedUpdate(db, "sites", bundle.site.id, bundle.site.updated_at, applied.sitePatch))) return { ok: false, error: CONFLICT };
+    }
+    if (applied.sales) {
+      const { insert, update, remove } = applied.sales;
+      if (remove.length) {
+        const res = await db.from("sales_evidence").delete().eq("site_id", siteId).in("id", remove).select("id");
+        if (res.error) throw new SaveError(FAILED, res.error.code);
+        if ((res.data?.length ?? 0) !== remove.length) return { ok: false, error: CONFLICT };
+      }
+      for (const u of update) {
+        if (!(await guardedUpdate(db, "sales_evidence", u.id, u.seenUpdatedAt, u.patch))) return { ok: false, error: CONFLICT };
+      }
+      if (insert.length) {
+        const rows = insert.map((s) => ({ ...s, org_id: bundle.site.org_id, site_id: siteId, source: "manual" }));
+        const res = await db.from("sales_evidence").insert(rows).select("id");
+        if (res.error) throw new SaveError(res.error.code === "23505" ? "A sale at that address and date is already listed." : FAILED, res.error.code);
+      }
+    }
+    await storeResults(db, siteId, now);
+    return { ok: true };
+  });
+}
+
+/** Sets (entry) or clears (null) a variation sought on a standards test. */
+export function setVariation(
+  db: SupabaseClient,
+  actor: Actor,
+  siteId: string,
+  token: string,
+  testId: string,
+  raw: unknown | null,
+  now = new Date(),
+): Promise<SaveResult> {
+  return run(async () => {
+    if (!(VARIABLE_TESTS as readonly string[]).includes(testId)) return { ok: false, error: "A variation can't be sought for this test." };
+    const parsed = raw === null ? null : parseVariation(raw);
+    if (parsed && !parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    const current = (bundle.site.variations && typeof bundle.site.variations === "object" && !Array.isArray(bundle.site.variations)
+      ? { ...(bundle.site.variations as Record<string, Json>) }
+      : {}) as Record<string, Json>;
+    if (parsed) {
+      // Only for a test that doesn't pass as things stand.
+      const test = evaluateSite(bundle, now).standards?.find((t) => t.id === testId);
+      if (test?.status === "pass") return { ok: false, error: "This test passes, so no variation is needed." };
+      current[testId as VariableTestId] = { ...parsed.value, setBy: actor.userId, setAt: now.toISOString() };
+    } else {
+      delete current[testId];
+    }
+    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { variations: current }))) return { ok: false, error: CONFLICT };
+    await storeResults(db, siteId, now);
+    return { ok: true };
+  });
+}
+
+/** Quick screen ↔ full analysis. Moving to full also sets a Screening site's status to Full feasibility. */
+export function setMode(db: SupabaseClient, actor: Actor, siteId: string, token: string, mode: string, now = new Date()): Promise<SaveResult> {
+  return run(async () => {
+    if (mode !== "quick" && mode !== "full") return { ok: false, error: "Unknown view." };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    if (!bundle.scenario) return { ok: false, error: "This site has no scenario yet." };
+    if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, { mode }))) return { ok: false, error: CONFLICT };
+    if (mode === "full" && bundle.site.status === "screening") {
+      if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { status: "full" }))) return { ok: false, error: CONFLICT };
+    }
+    await storeResults(db, siteId, now);
+    return { ok: true };
+  });
+}
+
+export function setStatus(db: SupabaseClient, actor: Actor, siteId: string, token: string, status: string): Promise<SaveResult> {
+  return run(async () => {
+    if (!(SITE_STATUSES as readonly string[]).includes(status)) return { ok: false, error: "Unknown status." };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    if (!(await guardedUpdate(db, "sites", siteId, loaded.bundle.site.updated_at, { status }))) return { ok: false, error: CONFLICT };
+    return { ok: true };
+  });
+}
+
+/**
+ * New site: the site (created_by = the user; private unless shared), a quick
+ * duplex scenario from the defaults, and its results. Planning controls start
+ * empty and unconfirmed; permissibility starts as "Check". If a step fails,
+ * the site is deleted again.
+ */
+export async function createSite(
+  db: SupabaseClient,
+  actor: Actor,
+  raw: unknown,
+  now = new Date(),
+): Promise<{ ok: true; siteId: string } | { ok: false; error: string; errors?: string[] }> {
+  if (!canCreate(actor)) return { ok: false, error: "You can't add sites." };
+  const parsed = parseNewSite(raw);
+  if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
+  const n = parsed.value;
+
+  const controls = Object.fromEntries(CONTROL_KEYS.map((k) => [k, { value: null, source: "Not yet entered", accepted: false }]));
+  const site = await db
+    .from("sites")
+    .insert({
+      org_id: actor.orgId,
+      created_by: actor.userId,
+      name: n.name,
+      address: n.address,
+      site_area_m2: n.siteArea,
+      frontage_m: n.frontage,
+      permissibility: "Check",
+      controls,
+      visibility: n.share ? "organisation" : "private",
+    })
+    .select("id")
+    .single();
+  if (site.error || !site.data) {
+    console.error("site create failed:", site.error?.code);
+    return { ok: false, error: "Couldn't create the site. Try again." };
+  }
+  const siteId = site.data.id as string;
+
+  try {
+    const org = await db.from("organisations").select("defaults").eq("id", actor.orgId).maybeSingle();
+    const defaults = ((org.data as { defaults?: Json } | null)?.defaults ?? null) as Json;
+    const lines = productLines(validateDuplexProduct(productFromJson(DEFAULT_PRODUCT).typed), n.siteArea, null, duplexRatesFrom(defaults));
+    const scen = await db
+      .from("scenarios")
+      .insert({
+        org_id: actor.orgId,
+        site_id: siteId,
+        name: "Duplex – sell both",
+        dev_type: "duplex",
+        mode: "quick",
+        product: DEFAULT_PRODUCT,
+        inputs: { scenario: DEFAULT_EXIT, ...lines },
+      })
+      .select("id")
+      .single();
+    if (scen.error || !scen.data) throw new SaveError("scenario", scen.error?.code);
+    const link = await db.from("sites").update({ active_scenario_id: scen.data.id }).eq("id", siteId).select("id");
+    if (link.error || !link.data?.length) throw new SaveError("link", link.error?.code);
+    await storeResults(db, siteId, now);
+    return { ok: true, siteId };
+  } catch (e) {
+    console.error("site create failed:", e instanceof SaveError ? `${e.message} ${e.code ?? ""}` : "unknown");
+    await db.from("sites").delete().eq("id", siteId);
+    return { ok: false, error: "Couldn't create the site. Try again." };
+  }
+}

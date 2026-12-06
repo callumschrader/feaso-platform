@@ -237,6 +237,11 @@ Where this spec and `reference-engine.js` differed or were silent:
 | # | Topic | Decision |
 | --- | --- | --- |
 | Q3-4b | Unconfirmed values | `site.unconfirmed` lists values not yet confirmed (siteArea, frontage, minLot, minFront, maxFSR, maxHt, minSub). A standards test that depends on one is reported "unresolved" with `unconfirmed` set, so the verdict is at best Marginal. Dependencies: siteArea → siteArea, minLot; frontage → frontage, minFront; fsr → siteArea, maxFSR; height → maxHt; subdivision → siteArea, minSub; permissibility → none. Absent list → no change (benchmarks and reference unaffected). |
-| V | `ENGINE_VERSION` | `1.1.0`, exported from `index.ts` and stored with each saved result. Bump it whenever any result could change; saved results then show as out of date until recalculated. |
+| V | `ENGINE_VERSION` | Exported from `index.ts` and stored with each saved result. Bump it whenever any result could change; saved results then show as out of date until recalculated. 1.1.0 (4b-1, unconfirmed values); 1.2.0 (4b-2, variation sought). |
+
+### Phase 4b-2 additions (approved 6 Dec 2026)
+| # | Topic | Decision |
+| --- | --- | --- |
+| V-4b | Variation sought | `site.variations` lists tests for which a variation is sought (e.g. under cl 4.6): siteArea, frontage, fsr, height, subdivision (never permissibility). A test that **fails** with a variation is reported "unresolved" with `variation: "sought"` and the reason "Fails: <test> (variation sought)", so the verdict is at best Marginal instead of No-go. On a test that passes the variation is ignored (`variation: "not-needed"`). With an unconfirmed value too, the test stays unresolved and shows both. Absent list → no change (benchmarks and reference unaffected). The app reminds: "Check the LEP doesn't exclude this standard from cl 4.6." No exclusions are hard-coded. |
 
 Other input rules: all numeric inputs ≥ 0; months, `dwellings` and `sold` are whole numbers; `sold` ≤ `dwellings`; `lvr` ≤ 100.
