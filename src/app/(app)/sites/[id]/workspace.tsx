@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useTransition, type ReactNode } from "rea
 import { Note, Section, TestPill } from "@/components/feaso/bits";
 import { FullResults, PhoneSummary, QuickResults, type ResultsSource } from "@/components/feaso/results";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
-import { VARIABLE_TESTS } from "@/lib/engine/duplex/standards";
+import { configFor, devTypeOf } from "@/lib/sites/dev-types";
 import { applyEdit, DEFAULT_VARIATION_CLAUSE, SITE_STATUSES, VARIATION_REMINDER, type SiteEdit } from "@/lib/sites/edit";
 import { buildEngineRequest, readVariations } from "@/lib/sites/engine-request";
 import { stillToResolve } from "@/lib/sites/flags";
@@ -257,7 +257,8 @@ function Standards({ bundle, token, results, dirty, pending, startTransition, af
   const [open, setOpen] = useState<string | null>(null);
   const [clause, setClause] = useState(DEFAULT_VARIATION_CLAUSE);
   const [note, setNote] = useState("");
-  const variations = readVariations(bundle.site.variations) as Record<string, { clause: string; note: string } | undefined>;
+  const devType = devTypeOf(bundle);
+  const variations = readVariations(bundle.site.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
   const id = bundle.site.id;
   if (!results?.standards) {
     return (
@@ -266,7 +267,7 @@ function Standards({ bundle, token, results, dirty, pending, startTransition, af
       </Section>
     );
   }
-  const variable = (t: string) => (VARIABLE_TESTS as readonly string[]).includes(t);
+  const variable = (t: string) => configFor(devType).variableTests.includes(t);
   return (
     <Section title="Standards test" intro={dirty ? "Shows the saved site. Save your changes to update it." : undefined}>
       <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">

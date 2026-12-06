@@ -176,8 +176,18 @@ export function FullResults({ results, source, exit, flags = [], stale }: Props)
         <>
           <div>
             <p className="text-sm text-olive/75">
-              {exit === "Sell both" ? "Development profit before tax" : "Profit before tax, incl. retained dwelling at value"}
+              {exit === "Sell both" || exit === "Sell all"
+                ? "Development profit before tax"
+                : exit === "Sell one, keep one"
+                  ? "Profit before tax, incl. retained dwelling at value"
+                  : "Profit before tax, incl. retained dwellings at value"}
             </p>
+            {a.staged && (
+              <p className="text-sm text-olive/75" data-testid="staged-note">
+                Sales staged over the sales period
+                {a.staged.interestSaved !== null ? `: settlements repay the loan early, saving ${money(a.staged.interestSaved)} of interest` : ""}.
+              </p>
+            )}
             <p className="text-4xl font-bold tabular-nums" data-testid="profit">
               {money(s.profit)}
             </p>

@@ -7,6 +7,7 @@
  *   cl 4.6) is "unresolved" with `variation: "sought"` instead of a fail. On a
  *   test that passes, the variation is ignored (`variation: "not-needed"`).
  */
+import { checkKeyList, markUnconfirmed, markVariations } from "../core/standards-marks.ts";
 import { EngineInputError } from "../core/validate.ts";
 import type { StandardsTest, TestStatus } from "../core/verdict.ts";
 
@@ -76,23 +77,9 @@ export function validateDuplexSite(x: unknown): DuplexSite {
   if (!(PERMISSIBILITY as readonly unknown[]).includes(s.permit)) issues.push(`site.permit: must be one of ${PERMISSIBILITY.join(", ")}`);
   if (s.zone !== undefined && typeof s.zone !== "string") issues.push("site.zone: must be text");
   const unconfirmed = s.unconfirmed;
-  if (unconfirmed !== undefined) {
-    if (!Array.isArray(unconfirmed)) issues.push("site.unconfirmed: must be a list");
-    else {
-      for (const k of unconfirmed) {
-        if (!(UNCONFIRMABLE_KEYS as readonly unknown[]).includes(k)) issues.push(`site.unconfirmed: "${String(k)}" can't be marked unconfirmed`);
-      }
-    }
-  }
+  checkKeyList(unconfirmed, UNCONFIRMABLE_KEYS, "site.unconfirmed", (k) => `"${k}" can't be marked unconfirmed`, issues);
   const variations = s.variations;
-  if (variations !== undefined) {
-    if (!Array.isArray(variations)) issues.push("site.variations: must be a list");
-    else {
-      for (const k of variations) {
-        if (!(VARIABLE_TESTS as readonly unknown[]).includes(k)) issues.push(`site.variations: no variation can be sought for "${String(k)}"`);
-      }
-    }
-  }
+  checkKeyList(variations, VARIABLE_TESTS, "site.variations", (k) => `no variation can be sought for "${k}"`, issues);
   if (issues.length) throw new EngineInputError(issues);
   const out = Object.fromEntries(SITE_NUMBER_KEYS.map((k) => [k, s[k]])) as Omit<DuplexSite, "permit" | "zone" | "unconfirmed">;
   return {
@@ -110,7 +97,7 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
   const s = site;
   const fsrMax = s.siteArea * s.maxFSR;
   const g = 2 * gfaEach;
-  const unconfirmed = new Set(s.unconfirmed ?? []);
+  const unconfirmed = new Set<string>(s.unconfirmed ?? []);
   const tests: StandardsTest[] = [
     {
       id: "permissibility",
@@ -129,23 +116,5 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
       detail: `${Math.round(s.siteArea / 2)} / ${s.minSub} m²`,
     },
   ];
-  return markUnconfirmed(markVariations(tests, new Set(s.variations ?? [])), unconfirmed);
-}
-
-/** A failed test with a variation sought becomes unresolved; on a pass the variation isn't needed. */
-function markVariations(tests: StandardsTest[], variations: ReadonlySet<string>): StandardsTest[] {
-  if (!variations.size) return tests;
-  return tests.map((t) => {
-    if (!variations.has(t.id)) return t;
-    return t.status === "fail" ? { ...t, status: "unresolved", variation: "sought" } : { ...t, variation: "not-needed" };
-  });
-}
-
-/** A test relying on any unconfirmed value becomes unresolved, listing those values. */
-function markUnconfirmed(tests: StandardsTest[], unconfirmed: ReadonlySet<UnconfirmableKey>): StandardsTest[] {
-  if (!unconfirmed.size) return tests;
-  return tests.map((t) => {
-    const keys = (TEST_DEPENDS_ON[t.id] ?? []).filter((k) => unconfirmed.has(k));
-    return keys.length ? { ...t, status: "unresolved", unconfirmed: keys } : t;
-  });
+  return markUnconfirmed(markVariations(tests, new Set(s.variations ?? [])), unconfirmed, TEST_DEPENDS_ON);
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
+import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { money, monthYear, pct, pctValue, quantity } from "@/lib/sites/format";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
@@ -92,19 +93,34 @@ export function ResearchPanel({ research, canReadResearch, researchStatus }: { r
 
 /* ---------------- Site & planning ---------------- */
 
-const CONTROL_ROWS: [key: string, label: string, unit: string, hint?: string][] = [
-  ["minLot", "Min lot size for dual occupancy", "m²"],
-  ["minFront", "Min frontage", "m"],
-  ["maxFSR", "Max FSR", ":1"],
-  ["maxHt", "Max height", "m"],
-  ["minSub", "Min subdivision lot (each)", "m²"],
-];
+/** Unit for each planning control. */
+export const CONTROL_UNITS: Record<string, string> = { minLot: "m²", sitePerDwelling: "m²", minFront: "m", maxFSR: ":1", maxHt: "m", minSub: "m²" };
+
+const controlRows = (cfg: DevTypeConfig): [key: string, label: string, unit: string][] =>
+  cfg.controlKeys.map((k) => [k, cfg.controlLabels[k] ?? k, CONTROL_UNITS[k] ?? ""]);
+
+/** The number of dwellings the engine used (2 for a duplex). */
+const dwellingsOf = (inputs: Record<string, unknown>, cfg: DevTypeConfig) => (cfg.devType === "duplex" ? 2 : n(inputs, "dwellings"));
+
+/** A label with a small note under it. */
+const withHint = (label: string, hint?: string): ReactNode =>
+  hint ? (
+    <>
+      {label}
+      <span className="block text-xs text-olive/60">{hint}</span>
+    </>
+  ) : (
+    label
+  );
 
 export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProps) {
   const s = bundle.site;
+  const devType = devTypeOf(bundle);
+  const cfg = configFor(devType);
   const controls = readControls(s.controls);
   const checks = readChecks(s.checks);
-  const variations = readVariations(s.variations) as Record<string, { clause: string; note: string } | undefined>;
+  const variations = readVariations(s.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
+  const dwellings = dwellingsOf(inputs, cfg);
   const fsr = controls.maxFSR?.value ?? null;
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
   return (
@@ -118,7 +134,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             ["Lot / DP", s.lot_dp ?? "—"],
             ...siteMeasureRows(s),
             ["Zoning", s.zone ?? "—"],
-            ["Dual occupancy in land use table", s.permissibility ?? "—"],
+            [`${cfg.useName} in land use table`, s.permissibility ?? "—"],
             ["Approval pathway", s.pathway ?? "—"],
           ]}
         />
@@ -127,7 +143,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
       <Section title="Development standards">
         <Fields
           rows={[
-            ...CONTROL_ROWS.map(([key, label, unit]): [ReactNode, ReactNode, ReactNode?] => {
+            ...controlRows(cfg).map(([key, label, unit]): [ReactNode, ReactNode, ReactNode?] => {
               const c = controls[key];
               const value = c?.value ?? null;
               return [
@@ -188,10 +204,17 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         ) : (
           <Note>The standards can&apos;t be tested until the missing site values are filled in.</Note>
         )}
-        {fsrArea !== null && (
+        {fsrArea !== null && cfg.devType === "duplex" && (
           <Note>
             Max GFA at FSR: {Math.round(fsrArea)} m² ({Math.round(fsrArea / 2)} m² per dwelling). Under the Housing SEPP low and mid-rise standards a
             dual occupancy needs 450 m², 12 m frontage, max FSR 0.65:1 and 9.5 m height. A council LEP can be more generous, so use whichever applies.
+          </Note>
+        )}
+        {fsrArea !== null && cfg.devType === "townhouses" && (
+          <Note>
+            Max GFA at FSR: {Math.round(fsrArea)} m²{dwellings ? ` (${Math.floor(fsrArea / dwellings)} m² per dwelling for ${dwellings} dwellings)` : ""}. Check
+            whether the Housing SEPP low and mid-rise standards for multi dwelling housing apply to the site, and use whichever control applies. The
+            Torrens lots test applies only to Torrens title.
           </Note>
         )}
       </Section>
@@ -225,36 +248,33 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
 
 export function ProductPanel({ bundle, inputs }: PanelProps) {
   const p = product(bundle);
+  const cfg = configFor(devTypeOf(bundle));
   const fsr = readControls(bundle.site.controls).maxFSR?.value ?? null;
   const area = bundle.site.site_area_m2;
   const gfaEach = n(inputs, "gfaEach");
   const buildRate = n(inputs, "buildRate");
+  const dwellings = dwellingsOf(inputs, cfg);
   const construction =
-    gfaEach !== null && buildRate !== null ? 2 * gfaEach * buildRate + (n(inputs, "external") ?? 0) + (n(inputs, "extras") ?? 0) : null;
+    gfaEach !== null && buildRate !== null && dwellings !== null
+      ? dwellings * gfaEach * buildRate + (n(inputs, "external") ?? 0) + (n(inputs, "extras") ?? 0)
+      : null;
+  const lineValue = (key: string, kind: string): ReactNode =>
+    kind === "money" ? money(n(inputs, key)) : kind === "count" ? (n(inputs, key) ?? "—") : quantity(n(inputs, key), "m²");
+  const otherLines = cfg.productLineRows.filter((r) => !["buildRate", "gfaEach", "dwellings"].includes(r.key));
   return (
     <div className="space-y-8">
       <Section title="Product">
-        <Fields
-          rows={[
-            ["Dwelling type", p.type || "—"],
-            ["Title", p.title || "—"],
-            ["Finish level", p.quality || "—"],
-            ["Bedrooms (each)", p.beds || "—"],
-            ["Bathrooms (each)", p.baths || "—"],
-            ["Car spaces (each)", p.cars || "—"],
-            ["Pools", p.pool || "—"],
-          ]}
-        />
+        <Fields rows={cfg.productFields.map((f): [ReactNode, ReactNode] => [f.label, p[f.key] || "—"])} />
       </Section>
       <Section title="What the product sets">
         <Fields
           rows={[
+            ...(cfg.devType === "duplex" ? [] : ([["Dwellings", dwellings ?? "—"]] as [ReactNode, ReactNode][])),
             ["Build rate", buildRate === null ? "—" : `${money(buildRate)}/m²`],
             ["GFA per dwelling", quantity(gfaEach, "m²")],
-            ["Max GFA per dwelling at FSR", area !== null && fsr !== null ? quantity(Math.floor((area * fsr) / 2), "m²") : "—"],
-            ["Construction (2 dwellings, before prelims)", money(construction)],
-            ["Subdivision", money(n(inputs, "subdiv"))],
-            ["Pools & extras", money(n(inputs, "extras"))],
+            ["Max GFA per dwelling at FSR", area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"],
+            [`Construction (${dwellings ?? "?"} dwellings, before prelims)`, money(construction)],
+            ...otherLines.map((r): [ReactNode, ReactNode] => [r.label, lineValue(r.key, r.kind)]),
           ]}
         />
         {p.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15 && (
@@ -268,6 +288,7 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
 /* ---------------- Sales ---------------- */
 
 export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelProps & { canSeeLicensed: boolean }) {
+  const cfg = configFor(devTypeOf(bundle));
   const beds = Number(product(bundle).beds) || null;
   const stats = results?.analysis?.comps ?? null;
   const gfaEach = n(inputs, "gfaEach");
@@ -276,7 +297,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
     <div className="space-y-8">
       <Section
         title="Comparable sales"
-        intro="Recent sales of new or near-new duplexes and semis nearby, ideally within 12 months and 1.5 km. Adjust % normalises each sale to your product (+ if your dwelling is better)."
+        intro={cfg.salesIntro}
       >
         {bundle.sales.length === 0 ? (
           <Note>No sales on file.</Note>
@@ -375,6 +396,12 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
         <Fields
           rows={[
             ["Exit strategy", String(inputs.scenario ?? "—")],
+            ...(cfg.devType === "townhouses"
+              ? ([
+                  ...(inputs.scenario === "Sell all but N, keep N" ? [["Dwellings kept", n(inputs, "keep") ?? "—"]] : []),
+                  ["Sales timing", salesTimingLabel(inputs.salesTiming)],
+                ] as [ReactNode, ReactNode][])
+              : []),
             ["Sale price per dwelling (override)", priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"],
             ["Agent commission", pctValue(n(inputs, "agentPct"))],
             ["Marketing & styling", money(n(inputs, "marketing"))],
@@ -392,7 +419,10 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
 
 /* ---------------- Costs ---------------- */
 
-export function CostsPanel({ inputs, results }: PanelProps) {
+export function CostsPanel({ bundle, inputs, results }: PanelProps) {
+  const cfg = configFor(devTypeOf(bundle));
+  /** The duplex wording, unless the type words it differently, plus the type's note. */
+  const l = (k: string, duplexLabel: string) => withHint(cfg.inputLabels[k] ?? duplexLabel, cfg.inputHints[k]);
   const m = (k: string) => money(n(inputs, k));
   const p = (k: string) => pctValue(n(inputs, k));
   const dutyOverride = n(inputs, "dutyOverride") ?? 0;
@@ -420,9 +450,9 @@ export function CostsPanel({ inputs, results }: PanelProps) {
             ["Survey (detail & ID)", m("surveyor")],
             ["BASIX, arborist, geotech, acoustic, landscape", m("reports")],
             ["DA / CDC fees, PCA & certification", m("approval")],
-            ["Section 7.11 / 7.12 contributions", m("contrib")],
+            [l("contrib", "Section 7.11 / 7.12 contributions"), m("contrib")],
             ["Sydney Water s73, Ausgrid, NBN", m("services")],
-            ["Subdivision (plans, council, registration)", m("subdiv")],
+            [l("subdiv", "Subdivision (plans, council, registration)"), m("subdiv")],
           ]}
         />
       </Section>
@@ -431,8 +461,8 @@ export function CostsPanel({ inputs, results }: PanelProps) {
           rows={[
             ["Demolition incl. asbestos removal", m("demo")],
             ["Build rate on GFA (trade cost)", n(inputs, "buildRate") === null ? "—" : `${m("buildRate")}/m²`],
-            ["External works, driveways, fences, landscape", m("external")],
-            ["Pools & extras", m("extras")],
+            [l("external", "External works, driveways, fences, landscape"), m("external")],
+            [l("extras", "Pools & extras"), m("extras")],
             ["Site preliminaries", p("prelims")],
             ["Home warranty (HBCF)", p("hbcf")],
             ["Long service levy", p("lsl")],
@@ -445,7 +475,7 @@ export function CostsPanel({ inputs, results }: PanelProps) {
         <Fields
           rows={[
             ["Council & water rates", m("rates")],
-            ["Land tax", m("landTax")],
+            [l("landTax", "Land tax"), m("landTax")],
             ["Insurance (incl. construction works)", m("insur")],
           ]}
         />
@@ -471,7 +501,7 @@ export function FinancePanel({ bundle, inputs }: PanelProps) {
         />
         <Note>
           {isStandardSplit(prog)
-            ? "Standard split of the total (15 months is 3 / 10 / 2)."
+            ? "Standard split of the total (15 months is 3 / 10 / 2; 19 months is 4 / 12 / 3)."
             : "Override: the months differ from the standard split of the total."}
         </Note>
       </Section>
@@ -481,12 +511,18 @@ export function FinancePanel({ bundle, inputs }: PanelProps) {
             ["Debt share of costs (LCR)", pctValue(n(inputs, "lvr"))],
             ["Interest rate", `${pctValue(n(inputs, "rate"))} p.a.`],
             ["Establishment & line fees", pctValue(n(inputs, "estab"))],
-            ["Target margin on cost", <>{pctValue(targetMarginPct(bundle.orgDefaults))} <span className="text-sm font-normal text-olive/70">(organisation setting)</span></>],
+            [
+              "Target margin on cost",
+              <>
+                {pctValue(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)))} <span className="text-sm font-normal text-olive/70">(organisation setting)</span>
+              </>,
+            ],
           ]}
         />
         <Note>
           Equity goes in first: land, then soft costs, then construction. Debt interest is capitalised. IRR is worked out from monthly cash flows: land
-          at month 0, soft costs spread across approval, construction across the build, and sale proceeds at the end.
+          at month 0, soft costs spread across approval, construction across the build, and sale proceeds at the end
+          {inputs.salesTiming === "staged" ? " or, with staged sales, as each dwelling settles (proceeds repay the loan first)" : ""}.
         </Note>
       </Section>
     </div>
@@ -497,6 +533,8 @@ export function FinancePanel({ bundle, inputs }: PanelProps) {
 
 export function QuickInputs({ bundle, inputs, results }: PanelProps) {
   const p = product(bundle);
+  const devType = devTypeOf(bundle);
+  const cfg = configFor(devType);
   const prog = { approve: n(inputs, "mApprove") ?? 0, build: n(inputs, "mBuild") ?? 0, sell: n(inputs, "mSell") ?? 0 };
   const override = n(inputs, "priceOverride") ?? 0;
   const stats = results?.analysis?.comps;
@@ -512,14 +550,20 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
           ],
           ...siteMeasureRows(bundle.site),
           ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`],
-          ["Dual occupancy permitted in the zone?", bundle.site.permissibility ?? "—"],
+          [`${cfg.useName} permitted in the zone?`, bundle.site.permissibility ?? "—"],
+          ...(cfg.devType === "townhouses" ? ([["Dwellings", p.dwellings || "—"]] as [ReactNode, ReactNode][]) : []),
           ["Finish level", p.quality || "—"],
           ["Bedrooms per dwelling", p.beds || "—"],
         ]}
       />
-      <Note>Margins use the organisation target of {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}.</Note>
+      <Note>Margins use the organisation target of {pct(targetMarginPct(bundle.orgDefaults, devType) / 100, 0)}.</Note>
     </Section>
   );
+}
+
+/** "At the end" / "Staged over the sales period". */
+export function salesTimingLabel(v: unknown): string {
+  return v === "staged" ? "Staged over the sales period" : "At the end (all settle together)";
 }
 
 /** Site area and frontage, with their source and an Unconfirmed pill (4b-3). */

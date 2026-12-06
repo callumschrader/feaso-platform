@@ -5,7 +5,7 @@
 Multi-user development feasibility platform for NSW. v1 covers **duplex (dual occupancy)** and **townhouses**. Class 2 apartments and industrial/self-storage come later, so the calculation engine stays **modular per development type**.
 
 Specs live in `/docs`. Read them before starting a work package:
-`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
+`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `benchmarks-townhouses.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
 
 ## Standing rules
 
@@ -21,7 +21,7 @@ How these apply in this codebase:
 - Schema changes go through migrations in `/supabase/migrations`, and only after approval. `docs/data-model.md` is the source of truth.
 - Every new table needs RLS policies **and** explicit grants. These Supabase projects don't auto-grant tables to API roles (see `…_api_grants.sql`).
 - Never edit a migration that has already been applied. Add a new one.
-- The engine must reproduce `docs/benchmarks.json` within $1 for money and 0.0001 for ratios.
+- The engine must reproduce `docs/benchmarks.json` and `docs/benchmarks-townhouses.json` within $1 for money and 0.0001 for ratios.
 
 ## Stack
 
@@ -53,7 +53,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ```
 /
 ├─ CLAUDE.md, AGENTS.md      agent instructions (AGENTS.md is maintained by Next.js)
-├─ docs/                     specs, benchmarks, reference tool, changelog
+├─ docs/                     specs, benchmarks, reference tool, changelog, worked-examples/ (hand-checkable examples)
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
@@ -72,16 +72,18 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  ├─ index.ts         runFeasibility(devType, …), module registry, public exports
 │     │  ├─ core/            duty (+ duty-tables), comps, costs, finance, s-curve, cashflow, irr,
 │     │  │                   revenue, calc, solvers, sensitivity, analyse, checklist, verdict,
-│     │  │                   validate, defaults, module (DevTypeModule contract)
+│     │  │                   validate, defaults, module (DevTypeModule contract), sales-timing
+│     │  │                   (staged sales), standards-marks (unconfirmed/variation rules shared by types)
 │     │  ├─ duplex/          exits, product rules, standards tests
-│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), reference (vs reference-engine.js), properties
+│     │  ├─ townhouses/      exits, defaults, product rules, standards tests (Phase 4c)
+│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
-│     ├─ sites/              site screens' data. Pure + tested: labels, format, programme, research,
-│     │                      engine-request (database rows → engine request), settings (target margin; saving
-│     │                      recalculates every site), results (evaluate,
+│     ├─ sites/              site screens' data. Pure + tested: dev-types (per-type config: exits, controls,
+│     │                      product, wording), labels, format, programme, research, engine-request (database rows → engine request), settings (target margins per type;
+│     │                      saving recalculates), results (evaluate,
 │     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
 │     │                      token; runs in the browser for the preview and on the server).
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
@@ -107,16 +109,21 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 └─ vitest.db.config.mts      database tests (tests/db/**), reads .env.test.local only
 ```
 
-Planned: `src/lib/engine/townhouses/` (a later package). Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` that calculates has a sibling `*.test.ts`. Type-only files (`types.ts`, `module.ts`) and the test fixture `core/test-inputs.ts` don't.
+Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` that calculates has a sibling `*.test.ts`. Type-only files (`types.ts`, `module.ts`) and the test fixture `core/test-inputs.ts` don't.
 
 ## Calculation engine
 
 - Entry point: `runFeasibility(devType, { inputs, site, checks }, { drawMethod })` in `src/lib/engine/index.ts`. It returns the analysis (every money figure, IRRs, RLV, break-even, 5×5 grid), the standards tests, and the quick and full verdicts (Go / Marginal / No-go).
 - Inputs are strict: no strings, no NaN, no silent defaults. Fill gaps first with `duplexWithDefaults(partial, orgSettings)` (scenario → org settings → spec defaults) and `duplexSiteWithDefaults` (proposed height 8.5 m). Bad inputs throw `EngineInputError` with a list of `issues`.
-- Product selectors aren't applied inside `runFeasibility`. The app calls `applyDuplexProduct` when a selector changes and stores the resulting buildRate, gfaEach, subdiv and extras in the inputs, as the current tool did.
-- **Results must not change by accident.** `benchmarks.test.ts` must stay within $1 / 0.0001, and `reference.test.ts` must agree exactly with `docs/reference/reference-engine.js` under the default options. Any new behaviour goes behind an option that is off by default (calc-spec §9).
+- Product selectors aren't applied inside `runFeasibility`. The app calls `applyDuplexProduct` (or `applyTownhouseProduct`) when a selector changes and stores the resulting buildRate, gfaEach, subdiv and extras in the inputs, as the current tool did.
+- **Results must not change by accident.** `benchmarks.test.ts` and `benchmarks-townhouses.test.ts` must stay within $1 / 0.0001, and `reference.test.ts` must agree exactly with `docs/reference/reference-engine.js` under the default options. Any new behaviour goes behind an option that is off by default (calc-spec §9).
 - Duty tables are data (`core/duty-tables.ts`). Add next year's table there and point the org setting `dutyTable` at it.
 - Adding a development type: implement `DevTypeModule` (`core/module.ts`) in a new folder and register it in `MODULES`. Core already handles any number of dwellings, and any `sold` count.
+- **Townhouses (Phase 4c):** `townhouseWithDefaults` (scenario → townhouse defaults → org → spec; the townhouse programme and costs beat the org's duplex-sized ones), `townhouseSiteWithDefaults` (the site carries the product's `title`; `sitePerDwelling` and, except for Torrens, `minSub` are optional). Exits "Sell all" / "Sell all but N, keep N" (`keep`). Target: `targetMarginByType.townhouses`, else `targetMarginPct`.
+- **Development types in the app (4c-2):** everything type-specific in the app comes from `src/lib/sites/dev-types.ts` (`configFor(devTypeOf(bundle))`). The type is chosen on New site and fixed. Parse edits only after loading the site, since what a tab may change depends on its type. Both target margins are set at `/admin/settings` (5–50% in 0.5 steps); saving one recalculates the results it put out of date.
+- **Staged sales** (`salesTiming: "end" | "staged"`, calc-spec §9): townhouses only, default "end". The duplex module refuses "staged" and never passes the key. Results carry `staged` only when sales are staged.
+- **Duplex request hashes are pinned** (`src/lib/sites/request-hash-pins.test.ts`). If one moves, every duplex site would show "Results out of date": keep duplex requests byte-identical unless a change is approved.
+- **Worked examples** (`docs/worked-examples/`) are independent scripts written from calc-spec. One becomes a benchmark only after the owner signs it off.
 - Decisions taken where the spec and the reference differed: `docs/calc-spec.md` §12.
 - **Stored results.** The app saves each scenario's result in `scenarios.results` (shape in `docs/data-model.md`) with `engineVersion` and a `requestHash` of the engine request. Results are out of date when either changes. **Bump `ENGINE_VERSION` in `index.ts` whenever results could change**, then run `recalc:results` (staging, then production on approval). Viewers always see the saved results (they can't read licensed sales); Analysts and Admins see a fresh calculation when the saved one is out of date.
 - **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b). Users tick "Confirmed" themselves; editing a value doesn't tick it.
@@ -183,7 +190,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
-- **Target margin per development type (when townhouses are built).** The target is one org-wide setting (`organisations.defaults.targetMarginPct`), set by Admins at `/admin/settings` (5–50% in 0.5 steps; saving recalculates every site). Consider a target per development type.
+- **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
+- **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.
 

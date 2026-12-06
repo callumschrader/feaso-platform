@@ -5,7 +5,7 @@ import { OutOfDatePill, VerdictChip } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { money, pct } from "@/lib/sites/format";
-import { formatUpdated, statusLabel } from "@/lib/sites/labels";
+import { devTypeLabel, formatUpdated, statusLabel } from "@/lib/sites/labels";
 import { listSummary, type ListSummary } from "@/lib/sites/list";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -59,12 +59,17 @@ async function SiteList() {
   // Saved results of each site's active scenario (only the small summary is fetched).
   const scenarioIds = sites.map((s) => s.active_scenario_id).filter((x): x is string => !!x);
   const summaries = new Map<string, ListSummary>();
+  const devTypes = new Map<string, string>();
   if (scenarioIds.length) {
-    const res = await supabase.from("scenarios").select("id, mode, status:results->status, summary:results->summary").in("id", scenarioIds);
+    const res = await supabase.from("scenarios").select("id, dev_type, mode, status:results->status, summary:results->summary").in("id", scenarioIds);
     if (res.error) console.error("scenario summaries failed:", res.error.code);
-    for (const row of res.data ?? []) summaries.set(row.id as string, listSummary(row));
+    for (const row of res.data ?? []) {
+      summaries.set(row.id as string, listSummary(row));
+      devTypes.set(row.id as string, row.dev_type as string);
+    }
   }
   const summaryOf = (s: SiteRow) => (s.active_scenario_id ? summaries.get(s.active_scenario_id) : undefined) ?? listSummary(null);
+  const typeOf = (s: SiteRow) => devTypeLabel(s.active_scenario_id ? devTypes.get(s.active_scenario_id) : null);
 
   // Saved results that no longer match the inputs or the engine (booleans only; see staleness.ts).
   const saved = sites.filter((s) => {
@@ -97,6 +102,8 @@ async function SiteList() {
             </Link>
             {s.address && <p className="text-sm text-olive/80">{s.address}</p>}
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
+              <dt className="text-olive/70">Type</dt>
+              <dd>{typeOf(s)}</dd>
               <dt className="text-olive/70">Status</dt>
               <dd>{statusLabel(s.status)}</dd>
               <dt className="text-olive/70">Verdict</dt>
@@ -123,6 +130,7 @@ async function SiteList() {
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">Name</th>
               <th scope="col" className="px-4 py-3 font-medium">Address</th>
+              <th scope="col" className="px-4 py-3 font-medium">Type</th>
               <th scope="col" className="px-4 py-3 font-medium">Status</th>
               <th scope="col" className="px-4 py-3 font-medium">Verdict</th>
               <th scope="col" className="px-4 py-3 text-right font-medium">Profit</th>
@@ -139,6 +147,7 @@ async function SiteList() {
                   </Link>
                 </th>
                 <td className="px-4 py-3">{s.address ?? "—"}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{typeOf(s)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{statusLabel(s.status)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <VerdictChip verdict={summaryOf(s).verdict} incomplete={summaryOf(s).incomplete} />

@@ -98,3 +98,56 @@ export function benchmarkBundle(index: 0 | 1, overrides: { site?: Partial<SiteBu
     orgDefaults: overrides.orgDefaults ?? ORG_DEFAULTS,
   };
 }
+
+export const TOWNHOUSE_CONTROLS = {
+  minLot: { value: 700, source: "LEP", accepted: true },
+  sitePerDwelling: { value: 200, source: "LEP", accepted: true },
+  minFront: { value: 15, source: "DCP", accepted: true },
+  maxFSR: { value: 0.6, source: "LEP", accepted: true },
+  maxHt: { value: 9.5, source: "LEP", accepted: true },
+  minSub: { value: null, source: "Not yet entered", accepted: true },
+};
+
+/**
+ * The townhouse worked example (docs/worked-examples/townhouses-4.md) as
+ * database rows: 4 strata terraces, product lines stored as New site and the
+ * Product tab store them, everything else from the townhouse defaults.
+ */
+export function townhouseBundle(overrides: { site?: Partial<SiteBundle["site"]>; inputs?: Record<string, unknown>; product?: Record<string, string>; orgDefaults?: Json } = {}): SiteBundle {
+  const duplex = benchmarkBundle(0);
+  return {
+    site: {
+      ...duplex.site,
+      name: "Worked example",
+      address: "1 Example St",
+      site_area_m2: 1000,
+      frontage_m: 20,
+      zone: "R3 Medium Density",
+      controls: TOWNHOUSE_CONTROLS,
+      ...overrides.site,
+    },
+    scenario: {
+      ...duplex.scenario!,
+      name: "Townhouses – sell all",
+      dev_type: "townhouses",
+      product: { dwellings: "4", layout: "Terraces facing street", title: "Strata", quality: "Premium", beds: "4", baths: "3", cars: "2", ...overrides.product },
+      inputs: {
+        scenario: "Sell all",
+        purchase: 1500000,
+        priceOverride: 1750000,
+        dwellings: 4,
+        buildRate: 4100,
+        gfaEach: 150,
+        subdiv: 25000,
+        external: 77000,
+        contrib: 60000,
+        architect: 80000,
+        services: 48000,
+        ...overrides.inputs,
+      } as Json,
+    },
+    sales: [],
+    research: null,
+    orgDefaults: overrides.orgDefaults ?? ORG_DEFAULTS,
+  };
+}

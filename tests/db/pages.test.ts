@@ -11,7 +11,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
-import { storeResults } from "@/lib/sites/save";
+import { createSite, storeResults } from "@/lib/sites/save";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { totp } from "./totp";
 
@@ -393,6 +393,84 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
       const owner = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aAnalyst1));
       expect(owner.body).toContain('data-testid="phone-summary"');
+    });
+  });
+
+  describe("Townhouses (4c)", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    let th: string;
+
+    beforeAll(async () => {
+      const r = await createSite(
+        w.users.aAnalyst1.client,
+        { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" },
+        { name: `${w.runId} TH page`, address: "9 Terrace St", siteArea: 1000, frontage: 20, share: true, devType: "townhouses", dwellings: 5 },
+      );
+      if (!r.ok) throw new Error(`create townhouse site: ${r.error}`);
+      th = r.siteId;
+    });
+
+    it("New site offers the development type and the dwelling count", async () => {
+      const page = await get("/sites/new", await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-testid="new-site-type"');
+      expect(page.body).toContain('value="townhouses"');
+      expect(page.body).toContain("Townhouses (3 to 12 dwellings)");
+    });
+
+    it("the Sites list shows each site's type", async () => {
+      const home = await get("/", await cookieFor(w.users.aViewer));
+      const row = home.body.slice(home.body.indexOf(`href="/sites/${th}"`));
+      expect(row.slice(0, 600)).toContain(">Townhouses<");
+      expect(home.body).toContain(">Duplex<");
+    });
+
+    it("Viewer, quick screen: the townhouse wording and dwellings, no editor", async () => {
+      const page = await get(site(th), await cookieFor(w.users.aViewer));
+      expect(page.body).toContain('data-view="quick"');
+      expect(page.body).toContain('data-testid="site-type"');
+      expect(page.body).toContain("Multi dwelling housing permitted in the zone?");
+      expect(page.body).not.toContain("Dual occupancy permitted");
+      expect(page.body).not.toContain('data-testid="save-bar"');
+    });
+
+    it("owner Analyst, quick screen editor: dwellings select and the townhouse permissibility question", async () => {
+      const page = await get(site(th), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('id="q-dwellings"');
+      expect(page.body).toContain("Multi dwelling housing permitted in the zone?");
+    });
+
+    it("owner Analyst, full analysis: townhouse product, sales timing, site area per dwelling and the cost notes", async () => {
+      ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", th), "full mode");
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const product = await get(site(th, "product"), cookie);
+      expect(product.body).toContain('id="product-dwellings"');
+      expect(product.body).toContain('id="product-layout"');
+      expect(product.body).not.toContain('id="product-pool"');
+      const sales = await get(site(th, "sales"), cookie);
+      expect(sales.body).toContain('id="exit-timing"');
+      expect(sales.body).toContain("Sell all");
+      expect(sales.body).not.toContain("Sell both");
+      const planning = await get(site(th, "site"), cookie);
+      expect(planning.body).toContain("Min site area per dwelling");
+      expect(planning.body).toContain("Multi dwelling housing in land use table");
+      const costs = await get(site(th, "costs"), cookie);
+      expect(costs.body).toContain("company vs trust");
+      expect(costs.body).toContain("contributions plan");
+    });
+
+    it("Viewer, full analysis panels: townhouse product and sales timing, read-only", async () => {
+      const cookie = await cookieFor(w.users.aViewer);
+      const product = await get(site(th, "product"), cookie);
+      expect(product.body).toContain("Terraces facing street");
+      expect(product.body).not.toContain('id="product-dwellings"');
+      const sales = await get(site(th, "sales"), cookie);
+      expect(sales.body).toContain("At the end (all settle together)");
+    });
+
+    it("Settings: an Admin with 2FA gets the townhouse target form too", async () => {
+      const admin = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(admin.body).toContain('id="target-margin-townhouses"');
+      expect(admin.body).toContain("Townhouse target margin on cost (%)");
     });
   });
 

@@ -5,8 +5,13 @@
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
-export type ControlKey = "minLot" | "minFront" | "maxFSR" | "maxHt" | "minSub";
+export type ControlKey = "minLot" | "minFront" | "maxFSR" | "maxHt" | "minSub" | "sitePerDwelling";
+/** Duplex planning controls (sites.controls). */
 export const CONTROL_KEYS: readonly ControlKey[] = ["minLot", "minFront", "maxFSR", "maxHt", "minSub"];
+/** Townhouse planning controls: the duplex ones (labelled for multi dwelling housing) plus site area per dwelling (Phase 4c). */
+export const TOWNHOUSE_CONTROL_KEYS: readonly ControlKey[] = ["minLot", "sitePerDwelling", "minFront", "maxFSR", "maxHt", "minSub"];
+/** Every key sites.controls may hold. */
+export const ALL_CONTROL_KEYS: readonly ControlKey[] = ["minLot", "sitePerDwelling", "minFront", "maxFSR", "maxHt", "minSub"];
 
 export type ControlEntry = { value?: number | null; source?: string | null; accepted?: boolean | null };
 

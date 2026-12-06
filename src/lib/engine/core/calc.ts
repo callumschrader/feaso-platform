@@ -6,6 +6,14 @@ import { averageFinance, establishmentFees, funding, type DebtAllocation } from 
 import { irr } from "./irr.ts";
 import { revenue } from "./revenue.ts";
 import { compoundingFinance, sCurveDraws } from "./s-curve.ts";
+import {
+  compoundingFinanceStaged,
+  principalRepayment,
+  settlementSchedule,
+  stagedEquityCashFlow,
+  stagedProceeds,
+  stagedProjectCashFlow,
+} from "./sales-timing.ts";
 import type { CalcOverrides, CompStats, CoreInputs, DrawMethod, EngineOptions } from "./types.ts";
 
 /** One run of the model. Money keys match docs/benchmarks.json where they overlap. */
@@ -58,6 +66,17 @@ export interface CalcResult {
   equityIRR: number;
   projectCashFlow: number[];
   equityCashFlow: number[];
+  /** Present only with staged sales (`salesTiming: "staged"`), so at-end results are unchanged. */
+  staged?: StagedSales;
+}
+
+export interface StagedSales {
+  /** Dwellings settling in each month 0..T. */
+  settlements: number[];
+  /** Sale proceeds (after selling costs and GST) received in each month 0..T. */
+  proceeds: number[];
+  /** Average method: interest saved by repaying principal before T. Null for the S-curve. */
+  interestSaved: number | null;
 }
 
 /**
@@ -76,19 +95,30 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
   const f = funding(s, c.pre);
   const rev = revenue(s, price, P);
 
+  const staged = s.salesTiming === "staged";
+  const schedule = staged ? settlementSchedule(s.sold, s.mSell, c.T) : null;
+  const proceeds = schedule ? stagedProceeds(rev.saleNet, s.sold, schedule) : null;
+
   let interest: number;
   let fees: number;
   let allocation: DebtAllocation | null;
   let outflows: number[];
+  let interestSaved: number | null = null;
   if (drawMethod === "sCurve") {
     const draws = sCurveDraws(c.hard, s.mBuild);
     outflows = monthlyOutflows(s, c, (k) => draws[k - 1]);
-    interest = compoundingFinance(outflows, f.equity, f.r).interest;
+    interest = proceeds
+      ? compoundingFinanceStaged(outflows, proceeds, f.equity, f.r)
+      : compoundingFinance(outflows, f.equity, f.r).interest;
     fees = establishmentFees(s, f.debt);
     allocation = null;
   } else {
     const a = averageFinance(s, c, f);
     interest = a.interest;
+    if (proceeds) {
+      interestSaved = principalRepayment(f.debt, proceeds, f.r).interestSaved;
+      interest -= interestSaved;
+    }
     fees = a.fees;
     allocation = a.allocation;
     outflows = monthlyOutflows(s, c, evenHardDraw(c.hard, s.mBuild));
@@ -97,8 +127,10 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
   const tdc = c.pre + finance;
   const profit = rev.netRevenue - tdc;
 
-  const pcf = projectCashFlow(outflows, rev.netRevenue);
-  const ecf = equityCashFlow(pcf, f.equity, rev.netRevenue, f.debt + finance);
+  const pcf = proceeds ? stagedProjectCashFlow(outflows, proceeds, rev.retained) : projectCashFlow(outflows, rev.netRevenue);
+  const ecf = proceeds
+    ? stagedEquityCashFlow(outflows, proceeds, f.equity, rev.retained, f.debt + finance)
+    : equityCashFlow(pcf, f.equity, rev.netRevenue, f.debt + finance);
 
   return {
     drawMethod,
@@ -142,5 +174,6 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
     equityIRR: irr(ecf),
     projectCashFlow: pcf,
     equityCashFlow: ecf,
+    ...(schedule && proceeds ? { staged: { settlements: schedule, proceeds, interestSaved } } : {}),
   };
 }

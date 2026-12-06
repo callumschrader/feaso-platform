@@ -16,6 +16,14 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status as SiteStatus] ?? "Unknown";
 }
 
+const DEV_TYPE_LABELS: Record<string, string> = { duplex: "Duplex", townhouses: "Townhouses" };
+
+/** "Duplex" / "Townhouses"; "—" when there's no scenario; the raw value for a type the app doesn't know. */
+export function devTypeLabel(devType: string | null | undefined): string {
+  if (!devType) return "—";
+  return DEV_TYPE_LABELS[devType] ?? devType;
+}
+
 const updatedFmt = new Intl.DateTimeFormat("en-AU", {
   dateStyle: "medium",
   timeStyle: "short",

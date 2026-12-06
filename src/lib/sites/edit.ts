@@ -10,24 +10,16 @@
  * Nothing here reads the database or any secret.
  */
 import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
-import { DUPLEX_EXITS } from "../engine/duplex/index.ts";
-import {
-  applyDuplexProduct,
-  DEFAULT_DUPLEX_RATES,
-  DUPLEX_TITLES,
-  DUPLEX_TYPES,
-  POOLS,
-  QUALITIES,
-  validateDuplexProduct,
-  type DuplexProduct,
-  type DuplexRates,
-  type ProductLines,
-} from "../engine/duplex/product.ts";
+import { SALES_TIMINGS } from "../engine/core/types.ts";
+import { DUPLEX_TITLES, DUPLEX_TYPES, POOLS, QUALITIES, type DuplexProduct, type ProductLines } from "../engine/duplex/product.ts";
 import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
-import { EngineInputError } from "../engine/core/validate.ts";
+import { MAX_TOWNHOUSES, MIN_TOWNHOUSES } from "../engine/townhouses/product.ts";
+import { APP_DEV_TYPES, configFor, devTypeOf, duplexRatesFrom, productFromJson, productIssues, type AppDevType } from "./dev-types.ts";
 import { readControls } from "./engine-request.ts";
 import { hash53 } from "./results.ts";
-import { CONTROL_KEYS, type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
+import { type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
+
+export { duplexRatesFrom, productFromJson };
 
 export const EDIT_TABS = ["site", "product", "sales", "costs", "finance", "quick"] as const;
 export type EditTab = (typeof EDIT_TABS)[number];
@@ -36,9 +28,9 @@ export const CHECK_STATUSES = ["", "Clear / complies", "Needs review", "Issue", 
 export const SITE_STATUSES = ["screening", "full", "offer", "acquired", "not_proceeding"] as const;
 export type SiteStatus = (typeof SITE_STATUSES)[number];
 
-/** New-site and reference-tool default product (the size fields are stored as text, as imported). */
-export const DEFAULT_PRODUCT = { type: "Attached side-by-side", title: "Torrens", quality: "Premium", beds: "4", baths: "3", cars: "1", pool: "None" };
-export const DEFAULT_EXIT = "Sell both";
+/** Duplex new-site and reference-tool default product (the size fields are stored as text, as imported). */
+export const DEFAULT_PRODUCT = configFor("duplex").defaultProduct;
+export const DEFAULT_EXIT = configFor("duplex").defaultExit;
 
 /* ------------------------------------------------------------------ */
 /* Shapes                                                               */
@@ -131,6 +123,8 @@ export const INPUT_LABELS: Record<string, string> = {
   saleLegal: "Sale legals per dwelling",
   proposedHeight: "Proposed height",
   gfaEach: "GFA per dwelling",
+  keep: "Dwellings kept",
+  salesTiming: "Sales timing",
 };
 
 export const TAB_INPUTS: Record<EditTab, readonly string[]> = {
@@ -163,7 +157,7 @@ const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: 
   quick: { controls: false, checks: false, product: true, sales: false },
 };
 
-const SITE_LABELS: Record<SiteField, string> = {
+const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
   name: "Site name",
   address: "Address",
   council: "Council / LEP",
@@ -176,8 +170,9 @@ const SITE_LABELS: Record<SiteField, string> = {
   frontage_accepted: "Frontage confirmed",
   site_area_source: "Site area source",
   frontage_source: "Frontage source",
-  permissibility: "Dual occupancy permitted",
 };
+
+const siteLabel = (f: SiteField, devType: AppDevType) => (f === "permissibility" ? `${configFor(devType).useName} permitted` : SITE_LABELS[f]);
 
 export const MAX_SALES = 200;
 const MAX_TEXT = 200;
@@ -219,16 +214,22 @@ function number(v: unknown, label: string, errors: string[], opts: { min?: numbe
   return v;
 }
 
-function parseInput(key: string, v: unknown, errors: string[]): number | string | null {
+function parseInput(key: string, v: unknown, errors: string[], devType: AppDevType): number | string | null {
   const label = INPUT_LABELS[key] ?? key;
   if (v === null) {
-    if (key === "scenario") errors.push(`${label}: choose one`);
+    if (key === "scenario" || key === "salesTiming") errors.push(`${label}: choose one`);
     return null;
   }
   if (key === "scenario") {
-    if (!(DUPLEX_EXITS as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${DUPLEX_EXITS.join(", ")}`);
+    const exits = configFor(devType).exits;
+    if (!(exits as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${exits.join(", ")}`);
     return v as string;
   }
+  if (key === "salesTiming") {
+    if (!(SALES_TIMINGS as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${SALES_TIMINGS.join(", ")}`);
+    return v as string;
+  }
+  if (key === "keep") return number(v, label, errors, { min: 1, max: MAX_TOWNHOUSES - 1, int: true });
   if (MONTH_INPUTS.includes(key)) return number(v, label, errors, { min: key === "mBuild" ? 1 : 0, max: 120, int: true });
   if (PCT_INPUTS.includes(key)) return number(v, label, errors, { max: 100 });
   if (key === "proposedHeight") return number(v, label, errors, { max: 100 });
@@ -273,10 +274,20 @@ function parseSale(x: unknown, i: number, errors: string[]): SaleDraft | null {
   return e.length ? null : sale;
 }
 
-/** Checks an edit against what `tab` may change. Unknown or disallowed parts are refused, not ignored. */
-export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
+/** The inputs `tab` may change for a development type. */
+export function tabInputs(tab: EditTab, devType: AppDevType = "duplex"): readonly string[] {
+  return tab === "sales" ? [...TAB_INPUTS.sales, ...configFor(devType).extraSaleInputs] : TAB_INPUTS[tab];
+}
+
+/**
+ * Checks an edit against what `tab` may change for the site's development
+ * type. Unknown or disallowed parts are refused, not ignored.
+ */
+export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "duplex"): Parsed<SiteEdit> {
   if (!(EDIT_TABS as readonly string[]).includes(tab)) return { ok: false, errors: ["Unknown tab"] };
   const t = tab as EditTab;
+  const cfg = configFor(devType);
+  const allowedInputs = tabInputs(t, devType);
   if (!isObj(raw)) return { ok: false, errors: ["Nothing to save"] };
   const errors: string[] = [];
   const out: SiteEdit = {};
@@ -284,7 +295,7 @@ export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
   for (const k of Object.keys(raw)) {
     const allowed =
       (k === "site" && TAB_SITE_FIELDS[t].length > 0) ||
-      (k === "inputs" && TAB_INPUTS[t].length > 0) ||
+      (k === "inputs" && allowedInputs.length > 0) ||
       (k === "controls" && parts.controls) ||
       (k === "checks" && parts.checks) ||
       (k === "product" && parts.product) ||
@@ -302,7 +313,7 @@ export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
           errors.push(`This tab can't change "${k}"`);
           continue;
         }
-        const label = SITE_LABELS[f];
+        const label = siteLabel(f, devType);
         if ((SITE_NUMBER_FIELDS as readonly string[]).includes(f)) site[f] = number(v, label, errors, { max: 1e6 });
         else if ((SITE_FLAG_FIELDS as readonly string[]).includes(f)) {
           if (typeof v !== "boolean") errors.push(`${label}: must be yes or no`);
@@ -324,11 +335,11 @@ export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
     else {
       const controls: NonNullable<SiteEdit["controls"]> = {};
       for (const [k, v] of Object.entries(raw.controls)) {
-        if (!(CONTROL_KEYS as readonly string[]).includes(k) || !isObj(v)) {
+        if (!(cfg.controlKeys as readonly string[]).includes(k) || !isObj(v)) {
           errors.push(`Unknown development standard "${k}"`);
           continue;
         }
-        const label = CONTROL_LABELS[k as ControlKey];
+        const label = cfg.controlLabels[k] ?? k;
         if (typeof v.accepted !== "boolean") errors.push(`${label}: confirmed must be yes or no`);
         controls[k as ControlKey] = {
           value: number(v.value, label, errors, { max: k === "maxFSR" ? 10 : 1e6 }),
@@ -363,25 +374,21 @@ export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
     else {
       const inputs: NonNullable<SiteEdit["inputs"]> = {};
       for (const [k, v] of Object.entries(raw.inputs)) {
-        if (!TAB_INPUTS[t].includes(k)) {
+        if (!allowedInputs.includes(k)) {
           errors.push(`This tab can't change "${INPUT_LABELS[k] ?? k}"`);
           continue;
         }
-        inputs[k] = parseInput(k, v, errors);
+        inputs[k] = parseInput(k, v, errors, devType);
       }
       out.inputs = inputs;
     }
   }
 
   if (raw.product !== undefined) {
-    const p = productFromJson(raw.product as Json);
-    try {
-      validateDuplexProduct(p.typed);
-      out.product = p.stored;
-    } catch (e) {
-      if (!(e instanceof EngineInputError)) throw e;
-      errors.push(...e.issues.map((i) => `Product: ${i.replace(/^product\./, "")}`));
-    }
+    const p = productFromJson(raw.product as Json, devType);
+    const bad = productIssues(p.stored, devType);
+    if (bad.length) errors.push(...bad);
+    else out.product = p.stored;
   }
 
   if (raw.sales !== undefined) {
@@ -400,44 +407,27 @@ export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
 }
 
-export const CONTROL_LABELS: Record<ControlKey, string> = {
-  minLot: "Min lot size for dual occupancy",
-  minFront: "Min frontage",
-  maxFSR: "Max FSR",
-  maxHt: "Max height",
-  minSub: "Min subdivision lot (each)",
-};
+/** Duplex control labels (kept for existing callers; use configFor(devType).controlLabels). */
+export const CONTROL_LABELS = configFor("duplex").controlLabels as Record<ControlKey, string>;
 
 /* ------------------------------------------------------------------ */
 /* Product                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Product jsonb (text size fields, as imported) → typed product for the engine, and the stored form. */
-export function productFromJson(p: Json | undefined): { typed: Record<string, unknown>; stored: Record<string, string> } {
-  const o = isObj(p) ? p : {};
-  const s = (k: string) => (typeof o[k] === "string" || typeof o[k] === "number" ? String(o[k]) : "");
-  const stored = { type: s("type"), title: s("title"), quality: s("quality"), beds: s("beds"), baths: s("baths"), cars: s("cars"), pool: s("pool") };
-  const int = (v: string) => (/^\d+$/.test(v) ? Number(v) : v);
-  return { typed: { ...stored, beds: int(stored.beds), baths: int(stored.baths), cars: int(stored.cars) }, stored };
-}
-
-/** Org build rates and type adjustments (organisations.defaults), falling back to the spec defaults. */
-export function duplexRatesFrom(defaults: Json): DuplexRates {
-  const d = isObj(defaults) ? defaults : {};
-  const br = isObj(d.buildRates) && isObj(d.buildRates.duplex) ? d.buildRates.duplex : {};
-  const ta = isObj(d.typeAdj) ? d.typeAdj : {};
-  const pick = <K extends string>(keys: readonly K[], src: Record<string, unknown>, dflt: Record<K, number>) =>
-    Object.fromEntries(keys.map((k) => [k, typeof src[k] === "number" && Number.isFinite(src[k]) ? (src[k] as number) : dflt[k]])) as Record<K, number>;
-  return { buildRates: pick(QUALITIES, br, DEFAULT_DUPLEX_RATES.buildRates), typeAdj: pick(DUPLEX_TYPES, ta, DEFAULT_DUPLEX_RATES.typeAdj) };
-}
-
 /**
- * The cost lines a product sets. GFA is capped at the FSR share once the
- * site area and max FSR are known; until then it isn't capped.
+ * The cost lines a duplex product sets. GFA is capped at the FSR share once
+ * the site area and max FSR are known; until then it isn't capped.
  */
-export function productLines(product: DuplexProduct, siteArea: number | null, maxFSR: number | null, rates: DuplexRates): ProductLines {
-  const capKnown = siteArea !== null && maxFSR !== null;
-  return applyDuplexProduct(product, capKnown ? { siteArea, maxFSR } : { siteArea: 1, maxFSR: Number.MAX_SAFE_INTEGER }, rates);
+export function productLines(product: DuplexProduct, siteArea: number | null, maxFSR: number | null, rates: ReturnType<typeof duplexRatesFrom>): ProductLines {
+  const lines = configFor("duplex").productLines(product as unknown as Record<string, unknown>, siteArea, maxFSR, { buildRates: { duplex: rates.buildRates }, typeAdj: rates.typeAdj } as Json);
+  return lines as unknown as ProductLines;
+}
+
+/** The cost lines a product sets for the site's development type (for the Product tab and saving). */
+export function productLinesFor(bundle: SiteBundle, stored: Record<string, string>, siteArea: number | null): Record<string, number> {
+  const devType = devTypeOf(bundle) ?? "duplex";
+  const c = readControls(bundle.site.controls);
+  return configFor(devType).productLines(productFromJson(stored, devType).typed, siteArea, c.maxFSR?.value ?? null, bundle.orgDefaults);
 }
 
 export const PRODUCT_OPTIONS = { type: DUPLEX_TYPES, title: DUPLEX_TITLES, quality: QUALITIES, pool: POOLS } as const;
@@ -493,15 +483,12 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
     }
     let product = scenario.product;
     if (edit.product) {
-      const before = productFromJson(scenario.product).stored;
+      const devType = devTypeOf(bundle) ?? "duplex";
+      const before = productFromJson(scenario.product, devType).stored;
       const changed = Object.keys(edit.product).some((k) => edit.product![k] !== before[k as keyof typeof before]);
       product = edit.product;
       // As the current tool: the product's cost lines are applied when a selector changes.
-      if (changed) {
-        const typed = validateDuplexProduct(productFromJson(edit.product).typed);
-        const c = readControls(site.controls);
-        Object.assign(inputs, productLines(typed, site.site_area_m2, c.maxFSR?.value ?? null, duplexRatesFrom(bundle.orgDefaults)));
-      }
+      if (changed) Object.assign(inputs, productLinesFor({ ...bundle, site }, edit.product, site.site_area_m2));
     }
     scenarioPatch = { inputs, ...(edit.product ? { product: edit.product } : {}) };
     scenario = { ...scenario, inputs: inputs as Json, product };
@@ -569,7 +556,17 @@ export function parseVariation(raw: unknown): Parsed<{ clause: string; note: str
 /* New site                                                             */
 /* ------------------------------------------------------------------ */
 
-export type NewSite = { name: string; address: string | null; siteArea: number | null; frontage: number | null; share: boolean };
+export type NewSite = {
+  name: string;
+  address: string | null;
+  siteArea: number | null;
+  frontage: number | null;
+  share: boolean;
+  /** Fixed once the site is created (4c, Q7). */
+  devType: AppDevType;
+  /** Townhouses only: 3–12. */
+  dwellings: number | null;
+};
 
 export function parseNewSite(raw: unknown): Parsed<NewSite> {
   const errors: string[] = [];
@@ -582,7 +579,16 @@ export function parseNewSite(raw: unknown): Parsed<NewSite> {
     siteArea: number(raw.siteArea, "Site area", errors, { max: 1e6 }),
     frontage: number(raw.frontage, "Frontage", errors, { max: 1e6 }),
     share: raw.share === true,
+    devType: "duplex",
+    dwellings: null,
   };
+  const devType = raw.devType ?? "duplex";
+  if (!(APP_DEV_TYPES as readonly unknown[]).includes(devType)) errors.push("Development type: choose Duplex or Townhouses");
+  else value.devType = devType as AppDevType;
+  if (value.devType === "townhouses") {
+    value.dwellings = number(raw.dwellings, "Dwellings", errors, { min: MIN_TOWNHOUSES, max: MAX_TOWNHOUSES, int: true });
+    if (value.dwellings === null) errors.push(`Dwellings: enter ${MIN_TOWNHOUSES} to ${MAX_TOWNHOUSES}`);
+  } else if (raw.dwellings !== undefined && raw.dwellings !== null) errors.push("Dwellings: only for townhouses");
   return errors.length ? { ok: false, errors } : { ok: true, value };
 }
 

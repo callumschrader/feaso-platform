@@ -80,3 +80,16 @@ describe("validateCoreInputs", () => {
     expect(() => validateCoreInputs(earlwood({ rate: -1, lvr: 200 }))).toThrow(/rate: must not be negative; lvr/);
   });
 });
+
+describe("validateCoreInputs: salesTiming", () => {
+  it("is optional and only copied when given", () => {
+    expect("salesTiming" in validateCoreInputs(earlwood())).toBe(false);
+    expect(validateCoreInputs({ ...earlwood(), salesTiming: "staged" }).salesTiming).toBe("staged");
+    expect(validateCoreInputs({ ...earlwood(), salesTiming: "end" }).salesTiming).toBe("end");
+  });
+
+  it("refuses anything else", () => {
+    expect(issuesOf({ ...earlwood(), salesTiming: "monthly" })).toEqual(["salesTiming: must be one of end, staged"]);
+    expect(issuesOf({ ...earlwood(), salesTiming: null })).toEqual(["salesTiming: must be one of end, staged"]);
+  });
+});

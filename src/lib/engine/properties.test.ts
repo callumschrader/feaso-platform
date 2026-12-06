@@ -40,6 +40,15 @@ function scenario(seed: number): CoreInputs {
 
 const METHODS: DrawMethod[] = ["average", "sCurve"];
 
+/** Townhouse-shaped scenarios (3–12 dwellings, some kept) with staged sales. */
+function stagedScenario(seed: number): CoreInputs {
+  const r = rng(seed * 7919);
+  const between = (lo: number, hi: number) => lo + r() * (hi - lo);
+  const int = (lo: number, hi: number) => Math.floor(between(lo, hi + 1));
+  const dwellings = int(3, 12);
+  return { ...scenario(seed), dwellings, sold: r() < 0.7 ? dwellings : dwellings - int(1, 2), mSell: int(0, 8), salesTiming: "staged" };
+}
+
 describe.each(METHODS)("properties (%s draw)", (drawMethod) => {
   it("a higher sale price never reduces profit", () => {
     for (let seed = 1; seed <= 200; seed++) {
@@ -62,6 +71,40 @@ describe.each(METHODS)("properties (%s draw)", (drawMethod) => {
         expect(p).toBeLessThanOrEqual(prev + 1e-6);
         prev = p;
       }
+    }
+  });
+});
+
+describe.each(METHODS)("properties with staged sales (%s draw)", (drawMethod) => {
+  it("a higher sale price never reduces profit", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = stagedScenario(seed);
+      let prev = -Infinity;
+      for (let price = 0; price <= 6000000; price += 250000) {
+        const p = calc(s, { price }, { drawMethod }).profit;
+        expect(p).toBeGreaterThanOrEqual(prev - 1e-6);
+        prev = p;
+      }
+    }
+  });
+
+  it("a higher build rate never increases profit", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = stagedScenario(seed);
+      let prev = Infinity;
+      for (let buildRate = 0; buildRate <= 8000; buildRate += 125) {
+        const p = calc({ ...s, buildRate }, {}, { drawMethod }).profit;
+        expect(p).toBeLessThanOrEqual(prev + 1e-6);
+        prev = p;
+      }
+    }
+  });
+
+  it("never gives less profit than selling at the end", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const s = stagedScenario(seed);
+      const end = calc({ ...s, salesTiming: "end" }, {}, { drawMethod }).profit;
+      expect(calc(s, {}, { drawMethod }).profit).toBeGreaterThanOrEqual(end - 1e-6);
     }
   });
 });

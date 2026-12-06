@@ -1,5 +1,5 @@
 import { DUTY_TABLES } from "./duty-tables.ts";
-import type { Comp, CoreInputs } from "./types.ts";
+import { SALES_TIMINGS, type Comp, type CoreInputs } from "./types.ts";
 
 /** Thrown when inputs are missing or invalid. `issues` lists every problem found. */
 export class EngineInputError extends Error {
@@ -107,6 +107,12 @@ export function validateCoreInputs(input: unknown): CoreInputs {
       if (isNum(c.g)) comp.g = c.g;
       return comp;
     });
+  }
+
+  // Optional: copied only when given, so inputs without it come out unchanged.
+  if (input.salesTiming !== undefined) {
+    if (!(SALES_TIMINGS as readonly unknown[]).includes(input.salesTiming)) issues.push(`salesTiming: must be one of ${SALES_TIMINGS.join(", ")}`);
+    else out.salesTiming = input.salesTiming;
   }
 
   if (issues.length) throw new EngineInputError(issues);

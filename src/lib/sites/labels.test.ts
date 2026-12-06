@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUpdated, SITE_STATUSES, statusLabel } from "./labels";
+import { devTypeLabel, formatUpdated, SITE_STATUSES, statusLabel } from "./labels";
 
 describe("statusLabel", () => {
   it("labels every pipeline status", () => {
@@ -19,5 +19,14 @@ describe("formatUpdated", () => {
 
   it.each([null, undefined, "", "not a date"])("shows a dash for %j", (v) => {
     expect(formatUpdated(v)).toBe("—");
+  });
+});
+
+describe("devTypeLabel", () => {
+  it("names the development types", () => {
+    expect(devTypeLabel("duplex")).toBe("Duplex");
+    expect(devTypeLabel("townhouses")).toBe("Townhouses");
+    expect(devTypeLabel(null)).toBe("—");
+    expect(devTypeLabel("apartments")).toBe("apartments");
   });
 });

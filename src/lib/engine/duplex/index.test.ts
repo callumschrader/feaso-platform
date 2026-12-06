@@ -76,3 +76,14 @@ describe("duplexModule.quickChecks", () => {
     expect(duplexModule.quickChecks(site, c, analyse(c)).other[0].status).toBe("unresolved");
   });
 });
+
+describe("duplexToCore: sales timing", () => {
+  it("accepts at-end and drops the key, so duplex requests and results are unchanged", () => {
+    expect("salesTiming" in duplexToCore(inputs)).toBe(false);
+    expect("salesTiming" in duplexToCore({ ...inputs, salesTiming: "end" })).toBe(false);
+  });
+
+  it("refuses staged sales", () => {
+    expect(() => duplexToCore({ ...inputs, salesTiming: "staged" })).toThrow(/duplex sales settle at the end/);
+  });
+});

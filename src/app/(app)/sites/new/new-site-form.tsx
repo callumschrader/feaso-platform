@@ -1,13 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { SubmitButton } from "@/components/submit-button";
-import { Field, Notice } from "@/components/ui";
+import { Field, inputClass, Notice } from "@/components/ui";
 import { createSiteAction, type NewSiteState } from "./actions";
+
+const TYPES = [
+  ["duplex", "Duplex (dual occupancy)"],
+  ["townhouses", "Townhouses (3 to 12 dwellings)"],
+] as const;
 
 export function NewSiteForm() {
   const [state, action] = useActionState<NewSiteState, FormData>(createSiteAction, {});
   const v = state.values ?? {};
+  const [devType, setDevType] = useState(v.devType === "townhouses" ? "townhouses" : "duplex");
   return (
     <form action={action} className="max-w-xl space-y-4" noValidate>
       {state.error && (
@@ -24,6 +30,30 @@ export function NewSiteForm() {
       )}
       <Field id="name" name="name" label="Site name" required defaultValue={v.name} autoComplete="off" />
       <Field id="address" name="address" label="Address" defaultValue={v.address} autoComplete="off" />
+      <fieldset className="space-y-2" data-testid="new-site-type">
+        <legend className="font-medium">Development type</legend>
+        {TYPES.map(([value, label]) => (
+          <label key={value} className="flex min-h-11 items-center gap-3">
+            <input type="radio" name="devType" value={value} className="size-5 accent-olive" checked={devType === value} onChange={() => setDevType(value)} />
+            <span>{label}</span>
+          </label>
+        ))}
+        <p className="text-sm text-olive/70">It can&apos;t be changed later.</p>
+      </fieldset>
+      {devType === "townhouses" && (
+        <div className="space-y-1">
+          <label htmlFor="dwellings" className="block font-medium">
+            Number of dwellings
+          </label>
+          <select id="dwellings" name="dwellings" className={`${inputClass} max-w-40`} defaultValue={v.dwellings || "4"}>
+            {Array.from({ length: 10 }, (_, i) => String(i + 3)).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="siteArea" name="siteArea" label="Site area (m²)" inputMode="decimal" defaultValue={v.siteArea} />
         <Field id="frontage" name="frontage" label="Frontage (m)" inputMode="decimal" defaultValue={v.frontage} />
@@ -33,8 +63,8 @@ export function NewSiteForm() {
         <span>Share with the organisation</span>
       </label>
       <p className="text-sm text-olive/70">
-        Private sites are visible to you and the Admins only. Everything else starts from the organisation&apos;s defaults; the planning controls start
-        empty and marked unconfirmed until you fill them in.
+        Private sites are visible to you and the Admins only. Everything else starts from the organisation&apos;s defaults (townhouses use their own
+        programme and costs); the planning controls start empty and marked unconfirmed until you fill them in.
       </p>
       <SubmitButton pendingLabel="Creating…">Create site</SubmitButton>
     </form>

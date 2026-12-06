@@ -1,11 +1,14 @@
 /**
- * Organisation settings (Phase 4b-3): the target margin on cost only.
+ * Organisation settings (Phase 4b-3): the target margin on cost only. Phase
+ * 4c adds a townhouse target (`targetMarginByType.townhouses`); duplex, and
+ * townhouses until their own is set, use `targetMarginPct`.
  *
  * Saving takes the caller's database client. In the app that's the Admin's
  * RLS client, so `organisations_update` (Admins only) is the final gate, and
- * the audit trigger records the change. A new target changes every site's
- * request hash, so the save then recalculates every site in the organisation
- * with the same client (Admins can read and write all of them).
+ * the audit trigger records the change. A new target changes the request
+ * hash of the sites that use it, so the save then recalculates the
+ * organisation's sites with the same client (Admins can read and write all of
+ * them); only results that are out of date are written.
  *
  * Not one transaction: if the recalculation fails partway, the remaining
  * sites show "Results out of date" until they're next saved.
@@ -13,6 +16,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyRecalc, planRecalc } from "./recalc.ts";
 import { TARGET_MAX, TARGET_MIN, TARGET_STEP } from "./settings-limits.ts";
+import type { AppDevType } from "./dev-types.ts";
 import type { Json } from "./types.ts";
 
 export { TARGET_MAX, TARGET_MIN, TARGET_STEP };
@@ -33,10 +37,16 @@ export function parseTargetMargin(raw: unknown): ParsedTarget {
   return { ok: true, value: Math.round(value / TARGET_STEP) * TARGET_STEP };
 }
 
-/** The defaults with only targetMarginPct replaced; every other key is kept as it was. */
-export function withTargetMargin(defaults: Json, value: number): Record<string, Json> {
+/**
+ * The defaults with only the target for `devType` replaced (duplex:
+ * targetMarginPct; townhouses: targetMarginByType.townhouses); every other key
+ * is kept as it was.
+ */
+export function withTargetMargin(defaults: Json, value: number, devType: AppDevType = "duplex"): Record<string, Json> {
   const base = defaults && typeof defaults === "object" && !Array.isArray(defaults) ? (defaults as Record<string, Json>) : {};
-  return { ...base, targetMarginPct: value };
+  if (devType === "duplex") return { ...base, targetMarginPct: value };
+  const byType = base.targetMarginByType && typeof base.targetMarginByType === "object" && !Array.isArray(base.targetMarginByType) ? base.targetMarginByType : {};
+  return { ...base, targetMarginByType: { ...byType, [devType]: value } };
 }
 
 export type SettingsActor = { orgId: string; role: "admin" | "analyst" | "viewer" };
@@ -46,11 +56,20 @@ export type SaveSettingsResult =
   | { ok: false; error: string };
 
 /**
- * Saves the target margin, guarded by the organisation's updated_at as the
- * page read it, then recalculates every site's stored results.
+ * Saves a target margin (the general one, or one development type's), guarded
+ * by the organisation's updated_at as the page read it, then recalculates the
+ * stored results that it put out of date.
  */
-export async function saveTargetMargin(db: SupabaseClient, actor: SettingsActor, raw: unknown, seenUpdatedAt: string, now: Date = new Date()): Promise<SaveSettingsResult> {
+export async function saveTargetMargin(
+  db: SupabaseClient,
+  actor: SettingsActor,
+  raw: unknown,
+  seenUpdatedAt: string,
+  now: Date = new Date(),
+  devType: AppDevType = "duplex",
+): Promise<SaveSettingsResult> {
   if (actor.role !== "admin") return { ok: false, error: SETTINGS_NOT_ALLOWED };
+  if (devType !== "duplex" && devType !== "townhouses") return { ok: false, error: "Unknown development type." };
   const parsed = parseTargetMargin(raw);
   if (!parsed.ok) return parsed;
   try {
@@ -59,7 +78,7 @@ export async function saveTargetMargin(db: SupabaseClient, actor: SettingsActor,
     if (org.data.updated_at !== seenUpdatedAt) return { ok: false, error: SETTINGS_CONFLICT };
     const res = await db
       .from("organisations")
-      .update({ defaults: withTargetMargin(org.data.defaults as Json, parsed.value) })
+      .update({ defaults: withTargetMargin(org.data.defaults as Json, parsed.value, devType) })
       .eq("id", actor.orgId)
       .eq("updated_at", seenUpdatedAt)
       .select("id");

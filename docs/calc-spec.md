@@ -155,7 +155,15 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
   - Both IRRs use the S-curve cash flow, and the equity flow repays debt + interest + fees at T.
 - `gstMode: 'marginScheme' | 'fullGST' | 'none'` (not built; **needed before any deal that doesn't use the margin scheme**).
 - `timeAdjustComps: { annualGrowthPct }` (not built). Indexes each comp to today's date from its sale date.
-- `stagedSales` for townhouses (not built): sales spread over mSell instead of at T.
+- `salesTiming: 'end' | 'staged'` (**built in Phase 4c**, townhouses only; a scenario input, default `'end'`). Staged sales settle dwellings over the selling months instead of all at T. Implementation: `core/sales-timing.ts`. The duplex module refuses `'staged'` and never passes the key, so duplex results can't change. Definition:
+  - **Settlements:** sold dwellings settle as whole dwellings, spread evenly over months mApprove + mBuild + 1 … T. Any remainder settles in the last months (conservative): 4 over 3 months is 1, 1, 2. With mSell = 0 everything settles at T. Kept dwellings count at market value at T, as before.
+  - **Proceeds:** each settlement brings in `saleNet × settled ÷ sold`, so selling costs, GST and marketing are shared pro rata.
+  - **Average draw method:** proceeds repay loan principal first (never more than the debt, never from a negative receipt). Principal repaid in month m stops accruing simple interest: `interestSaved = Σ repaid_m × r × (T − m)`, and `interest = average-method interest − interestSaved`. Fees are unchanged. Not circular.
+  - **S-curve method:** each month's receipt reduces the compounding balance (including capitalised interest), never below zero.
+  - **Project cash flow:** costs out as in §7; proceeds in the month they settle; kept value at T.
+  - **Equity cash flow:** equity pays costs first, as in §7. Proceeds go to the lender until everything owed (debt + interest + fees) is repaid, and the surplus goes to equity. At T the kept value comes in and anything still owed is paid.
+  - RLV, break-even and the sensitivity grid use the same timing. Results carry `staged: {settlements, proceeds, interestSaved}` only when sales are staged.
+  - Worked example: `docs/worked-examples/townhouses-4.md`.
 
 ## 10. Product rules
 
@@ -178,31 +186,41 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
   - proposedHeight ≤ maxHt. **Changed from the current tool**, which set the proposed height to `min(maxHt, 8.5)`, so the test could never fail. `proposedHeight` is now an input (default 8.5 m). It affects only this test, so the benchmarks are unchanged.
   - siteArea / 2 ≥ minSub
 
-### Townhouses (new in v1)
+### Townhouses (Phase 4c; `src/lib/engine/townhouses/`)
+Rates and costs below are the placeholders the owner approved on 6 Dec 2026.
 - Selectors:
   - dwellings (3–12)
   - layout (Terraces facing street / Rear lane or battle-axe / Two rows with central driveway)
   - title (Strata / Community / Torrens)
-  - quality, beds, baths, cars as for duplex
-- buildRate = round(townhouse RATE[quality] × layoutAdj / 50) × 50, with layoutAdj = {Terraces 1.0, Rear lane 1.04, Two rows 1.06} (placeholders to confirm).
-- gfaEach = min(GFA[beds] + (baths − 2) × 6, floor(siteArea × maxFSR / dwellings))
-- Extra cost lines:
-  - common driveway and landscaping: default $45,000 + $8,000 per dwelling
-  - title creation: Strata $15,000 + $2,500 per lot, Community $25,000 + $3,000 per lot, Torrens $30,000 + $5,000 per lot
-  - contributions: default $20,000 per additional dwelling, i.e. × (dwellings − 1)
-- Standards tests:
-  - permissibility of multi dwelling housing (or terraces) in the zone
-  - siteArea ≥ minLot (multi dwelling)
-  - siteArea / dwellings ≥ sitePerDwelling, where set (e.g. Kiama cl 4.1E: 300 m²)
-  - frontage ≥ minFront
-  - FSR and height as for duplex
-  - for Torrens title only: siteArea / dwellings ≥ minSub
-- Revenue:
-  - price per dwelling from comps of townhouses/terraces, or the override
-  - optional end-unit premium % for terraces (default 0)
-- Exit: sell all; or sell all but N, keep N.
-- Default programme for townhouses: 4 / 12 / 3 (editable).
-- **Check:** confirm one townhouse scenario against a hand calculation (ITP 4).
+  - quality, beds (3–5), baths (2–4), cars (1–2), as for duplex
+- `applyTownhouseProduct` sets these inputs (the app applies them when a selector changes, as for duplex):
+  - buildRate = round(townhouse RATE[quality] × layoutAdj / 50) × 50. Rates Standard 3,400 / Premium 4,100 / Luxury 5,000 (org `buildRates.townhouses`); layoutAdj Terraces 1.00, Rear lane 1.04, Two rows 1.06
+  - gfaEach = min(GFA[beds] + (baths − 2) × 6, floor(siteArea × maxFSR / dwellings)), with GFA = {3: 125, 4: 150, 5: 180}
+  - `subdiv` (title creation): Strata $15,000 + $2,500 per lot, Community $25,000 + $3,000 per lot, Torrens $30,000 + $5,000 per lot
+  - `external` (common driveway and landscaping): $45,000 + $8,000 per dwelling
+  - `contrib`: $20,000 per additional dwelling, i.e. × (dwellings − 1). A per-site check against the council's contributions plan
+  - `architect`: $40,000 + $10,000 per dwelling; `services`: $8,000 + $10,000 per dwelling ($80,000 and $48,000 at 4 dwellings)
+  - `dwellings`
+- Other townhouse defaults (`townhouseWithDefaults`: scenario → these → org settings → §1 defaults): programme 4 / 12 / 3; engineers 35,000, surveyor 8,000, reports 25,000, approval 35,000 (fixed); due diligence 8,000; demolition 45,000; marketing 40,000; rates 5,000, land tax 18,000 (depends on the owning entity: company vs trust), insurance 8,000 per year; exit "Sell all"; sales timing "end". They take precedence over the org's general settings, which are sized for duplexes. The scaled lines default from the dwelling count (subdivision for strata) and are left missing, not duplex-sized, when the count isn't valid. The target is the org's `targetMarginByType.townhouses`, falling back to `targetMarginPct`.
+- Standards tests (unconfirmed values and variations as for duplex, §12):
+
+  | id | Test | Depends on |
+  | --- | --- | --- |
+  | permissibility | multi dwelling housing (or terraces) permitted in the zone | — |
+  | siteArea | siteArea ≥ minLot (multi dwelling housing) | siteArea, minLot |
+  | sitePerDwelling | siteArea / dwellings ≥ sitePerDwelling; left out when the control isn't set (e.g. Kiama cl 4.1E: 300 m²) | siteArea, sitePerDwelling |
+  | frontage | frontage ≥ minFront | frontage, minFront |
+  | fsr | dwellings × gfaEach ≤ siteArea × maxFSR | siteArea, maxFSR |
+  | height | proposedHeight (default 8.5 m) ≤ maxHt | maxHt |
+  | subdivision | Torrens title only: siteArea / dwellings ≥ minSub; left out for strata and community | siteArea, minSub |
+
+  The site input carries the product's `title`; `minSub` is needed only for Torrens. A variation can be sought for every test except permissibility, including sitePerDwelling.
+- Quick screen: permissibility, siteArea, sitePerDwelling and frontage can make it No-go; sale price evidence as for duplex.
+- Landscaping: no numeric test; "Landscaped / pervious area" stays a DCP checklist item.
+- Revenue: price per dwelling from comps of townhouses/terraces, or the override. The **end-unit premium is deferred** (open item; it needs a price mix in core).
+- Exit: "Sell all" or "Sell all but N, keep N" with `keep` from 1 to dwellings − 1.
+- Sales timing: "end" (default; strata lots usually settle together on registration) or "staged" (§9).
+- **Check:** one townhouse scenario against a hand calculation (ITP 4): `docs/worked-examples/townhouses-4.md`, signed off by the owner on 6 Dec 2026 and now the benchmark `docs/benchmarks-townhouses.json` (at the end and staged).
 
 ## 11. Tests required
 - Unit tests:
@@ -212,7 +230,7 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
   - equity-first debt allocation
   - IRR with no sign change returns NaN
   - RLV and break-even convergence
-- Benchmark tests: every value in `benchmarks.json` within $1 / 0.0001.
+- Benchmark tests: every value in `benchmarks.json` and `benchmarks-townhouses.json` within $1 / 0.0001.
 - Property tests: increasing price never reduces profit; increasing build rate never increases profit.
 - Reference comparison: the engine is run against `reference-engine.js` (loaded unchanged) over 500 seeded random scenarios and must agree exactly.
 
@@ -230,7 +248,7 @@ Where this spec and `reference-engine.js` differed or were silent:
 | D7 | `mBuild = 0` | Input error (`mBuild` ≥ 1). Otherwise hard costs would drop out of the IRR cash flow. |
 | Q1 | Verdict labels | "Review" renamed "Marginal". Thresholds unchanged; target from the org setting (default 20%). |
 | Q2 | S-curve | As defined in §9; off by default. |
-| Q3 | gstMode, timeAdjustComps, stagedSales | Deferred. gstMode is needed before any deal that doesn't use the margin scheme. |
+| Q3 | gstMode, timeAdjustComps, stagedSales | Deferred. gstMode is needed before any deal that doesn't use the margin scheme. Staged sales were built in Phase 4c (§9, `salesTiming`). |
 | Q4 | Inputs | Strict: numbers must be finite numbers (no strings, no NaN), with no silent coercion. `withDefaults(partial, orgSettings)` fills missing keys (scenario → org settings → §1 defaults). |
 
 ### Phase 4b-1 additions (approved 6 Dec 2026)
@@ -244,4 +262,15 @@ Where this spec and `reference-engine.js` differed or were silent:
 | --- | --- | --- |
 | V-4b | Variation sought | `site.variations` lists tests for which a variation is sought (e.g. under cl 4.6): siteArea, frontage, fsr, height, subdivision (never permissibility). A test that **fails** with a variation is reported "unresolved" with `variation: "sought"` and the reason "Fails: <test> (variation sought)", so the verdict is at best Marginal instead of No-go. On a test that passes the variation is ignored (`variation: "not-needed"`). With an unconfirmed value too, the test stays unresolved and shows both. Absent list → no change (benchmarks and reference unaffected). The app reminds: "Check the LEP doesn't exclude this standard from cl 4.6." No exclusions are hard-coded. |
 
-Other input rules: all numeric inputs ≥ 0; months, `dwellings` and `sold` are whole numbers; `sold` ≤ `dwellings`; `lvr` ≤ 100.
+### Phase 4c additions (approved 6 Dec 2026)
+| # | Topic | Decision |
+| --- | --- | --- |
+| T-1 | Townhouse module | As §10 (townhouses), with the owner's placeholder rates. Architect and services scale as base + per dwelling; engineers, surveyor, reports and approval are fixed. |
+| T-2 | Titles | Strata, Community and Torrens. The subdivision test applies to Torrens only. |
+| T-3 | Staged sales | As §9 (`salesTiming`). Default "end" for townhouses (strata lots usually settle together on registration); "staged" is an option per scenario. Duplex refuses it. |
+| T-4 | Site area per dwelling | A standards test where the control is set; can be unconfirmed and can take a variation. |
+| T-5 | Target margin | Per development type: `organisations.defaults.targetMarginByType.townhouses`, falling back to `targetMarginPct`. Duplex keeps `targetMarginPct`. |
+| T-6 | End-unit premium | Deferred (open item). |
+| T-7 | `ENGINE_VERSION` | Not bumped: no stored result could change (every stored result was duplex, and duplex results are unchanged; pinned request hashes prove the duplex requests are too). |
+
+Other input rules: all numeric inputs ≥ 0; months, `dwellings` and `sold` are whole numbers; `salesTiming` is optional ("end" or "staged"); `sold` ≤ `dwellings`; `lvr` ≤ 100.

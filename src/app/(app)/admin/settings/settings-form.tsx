@@ -6,15 +6,18 @@ import { Field, Notice } from "@/components/ui";
 import { TARGET_MAX, TARGET_MIN, TARGET_STEP } from "@/lib/sites/settings-limits";
 import { saveSettings } from "./actions";
 
-export function SettingsForm({ target, seen }: { target: number; seen: string }) {
+/** One target margin (duplex / general, or townhouses), saved on its own. */
+export function SettingsForm({ target, seen, devType, label }: { target: number; seen: string; devType: "duplex" | "townhouses"; label: string }) {
   const [state, action] = useActionState(saveSettings, null);
+  const id = devType === "duplex" ? "target-margin" : `target-margin-${devType}`;
   return (
     <form action={action} className="max-w-md space-y-4" noValidate>
       <input type="hidden" name="seen" value={seen} />
+      <input type="hidden" name="devType" value={devType} />
       <Field
-        id="target-margin"
+        id={id}
         name="targetMarginPct"
-        label="Target margin on cost (%)"
+        label={label}
         type="number"
         inputMode="decimal"
         min={TARGET_MIN}

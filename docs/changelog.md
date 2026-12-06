@@ -1,5 +1,39 @@
 # Changelog
 
+## Phase 4c-2: Townhouses in the app (6 Dec 2026, branch `phase-4c-townhouses`)
+
+Delivered (staging and production: migration applied 6 Dec 2026, production with the owner's approval; no recalculation needed, since no stored result changes):
+- **Migration** `20261206061708_sites_variations_site_per_dwelling.sql`: widens the `sites_variations_shape` check to allow `sitePerDwelling`. No new columns, policies or grants.
+- **Development types in the app** (`src/lib/sites/dev-types.ts`): one config per type holds the exits, controls and their labels, variable tests, product fields and lines, defaults and wording. The duplex config reproduces the pre-4c behaviour exactly (the pinned duplex request hashes still pass).
+- **New site:** choose Duplex or Townhouses (fixed from then on) and, for townhouses, 3 to 12 dwellings. The townhouse scenario starts as "Townhouses – sell all", Strata terraces, Premium, with the product lines set from the dwelling count.
+- **Townhouse screens:** Product (dwellings, layout, title, quality, beds, baths, cars), Sales (exit "Sell all" / "Sell all but N, keep N", dwellings kept, sales timing at the end or staged), Site & planning (adds min site area per dwelling, "Multi dwelling housing" wording), Costs (notes on contributions and land tax), quick screen (dwellings). The results show the interest saved when sales are staged. Variation sought works on site area per dwelling.
+- **Sites list** has a Type column; the site page shows the type.
+- **Settings:** a townhouse target margin next to the duplex one. Saving it changes only `targetMarginByType.townhouses` and recalculates the results it put out of date; duplex results don't move.
+- **No `ENGINE_VERSION` bump:** no stored duplex result changes, and there were no townhouse sites before.
+- **Townhouse benchmark:** the owner signed off the worked example (6 Dec 2026). `docs/benchmarks-townhouses.json` holds its figures, generated from the script's printed output (not from the engine), for sales at the end and staged; `src/lib/engine/benchmarks-townhouses.test.ts` checks every value to $1 / 0.0001, the staged settlements, that the product rules and townhouse defaults give exactly the benchmark's inputs, and that the standards pass.
+- **Tests:** unit tests for the type configs, townhouse rows through request, results and editing (the worked example reproduced from database rows); database tests on staging for creating and editing townhouse sites under each role, refusing values of the other type, a variation on site area per dwelling, and the townhouse target; page tests for New site, the Sites list type, the townhouse screens for the owner and a Viewer, and the Settings form.
+
+Open items:
+- End-unit premium for terraces (deferred), and contributions as a per-site check against the council's plan (both carried from 4c-1).
+
+## Phase 4c-1: Townhouse engine and staged sales (6 Dec 2026, branch `phase-4c-townhouses`)
+
+Delivered (engine only: no database, schema or Vercel changes; the app still treats townhouses as "not available yet" until 4c-2):
+- **Townhouse module** (`src/lib/engine/townhouses/`), registered in `MODULES`, with the owner's approved placeholder rates (calc-spec §10, §12 T-1 to T-7):
+  - product: 3–12 dwellings, three layouts, Strata / Community / Torrens, quality, beds, baths, cars. `applyTownhouseProduct` sets build rate, GFA (capped at FSR), title creation, common works, contributions, and architect and services (base + per dwelling)
+  - exits "Sell all" and "Sell all but N, keep N"
+  - standards: permissibility, site area, site area per dwelling (new, where the control is set), frontage, FSR, height, and Torrens lots (Torrens title only). Unconfirmed values and variations work as for duplex, including on site area per dwelling
+  - defaults: townhouse programme 4/12/3 and costs take precedence over the org's duplex-sized settings. The target is `targetMarginByType.townhouses`, falling back to `targetMarginPct`
+- **Staged sales** (`core/sales-timing.ts`, calc-spec §9): `salesTiming: "end" | "staged"`. Townhouses default to "end"; staged is an option per scenario. Whole dwellings settle evenly over the selling months; proceeds repay principal first, which saves interest; both IRRs use the settlement months. Works with both draw methods. Duplex refuses staged sales and never passes the key.
+- **Shared rules moved to core:** the unconfirmed and variation marking and the sale price evidence check (`core/standards-marks.ts`). Duplex results unchanged.
+- **Worked example** (`docs/worked-examples/townhouses-4.*`): 4 strata terraces, step by step, with monthly cash flows (CSV) and an independent script written from calc-spec. The engine agrees with it to the cent. (Signed off in 4c-2.)
+- **No `ENGINE_VERSION` bump.** No stored result could change. New pinned tests (`src/lib/sites/request-hash-pins.test.ts`) hold the duplex request hashes at their pre-4c values, which were checked against `main`.
+- **Tests:** 1,184 unit tests (86 new): townhouse product, standards, module, defaults and verdicts; staged-sales arithmetic; staged sales in calc (average and S-curve, kept dwellings, no selling period); property tests with staged sales (price, build rate, and never less profit than at end); duplex refusing staged sales; pinned duplex hashes. Benchmarks and the reference comparison unchanged.
+
+Open items:
+- End-unit premium for terraces (deferred).
+- Contributions ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
+
 ## Phase 4b-3: Target margin setting, site area and frontage flags, phone layout (6 Dec 2026, branch `phase-4b3-settings`)
 
 Delivered (staging and production: migration applied, 6 Dec 2026; saved results still current on both, so no recalculation needed):

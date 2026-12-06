@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { pct } from "@/lib/sites/format";
 import { requireAdmin } from "@/lib/auth/session";
-import { targetMarginPct } from "@/lib/sites/engine-request";
+import { orgSettingsFrom, targetMarginPct } from "@/lib/sites/engine-request";
 import type { Json } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
@@ -32,22 +32,29 @@ async function Settings() {
   const supabase = await createSupabaseServerClient();
   const { data: org } = await supabase.from("organisations").select("defaults, updated_at").eq("id", me.membership.orgId).single();
   if (!org) return <p>Couldn&apos;t load the settings. Reload to try again.</p>;
-  const target = targetMarginPct(org.defaults as Json);
+  const defaults = org.defaults as Json;
+  const target = targetMarginPct(defaults);
+  const townhouseTarget = targetMarginPct(defaults, "townhouses");
+  const townhouseOwn = orgSettingsFrom(defaults).targetMarginByType?.townhouses !== undefined;
   return (
-    <section aria-labelledby="target" className="space-y-4" data-testid="settings-target">
+    <section aria-labelledby="target" className="space-y-6" data-testid="settings-target">
       <h2 id="target" className="text-xl font-semibold">
         Target margin
       </h2>
       <div className="max-w-prose space-y-2 text-olive/85">
         <p>
-          Currently <strong>{pct(target / 100, 1)}</strong> on cost, for every site in the organisation.
+          Duplex: <strong>{pct(target / 100, 1)}</strong> on cost. Townhouses: <strong>{pct(townhouseTarget / 100, 1)}</strong> on cost
+          {townhouseOwn ? "" : " (the same as duplex until you set its own)"}.
         </p>
         <p>
-          It sets the Go / Marginal / No-go verdicts, the residual land value and the sensitivity grid&apos;s colours. Saving recalculates every
-          site&apos;s stored results straight away.
+          It sets the Go / Marginal / No-go verdicts, the residual land value and the sensitivity grid&apos;s colours. Saving recalculates the
+          stored results of the sites it affects straight away.
         </p>
       </div>
-      <SettingsForm target={target} seen={org.updated_at} />
+      <SettingsForm target={target} seen={org.updated_at} devType="duplex" label="Duplex target margin on cost (%)" />
+      <div data-testid="settings-target-townhouses">
+        <SettingsForm target={townhouseTarget} seen={org.updated_at} devType="townhouses" label="Townhouse target margin on cost (%)" />
+      </div>
     </section>
   );
 }
