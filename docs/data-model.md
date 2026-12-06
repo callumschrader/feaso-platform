@@ -185,7 +185,11 @@ Written by the app on save (Phase 4b-2) and by `npm run recalc:results` (`src/li
   "dutyTable": "NSW-2026-27"
 }
 ```
-The townhouse build rates are placeholders for Callum to confirm.
+The townhouse build rates (3,400 / 4,100 / 5,000) were confirmed by the owner in Phase 4c.
+
+Phase 4c additions (no schema change; jsonb keys):
+- `targetMarginByType`: `{"townhouses": 20}`, the townhouse target margin on cost, falling back to `targetMarginPct` when absent. Read by the engine (`townhouseWithDefaults`, 4c-1); set on `/admin/settings` in 4c-2. Duplex always uses `targetMarginPct`, so this key never changes a duplex request hash.
+- Other townhouse defaults (layout adjustments, title costs, programme 4/12/3, soft costs) are engine constants (calc-spec §10), as the duplex pool and subdivision costs are.
 
 ## Migration from the current tool
 A one-off script reads the JSON export of each current site and creates one `sites` row plus one `scenarios` row (dev_type 'duplex'). Field mapping:

@@ -67,7 +67,16 @@ export interface CoreInputs {
   marketing: number;
   saleLegal: number;
   comps: Comp[];
+  /**
+   * When sold dwellings settle (calc-spec §9). Absent or "end": all at month T,
+   * as the current tool. "staged": spread over the selling months. Townhouses
+   * only; the duplex module never sets it, so duplex results can't change.
+   */
+  salesTiming?: SalesTiming;
 }
+
+export const SALES_TIMINGS = ["end", "staged"] as const;
+export type SalesTiming = (typeof SALES_TIMINGS)[number];
 
 export type DrawMethod = "average" | "sCurve";
 

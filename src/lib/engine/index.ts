@@ -8,21 +8,21 @@ import type { DevType, DevTypeModule } from "./core/module.ts";
 import type { EngineOptions } from "./core/types.ts";
 import { fullVerdict, quickVerdict, type StandardsTest, type VerdictResult } from "./core/verdict.ts";
 import { duplexModule } from "./duplex/index.ts";
+import { townhouseModule } from "./townhouses/index.ts";
 
 /**
  * Bump when a change could alter results, so stored results are recalculated.
  * 1.0.0 Phase 4; 1.1.0 unconfirmed site values (Phase 4b-1);
  * 1.2.0 variation sought on a failed standard (Phase 4b-2).
+ * Phase 4c (townhouses, staged sales) didn't bump it: no stored result could
+ * change (every stored result was duplex, and duplex results are unchanged).
  */
 export const ENGINE_VERSION = "1.2.0";
 
-/**
- * Development types the engine can run. Townhouses will be added here as a
- * module in a later package; until then it is listed but not available.
- */
+/** Development types the engine can run. Add a type by registering its module here. */
 export const MODULES: Readonly<Record<DevType, DevTypeModule | undefined>> = {
   duplex: duplexModule as DevTypeModule,
-  townhouses: undefined,
+  townhouses: townhouseModule as DevTypeModule,
 };
 
 export function getModule(devType: DevType): DevTypeModule {
@@ -80,7 +80,8 @@ export { SPEC_DEFAULTS, withDefaults, type OrgSettings } from "./core/defaults.t
 export { DUTY_TABLES, DEFAULT_DUTY_TABLE } from "./core/duty-tables.ts";
 export { duty } from "./core/duty.ts";
 export { DEV_TYPES, type DevType, type DevTypeModule } from "./core/module.ts";
-export type { CoreInputs, DrawMethod, EngineOptions } from "./core/types.ts";
+export { SALES_TIMINGS, type CoreInputs, type DrawMethod, type EngineOptions, type SalesTiming } from "./core/types.ts";
+export type { StagedSales } from "./core/calc.ts";
 export { EngineInputError } from "./core/validate.ts";
 export { VERDICT_LABELS, type Verdict, type VerdictResult, type StandardsTest } from "./core/verdict.ts";
 export { DUPLEX_EXITS, duplexWithDefaults, type DuplexInputs } from "./duplex/index.ts";
@@ -96,3 +97,22 @@ export {
 } from "./duplex/standards.ts";
 export { DUPLEX_TYPES, DUPLEX_TITLES, QUALITIES, POOLS } from "./duplex/product.ts";
 export type { SensitivityGrid } from "./core/sensitivity.ts";
+export { DEFAULT_TOWNHOUSE_TITLE, TOWNHOUSE_DEFAULTS, TOWNHOUSE_EXITS, townhouseWithDefaults, type TownhouseExit, type TownhouseInputs } from "./townhouses/index.ts";
+export {
+  applyTownhouseProduct,
+  DEFAULT_TOWNHOUSE_RATES,
+  MAX_TOWNHOUSES,
+  MIN_TOWNHOUSES,
+  TOWNHOUSE_LAYOUTS,
+  TOWNHOUSE_TITLES,
+  type TownhouseProduct,
+  type TownhouseRates,
+} from "./townhouses/product.ts";
+export {
+  townhouseSiteWithDefaults,
+  TOWNHOUSE_UNCONFIRMABLE_KEYS,
+  TOWNHOUSE_VARIABLE_TESTS,
+  type TownhouseSite,
+  type TownhouseUnconfirmableKey,
+  type TownhouseVariableTestId,
+} from "./townhouses/standards.ts";

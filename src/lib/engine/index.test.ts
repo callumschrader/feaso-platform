@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { CHECKLIST_ITEMS, duplexSiteWithDefaults, duplexWithDefaults, EngineInputError, getModule, MODULES, runFeasibility } from ".";
+import {
+  applyTownhouseProduct,
+  CHECKLIST_ITEMS,
+  duplexSiteWithDefaults,
+  duplexWithDefaults,
+  EngineInputError,
+  getModule,
+  MODULES,
+  runFeasibility,
+  townhouseSiteWithDefaults,
+  townhouseWithDefaults,
+} from ".";
 import benchmarks from "../../../docs/benchmarks.json";
 
 const site = duplexSiteWithDefaults({
@@ -18,14 +29,14 @@ const marrickville = duplexWithDefaults(benchmarks.sites[1].inputs); // 26.4% ma
 const earlwood = duplexWithDefaults(benchmarks.sites[0].inputs); // 19.9% margin
 
 describe("module registry", () => {
-  it("has duplex and a slot for townhouses", () => {
+  it("has duplex and townhouses", () => {
     expect(Object.keys(MODULES)).toEqual(["duplex", "townhouses"]);
     expect(getModule("duplex").devType).toBe("duplex");
+    expect(getModule("townhouses").devType).toBe("townhouses");
   });
 
-  it("refuses townhouses until that module is built", () => {
-    expect(() => getModule("townhouses")).toThrow(/isn't available yet/);
-    expect(() => runFeasibility("townhouses", { inputs: {}, site: {} })).toThrow(/isn't available yet/);
+  it("refuses an unknown development type", () => {
+    expect(() => getModule("apartments" as never)).toThrow(/isn't available yet/);
   });
 });
 
@@ -97,5 +108,49 @@ describe("variation sought through runFeasibility", () => {
     expect(withVar.quick.verdict).toBe("marginal");
     expect(withVar.full.reasons).toContain("Fails: Frontage ≥ min (variation sought)");
     expect(withVar.analysis).toEqual(without.analysis);
+  });
+});
+
+describe("runFeasibility (townhouses)", () => {
+  const lines = applyTownhouseProduct(
+    { dwellings: 4, layout: "Terraces facing street", title: "Strata", quality: "Premium", beds: 4, baths: 3, cars: 2 },
+    { siteArea: 1000, maxFSR: 0.6 },
+  );
+  const inputs = townhouseWithDefaults({ ...lines, purchase: 1500000, priceOverride: 1750000 });
+  const thSite = townhouseSiteWithDefaults({ siteArea: 1000, frontage: 20, minLot: 700, minFront: 15, sitePerDwelling: 200, maxFSR: 0.6, maxHt: 9.5, title: "Strata", permit: "Permitted" });
+
+  it("is Go on the quick screen and Marginal in full while the checklist is empty", () => {
+    const r = runFeasibility("townhouses", { inputs, site: thSite });
+    expect(r.devType).toBe("townhouses");
+    expect(r.quick.verdict).toBe("go");
+    expect(r.full.verdict).toBe("marginal");
+    expect(r.quickChecks.map((t) => t.id)).toEqual(["permissibility", "siteArea", "sitePerDwelling", "frontage", "saleEvidence"]);
+    expect(r.analysis.dwellings).toBe(4);
+  });
+
+  it("is No-go on the quick screen when site area per dwelling fails, and Marginal with a variation sought", () => {
+    const tight = { ...thSite, sitePerDwelling: 300 };
+    expect(runFeasibility("townhouses", { inputs, site: tight }).quick.verdict).toBe("no-go");
+    const varied = runFeasibility("townhouses", { inputs, site: { ...tight, variations: ["sitePerDwelling"] }, checks: allClear });
+    expect(varied.full.verdict).toBe("marginal");
+    expect(varied.quick.verdict).toBe("marginal");
+  });
+
+  it("is unresolved when site area per dwelling is unconfirmed", () => {
+    const r = runFeasibility("townhouses", { inputs, site: { ...thSite, unconfirmed: ["sitePerDwelling"] }, checks: allClear });
+    expect(r.standards.find((t) => t.id === "sitePerDwelling")!.status).toBe("unresolved");
+    expect(r.full.verdict).toBe("marginal");
+  });
+
+  it("raises profit with staged sales", () => {
+    const end = runFeasibility("townhouses", { inputs, site: thSite }).analysis;
+    const staged = runFeasibility("townhouses", { inputs: { ...inputs, salesTiming: "staged" }, site: thSite }).analysis;
+    expect(staged.profit).toBeGreaterThan(end.profit);
+    expect(staged.residualLandValueAtTarget).toBeGreaterThan(end.residualLandValueAtTarget);
+  });
+
+  it("refuses a duplex site or duplex inputs", () => {
+    expect(() => runFeasibility("townhouses", { inputs, site })).toThrow(EngineInputError);
+    expect(() => runFeasibility("townhouses", { inputs: marrickville, site: thSite })).toThrow(EngineInputError);
   });
 });

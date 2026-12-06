@@ -12,6 +12,8 @@ export interface OrgSettings {
   ratePct?: number;
   estabPct?: number;
   targetMarginPct?: number;
+  /** Target margin for one development type (Phase 4c: townhouses), falling back to `targetMarginPct`. Duplex uses `targetMarginPct`. */
+  targetMarginByType?: { townhouses?: number };
   agentPct?: number;
   marketing?: number;
   saleLegalPerDwelling?: number;

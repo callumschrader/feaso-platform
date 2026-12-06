@@ -1,9 +1,9 @@
 /** Duplex (dual occupancy) module: two dwellings, sell both or sell one and keep one. */
 import { withDefaults, type OrgSettings } from "../core/defaults.ts";
 import type { DevTypeModule } from "../core/module.ts";
+import { saleEvidenceCheck } from "../core/standards-marks.ts";
 import type { CoreInputs } from "../core/types.ts";
 import { EngineInputError, validateCoreInputs } from "../core/validate.ts";
-import type { StandardsTest } from "../core/verdict.ts";
 import { duplexStandards, validateDuplexSite, type DuplexSite } from "./standards.ts";
 
 export const DUPLEX_DWELLINGS = 2;
@@ -28,8 +28,15 @@ export function duplexToCore(inputs: unknown): CoreInputs {
   let core: CoreInputs | undefined;
   const issues: string[] = [];
   if (!exitOk) issues.push(`scenario: must be one of ${DUPLEX_EXITS.map((e) => `"${e}"`).join(", ")}`);
+  // Duplex sales are always at the end (as the current tool): staged sales are townhouses only.
+  if (x.salesTiming !== undefined && x.salesTiming !== "end") issues.push('salesTiming: duplex sales settle at the end ("end")');
   try {
-    core = validateCoreInputs({ ...x, dwellings: DUPLEX_DWELLINGS, sold: exitOk ? SOLD[scenario as DuplexExit] : DUPLEX_DWELLINGS });
+    core = validateCoreInputs({
+      ...x,
+      salesTiming: undefined,
+      dwellings: DUPLEX_DWELLINGS,
+      sold: exitOk ? SOLD[scenario as DuplexExit] : DUPLEX_DWELLINGS,
+    });
   } catch (e) {
     if (!(e instanceof EngineInputError)) throw e;
     issues.push(...e.issues);
@@ -48,13 +55,7 @@ export const duplexModule: DevTypeModule<DuplexSite> = {
   quickChecks(site, inputs, analysis) {
     const tests = duplexStandards(site, inputs.gfaEach);
     const gating = tests.filter((t) => t.id === "siteArea" || t.id === "frontage" || t.id === "permissibility");
-    const hasPrice = inputs.priceOverride > 0 || analysis.comps.n > 0;
-    const evidence: StandardsTest = {
-      id: "saleEvidence",
-      label: "Sale price evidence",
-      status: hasPrice ? "pass" : "unresolved",
-      detail: inputs.priceOverride > 0 ? "Price override" : `${analysis.comps.n} comparable sale(s)`,
-    };
+    const evidence = saleEvidenceCheck(inputs, analysis);
     return { gating, other: [evidence] };
   },
 };

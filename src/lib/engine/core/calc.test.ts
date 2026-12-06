@@ -104,3 +104,65 @@ describe("calc with the S-curve option", () => {
     expect(c.interest).toBeCloseTo(expected, 4);
   });
 });
+
+describe("calc with staged sales (townhouses)", () => {
+  const th = earlwood({ dwellings: 4, sold: 4, gfaEach: 150, priceOverride: 1750000, purchase: 1500000, mApprove: 4, mBuild: 12, mSell: 3 });
+  const end = calc(th);
+  const staged = calc({ ...th, salesTiming: "staged" });
+
+  it("leaves at-end results exactly as they were (no staged key)", () => {
+    expect(calc({ ...th, salesTiming: "end" })).toEqual(end);
+    expect("staged" in end).toBe(false);
+    expect("staged" in calc(earlwood())).toBe(false);
+  });
+
+  it("changes only interest and what depends on it", () => {
+    for (const k of ["landCost", "softCosts", "hardCosts", "holding", "preFinanceCost", "debt", "equity", "fees", "netRevenue", "grossRevenue"] as const) {
+      expect(staged[k]).toBe(end[k]);
+    }
+    expect(staged.interest).toBeCloseTo(end.interest - staged.staged!.interestSaved!, 6);
+    expect(staged.totalDevelopmentCost).toBeCloseTo(staged.preFinanceCost + staged.interest + staged.fees, 6);
+    expect(staged.profit).toBeGreaterThan(end.profit);
+  });
+
+  it("settles 1, 1, 2 dwellings over a 3-month selling period and saves interest on the early ones", () => {
+    const s = staged.staged!;
+    expect(s.settlements.slice(17)).toEqual([1, 1, 2]);
+    expect(s.proceeds.reduce((a, v) => a + v, 0)).toBeCloseTo(staged.saleNet, 6);
+    const r = 0.085 / 12;
+    const first = Math.min(staged.debt, s.proceeds[17]);
+    const second = Math.min(staged.debt - first, s.proceeds[18]);
+    expect(second).toBeLessThan(s.proceeds[18]); // this debt is cleared by the second settlement
+    expect(s.interestSaved).toBeCloseTo(first * r * 2 + second * r * 1, 6);
+  });
+
+  it("brings proceeds into the project cash flow as they settle", () => {
+    expect(staged.projectCashFlow.reduce((a, v) => a + v, 0)).toBeCloseTo(end.projectCashFlow.reduce((a, v) => a + v, 0), 4);
+    expect(staged.projectCashFlow[17]).toBeGreaterThan(0);
+    expect(staged.projectIRR).toBeGreaterThan(end.projectIRR);
+    const m = Math.pow(1 + staged.equityIRR, 1 / 12) - 1;
+    expect(npv(staged.equityCashFlow, m)).toBeCloseTo(0, 2);
+  });
+
+  it("equals at-end when there is no selling period", () => {
+    const a = calc({ ...th, mSell: 0 });
+    const b = calc({ ...th, mSell: 0, salesTiming: "staged" });
+    for (const k of ["interest", "profit", "projectIRR", "equityIRR"] as const) expect(b[k]).toBeCloseTo(a[k], 9);
+    expect(b.staged!.interestSaved).toBe(0);
+  });
+
+  it("works with kept dwellings: they count at T", () => {
+    const k = calc({ ...th, sold: 3, salesTiming: "staged" });
+    expect(k.staged!.settlements.reduce((a, v) => a + v, 0)).toBe(3);
+    expect(k.retainedValue).toBe(1750000);
+    expect(k.projectCashFlow[19]).toBeCloseTo(k.staged!.proceeds[19] + k.retainedValue - (4500 + 12000 + 6000) / 12, 4);
+  });
+
+  it("works with the S-curve: less interest than S-curve at end", () => {
+    const sc = calc(th, {}, { drawMethod: "sCurve" });
+    const scs = calc({ ...th, salesTiming: "staged" }, {}, { drawMethod: "sCurve" });
+    expect(scs.interest).toBeLessThan(sc.interest);
+    expect(scs.staged!.interestSaved).toBeNull();
+    expect(scs.fees).toBe(sc.fees);
+  });
+});
