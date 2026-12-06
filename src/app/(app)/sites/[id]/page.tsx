@@ -1,30 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Notice } from "@/components/ui";
 import { FullResults, QuickResults, type ResultsSource } from "@/components/feaso/results";
 import { requireUser } from "@/lib/auth/session";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { statusLabel } from "@/lib/sites/labels";
 import { loadSiteBundle } from "@/lib/sites/load";
+import { versionToken } from "@/lib/sites/edit";
+import { stillToResolve } from "@/lib/sites/flags";
 import { readResearch } from "@/lib/sites/research";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
-import { money } from "@/lib/sites/format";
+import { canEdit } from "@/lib/sites/save";
+import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SiteNotFound } from "./site-not-found";
-import { CostsPanel, FinancePanel, n, ProductPanel, QuickInputs, ResearchPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
+import { CostsPanel, FinancePanel, ProductPanel, QuickInputs, ResearchPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
+import { TABS, type Tab } from "./tabs";
+import { SiteWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Site · Initial Feaso" };
-
-const TABS = [
-  ["research", "Research"],
-  ["site", "Site & planning"],
-  ["product", "Product"],
-  ["sales", "Sales"],
-  ["costs", "Costs"],
-  ["finance", "Finance"],
-] as const;
-type Tab = (typeof TABS)[number][0];
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -66,22 +61,37 @@ async function SiteContent({ params, searchParams }: Props) {
   // RLS returns nothing for a site this person can't read; the org check is belt and braces.
   if (!bundle || bundle.site.org_id !== user.membership.orgId) return <SiteNotFound />;
 
-  // Viewers see the saved results only. Analysts and Admins see the saved
-  // results when they're current, otherwise a calculation made now.
+  // Viewers see the saved results only, marked "Results out of date" when they
+  // no longer match (checked server-side; only a yes/no comes back). Analysts
+  // and Admins see the saved results when they're current, otherwise a
+  // calculation made now.
   const stored = readStoredResults(bundle.scenario?.results);
   let results: StoredResults | null = stored;
   let source: ResultsSource = "saved";
-  if (author && !isCurrent(stored, bundle)) {
-    results = evaluateSite(bundle);
-    source = "live";
+  let stale = false;
+  if (author) {
+    stale = stored !== null && !isCurrent(stored, bundle);
+    if (!isCurrent(stored, bundle)) {
+      results = evaluateSite(bundle);
+      source = "live";
+    }
+  } else if (stored) {
+    try {
+      stale = (await storedResultsCurrent(supabase, [bundle.site.id])).get(bundle.site.id) === false;
+    } catch (e) {
+      console.error("results check failed:", e instanceof Error ? e.message : "unknown");
+    }
   }
 
   const req = buildEngineRequest(bundle);
   const panel: PanelProps = { bundle, inputs: req.inputs, proposedHeight: req.site.proposedHeight as number, results };
   const view = bundle.scenario?.mode === "full" ? "full" : "quick";
   const exit = String(req.inputs.scenario ?? "");
-  const flags = stillToResolve(bundle.site.research_status, results, req.inputs, n(req.inputs, "priceOverride") ?? 0);
+  const flags = stillToResolve(bundle.site.research_status, results, req.inputs);
   const s = bundle.site;
+  const editable = canEdit({ userId: user.id, orgId: user.membership.orgId, role }, s);
+  const tab = readTab(sp.tab);
+  const research = <ResearchPanel research={readResearch(bundle.research)} canReadResearch={author} researchStatus={s.research_status} />;
 
   return (
     <article className="space-y-6">
@@ -96,18 +106,29 @@ async function SiteContent({ params, searchParams }: Props) {
         {!bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
       </header>
 
-      {view === "quick" ? (
+      {editable ? (
+        <SiteWorkspace
+          bundle={bundle}
+          token={versionToken(bundle)}
+          view={view}
+          tab={tab}
+          results={results}
+          source={source}
+          stale={stale}
+          research={research}
+        />
+      ) : view === "quick" ? (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
           <QuickInputs {...panel} />
           <aside aria-label="Quick screen result">
-            <QuickResults results={results} source={source} exit={exit} flags={flags} />
+            <QuickResults results={results} source={source} exit={exit} flags={flags} stale={stale} />
           </aside>
         </div>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="full">
-          <FullView panel={panel} tab={readTab(sp.tab)} siteId={s.id} author={author} />
+          <FullView panel={panel} tab={tab} siteId={s.id} author={author} research={research} />
           <aside aria-label="Results" className="lg:sticky lg:top-4 lg:self-start">
-            <FullResults results={results} source={source} exit={exit} flags={flags} />
+            <FullResults results={results} source={source} exit={exit} flags={flags} stale={stale} />
           </aside>
         </div>
       )}
@@ -120,7 +141,7 @@ function readTab(v: string | string[] | undefined): Tab {
   return TABS.some(([k]) => k === t) ? (t as Tab) : "research";
 }
 
-function FullView({ panel, tab, siteId, author }: { panel: PanelProps; tab: Tab; siteId: string; author: boolean }) {
+function FullView({ panel, tab, siteId, author, research }: { panel: PanelProps; tab: Tab; siteId: string; author: boolean; research: ReactNode }) {
   return (
     <div className="min-w-0 space-y-6">
       <nav aria-label="Full analysis sections" className="-mx-4 overflow-x-auto px-4">
@@ -140,9 +161,7 @@ function FullView({ panel, tab, siteId, author }: { panel: PanelProps; tab: Tab;
           ))}
         </ul>
       </nav>
-      {tab === "research" && (
-        <ResearchPanel research={readResearch(panel.bundle.research)} canReadResearch={author} researchStatus={panel.bundle.site.research_status} />
-      )}
+      {tab === "research" && research}
       {tab === "site" && <SitePanel {...panel} />}
       {tab === "product" && <ProductPanel {...panel} />}
       {tab === "sales" && <SalesPanel {...panel} canSeeLicensed={author} />}
@@ -150,18 +169,4 @@ function FullView({ panel, tab, siteId, author }: { panel: PanelProps; tab: Tab;
       {tab === "finance" && <FinancePanel {...panel} />}
     </div>
   );
-}
-
-/** Extra "still to resolve" items, as the current tool listed them. */
-function stillToResolve(researchStatus: string, results: StoredResults | null, inputs: Record<string, unknown>, priceOverride: number): string[] {
-  const flags: string[] = [];
-  if (researchStatus !== "done") flags.push("Address not yet researched");
-  const a = results?.analysis;
-  if (a && !a.comps.n && !priceOverride) flags.push("No sales evidence entered");
-  const headroom = results?.summary?.landHeadroom ?? null;
-  if (headroom !== null && headroom < 0) flags.push(`Purchase price is ${money(-headroom)} above the residual land value`);
-  if (a && inputs.scenario !== "Sell both" && a.shortfall) {
-    flags.push(`Retained dwelling: ${money(a.shortfall)} of cost left in it`);
-  }
-  return flags;
 }

@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { heatColour, money, pct, quantity } from "@/lib/sites/format";
 import type { StoredResults } from "@/lib/sites/results";
-import { Note, Stat, StatGrid, TAX_NOTE, TestPill, VerdictBanner } from "./bits";
+import { Note, OutOfDatePill, Stat, StatGrid, TAX_NOTE, TestPill, VerdictBanner } from "./bits";
 
 /**
- * Where the figures on screen come from: the saved results, or (for Analysts
- * and Admins, when nothing current is saved) a calculation made just now.
+ * Where the figures on screen come from: the saved results; (for Analysts and
+ * Admins, when nothing current is saved) a calculation made just now; or a
+ * preview of unsaved edits.
  */
-export type ResultsSource = "saved" | "live";
+export type ResultsSource = "saved" | "live" | "preview";
 
 type Props = {
   results: StoredResults | null;
@@ -15,17 +16,29 @@ type Props = {
   exit: string;
   /** Extra items for "Still to resolve" (e.g. no research yet). */
   flags?: string[];
+  /** Saved results exist but no longer match the inputs or the engine version. */
+  stale?: boolean;
 };
 
-function SourceLine({ results, source }: { results: StoredResults; source: ResultsSource }) {
+function SourceLine({ results, source, stale }: { results: StoredResults; source: ResultsSource; stale?: boolean }) {
   const when = new Intl.DateTimeFormat("en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" }).format(
     new Date(results.computedAt),
   );
   const text = {
-    saved: `Saved results, calculated ${when}.`,
-    live: "Calculated just now from the current inputs. Saved results update when the site is next saved.",
+    saved: stale
+      ? `Saved results, calculated ${when}. The inputs or the calculation have changed since, so these figures may not reflect the site as it stands.`
+      : `Saved results, calculated ${when}.`,
+    live: stale
+      ? "The saved results don't match the current inputs. Showing a calculation made just now; the saved results update when the site is next saved."
+      : "Calculated just now from the current inputs. Saved results update when the site is next saved.",
+    preview: "Preview of your unsaved changes. Save to keep them.",
   }[source];
-  return <p className="text-xs text-olive/70">{text}</p>;
+  return (
+    <div className="space-y-1" data-results-source={source}>
+      {stale && source !== "preview" && <OutOfDatePill />}
+      <p className="text-xs text-olive/70">{text}</p>
+    </div>
+  );
 }
 
 function NotCalculated() {
@@ -71,13 +84,13 @@ function headroomStat(rlv: number | null, headroom: number | null): ReactNode {
 }
 
 /** Results for the quick screen (requirements 4.4). */
-export function QuickResults({ results, source, flags = [] }: Props) {
+export function QuickResults({ results, source, flags = [], stale }: Props) {
   if (!results) return <NotCalculated />;
   const s = results.summary;
   const a = results.analysis;
   return (
     <div className="space-y-4">
-      <SourceLine results={results} source={source} />
+      <SourceLine results={results} source={source} stale={stale} />
       <VerdictBanner verdict={results.quick?.verdict ?? null} view="quick" />
       <Issues issues={results.issues} />
       {s && (
@@ -149,14 +162,14 @@ const COST_PARTS = [
 ] as const;
 
 /** Persistent results panel for the full feasibility (requirements 4.5). */
-export function FullResults({ results, source, exit, flags = [] }: Props) {
+export function FullResults({ results, source, exit, flags = [], stale }: Props) {
   if (!results) return <NotCalculated />;
   const s = results.summary;
   const a = results.analysis;
   const tdc = a?.totalDevelopmentCost ?? 0;
   return (
     <div className="space-y-4">
-      <SourceLine results={results} source={source} />
+      <SourceLine results={results} source={source} stale={stale} />
       <VerdictBanner verdict={results.full?.verdict ?? null} view="full" />
       <Issues issues={results.issues} />
       {s && a && (

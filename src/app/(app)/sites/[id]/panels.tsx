@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
-import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
+import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { money, monthYear, pct, pctValue, quantity } from "@/lib/sites/format";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
 import type { ResearchView } from "@/lib/sites/research";
@@ -104,6 +104,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const s = bundle.site;
   const controls = readControls(s.controls);
   const checks = readChecks(s.checks);
+  const variations = readVariations(s.variations) as Record<string, { clause: string; note: string } | undefined>;
   const fsr = controls.maxFSR?.value ?? null;
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
   return (
@@ -168,7 +169,13 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                   <tr key={t.id}>
                     <td className="px-3 py-2">{t.label}</td>
                     <td className="px-3 py-2">
-                      <TestPill status={t.status} unconfirmed={!!t.unconfirmed?.length} />
+                      <TestPill status={t.status} unconfirmed={!!t.unconfirmed?.length} variation={t.variation} />
+                      {t.variation === "sought" && variations[t.id] && (
+                        <p className="mt-1 text-xs text-olive/80">
+                          {variations[t.id]!.clause}: {variations[t.id]!.note}
+                        </p>
+                      )}
+                      {t.variation === "not-needed" && <p className="mt-1 text-xs text-olive/70">Variation recorded but not needed: the test passes.</p>}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">{t.detail}</td>
                   </tr>

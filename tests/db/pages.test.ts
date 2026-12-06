@@ -11,6 +11,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
+import { storeResults } from "@/lib/sites/save";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { totp } from "./totp";
 
@@ -249,6 +250,95 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const res = await get(site(w.a.sharedSite));
       expect(res.status).toBe(307);
       expect(new URL(res.location!, BASE).pathname).toBe("/login");
+    });
+  });
+
+  describe("Editing (4b-2)", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const EDITOR = 'data-testid="save-bar"';
+    const STATUS_SELECT = 'id="site-status"';
+
+    it("the owner Analyst and an Admin get the editor; a Viewer and another Analyst don't", async () => {
+      const owner = await get(site(w.a.sharedSite, "costs"), await cookieFor(w.users.aAnalyst1));
+      expect(owner.body).toContain(EDITOR);
+      expect(owner.body).toContain(STATUS_SELECT);
+      expect(owner.body).toContain("Back to quick screen");
+      expect(owner.body).toContain('id="cost-purchase"');
+
+      const admin = await get(site(w.a.sharedSite, "costs"), await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(admin.body).toContain(EDITOR);
+
+      for (const u of [w.users.aViewer, w.users.aAnalyst2]) {
+        const page = await get(site(w.a.sharedSite, "costs"), await cookieFor(u));
+        expect(page.body).toContain('data-view="full"');
+        expect(page.body).not.toContain(EDITOR);
+        expect(page.body).not.toContain(STATUS_SELECT);
+        expect(page.body).not.toContain('id="cost-purchase"');
+      }
+    });
+
+    it("quick screen editor offers Move to full analysis", async () => {
+      const page = await get(site(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-view="quick"');
+      expect(page.body).toContain("Move to full analysis");
+      expect(page.body).toContain('id="q-purchase"');
+    });
+
+    it("New site: Analysts get the form and the button; Viewers don't", async () => {
+      const analyst = await cookieFor(w.users.aAnalyst1);
+      expect((await get("/sites/new", analyst)).body).toContain('name="siteArea"');
+      expect((await get("/sites/new", analyst)).body).toContain("Share with the organisation");
+      expect((await get("/", analyst)).body).toContain('href="/sites/new"');
+
+      const viewer = await cookieFor(w.users.aViewer);
+      const v = await get("/sites/new", viewer);
+      expect(v.body).toContain("Only Analysts and Admins can add sites.");
+      expect(v.body).not.toContain('name="siteArea"');
+      expect((await get("/", viewer)).body).not.toContain('href="/sites/new"');
+
+      const out = await get("/sites/new");
+      expect(out.status).toBe(307);
+    });
+
+    it("a variation sought shows with its note, to the Viewer too", async () => {
+      ok(
+        await w.admin
+          .from("sites")
+          .update({
+            frontage_m: 10,
+            variations: { frontage: { clause: "cl 4.6", note: "Neighbouring lots share the frontage", setBy: w.users.aAnalyst1.id, setAt: "2026-12-06T00:00:00Z" } },
+          })
+          .eq("id", w.a.sharedSite),
+        "variation",
+      );
+      expect(await storeResults(w.admin, w.a.sharedSite)).toBe(true);
+      for (const u of [w.users.aViewer, w.users.aAnalyst1]) {
+        const page = await get(site(w.a.sharedSite, "site"), await cookieFor(u));
+        expect(page.body).toContain("Fails: variation sought");
+        expect(page.body).toContain("Neighbouring lots share the frontage");
+      }
+      const owner = await get(site(w.a.sharedSite, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(owner.body).toContain("Clear variation");
+    });
+
+    it("Results out of date: shown to the Viewer on the page and the list; licensed sales stay hidden", async () => {
+      const viewer = await cookieFor(w.users.aViewer);
+      const OUT = 'data-testid="results-out-of-date"';
+      expect((await get(site(w.a.sharedSite), viewer)).body).not.toContain(OUT);
+
+      const inputs = must(await w.admin.from("scenarios").select("inputs").eq("id", w.a.scenarioShared).single(), "inputs").inputs as Record<string, unknown>;
+      ok(await w.admin.from("scenarios").update({ inputs: { ...inputs, demo: 61000 } }).eq("id", w.a.scenarioShared), "change inputs");
+
+      const page = await get(site(w.a.sharedSite, "sales"), viewer);
+      expect(page.body).toContain(OUT);
+      expect(page.body).toContain("Saved results, calculated");
+      expect(page.body).not.toContain("2 Licensed St");
+      expect((await get("/", viewer)).body).toContain(OUT);
+
+      // The owner sees a fresh calculation, also marked.
+      const owner = await get(site(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+      expect(owner.body).toContain(OUT);
+      expect(owner.body).toContain('data-results-source="live"');
     });
   });
 

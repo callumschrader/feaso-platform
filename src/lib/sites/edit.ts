@@ -1,0 +1,583 @@
+/**
+ * Editing a site (Phase 4b-2), pure and tested. The same code runs in the
+ * browser for the live preview and on the server when saving:
+ *
+ *   parseEdit(tab, raw)        checks an edit against what that tab may change
+ *   applyEdit(bundle, edit)    the edited bundle (for the preview) plus the
+ *                              database patches the save will write
+ *   versionToken(bundle)       spots a site changed by someone else meanwhile
+ *
+ * Nothing here reads the database or any secret.
+ */
+import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
+import { DUPLEX_EXITS } from "../engine/duplex/index.ts";
+import {
+  applyDuplexProduct,
+  DEFAULT_DUPLEX_RATES,
+  DUPLEX_TITLES,
+  DUPLEX_TYPES,
+  POOLS,
+  QUALITIES,
+  validateDuplexProduct,
+  type DuplexProduct,
+  type DuplexRates,
+  type ProductLines,
+} from "../engine/duplex/product.ts";
+import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
+import { EngineInputError } from "../engine/core/validate.ts";
+import { readControls } from "./engine-request.ts";
+import { hash53 } from "./results.ts";
+import { CONTROL_KEYS, type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
+
+export const EDIT_TABS = ["site", "product", "sales", "costs", "finance", "quick"] as const;
+export type EditTab = (typeof EDIT_TABS)[number];
+
+export const CHECK_STATUSES = ["", "Clear / complies", "Needs review", "Issue", "N/A"] as const;
+export const SITE_STATUSES = ["screening", "full", "offer", "acquired", "not_proceeding"] as const;
+export type SiteStatus = (typeof SITE_STATUSES)[number];
+
+/** New-site and reference-tool default product (the size fields are stored as text, as imported). */
+export const DEFAULT_PRODUCT = { type: "Attached side-by-side", title: "Torrens", quality: "Premium", beds: "4", baths: "3", cars: "1", pool: "None" };
+export const DEFAULT_EXIT = "Sell both";
+
+/* ------------------------------------------------------------------ */
+/* Shapes                                                               */
+/* ------------------------------------------------------------------ */
+
+export const SITE_TEXT_FIELDS = ["name", "address", "council", "lot_dp", "zone", "pathway"] as const;
+export const SITE_NUMBER_FIELDS = ["site_area_m2", "frontage_m"] as const;
+type SiteTextField = (typeof SITE_TEXT_FIELDS)[number];
+type SiteNumberField = (typeof SITE_NUMBER_FIELDS)[number];
+type SiteField = SiteTextField | SiteNumberField | "permissibility";
+
+export type ControlDraft = { value: number | null; source: string | null; accepted: boolean };
+
+export type SaleDraft = {
+  /** Present for a sale already saved; absent for a new one. */
+  id?: string;
+  address: string;
+  sold_date: string | null;
+  price: number | null;
+  land_m2: number | null;
+  gfa_m2: number | null;
+  beds: number | null;
+  baths: number | null;
+  cars: number | null;
+  adjustment_pct: number;
+  source_url: string | null;
+  licensed: boolean;
+  included: boolean;
+};
+
+export type SiteEdit = {
+  site?: Partial<Record<SiteField, string | number | null>>;
+  /** Replaces the named controls. */
+  controls?: Partial<Record<ControlKey, ControlDraft>>;
+  /** Replaces the whole checklist. */
+  checks?: Record<string, { s: string; n: string }>;
+  /** Merged into scenarios.inputs; null removes the key (the default applies). */
+  inputs?: Record<string, number | string | null>;
+  product?: Record<string, string>;
+  /** The full list of sales wanted for the site. */
+  sales?: SaleDraft[];
+};
+
+/* ------------------------------------------------------------------ */
+/* What each tab may change                                             */
+/* ------------------------------------------------------------------ */
+
+const PCT_INPUTS = ["prelims", "hbcf", "lsl", "cont", "lvr", "rate", "estab", "agentPct"];
+const MONTH_INPUTS = ["mApprove", "mBuild", "mSell"];
+
+export const INPUT_LABELS: Record<string, string> = {
+  purchase: "Purchase price",
+  dutyOverride: "Transfer duty override",
+  purchLegal: "Purchase legals",
+  dd: "Due diligence",
+  architect: "Architect & design",
+  engineers: "Engineers",
+  surveyor: "Survey",
+  reports: "Reports",
+  approval: "DA / CDC fees",
+  contrib: "Contributions",
+  services: "Services",
+  subdiv: "Subdivision",
+  demo: "Demolition",
+  buildRate: "Build rate",
+  external: "External works",
+  extras: "Pools & extras",
+  prelims: "Site preliminaries",
+  hbcf: "Home warranty",
+  lsl: "Long service levy",
+  cont: "Contingency",
+  rates: "Council & water rates",
+  landTax: "Land tax",
+  insur: "Insurance",
+  mApprove: "Purchase → approval months",
+  mBuild: "Build months",
+  mSell: "Sales months",
+  lvr: "Debt share of costs",
+  rate: "Interest rate",
+  estab: "Establishment fees",
+  scenario: "Exit strategy",
+  priceOverride: "Sale price per dwelling",
+  agentPct: "Agent commission",
+  marketing: "Marketing & styling",
+  saleLegal: "Sale legals per dwelling",
+  proposedHeight: "Proposed height",
+  gfaEach: "GFA per dwelling",
+};
+
+export const TAB_INPUTS: Record<EditTab, readonly string[]> = {
+  site: ["proposedHeight", "gfaEach"],
+  product: [],
+  sales: ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"],
+  costs: [
+    "purchase", "dutyOverride", "purchLegal", "dd", "architect", "engineers", "surveyor", "reports", "approval", "contrib", "services",
+    "subdiv", "demo", "buildRate", "external", "extras", "prelims", "hbcf", "lsl", "cont", "rates", "landTax", "insur",
+  ],
+  finance: ["mApprove", "mBuild", "mSell", "lvr", "rate", "estab"],
+  quick: ["purchase", "priceOverride", "mApprove", "mBuild", "mSell"],
+};
+
+const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
+  site: [...SITE_TEXT_FIELDS, ...SITE_NUMBER_FIELDS, "permissibility"],
+  product: [],
+  sales: [],
+  costs: [],
+  finance: [],
+  quick: ["site_area_m2", "frontage_m", "permissibility"],
+};
+
+const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean }> = {
+  site: { controls: true, checks: true, product: false, sales: false },
+  product: { controls: false, checks: false, product: true, sales: false },
+  sales: { controls: false, checks: false, product: false, sales: true },
+  costs: { controls: false, checks: false, product: false, sales: false },
+  finance: { controls: false, checks: false, product: false, sales: false },
+  quick: { controls: false, checks: false, product: true, sales: false },
+};
+
+const SITE_LABELS: Record<SiteField, string> = {
+  name: "Site name",
+  address: "Address",
+  council: "Council / LEP",
+  lot_dp: "Lot / DP",
+  zone: "Zoning",
+  pathway: "Approval pathway",
+  site_area_m2: "Site area",
+  frontage_m: "Frontage",
+  permissibility: "Dual occupancy permitted",
+};
+
+export const MAX_SALES = 200;
+const MAX_TEXT = 200;
+const MAX_NOTE = 1000;
+const MAX_MONEY = 1e9;
+
+/* ------------------------------------------------------------------ */
+/* Parsing                                                              */
+/* ------------------------------------------------------------------ */
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: string[] };
+
+function text(v: unknown, label: string, errors: string[], max = MAX_TEXT): string | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "string") {
+    errors.push(`${label}: must be text`);
+    return null;
+  }
+  const t = v.trim();
+  if (t.length > max) errors.push(`${label}: at most ${max} characters`);
+  return t === "" ? null : t;
+}
+
+function number(v: unknown, label: string, errors: string[], opts: { min?: number; max?: number; int?: boolean } = {}): number | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    errors.push(`${label}: must be a number`);
+    return null;
+  }
+  const min = opts.min ?? 0;
+  const max = opts.max ?? MAX_MONEY;
+  if (v < min) errors.push(`${label}: must be ${min} or more`);
+  else if (v > max) errors.push(`${label}: must be ${max.toLocaleString("en-AU")} or less`);
+  else if (opts.int && !Number.isInteger(v)) errors.push(`${label}: must be a whole number`);
+  return v;
+}
+
+function parseInput(key: string, v: unknown, errors: string[]): number | string | null {
+  const label = INPUT_LABELS[key] ?? key;
+  if (v === null) {
+    if (key === "scenario") errors.push(`${label}: choose one`);
+    return null;
+  }
+  if (key === "scenario") {
+    if (!(DUPLEX_EXITS as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${DUPLEX_EXITS.join(", ")}`);
+    return v as string;
+  }
+  if (MONTH_INPUTS.includes(key)) return number(v, label, errors, { min: key === "mBuild" ? 1 : 0, max: 120, int: true });
+  if (PCT_INPUTS.includes(key)) return number(v, label, errors, { max: 100 });
+  if (key === "proposedHeight") return number(v, label, errors, { max: 100 });
+  if (key === "gfaEach") return number(v, label, errors, { max: 10000 });
+  return number(v, label, errors);
+}
+
+function parseSale(x: unknown, i: number, errors: string[]): SaleDraft | null {
+  const at = `Sale ${i + 1}`;
+  if (!isObj(x)) {
+    errors.push(`${at}: not a sale`);
+    return null;
+  }
+  const e: string[] = [];
+  const id = x.id === undefined ? undefined : typeof x.id === "string" && UUID.test(x.id) ? x.id : (e.push(`${at}: unknown sale`), undefined);
+  const address = text(x.address, `${at} address`, e);
+  if (!address) e.push(`${at}: enter the address`);
+  let sold_date: string | null = null;
+  if (x.sold_date !== null && x.sold_date !== undefined && x.sold_date !== "") {
+    if (typeof x.sold_date === "string" && DATE.test(x.sold_date) && !Number.isNaN(Date.parse(`${x.sold_date}T00:00:00Z`))) sold_date = x.sold_date;
+    else e.push(`${at} sold date: must be a date`);
+  }
+  const source_url = text(x.source_url, `${at} link`, e, 500);
+  if (source_url && !/^https?:\/\//i.test(source_url)) e.push(`${at} link: must start with http:// or https://`);
+  for (const k of ["licensed", "included"] as const) if (typeof x[k] !== "boolean") e.push(`${at}: ${k} must be yes or no`);
+  const sale: SaleDraft = {
+    ...(id ? { id } : {}),
+    address: address ?? "",
+    sold_date,
+    price: number(x.price, `${at} price`, e),
+    land_m2: number(x.land_m2, `${at} land`, e, { max: 1e6 }),
+    gfa_m2: number(x.gfa_m2, `${at} GFA`, e, { max: 1e5 }),
+    beds: number(x.beds, `${at} beds`, e, { max: 20, int: true }),
+    baths: number(x.baths, `${at} baths`, e, { max: 20, int: true }),
+    cars: number(x.cars, `${at} cars`, e, { max: 20, int: true }),
+    adjustment_pct: number(x.adjustment_pct ?? 0, `${at} adjust %`, e, { min: -100, max: 100 }) ?? 0,
+    source_url,
+    licensed: x.licensed === true,
+    included: x.included === true,
+  };
+  errors.push(...e);
+  return e.length ? null : sale;
+}
+
+/** Checks an edit against what `tab` may change. Unknown or disallowed parts are refused, not ignored. */
+export function parseEdit(tab: string, raw: unknown): Parsed<SiteEdit> {
+  if (!(EDIT_TABS as readonly string[]).includes(tab)) return { ok: false, errors: ["Unknown tab"] };
+  const t = tab as EditTab;
+  if (!isObj(raw)) return { ok: false, errors: ["Nothing to save"] };
+  const errors: string[] = [];
+  const out: SiteEdit = {};
+  const parts = TAB_PARTS[t];
+  for (const k of Object.keys(raw)) {
+    const allowed =
+      (k === "site" && TAB_SITE_FIELDS[t].length > 0) ||
+      (k === "inputs" && TAB_INPUTS[t].length > 0) ||
+      (k === "controls" && parts.controls) ||
+      (k === "checks" && parts.checks) ||
+      (k === "product" && parts.product) ||
+      (k === "sales" && parts.sales);
+    if (!allowed) errors.push(`This tab can't change "${k}"`);
+  }
+
+  if (raw.site !== undefined) {
+    if (!isObj(raw.site)) errors.push("Site details: not valid");
+    else {
+      const site: NonNullable<SiteEdit["site"]> = {};
+      for (const [k, v] of Object.entries(raw.site)) {
+        const f = k as SiteField;
+        if (!TAB_SITE_FIELDS[t].includes(f)) {
+          errors.push(`This tab can't change "${k}"`);
+          continue;
+        }
+        const label = SITE_LABELS[f];
+        if ((SITE_NUMBER_FIELDS as readonly string[]).includes(f)) site[f] = number(v, label, errors, { max: 1e6 });
+        else if (f === "permissibility") {
+          if (v !== null && !(PERMISSIBILITY as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${PERMISSIBILITY.join(", ")}`);
+          site[f] = (v as string | null) ?? null;
+        } else {
+          site[f] = text(v, label, errors);
+          if (f === "name" && !site[f]) errors.push("Site name: enter a name");
+        }
+      }
+      out.site = site;
+    }
+  }
+
+  if (raw.controls !== undefined) {
+    if (!isObj(raw.controls)) errors.push("Development standards: not valid");
+    else {
+      const controls: NonNullable<SiteEdit["controls"]> = {};
+      for (const [k, v] of Object.entries(raw.controls)) {
+        if (!(CONTROL_KEYS as readonly string[]).includes(k) || !isObj(v)) {
+          errors.push(`Unknown development standard "${k}"`);
+          continue;
+        }
+        const label = CONTROL_LABELS[k as ControlKey];
+        if (typeof v.accepted !== "boolean") errors.push(`${label}: confirmed must be yes or no`);
+        controls[k as ControlKey] = {
+          value: number(v.value, label, errors, { max: k === "maxFSR" ? 10 : 1e6 }),
+          source: text(v.source, `${label} source`, errors),
+          accepted: v.accepted === true,
+        };
+      }
+      out.controls = controls;
+    }
+  }
+
+  if (raw.checks !== undefined) {
+    if (!isObj(raw.checks)) errors.push("Checklist: not valid");
+    else {
+      const checks: NonNullable<SiteEdit["checks"]> = {};
+      for (const [item, v] of Object.entries(raw.checks)) {
+        if (!CHECKLIST_ITEMS.includes(item) || !isObj(v)) {
+          errors.push(`Unknown checklist item "${item}"`);
+          continue;
+        }
+        const s = typeof v.s === "string" ? v.s : "";
+        if (!(CHECK_STATUSES as readonly string[]).includes(s)) errors.push(`${item}: unknown status`);
+        const n = text(v.n ?? null, `${item} note`, errors, MAX_NOTE) ?? "";
+        if (s || n) checks[item] = { s, n };
+      }
+      out.checks = checks;
+    }
+  }
+
+  if (raw.inputs !== undefined) {
+    if (!isObj(raw.inputs)) errors.push("Inputs: not valid");
+    else {
+      const inputs: NonNullable<SiteEdit["inputs"]> = {};
+      for (const [k, v] of Object.entries(raw.inputs)) {
+        if (!TAB_INPUTS[t].includes(k)) {
+          errors.push(`This tab can't change "${INPUT_LABELS[k] ?? k}"`);
+          continue;
+        }
+        inputs[k] = parseInput(k, v, errors);
+      }
+      out.inputs = inputs;
+    }
+  }
+
+  if (raw.product !== undefined) {
+    const p = productFromJson(raw.product as Json);
+    try {
+      validateDuplexProduct(p.typed);
+      out.product = p.stored;
+    } catch (e) {
+      if (!(e instanceof EngineInputError)) throw e;
+      errors.push(...e.issues.map((i) => `Product: ${i.replace(/^product\./, "")}`));
+    }
+  }
+
+  if (raw.sales !== undefined) {
+    if (!Array.isArray(raw.sales)) errors.push("Sales: not valid");
+    else if (raw.sales.length > MAX_SALES) errors.push(`Sales: at most ${MAX_SALES}`);
+    else {
+      const sales = raw.sales.map((s, i) => parseSale(s, i, errors)).filter((s): s is SaleDraft => s !== null);
+      const ids = sales.map((s) => s.id).filter(Boolean);
+      if (new Set(ids).size !== ids.length) errors.push("Sales: the same sale appears twice");
+      const keys = sales.map((s) => `${s.address.toLowerCase()}|${s.sold_date ?? ""}`);
+      if (new Set(keys).size !== keys.length) errors.push("Sales: two sales have the same address and date");
+      out.sales = sales;
+    }
+  }
+
+  return errors.length ? { ok: false, errors } : { ok: true, value: out };
+}
+
+export const CONTROL_LABELS: Record<ControlKey, string> = {
+  minLot: "Min lot size for dual occupancy",
+  minFront: "Min frontage",
+  maxFSR: "Max FSR",
+  maxHt: "Max height",
+  minSub: "Min subdivision lot (each)",
+};
+
+/* ------------------------------------------------------------------ */
+/* Product                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Product jsonb (text size fields, as imported) → typed product for the engine, and the stored form. */
+export function productFromJson(p: Json | undefined): { typed: Record<string, unknown>; stored: Record<string, string> } {
+  const o = isObj(p) ? p : {};
+  const s = (k: string) => (typeof o[k] === "string" || typeof o[k] === "number" ? String(o[k]) : "");
+  const stored = { type: s("type"), title: s("title"), quality: s("quality"), beds: s("beds"), baths: s("baths"), cars: s("cars"), pool: s("pool") };
+  const int = (v: string) => (/^\d+$/.test(v) ? Number(v) : v);
+  return { typed: { ...stored, beds: int(stored.beds), baths: int(stored.baths), cars: int(stored.cars) }, stored };
+}
+
+/** Org build rates and type adjustments (organisations.defaults), falling back to the spec defaults. */
+export function duplexRatesFrom(defaults: Json): DuplexRates {
+  const d = isObj(defaults) ? defaults : {};
+  const br = isObj(d.buildRates) && isObj(d.buildRates.duplex) ? d.buildRates.duplex : {};
+  const ta = isObj(d.typeAdj) ? d.typeAdj : {};
+  const pick = <K extends string>(keys: readonly K[], src: Record<string, unknown>, dflt: Record<K, number>) =>
+    Object.fromEntries(keys.map((k) => [k, typeof src[k] === "number" && Number.isFinite(src[k]) ? (src[k] as number) : dflt[k]])) as Record<K, number>;
+  return { buildRates: pick(QUALITIES, br, DEFAULT_DUPLEX_RATES.buildRates), typeAdj: pick(DUPLEX_TYPES, ta, DEFAULT_DUPLEX_RATES.typeAdj) };
+}
+
+/**
+ * The cost lines a product sets. GFA is capped at the FSR share once the
+ * site area and max FSR are known; until then it isn't capped.
+ */
+export function productLines(product: DuplexProduct, siteArea: number | null, maxFSR: number | null, rates: DuplexRates): ProductLines {
+  const capKnown = siteArea !== null && maxFSR !== null;
+  return applyDuplexProduct(product, capKnown ? { siteArea, maxFSR } : { siteArea: 1, maxFSR: Number.MAX_SAFE_INTEGER }, rates);
+}
+
+export const PRODUCT_OPTIONS = { type: DUPLEX_TYPES, title: DUPLEX_TITLES, quality: QUALITIES, pool: POOLS } as const;
+
+/* ------------------------------------------------------------------ */
+/* Applying an edit                                                     */
+/* ------------------------------------------------------------------ */
+
+export type SalesChanges = {
+  insert: SaleDraft[];
+  update: { id: string; seenUpdatedAt: string; patch: Partial<SaleDraft> }[];
+  remove: string[];
+};
+
+export type AppliedEdit = {
+  /** The site as it would be after saving (for the preview). */
+  bundle: SiteBundle;
+  sitePatch: Record<string, unknown> | null;
+  scenarioPatch: { inputs?: Record<string, unknown>; product?: Record<string, string> } | null;
+  sales: SalesChanges | null;
+  /** Problems that block saving (e.g. a sale that no longer exists). */
+  issues: string[];
+};
+
+const SALE_FIELDS = ["address", "sold_date", "price", "land_m2", "gfa_m2", "beds", "baths", "cars", "adjustment_pct", "source_url", "licensed", "included"] as const;
+
+export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
+  const issues: string[] = [];
+  let site = bundle.site;
+  let sitePatch: Record<string, unknown> | null = null;
+  const patchSite = (k: string, v: unknown) => {
+    sitePatch = { ...(sitePatch ?? {}), [k]: v };
+    site = { ...site, [k]: v };
+  };
+
+  for (const [k, v] of Object.entries(edit.site ?? {})) patchSite(k, v);
+  if (edit.controls) {
+    const current = isObj(site.controls) ? (site.controls as Record<string, Json>) : {};
+    const next: Record<string, Json> = { ...current };
+    for (const [k, c] of Object.entries(edit.controls)) next[k] = { value: c.value, source: c.source, accepted: c.accepted };
+    patchSite("controls", next);
+  }
+  if (edit.checks) patchSite("checks", edit.checks);
+
+  let scenario = bundle.scenario;
+  let scenarioPatch: AppliedEdit["scenarioPatch"] = null;
+  if ((edit.inputs || edit.product) && !scenario) issues.push("This site has no scenario to change");
+  if (scenario && (edit.inputs || edit.product)) {
+    const inputs: Record<string, unknown> = isObj(scenario.inputs) ? { ...(scenario.inputs as Record<string, unknown>) } : {};
+    for (const [k, v] of Object.entries(edit.inputs ?? {})) {
+      if (v === null) delete inputs[k];
+      else inputs[k] = v;
+    }
+    let product = scenario.product;
+    if (edit.product) {
+      const before = productFromJson(scenario.product).stored;
+      const changed = Object.keys(edit.product).some((k) => edit.product![k] !== before[k as keyof typeof before]);
+      product = edit.product;
+      // As the current tool: the product's cost lines are applied when a selector changes.
+      if (changed) {
+        const typed = validateDuplexProduct(productFromJson(edit.product).typed);
+        const c = readControls(site.controls);
+        Object.assign(inputs, productLines(typed, site.site_area_m2, c.maxFSR?.value ?? null, duplexRatesFrom(bundle.orgDefaults)));
+      }
+    }
+    scenarioPatch = { inputs, ...(edit.product ? { product: edit.product } : {}) };
+    scenario = { ...scenario, inputs: inputs as Json, product };
+  }
+
+  let sales = bundle.sales;
+  let changes: SalesChanges | null = null;
+  if (edit.sales) {
+    const byId = new Map(bundle.sales.map((s) => [s.id, s]));
+    changes = { insert: [], update: [], remove: [] };
+    const wanted = new Set<string>();
+    const next: SaleRow[] = [];
+    edit.sales.forEach((d, i) => {
+      if (d.id) {
+        const old = byId.get(d.id);
+        if (!old) {
+          issues.push(`Sale ${i + 1} (${d.address}) was removed by someone else`);
+          return;
+        }
+        wanted.add(d.id);
+        const patch: Partial<SaleDraft> = {};
+        for (const f of SALE_FIELDS) if (!sameValue(old[f], d[f])) (patch as Record<string, unknown>)[f] = d[f];
+        if (Object.keys(patch).length) changes!.update.push({ id: d.id, seenUpdatedAt: old.updated_at, patch });
+        next.push({ ...old, ...patch } as SaleRow);
+      } else {
+        changes!.insert.push(d);
+        next.push({ ...d, id: `new-${i}`, source: "manual", updated_at: "" });
+      }
+    });
+    changes.remove = bundle.sales.filter((s) => !wanted.has(s.id)).map((s) => s.id);
+    sales = next;
+  }
+
+  return { bundle: { ...bundle, site, scenario, sales }, sitePatch, scenarioPatch, sales: changes, issues };
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (typeof a === "number" || typeof b === "number") return Number(a) === Number(b) && (a === null) === (b === null);
+  return (a ?? null) === (b ?? null);
+}
+
+/** Changes whenever the site, its scenario or any of its sales is saved. */
+export function versionToken(bundle: SiteBundle): string {
+  const sales = bundle.sales.map((s) => `${s.id}:${s.updated_at}`).sort();
+  return hash53([bundle.site.updated_at, bundle.scenario?.id ?? "", bundle.scenario?.updated_at ?? "", ...sales].join("|"));
+}
+
+/* ------------------------------------------------------------------ */
+/* Variations                                                           */
+/* ------------------------------------------------------------------ */
+
+export const VARIATION_REMINDER = "Check the LEP doesn't exclude this standard from cl 4.6.";
+export const DEFAULT_VARIATION_CLAUSE = "cl 4.6";
+
+export function parseVariation(raw: unknown): Parsed<{ clause: string; note: string }> {
+  const errors: string[] = [];
+  if (!isObj(raw)) return { ok: false, errors: ["Variation: not valid"] };
+  const clause = text(raw.clause, "Clause", errors, 100) ?? DEFAULT_VARIATION_CLAUSE;
+  const note = text(raw.note, "Note", errors, MAX_NOTE);
+  if (!note) errors.push("Note: say why a variation is justified");
+  return errors.length ? { ok: false, errors } : { ok: true, value: { clause, note: note! } };
+}
+
+/* ------------------------------------------------------------------ */
+/* New site                                                             */
+/* ------------------------------------------------------------------ */
+
+export type NewSite = { name: string; address: string | null; siteArea: number | null; frontage: number | null; share: boolean };
+
+export function parseNewSite(raw: unknown): Parsed<NewSite> {
+  const errors: string[] = [];
+  if (!isObj(raw)) return { ok: false, errors: ["Nothing to create"] };
+  const name = text(raw.name, "Site name", errors);
+  if (!name) errors.push("Site name: enter a name");
+  const value: NewSite = {
+    name: name ?? "",
+    address: text(raw.address, "Address", errors),
+    siteArea: number(raw.siteArea, "Site area", errors, { max: 1e6 }),
+    frontage: number(raw.frontage, "Frontage", errors, { max: 1e6 }),
+    share: raw.share === true,
+  };
+  return errors.length ? { ok: false, errors } : { ok: true, value };
+}
+
+/** "" → null; "1,250" → 1250; anything else that isn't a number → NaN (refused by the parsers). */
+export function numberFromField(v: string): number | null {
+  const t = v.replace(/[\s,$]/g, "");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : Number.NaN;
+}

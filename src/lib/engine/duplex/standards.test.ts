@@ -117,3 +117,46 @@ describe("unconfirmed values (Q3)", () => {
     expect(() => validateDuplexSite({ ...site, unconfirmed: "maxHt" })).toThrow(/must be a list/);
   });
 });
+
+describe("variation sought (4b-2)", () => {
+  const t = (s: DuplexSite) => Object.fromEntries(duplexStandards(s, 150).map((x) => [x.id, x]));
+
+  it("turns a failed test into unresolved, marked as sought", () => {
+    const r = t({ ...site, frontage: 10, variations: ["frontage"] });
+    expect(r.frontage).toMatchObject({ status: "unresolved", variation: "sought" });
+    expect(r.frontage.unconfirmed).toBeUndefined();
+  });
+
+  it("ignores a variation on a test that passes (not needed)", () => {
+    const r = t({ ...site, variations: ["height"] });
+    expect(r.height).toMatchObject({ status: "pass", variation: "not-needed" });
+  });
+
+  it("touches only the tests named", () => {
+    const r = t({ ...site, frontage: 10, proposedHeight: 12, variations: ["frontage"] });
+    expect(r.height.status).toBe("fail");
+    expect(r.height.variation).toBeUndefined();
+  });
+
+  it("with an unconfirmed value too: still unresolved, showing both", () => {
+    const r = t({ ...site, frontage: 10, variations: ["frontage"], unconfirmed: ["minFront"] });
+    expect(r.frontage).toMatchObject({ status: "unresolved", variation: "sought", unconfirmed: ["minFront"] });
+  });
+
+  it("covers every variable test", () => {
+    const failing: DuplexSite = { ...site, siteArea: 300, frontage: 10, proposedHeight: 12 };
+    const r = t({ ...failing, variations: ["siteArea", "frontage", "fsr", "height", "subdivision"] });
+    for (const id of ["siteArea", "frontage", "fsr", "height", "subdivision"]) expect(r[id]).toMatchObject({ status: "unresolved", variation: "sought" });
+  });
+
+  it("changes nothing with an empty list", () => {
+    expect(duplexStandards({ ...site, frontage: 10, variations: [] }, 150)).toEqual(duplexStandards({ ...site, frontage: 10 }, 150));
+  });
+
+  it("validates and de-duplicates the list; permissibility can't be varied", () => {
+    expect(validateDuplexSite({ ...site, variations: ["fsr", "fsr"] }).variations).toEqual(["fsr"]);
+    expect(validateDuplexSite({ ...site, variations: [] })).toEqual(site);
+    expect(() => validateDuplexSite({ ...site, variations: ["permissibility"] })).toThrow(/no variation can be sought for "permissibility"/);
+    expect(() => validateDuplexSite({ ...site, variations: "fsr" })).toThrow(/must be a list/);
+  });
+});

@@ -85,3 +85,17 @@ describe("runFeasibility with unconfirmed site values", () => {
     expect(q.quick.verdict).toBe("marginal");
   });
 });
+
+describe("variation sought through runFeasibility", () => {
+  it("lifts a frontage fail from No-go to Marginal, figures unchanged", () => {
+    const base = { ...site, frontage: 10 };
+    const without = runFeasibility("duplex", { inputs: marrickville, site: base, checks: allClear });
+    expect(without.full.verdict).toBe("no-go");
+    expect(without.quick.verdict).toBe("no-go");
+    const withVar = runFeasibility("duplex", { inputs: marrickville, site: { ...base, variations: ["frontage"] }, checks: allClear });
+    expect(withVar.full.verdict).toBe("marginal");
+    expect(withVar.quick.verdict).toBe("marginal");
+    expect(withVar.full.reasons).toContain("Fails: Frontage ≥ min (variation sought)");
+    expect(withVar.analysis).toEqual(without.analysis);
+  });
+});

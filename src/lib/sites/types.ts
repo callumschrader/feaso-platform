@@ -25,6 +25,8 @@ export type SiteRow = {
   pathway: string | null;
   controls: Json;
   checks: Json;
+  /** Variations sought on failed standards, keyed by test id (4b-2). */
+  variations: Json;
   status: string;
   research_status: string;
   visibility: string;
@@ -33,7 +35,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, zone, permissibility, pathway, controls, checks, status, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, zone, permissibility, pathway, controls, checks, variations, status, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;
@@ -64,10 +66,14 @@ export type SaleRow = {
   source_url: string | null;
   licensed: boolean;
   included: boolean;
+  updated_at: string;
 };
 
 export const SALE_COLUMNS =
-  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included";
+  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, updated_at";
+
+/** One entry of sites.variations. */
+export type VariationEntry = { clause: string; note: string; setBy: string | null; setAt: string | null };
 
 export type ResearchRow = {
   id: string;

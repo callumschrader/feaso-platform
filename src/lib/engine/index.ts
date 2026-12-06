@@ -11,9 +11,10 @@ import { duplexModule } from "./duplex/index.ts";
 
 /**
  * Bump when a change could alter results, so stored results are recalculated.
- * 1.0.0 Phase 4; 1.1.0 unconfirmed site values (Phase 4b).
+ * 1.0.0 Phase 4; 1.1.0 unconfirmed site values (Phase 4b-1);
+ * 1.2.0 variation sought on a failed standard (Phase 4b-2).
  */
-export const ENGINE_VERSION = "1.1.0";
+export const ENGINE_VERSION = "1.2.0";
 
 /**
  * Development types the engine can run. Townhouses will be added here as a
@@ -88,8 +89,10 @@ export {
   duplexSiteWithDefaults,
   DEFAULT_PROPOSED_HEIGHT,
   UNCONFIRMABLE_KEYS,
+  VARIABLE_TESTS,
   type DuplexSite,
   type UnconfirmableKey,
+  type VariableTestId,
 } from "./duplex/standards.ts";
 export { DUPLEX_TYPES, DUPLEX_TITLES, QUALITIES, POOLS } from "./duplex/product.ts";
 export type { SensitivityGrid } from "./core/sensitivity.ts";

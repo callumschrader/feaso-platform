@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { VerdictChip } from "@/components/feaso/bits";
-import { Notice } from "@/components/ui";
+import { OutOfDatePill, VerdictChip } from "@/components/feaso/bits";
+import { buttonClass, Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { money, pct } from "@/lib/sites/format";
 import { formatUpdated, statusLabel } from "@/lib/sites/labels";
 import { listSummary, type ListSummary } from "@/lib/sites/list";
+import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Sites · Initial Feaso" };
@@ -40,8 +41,19 @@ async function SiteList() {
     return <Notice tone="error">Couldn&apos;t load sites. Refresh the page to try again.</Notice>;
   }
   const sites = (data ?? []) as SiteRow[];
+  const canAdd = user.membership.role !== "viewer";
+  const newSite = canAdd && (
+    <Link href="/sites/new" className={buttonClass.primary}>
+      New site
+    </Link>
+  );
   if (!sites.length) {
-    return <Notice tone="info">No sites yet.</Notice>;
+    return (
+      <div className="space-y-3">
+        {newSite}
+        <Notice tone="info">No sites yet.</Notice>
+      </div>
+    );
   }
 
   // Saved results of each site's active scenario (only the small summary is fetched).
@@ -54,11 +66,27 @@ async function SiteList() {
   }
   const summaryOf = (s: SiteRow) => (s.active_scenario_id ? summaries.get(s.active_scenario_id) : undefined) ?? listSummary(null);
 
+  // Saved results that no longer match the inputs or the engine (booleans only; see staleness.ts).
+  const saved = sites.filter((s) => {
+    const x = summaryOf(s);
+    return x.verdict !== null || x.incomplete || x.profit !== null;
+  });
+  let current = new Map<string, boolean>();
+  try {
+    current = await storedResultsCurrent(supabase, saved.map((s) => s.id));
+  } catch (e) {
+    console.error("results check failed:", e instanceof Error ? e.message : "unknown");
+  }
+  const outOfDate = (s: SiteRow) => current.get(s.id) === false;
+
   return (
     <section aria-label="Sites" className="space-y-3">
-      <p className="text-sm text-olive/70">
-        {sites.length} {sites.length === 1 ? "site" : "sites"}. Verdict and figures are from each site&apos;s last saved results.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-olive/70">
+          {sites.length} {sites.length === 1 ? "site" : "sites"}. Verdict and figures are from each site&apos;s last saved results.
+        </p>
+        {newSite}
+      </div>
 
       {/* Phone: cards */}
       <ul className="divide-y-2 divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50 md:hidden">
@@ -74,6 +102,7 @@ async function SiteList() {
               <dt className="text-olive/70">Verdict</dt>
               <dd>
                 <VerdictChip verdict={summaryOf(s).verdict} incomplete={summaryOf(s).incomplete} />
+                {outOfDate(s) && <> <OutOfDatePill /></>}
               </dd>
               <dt className="text-olive/70">Profit</dt>
               <dd className="tabular-nums">{money(summaryOf(s).profit)}</dd>
@@ -113,6 +142,7 @@ async function SiteList() {
                 <td className="px-4 py-3 whitespace-nowrap">{statusLabel(s.status)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <VerdictChip verdict={summaryOf(s).verdict} incomplete={summaryOf(s).incomplete} />
+                {outOfDate(s) && <> <OutOfDatePill /></>}
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{money(summaryOf(s).profit)}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{pct(summaryOf(s).marginOnCost)}</td>

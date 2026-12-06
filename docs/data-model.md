@@ -40,6 +40,7 @@ Unique (org_id, user_id).
 | pathway | text | DA / CDC / Housing SEPP LMR |
 | controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}` |
 | checks | jsonb | `{"<item>": {"s": status, "n": note}}`, using the checklist items from the current tool |
+| variations | jsonb not null default '{}' | Phase 4b-2. Variations sought on failed standards, keyed by test id (`siteArea`, `frontage`, `fsr`, `height`, `subdivision`; never `permissibility`): `{"frontage": {"clause": "cl 4.6", "note": "…", "setBy": "<user uuid>", "setAt": "<timestamptz>"}}`. The database checks the shape and keys (`sites_variations_shape`); the app requires a note and sets `setBy`/`setAt` on the server |
 | status | text check in ('screening','full','offer','acquired','not_proceeding') | pipeline |
 | research_status | text check in ('none','requested','running','done','failed') | |
 | visibility | text check in ('private','organisation') | default private |
@@ -154,7 +155,7 @@ Migrations: `supabase/migrations/2026120110*.sql`. Approved additions beyond the
 Written by the app on save (Phase 4b-2) and by `npm run recalc:results` (`src/lib/sites/results.ts`, `recalc.ts`):
 ```json
 {
-  "schema": 1, "engineVersion": "1.1.0", "computedAt": "2026-12-06T00:00:00.000Z",
+  "schema": 1, "engineVersion": "1.2.0", "computedAt": "2026-12-06T00:00:00.000Z",
   "requestHash": "…", "status": "ok",
   "issues": [], "unconfirmed": ["minFront"],
   "summary": {"verdictQuick": "go", "verdictFull": "marginal", "profit": 0, "marginOnCost": 0, "…": "…"},

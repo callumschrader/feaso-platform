@@ -54,8 +54,18 @@ export function VerdictChip({ verdict, incomplete }: { verdict: string | null | 
 
 export type TestStatus = "pass" | "fail" | "unresolved";
 
-/** Standards-test result: Complies / Fails / Check / Unconfirmed. */
-export function TestPill({ status, unconfirmed }: { status: TestStatus; unconfirmed?: boolean }) {
+/** Standards-test result: Complies / Fails / Check / Unconfirmed / Fails: variation sought. */
+export function TestPill({ status, unconfirmed, variation }: { status: TestStatus; unconfirmed?: boolean; variation?: "sought" | "not-needed" }) {
+  if (variation === "sought") {
+    return (
+      <span className="inline-flex flex-wrap gap-1">
+        <span className="inline-block rounded-full border border-[#8f3a25] bg-tan/20 px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-[#8f3a25]">
+          Fails: variation sought
+        </span>
+        {unconfirmed && <UnconfirmedPill />}
+      </span>
+    );
+  }
   if (unconfirmed) return <UnconfirmedPill />;
   const s = {
     pass: ["bg-[#5d7448]/15 text-[#46592f]", "Complies"],
@@ -63,6 +73,19 @@ export function TestPill({ status, unconfirmed }: { status: TestStatus; unconfir
     unresolved: ["bg-tan/25 text-[#6e5a3c]", "Check"],
   }[status];
   return <span className={`inline-block rounded-full px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${s[0]}`}>{s[1]}</span>;
+}
+
+/** Stored results that no longer match the current inputs or engine version. */
+export function OutOfDatePill() {
+  return (
+    <span
+      data-testid="results-out-of-date"
+      className="inline-block rounded-full border border-dashed border-olive/50 bg-olive/5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+      title="The inputs or the calculation have changed since these results were saved"
+    >
+      Results out of date
+    </span>
+  );
 }
 
 /** Marks a value that hasn't been confirmed (accepted: false). */

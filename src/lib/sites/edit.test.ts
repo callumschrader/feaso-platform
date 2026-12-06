@@ -1,0 +1,233 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyEdit,
+  duplexRatesFrom,
+  numberFromField,
+  parseEdit,
+  parseNewSite,
+  parseVariation,
+  productFromJson,
+  productLines,
+  versionToken,
+  type SaleDraft,
+} from "./edit";
+import { evaluateSite } from "./results";
+import { benchmarkBundle, CONTROLS } from "./test-bundle";
+import type { SaleRow } from "./types";
+
+const ok = <T,>(r: { ok: true; value: T } | { ok: false; errors: string[] }): T => {
+  if (!r.ok) throw new Error(r.errors.join("; "));
+  return r.value;
+};
+const errs = (r: { ok: boolean; errors?: string[] }) => (r.ok ? [] : (r.errors ?? []));
+
+const UUID_A = "11111111-1111-4111-8111-111111111111";
+
+function withSales(): ReturnType<typeof benchmarkBundle> {
+  const sales: SaleRow[] = [
+    { id: UUID_A, address: "1 Open St", sold_date: "2026-05-01", price: 3000000, land_m2: 300, gfa_m2: 200, beds: 4, baths: 3, cars: 1, adjustment_pct: 0, source: "manual", source_url: null, licensed: false, included: true, updated_at: "2026-12-01T00:00:00Z" },
+  ];
+  return benchmarkBundle(1, { sales });
+}
+const draftOf = (s: SaleRow): SaleDraft => ({
+  id: s.id,
+  address: s.address,
+  sold_date: s.sold_date,
+  price: s.price,
+  land_m2: s.land_m2,
+  gfa_m2: s.gfa_m2,
+  beds: s.beds,
+  baths: s.baths,
+  cars: s.cars,
+  adjustment_pct: s.adjustment_pct,
+  source_url: s.source_url,
+  licensed: s.licensed,
+  included: s.included,
+});
+
+describe("parseEdit: what each tab may change", () => {
+  it("accepts a tab's own inputs", () => {
+    expect(ok(parseEdit("costs", { inputs: { purchase: 2400000, cont: 5 } }))).toEqual({ inputs: { purchase: 2400000, cont: 5 } });
+    expect(ok(parseEdit("finance", { inputs: { mApprove: 3, mBuild: 10, mSell: 2 } })).inputs).toEqual({ mApprove: 3, mBuild: 10, mSell: 2 });
+  });
+
+  it("refuses inputs and parts that belong to another tab", () => {
+    expect(errs(parseEdit("finance", { inputs: { purchase: 1 } }))).toEqual(['This tab can\'t change "Purchase price"']);
+    expect(errs(parseEdit("costs", { site: { name: "X" } }))).toContain('This tab can\'t change "site"');
+    expect(errs(parseEdit("quick", { site: { name: "X" } }))).toContain('This tab can\'t change "name"');
+    expect(errs(parseEdit("costs", { sales: [] }))).toContain('This tab can\'t change "sales"');
+    expect(errs(parseEdit("finance", { inputs: { target: 15 } }))).toContain('This tab can\'t change "target"'); // org setting only
+    expect(errs(parseEdit("nope", {}))).toEqual(["Unknown tab"]);
+  });
+
+  it("checks numbers: finite, not negative, whole months, percentages to 100", () => {
+    const e = errs(parseEdit("finance", { inputs: { mBuild: 0, mSell: 1.5, lvr: 120, rate: Number.NaN } }));
+    expect(e).toEqual([
+      "Build months: must be 1 or more",
+      "Sales months: must be a whole number",
+      "Debt share of costs: must be 100 or less",
+      "Interest rate: must be a number",
+    ]);
+    expect(errs(parseEdit("costs", { inputs: { purchase: -1, demo: "45000" } }))).toEqual(["Purchase price: must be 0 or more", "Demolition: must be a number"]);
+  });
+
+  it("null clears an input (the default applies), except the exit", () => {
+    expect(ok(parseEdit("costs", { inputs: { demo: null } })).inputs).toEqual({ demo: null });
+    expect(errs(parseEdit("sales", { inputs: { scenario: null } }))).toEqual(["Exit strategy: choose one"]);
+    expect(errs(parseEdit("sales", { inputs: { scenario: "Sell all" } }))[0]).toMatch(/Exit strategy: must be one of/);
+  });
+
+  it("site fields: name required, text trimmed, permissibility from the list", () => {
+    expect(ok(parseEdit("site", { site: { name: "  A  ", zone: " ", site_area_m2: 600 } })).site).toEqual({ name: "A", zone: null, site_area_m2: 600 });
+    expect(errs(parseEdit("site", { site: { name: "" } }))).toEqual(["Site name: enter a name"]);
+    expect(errs(parseEdit("site", { site: { permissibility: "Maybe" } }))[0]).toMatch(/must be one of Permitted, Prohibited, Check/);
+    expect(errs(parseEdit("site", { site: { address: "x".repeat(201) } }))).toEqual(["Address: at most 200 characters"]);
+  });
+
+  it("controls carry value, source and an explicit confirmed flag", () => {
+    const v = ok(parseEdit("site", { controls: { minFront: { value: 12, source: "DCP", accepted: false } } }));
+    expect(v.controls).toEqual({ minFront: { value: 12, source: "DCP", accepted: false } });
+    expect(errs(parseEdit("site", { controls: { minFront: { value: 12, source: null } } }))).toEqual(["Min frontage: confirmed must be yes or no"]);
+    expect(errs(parseEdit("site", { controls: { maxWidth: { value: 1, accepted: true } } }))).toEqual(['Unknown development standard "maxWidth"']);
+  });
+
+  it("checklist: known items and statuses only; empty entries dropped", () => {
+    const v = ok(parseEdit("site", { checks: { "Flood planning area": { s: "Issue", n: "1% AEP" }, "Heritage item or conservation area": { s: "", n: "" } } }));
+    expect(v.checks).toEqual({ "Flood planning area": { s: "Issue", n: "1% AEP" } });
+    expect(errs(parseEdit("site", { checks: { "Flood planning area": { s: "Bad", n: "" } } }))).toEqual(["Flood planning area: unknown status"]);
+    expect(errs(parseEdit("site", { checks: { Nope: { s: "Issue" } } }))).toEqual(['Unknown checklist item "Nope"']);
+  });
+
+  it("product must be a valid duplex product", () => {
+    const p = { type: "Front & back", title: "Strata", quality: "Luxury", beds: "5", baths: "4", cars: "2", pool: "Both" };
+    expect(ok(parseEdit("product", { product: p })).product).toEqual(p);
+    expect(errs(parseEdit("product", { product: { ...p, beds: "7" } }))).toEqual(["Product: beds: must be 3, 4 or 5"]);
+  });
+
+  it("sales: address required, dates, links, flags; no duplicates", () => {
+    const sale = { address: "3 New St", sold_date: "2026-04-01", price: 2900000, land_m2: null, gfa_m2: 190, beds: 4, baths: 3, cars: 1, adjustment_pct: 2, source_url: "https://example.com/s", licensed: false, included: true };
+    expect(ok(parseEdit("sales", { sales: [sale] })).sales).toEqual([sale]);
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, address: " " }] }))).toEqual(["Sale 1: enter the address"]);
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, sold_date: "2026-13-45" }] }))).toEqual(["Sale 1 sold date: must be a date"]);
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, source_url: "javascript:alert(1)" }] }))).toEqual(["Sale 1 link: must start with http:// or https://"]);
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, licensed: "yes" }] }))).toEqual(["Sale 1: licensed must be yes or no"]);
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, id: "x" }] }))).toEqual(["Sale 1: unknown sale"]);
+    expect(errs(parseEdit("sales", { sales: [sale, { ...sale, address: "3 NEW ST" }] }))).toEqual(["Sales: two sales have the same address and date"]);
+  });
+});
+
+describe("applyEdit", () => {
+  it("merges inputs and clears with null; the preview calculates from the edit", () => {
+    const b = benchmarkBundle(1);
+    const a = applyEdit(b, { inputs: { purchase: 2000000, demo: null } });
+    expect(a.scenarioPatch!.inputs).toMatchObject({ purchase: 2000000 });
+    expect("demo" in a.scenarioPatch!.inputs!).toBe(false);
+    expect(a.sitePatch).toBeNull();
+    expect(evaluateSite(a.bundle).summary!.profit!).toBeGreaterThan(evaluateSite(b).summary!.profit!);
+  });
+
+  it("patches site fields and replaces only the named controls", () => {
+    const b = benchmarkBundle(1);
+    const a = applyEdit(b, { site: { frontage_m: 10 }, controls: { minFront: { value: 12, source: "DCP", accepted: true } } });
+    expect(a.sitePatch).toEqual({ frontage_m: 10, controls: { ...CONTROLS, minFront: { value: 12, source: "DCP", accepted: true } } });
+    expect(evaluateSite(a.bundle).standards!.find((t) => t.id === "frontage")!.status).toBe("fail");
+  });
+
+  it("applies the product's cost lines only when a selector changes", () => {
+    const b = benchmarkBundle(1);
+    const same = productFromJson(b.scenario!.product).stored;
+    expect(applyEdit(b, { product: same }).scenarioPatch!.inputs!.buildRate).toBe((b.scenario!.inputs as Record<string, unknown>).buildRate);
+    const lux = applyEdit(b, { product: { ...same, quality: "Luxury" } });
+    expect(lux.scenarioPatch!.product!.quality).toBe("Luxury");
+    expect(lux.scenarioPatch!.inputs!.buildRate).toBe(5200);
+  });
+
+  it("uses the org's build rates", () => {
+    const b = benchmarkBundle(1, { orgDefaults: { buildRates: { duplex: { Standard: 4000, Premium: 4800, Luxury: 6000 } } } });
+    const p = productFromJson(b.scenario!.product).stored;
+    expect(applyEdit(b, { product: { ...p, quality: "Premium" } }).scenarioPatch!.inputs!.buildRate).toBe(4800);
+  });
+
+  it("diffs sales: update changed rows, insert new, remove missing", () => {
+    const b = withSales();
+    const existing = draftOf(b.sales[0]);
+    const fresh: SaleDraft = { ...existing, id: undefined, address: "9 Fresh St" };
+    delete fresh.id;
+    const a = applyEdit(b, { sales: [{ ...existing, price: 3100000 }, fresh] });
+    expect(a.sales!.update).toEqual([{ id: UUID_A, seenUpdatedAt: "2026-12-01T00:00:00Z", patch: { price: 3100000 } }]);
+    expect(a.sales!.insert).toEqual([fresh]);
+    expect(a.sales!.remove).toEqual([]);
+    expect(a.bundle.sales.map((s) => s.address)).toEqual(["1 Open St", "9 Fresh St"]);
+
+    const removed = applyEdit(b, { sales: [] });
+    expect(removed.sales).toEqual({ insert: [], update: [], remove: [UUID_A] });
+    expect(applyEdit(b, { sales: [existing] }).sales).toEqual({ insert: [], update: [], remove: [] });
+  });
+
+  it("flags a sale that no longer exists", () => {
+    const b = withSales();
+    const gone = { ...draftOf(b.sales[0]), id: "22222222-2222-4222-8222-222222222222" };
+    expect(applyEdit(b, { sales: [gone] }).issues).toEqual(["Sale 1 (1 Open St) was removed by someone else"]);
+  });
+});
+
+describe("versionToken", () => {
+  it("changes when the site, scenario or any sale changes", () => {
+    const b = withSales();
+    const t = versionToken(b);
+    expect(versionToken({ ...b })).toBe(t);
+    expect(versionToken({ ...b, site: { ...b.site, updated_at: "x" } })).not.toBe(t);
+    expect(versionToken({ ...b, scenario: { ...b.scenario!, updated_at: "x" } })).not.toBe(t);
+    expect(versionToken({ ...b, sales: [{ ...b.sales[0], updated_at: "x" }] })).not.toBe(t);
+    expect(versionToken({ ...b, sales: [] })).not.toBe(t);
+  });
+});
+
+describe("product helpers", () => {
+  it("reads text sizes as numbers for the engine", () => {
+    expect(productFromJson({ type: "Front & back", beds: "4", baths: 3 } as never).typed).toMatchObject({ beds: 4, baths: 3 });
+  });
+
+  it("doesn't cap GFA until the site area and max FSR are known", () => {
+    const p = { type: "Attached side-by-side", title: "Torrens", quality: "Standard", beds: 5, baths: 4, cars: 1, pool: "None" } as const;
+    const r = duplexRatesFrom(null);
+    expect(productLines(p, 600, null, r).gfaEach).toBe(192);
+    expect(productLines(p, 600, 0.5, r).gfaEach).toBe(150);
+  });
+
+  it("falls back to the spec rates for anything missing or malformed", () => {
+    expect(duplexRatesFrom({ buildRates: { duplex: { Standard: "x" } }, typeAdj: { "Front & back": 1.1 } }).buildRates.Standard).toBe(3500);
+    expect(duplexRatesFrom({ typeAdj: { "Front & back": 1.1 } }).typeAdj["Front & back"]).toBe(1.1);
+  });
+});
+
+describe("parseVariation", () => {
+  it("needs a note; the clause defaults to cl 4.6", () => {
+    expect(ok(parseVariation({ clause: "", note: " Frontage 14.2 m " }))).toEqual({ clause: "cl 4.6", note: "Frontage 14.2 m" });
+    expect(errs(parseVariation({ clause: "cl 4.6", note: "" }))).toEqual(["Note: say why a variation is justified"]);
+    expect(errs(parseVariation(null))).toEqual(["Variation: not valid"]);
+  });
+});
+
+describe("parseNewSite", () => {
+  it("needs a name; the rest is optional", () => {
+    expect(ok(parseNewSite({ name: "12 Example St", address: "", siteArea: 600, frontage: null, share: true }))).toEqual({
+      name: "12 Example St",
+      address: null,
+      siteArea: 600,
+      frontage: null,
+      share: true,
+    });
+    expect(errs(parseNewSite({ name: "", siteArea: -1 }))).toEqual(["Site name: enter a name", "Site area: must be 0 or more"]);
+    expect(ok(parseNewSite({ name: "A", share: "yes" })).share).toBe(false);
+  });
+});
+
+describe("numberFromField", () => {
+  it("reads typed numbers, allowing $, commas and spaces", () => {
+    expect(numberFromField("")).toBeNull();
+    expect(numberFromField(" $1,250,000 ")).toBe(1250000);
+    expect(numberFromField("8.5")).toBe(8.5);
+    expect(numberFromField("abc")).toBeNaN();
+  });
+});

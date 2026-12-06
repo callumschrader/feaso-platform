@@ -107,3 +107,18 @@ describe("unconfirmed tests", () => {
     expect(quick.reasons).toEqual(["Unconfirmed: Frontage ≥ min"]);
   });
 });
+
+describe("variation sought", () => {
+  it("is Marginal at best, with its own reason, on both screens", () => {
+    const v: StandardsTest = { id: "frontage", label: "Frontage ≥ min", status: "unresolved", detail: "", variation: "sought" };
+    const full = fullVerdict({ marginOnCost: 0.4, targetPct: 20, tests: [v], checklist: complete });
+    expect(full).toEqual({ verdict: "marginal", label: "Marginal", reasons: ["Fails: Frontage ≥ min (variation sought)"] });
+    const quick = quickVerdict({ marginOnCost: 0.4, targetPct: 20, gatingTests: [v], otherChecks: [] });
+    expect(quick).toMatchObject({ verdict: "marginal", reasons: ["Fails: Frontage ≥ min (variation sought)"] });
+  });
+
+  it("a variation that isn't needed doesn't affect the verdict", () => {
+    const p: StandardsTest = { id: "height", label: "Height within limit", status: "pass", detail: "", variation: "not-needed" };
+    expect(fullVerdict({ marginOnCost: 0.4, targetPct: 20, tests: [p], checklist: complete }).verdict).toBe("go");
+  });
+});
