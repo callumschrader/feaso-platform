@@ -227,6 +227,8 @@ describe("parseNewSite", () => {
       siteArea: 600,
       frontage: null,
       share: true,
+      devType: "duplex",
+      dwellings: null,
     });
     expect(errs(parseNewSite({ name: "", siteArea: -1 }))).toEqual(["Site name: enter a name", "Site area: must be 0 or more"]);
     expect(ok(parseNewSite({ name: "A", share: "yes" })).share).toBe(false);

@@ -81,9 +81,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
-│     ├─ sites/              site screens' data. Pure + tested: labels, format, programme, research,
-│     │                      engine-request (database rows → engine request), settings (target margin; saving
-│     │                      recalculates every site), results (evaluate,
+│     ├─ sites/              site screens' data. Pure + tested: dev-types (per-type config: exits, controls,
+│     │                      product, wording), labels, format, programme, research, engine-request (database rows → engine request), settings (target margins per type;
+│     │                      saving recalculates), results (evaluate,
 │     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
 │     │                      token; runs in the browser for the preview and on the server).
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
@@ -120,6 +120,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - Duty tables are data (`core/duty-tables.ts`). Add next year's table there and point the org setting `dutyTable` at it.
 - Adding a development type: implement `DevTypeModule` (`core/module.ts`) in a new folder and register it in `MODULES`. Core already handles any number of dwellings, and any `sold` count.
 - **Townhouses (Phase 4c):** `townhouseWithDefaults` (scenario → townhouse defaults → org → spec; the townhouse programme and costs beat the org's duplex-sized ones), `townhouseSiteWithDefaults` (the site carries the product's `title`; `sitePerDwelling` and, except for Torrens, `minSub` are optional). Exits "Sell all" / "Sell all but N, keep N" (`keep`). Target: `targetMarginByType.townhouses`, else `targetMarginPct`.
+- **Development types in the app (4c-2):** everything type-specific in the app comes from `src/lib/sites/dev-types.ts` (`configFor(devTypeOf(bundle))`). The type is chosen on New site and fixed. Parse edits only after loading the site, since what a tab may change depends on its type. Both target margins are set at `/admin/settings` (5–50% in 0.5 steps); saving one recalculates the results it put out of date.
 - **Staged sales** (`salesTiming: "end" | "staged"`, calc-spec §9): townhouses only, default "end". The duplex module refuses "staged" and never passes the key. Results carry `staged` only when sales are staged.
 - **Duplex request hashes are pinned** (`src/lib/sites/request-hash-pins.test.ts`). If one moves, every duplex site would show "Results out of date": keep duplex requests byte-identical unless a change is approved.
 - **Worked examples** (`docs/worked-examples/`) are independent scripts written from calc-spec. One becomes a benchmark only after the owner signs it off.
@@ -189,7 +190,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
-- **Target margin per development type (Phase 4c, decided).** `targetMarginByType.townhouses`, falling back to `targetMarginPct` (the duplex target, set at `/admin/settings`, 5–50% in 0.5 steps; saving recalculates every site). The engine reads it (4c-1); the Settings field comes in 4c-2.
+- **Townhouse migration on production (4c-2).** `20261206061708_sites_variations_site_per_dwelling` is applied to staging only. Production dry run, then push only with the owner's approval, before merge.
 - **Townhouse worked example sign-off (4c).** `docs/worked-examples/townhouses-4.md` waits for the owner's check before it becomes a benchmark test.
 - **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.

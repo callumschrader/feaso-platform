@@ -16,24 +16,11 @@
  * stay and the stored results are simply out of date until the next save.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { VARIABLE_TESTS, type VariableTestId } from "../engine/duplex/standards.ts";
-import {
-  applyEdit,
-  DEFAULT_EXIT,
-  DEFAULT_PRODUCT,
-  duplexRatesFrom,
-  parseEdit,
-  parseNewSite,
-  parseVariation,
-  productFromJson,
-  productLines,
-  SITE_STATUSES,
-  versionToken,
-} from "./edit.ts";
-import { validateDuplexProduct } from "../engine/duplex/product.ts";
+import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
+import { applyEdit, parseEdit, parseNewSite, parseVariation, SITE_STATUSES, versionToken } from "./edit.ts";
 import { loadSiteBundle } from "./load.ts";
 import { evaluateSite } from "./results.ts";
-import { CONTROL_KEYS, type Json, type SiteBundle, type SiteRow } from "./types.ts";
+import { type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
 export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
 
@@ -106,11 +93,12 @@ async function run(fn: () => Promise<SaveResult>): Promise<SaveResult> {
 /** Saves one tab's edits. */
 export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string, tab: string, raw: unknown, now = new Date()): Promise<SaveResult> {
   return run(async () => {
-    const parsed = parseEdit(tab, raw);
-    if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
+    // What a tab may change depends on the development type, so parse once the site is loaded.
+    const parsed = parseEdit(tab, raw, devTypeOf(bundle) ?? "duplex");
+    if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
     const applied = applyEdit(bundle, parsed.value);
     if (applied.issues.length) return { ok: false, error: CONFLICT, errors: applied.issues };
 
@@ -152,12 +140,12 @@ export function setVariation(
   now = new Date(),
 ): Promise<SaveResult> {
   return run(async () => {
-    if (!(VARIABLE_TESTS as readonly string[]).includes(testId)) return { ok: false, error: "A variation can't be sought for this test." };
     const parsed = raw === null ? null : parseVariation(raw);
     if (parsed && !parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
+    if (!(configFor(devTypeOf(bundle)).variableTests as readonly string[]).includes(testId)) return { ok: false, error: "A variation can't be sought for this test." };
     const current = (bundle.site.variations && typeof bundle.site.variations === "object" && !Array.isArray(bundle.site.variations)
       ? { ...(bundle.site.variations as Record<string, Json>) }
       : {}) as Record<string, Json>;
@@ -165,7 +153,7 @@ export function setVariation(
       // Only for a test that doesn't pass as things stand.
       const test = evaluateSite(bundle, now).standards?.find((t) => t.id === testId);
       if (test?.status === "pass") return { ok: false, error: "This test passes, so no variation is needed." };
-      current[testId as VariableTestId] = { ...parsed.value, setBy: actor.userId, setAt: now.toISOString() };
+      current[testId] = { ...parsed.value, setBy: actor.userId, setAt: now.toISOString() };
     } else {
       delete current[testId];
     }
@@ -204,9 +192,9 @@ export function setStatus(db: SupabaseClient, actor: Actor, siteId: string, toke
 
 /**
  * New site: the site (created_by = the user; private unless shared), a quick
- * duplex scenario from the defaults, and its results. Planning controls start
- * empty and unconfirmed; permissibility starts as "Check". If a step fails,
- * the site is deleted again.
+ * scenario of the chosen development type (fixed from then on) from the
+ * defaults, and its results. Planning controls start empty and unconfirmed;
+ * permissibility starts as "Check". If a step fails, the site is deleted again.
  */
 export async function createSite(
   db: SupabaseClient,
@@ -219,7 +207,8 @@ export async function createSite(
   if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
   const n = parsed.value;
 
-  const controls = Object.fromEntries(CONTROL_KEYS.map((k) => [k, { value: null, source: "Not yet entered", accepted: false }]));
+  const cfg = configFor(n.devType);
+  const controls = Object.fromEntries(cfg.controlKeys.map((k) => [k, { value: null, source: "Not yet entered", accepted: false }]));
   const site = await db
     .from("sites")
     .insert({
@@ -249,17 +238,18 @@ export async function createSite(
   try {
     const org = await db.from("organisations").select("defaults").eq("id", actor.orgId).maybeSingle();
     const defaults = ((org.data as { defaults?: Json } | null)?.defaults ?? null) as Json;
-    const lines = productLines(validateDuplexProduct(productFromJson(DEFAULT_PRODUCT).typed), n.siteArea, null, duplexRatesFrom(defaults));
+    const product = n.devType === "townhouses" ? { ...cfg.defaultProduct, dwellings: String(n.dwellings) } : cfg.defaultProduct;
+    const lines = cfg.productLines(productFromJsonTyped(product, n.devType), n.siteArea, null, defaults);
     const scen = await db
       .from("scenarios")
       .insert({
         org_id: actor.orgId,
         site_id: siteId,
-        name: "Duplex – sell both",
-        dev_type: "duplex",
+        name: cfg.scenarioName,
+        dev_type: n.devType,
         mode: "quick",
-        product: DEFAULT_PRODUCT,
-        inputs: { scenario: DEFAULT_EXIT, ...lines },
+        product,
+        inputs: { scenario: cfg.defaultExit, ...lines },
       })
       .select("id")
       .single();
@@ -274,3 +264,5 @@ export async function createSite(
     return { ok: false, error: "Couldn't create the site. Try again." };
   }
 }
+
+const productFromJsonTyped = (product: Record<string, string>, devType: AppDevType) => productFromJson(product, devType).typed;

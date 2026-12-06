@@ -97,10 +97,19 @@ describe("evaluateSite", () => {
     expect(r.analysis).toBeNull();
   });
 
-  it("refuses development types other than duplex for now", () => {
+  it("refuses development types the app doesn't know", () => {
+    const b = benchmarkBundle(1);
+    b.scenario!.dev_type = "apartments";
+    expect(evaluateSite(b, NOW)).toMatchObject({ status: "incomplete", issues: ['Development type "apartments" isn\'t available yet'] });
+  });
+
+  it("runs the townhouse module for a townhouse scenario (duplex inputs are refused in plain words)", () => {
     const b = benchmarkBundle(1);
     b.scenario!.dev_type = "townhouses";
-    expect(evaluateSite(b, NOW)).toMatchObject({ status: "incomplete", issues: ['Development type "townhouses" isn\'t available yet'] });
+    expect(evaluateSite(b, NOW)).toMatchObject({
+      status: "incomplete",
+      issues: ["Dwellings: must be a whole number from 3 to 12", 'Exit strategy: must be one of "Sell all", "Sell all but N, keep N"'],
+    });
   });
 });
 

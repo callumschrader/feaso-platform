@@ -1,5 +1,7 @@
 /**
- * Turns database rows into a duplex engine request (pure, unit-tested).
+ * Turns database rows into an engine request for the scenario's development
+ * type (pure, unit-tested). The duplex request is exactly as before Phase 4c
+ * (its hashes are pinned in request-hash-pins.test.ts).
  *
  * - inputs: scenarios.inputs + product lines, gaps filled from the org defaults
  *   then the spec defaults; comps from the included sales_evidence rows.
@@ -8,11 +10,15 @@
  *   inputs.proposedHeight (default 8.5 m); controls with accepted: false are
  *   passed as unconfirmed (decision Q3); sites.variations keys are passed as
  *   variations sought (4b-2).
+ * - townhouses (4c): the same, with the townhouse controls (incl. site area
+ *   per dwelling), the product's title on the site, townhouse defaults and the
+ *   townhouse target margin.
  */
 import { duplexWithDefaults, type OrgSettings } from "../engine/index.ts";
-import { DEFAULT_PROPOSED_HEIGHT, VARIABLE_TESTS, type UnconfirmableKey, type VariableTestId } from "../engine/duplex/standards.ts";
+import { DEFAULT_PROPOSED_HEIGHT } from "../engine/duplex/standards.ts";
 import type { Checks } from "../engine/core/checklist.ts";
-import { CONTROL_KEYS, type ControlEntry, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
+import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
+import { ALL_CONTROL_KEYS, CONTROL_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
 export const DEFAULT_TARGET_MARGIN_PCT = 20;
 
@@ -48,6 +54,9 @@ export function orgSettingsFrom(defaults: Json): OrgSettings {
     if (v !== undefined) out[k] = v;
   }
   if (typeof d.dutyTable === "string") out.dutyTable = d.dutyTable;
+  if (isObj(d.targetMarginByType) && num(d.targetMarginByType.townhouses) !== undefined) {
+    out.targetMarginByType = { townhouses: num(d.targetMarginByType.townhouses) };
+  }
   if (isObj(d.programme)) {
     const p = d.programme;
     const programme = { approve: num(p.approve), build: num(p.build), sell: num(p.sell) };
@@ -56,16 +65,22 @@ export function orgSettingsFrom(defaults: Json): OrgSettings {
   return out;
 }
 
-/** The organisation's target margin on cost (%), default 20. */
-export function targetMarginPct(defaults: Json): number {
-  return orgSettingsFrom(defaults).targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
+/**
+ * The organisation's target margin on cost (%), default 20. Townhouses use
+ * `targetMarginByType.townhouses` when set (4c, Q1); duplex always uses
+ * `targetMarginPct`.
+ */
+export function targetMarginPct(defaults: Json, devType: AppDevType | null = "duplex"): number {
+  const org = orgSettingsFrom(defaults);
+  const general = org.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
+  return devType === "townhouses" ? (org.targetMarginByType?.townhouses ?? general) : general;
 }
 
-/** controls jsonb → { key: entry } for the five duplex controls. */
+/** controls jsonb → { key: entry } for every known control. */
 export function readControls(controls: Json): Record<string, ControlEntry> {
   const out: Record<string, ControlEntry> = {};
   if (!isObj(controls)) return out;
-  for (const k of CONTROL_KEYS) {
+  for (const k of ALL_CONTROL_KEYS) {
     const e = controls[k];
     if (isObj(e)) {
       out[k] = {
@@ -83,19 +98,27 @@ export function readControls(controls: Json): Record<string, ControlEntry> {
  * 4b-3) and the controls. Missing `accepted` counts as confirmed (imported
  * convention), so a site with everything confirmed adds nothing to the request.
  */
-export function unconfirmedKeys(bundle: SiteBundle): UnconfirmableKey[] {
+export function unconfirmedKeys(bundle: SiteBundle): string[] {
   const c = readControls(bundle.site.controls);
-  const out: UnconfirmableKey[] = [];
+  const out: string[] = [];
   if (bundle.site.site_area_accepted === false) out.push("siteArea");
   if (bundle.site.frontage_accepted === false) out.push("frontage");
-  return [...out, ...CONTROL_KEYS.filter((k) => c[k]?.accepted === false)];
+  return [...out, ...controlKeysFor(bundle).filter((k) => c[k]?.accepted === false)];
 }
 
-/** sites.variations → { testId: entry } for the tests that can be varied; anything else is ignored. */
-export function readVariations(variations: Json): Partial<Record<VariableTestId, VariationEntry>> {
-  const out: Partial<Record<VariableTestId, VariationEntry>> = {};
+/** The planning controls the site's development type uses. */
+export function controlKeysFor(bundle: SiteBundle): readonly ControlKey[] {
+  return devTypeOf(bundle) === "townhouses" ? configFor("townhouses").controlKeys : CONTROL_KEYS;
+}
+
+/**
+ * sites.variations → { testId: entry } for the tests the type can vary;
+ * anything else is ignored. Without a type, the duplex tests.
+ */
+export function readVariations(variations: Json, devType: AppDevType | null = "duplex"): Partial<Record<string, VariationEntry>> {
+  const out: Partial<Record<string, VariationEntry>> = {};
   if (!isObj(variations)) return out;
-  for (const k of VARIABLE_TESTS) {
+  for (const k of configFor(devType).variableTests) {
     const e = variations[k];
     if (isObj(e)) {
       out[k] = {
@@ -120,6 +143,8 @@ export function readChecks(checks: Json): Checks {
 
 export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   const { site, scenario, sales } = bundle;
+  const devType = devTypeOf(bundle);
+  const townhouses = devType === "townhouses";
   const org = orgSettingsFrom(bundle.orgDefaults);
   const raw = isObj(scenario?.inputs) ? { ...(scenario.inputs as Record<string, unknown>) } : {};
   const proposedHeight = raw.proposedHeight;
@@ -130,10 +155,10 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
     .filter((s) => s.included)
     .map((s) => ({ p: s.price ?? 0, adj: s.adjustment_pct ?? 0, g: s.gfa_m2 ?? 0 }));
 
-  const inputs = duplexWithDefaults(
-    { ...raw, comps, target: org.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT },
-    org,
-  ) as Record<string, unknown>;
+  const target = targetMarginPct(bundle.orgDefaults, devType);
+  const inputs = townhouses
+    ? configFor("townhouses").withDefaults({ ...raw, comps, target }, org)
+    : (duplexWithDefaults({ ...raw, comps, target: org.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT }, org) as Record<string, unknown>);
 
   const controls = readControls(site.controls);
   const siteInput: Record<string, unknown> = {
@@ -142,11 +167,13 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
     permit: site.permissibility ?? undefined,
     proposedHeight: proposedHeight === undefined || proposedHeight === null ? DEFAULT_PROPOSED_HEIGHT : proposedHeight,
   };
-  for (const k of CONTROL_KEYS) siteInput[k] = controls[k]?.value ?? undefined;
+  for (const k of controlKeysFor(bundle)) siteInput[k] = controls[k]?.value ?? undefined;
+  if (townhouses) siteInput.title = productFromJson(scenario?.product, "townhouses").stored.title || undefined;
   if (site.zone) siteInput.zone = site.zone;
   const unconfirmed = unconfirmedKeys(bundle);
   if (unconfirmed.length) siteInput.unconfirmed = unconfirmed;
-  const variations = VARIABLE_TESTS.filter((k) => readVariations(site.variations)[k]);
+  const sought = readVariations(site.variations, devType);
+  const variations = configFor(devType).variableTests.filter((k) => sought[k]);
   if (variations.length) siteInput.variations = variations;
 
   return { inputs, site: siteInput, checks: readChecks(site.checks) };

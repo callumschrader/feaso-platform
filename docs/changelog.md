@@ -1,5 +1,21 @@
 # Changelog
 
+## Phase 4c-2: Townhouses in the app (6 Dec 2026, branch `phase-4c-townhouses`)
+
+Delivered (staging: migration applied 6 Dec 2026; production: **not yet**, waits for the owner's approval of the dry run):
+- **Migration** `20261206061708_sites_variations_site_per_dwelling.sql`: widens the `sites_variations_shape` check to allow `sitePerDwelling`. No new columns, policies or grants.
+- **Development types in the app** (`src/lib/sites/dev-types.ts`): one config per type holds the exits, controls and their labels, variable tests, product fields and lines, defaults and wording. The duplex config reproduces the pre-4c behaviour exactly (the pinned duplex request hashes still pass).
+- **New site:** choose Duplex or Townhouses (fixed from then on) and, for townhouses, 3 to 12 dwellings. The townhouse scenario starts as "Townhouses – sell all", Strata terraces, Premium, with the product lines set from the dwelling count.
+- **Townhouse screens:** Product (dwellings, layout, title, quality, beds, baths, cars), Sales (exit "Sell all" / "Sell all but N, keep N", dwellings kept, sales timing at the end or staged), Site & planning (adds min site area per dwelling, "Multi dwelling housing" wording), Costs (notes on contributions and land tax), quick screen (dwellings). The results show the interest saved when sales are staged. Variation sought works on site area per dwelling.
+- **Sites list** has a Type column; the site page shows the type.
+- **Settings:** a townhouse target margin next to the duplex one. Saving it changes only `targetMarginByType.townhouses` and recalculates the results it put out of date; duplex results don't move.
+- **No `ENGINE_VERSION` bump:** no stored duplex result changes, and there were no townhouse sites before.
+- **Tests:** unit tests for the type configs, townhouse rows through request, results and editing (the worked example reproduced from database rows); database tests on staging for creating and editing townhouse sites under each role, refusing values of the other type, a variation on site area per dwelling, and the townhouse target; page tests for New site, the Sites list type, the townhouse screens for the owner and a Viewer, and the Settings form.
+
+Open items:
+- Production migration: dry run, then push only with the owner's approval, before merge.
+- **Before merge:** the townhouse benchmark test, once the owner signs off the worked example.
+
 ## Phase 4c-1: Townhouse engine and staged sales (6 Dec 2026, branch `phase-4c-townhouses`)
 
 Delivered (engine only: no database, schema or Vercel changes; the app still treats townhouses as "not available yet" until 4c-2):
@@ -18,7 +34,6 @@ Open items:
 - The owner checks the worked example; after sign-off it becomes a benchmark file and test.
 - End-unit premium for terraces (deferred).
 - Contributions ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
-- 4c-2: the app (development type on New site, townhouse screens, target margin per type, migration allowing a variation on `sitePerDwelling`).
 
 ## Phase 4b-3: Target margin setting, site area and frontage flags, phone layout (6 Dec 2026, branch `phase-4b3-settings`)
 

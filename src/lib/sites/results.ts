@@ -5,10 +5,10 @@
  * recalc:results script). Viewers always see the stored results: RLS hides
  * licensed sales from them, so a fresh calculation could differ.
  */
-import { ENGINE_VERSION, runFeasibility, type Analysis, type StandardsTest, type VerdictResult } from "../engine/index.ts";
+import { ENGINE_VERSION, getModule, runFeasibility, type Analysis, type StandardsTest, type VerdictResult } from "../engine/index.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
-import { duplexToCore } from "../engine/duplex/index.ts";
 import { analyse } from "../engine/core/analyse.ts";
+import { devTypeOf } from "./dev-types.ts";
 import { buildEngineRequest, type EngineRequest } from "./engine-request.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -76,6 +76,11 @@ const FRIENDLY: Record<string, string> = {
   "site.minSub": "Min subdivision lot",
   "site.permit": "Permissibility",
   "site.proposedHeight": "Proposed height",
+  "site.sitePerDwelling": "Min site area per dwelling",
+  "site.title": "Title (choose it on the Product tab)",
+  dwellings: "Dwellings",
+  keep: "Dwellings kept",
+  salesTiming: "Sales timing",
 };
 
 /** "site.maxHt: missing" → "Max height: missing". */
@@ -160,12 +165,13 @@ export function evaluateSite(bundle: SiteBundle, now: Date = new Date()): Stored
   };
   const targetPct = req.inputs.target as number;
 
-  if (bundle.scenario && bundle.scenario.dev_type !== "duplex") {
-    return { ...base, status: "incomplete", issues: [`Development type "${bundle.scenario.dev_type}" isn't available yet`], summary: null, quick: null, full: null, standards: null, quickChecks: null, analysis: null };
+  const devType = devTypeOf(bundle);
+  if (!devType) {
+    return { ...base, status: "incomplete", issues: [`Development type "${bundle.scenario?.dev_type}" isn't available yet`], summary: null, quick: null, full: null, standards: null, quickChecks: null, analysis: null };
   }
 
   try {
-    const r = runFeasibility("duplex", req);
+    const r = runFeasibility(devType, req);
     return jsonSafe({
       ...base,
       status: "ok" as const,
@@ -183,7 +189,7 @@ export function evaluateSite(bundle: SiteBundle, now: Date = new Date()): Stored
     // The site part failed but the money may still work: show it without a verdict.
     let analysis: Analysis | null = null;
     try {
-      analysis = analyse(duplexToCore(req.inputs));
+      analysis = analyse(getModule(devType).toCoreInputs(req.inputs));
     } catch (inner) {
       if (!(inner instanceof EngineInputError)) throw inner;
     }

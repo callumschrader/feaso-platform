@@ -14,7 +14,15 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     const v = form.get(k);
     return typeof v === "string" ? v : "";
   };
-  const values = { name: field("name"), address: field("address"), siteArea: field("siteArea"), frontage: field("frontage"), share: field("share") };
+  const values = {
+    name: field("name"),
+    address: field("address"),
+    siteArea: field("siteArea"),
+    frontage: field("frontage"),
+    share: field("share"),
+    devType: field("devType") || "duplex",
+    dwellings: field("dwellings"),
+  };
   const db = await createSupabaseServerClient();
   const res = await createSite(
     db,
@@ -25,6 +33,9 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
       siteArea: numberFromField(values.siteArea),
       frontage: numberFromField(values.frontage),
       share: values.share === "on",
+      devType: values.devType,
+      // Only townhouses take a dwelling count; the field is ignored for a duplex.
+      dwellings: values.devType === "townhouses" ? numberFromField(values.dwellings) : undefined,
     },
   );
   if (!res.ok) return { error: res.error, errors: res.errors, values };

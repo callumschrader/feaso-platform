@@ -34,3 +34,15 @@ describe("withTargetMargin", () => {
     expect(withTargetMargin(null, 22)).toEqual({ targetMarginPct: 22 });
   });
 });
+
+describe("withTargetMargin per development type", () => {
+  it("sets the townhouse target under targetMarginByType, keeping everything else", () => {
+    const d = { targetMarginPct: 20, marketing: 25000, targetMarginByType: { other: 1 } };
+    expect(withTargetMargin(d, 22.5, "townhouses")).toEqual({ targetMarginPct: 20, marketing: 25000, targetMarginByType: { other: 1, townhouses: 22.5 } });
+    expect(withTargetMargin(null, 18, "townhouses")).toEqual({ targetMarginByType: { townhouses: 18 } });
+  });
+
+  it("sets the general (duplex) target as before", () => {
+    expect(withTargetMargin({ targetMarginByType: { townhouses: 22 } }, 19)).toEqual({ targetMarginByType: { townhouses: 22 }, targetMarginPct: 19 });
+  });
+});

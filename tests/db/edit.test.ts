@@ -210,6 +210,15 @@ describe("variation sought", () => {
       expect(res.error?.code, JSON.stringify(bad)).toBe("23514");
     }
   });
+
+  it("the database accepts a variation on site area per dwelling (4c migration), alone and with the others", async () => {
+    const entry = { clause: "cl 4.6", note: "x", setBy: w.users.aAnalyst1.id, setAt: "2026-12-06T00:00:00Z" };
+    for (const ok of [{ sitePerDwelling: entry }, { siteArea: entry, sitePerDwelling: entry, frontage: entry, fsr: entry, height: entry, subdivision: entry }]) {
+      const res = await w.admin.from("sites").update({ variations: ok }).eq("id", w.a.sharedSite).select("id");
+      expect(res.error, JSON.stringify(Object.keys(ok))).toBeNull();
+    }
+    must(await w.admin.from("sites").update({ variations: {} }).eq("id", w.a.sharedSite).select("id"), "clear variations");
+  });
 });
 
 describe("quick ↔ full and status", () => {

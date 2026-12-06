@@ -5,24 +5,13 @@ import { InputList, NumberInput, SelectInput, TextInput } from "@/components/fea
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
-import { DUPLEX_EXITS } from "@/lib/engine/duplex/index";
-import { validateDuplexProduct } from "@/lib/engine/duplex/product";
 import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
-import {
-  CHECK_STATUSES,
-  CONTROL_LABELS,
-  duplexRatesFrom,
-  numberFromField,
-  PRODUCT_OPTIONS,
-  productFromJson,
-  productLines,
-  type SaleDraft,
-  type SiteEdit,
-} from "@/lib/sites/edit";
+import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
+import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { money, pct } from "@/lib/sites/format";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
-import { CONTROL_KEYS, type SiteBundle } from "@/lib/sites/types";
+import type { SiteBundle } from "@/lib/sites/types";
 
 /**
  * Editing forms, one per tab (Phase 4b-2). Each keeps its own field values
@@ -132,7 +121,10 @@ const COST_GROUPS: [title: string, rows: Row[], note?: string][] = [
 ];
 const COST_KEYS = COST_GROUPS.flatMap(([, rows]) => rows.map(([k]) => k));
 
-export function CostsForm({ inputs, onDraft }: FormProps) {
+export function CostsForm({ bundle, inputs, onDraft }: FormProps) {
+  const cfg = configFor(devTypeOf(bundle));
+  /** The type's own label and note where it words a line differently. */
+  const forType = (rows: Row[]): Row[] => rows.map(([k, label, unit, hint]) => [k, cfg.inputLabels[k] ?? label, unit, cfg.inputHints[k] ?? hint]);
   const f = useFields(Object.fromEntries(COST_KEYS.map((k) => [k, str(inputs[k])])));
   const change = (k: string, v: string) => {
     const next = f.set(k, v);
@@ -143,7 +135,7 @@ export function CostsForm({ inputs, onDraft }: FormProps) {
     <div className="space-y-8">
       {COST_GROUPS.map(([title, rows, note]) => (
         <Section key={title} title={title}>
-          <NumberRows rows={rows} f={f} onChange={change} prefix="cost" />
+          <NumberRows rows={forType(rows)} f={f} onChange={change} prefix="cost" />
           {note && <Note>{note}</Note>}
         </Section>
       ))}
@@ -208,7 +200,7 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
           prefix="fin"
         />
         <Note>
-          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}. This is an organisation setting, the same for every site; Admins change it under Admin → Settings.
+          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)) / 100, 0)}. This is an organisation setting, the same for every site of this type; Admins change it under Admin → Settings.
         </Note>
       </Section>
     </div>
@@ -217,36 +209,30 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
 
 /* ---------------- Product ---------------- */
 
-const PRODUCT_FIELDS: [key: string, label: string, options: readonly string[]][] = [
-  ["type", "Dwelling type", PRODUCT_OPTIONS.type],
-  ["title", "Title", PRODUCT_OPTIONS.title],
-  ["quality", "Finish level", PRODUCT_OPTIONS.quality],
-  ["beds", "Bedrooms (each)", ["3", "4", "5"]],
-  ["baths", "Bathrooms (each)", ["2", "3", "4"]],
-  ["cars", "Car spaces (each)", ["1", "2"]],
-  ["pool", "Pools", PRODUCT_OPTIONS.pool],
-];
-
 export function ProductForm({ bundle, onDraft }: FormProps) {
-  const start = productFromJson(bundle.scenario?.product).stored;
+  const devType = devTypeOf(bundle) ?? "duplex";
+  const cfg = configFor(devType);
+  const start = productFromJson(bundle.scenario?.product, devType).stored;
   const f = useFields(start);
   const change = (k: string, v: string) => {
     const next = f.set(k, v);
-    const changed = PRODUCT_FIELDS.some(([key]) => next[key] !== start[key as keyof typeof start]);
+    const changed = cfg.productFields.some(({ key }) => next[key] !== start[key]);
     onDraft(changed ? { product: next } : null);
   };
-  let lines: ReturnType<typeof productLines> | null = null;
+  let lines: Record<string, number> | null = null;
   try {
     const c = readControls(bundle.site.controls);
-    lines = productLines(validateDuplexProduct(productFromJson(f.values).typed), bundle.site.site_area_m2, c.maxFSR?.value ?? null, duplexRatesFrom(bundle.orgDefaults));
+    lines = cfg.productLines(productFromJson(f.values, devType).typed, bundle.site.site_area_m2, c.maxFSR?.value ?? null, bundle.orgDefaults);
   } catch {
     lines = null;
   }
+  const lineValue = (key: string, kind: string) =>
+    kind === "rate" ? `${money(lines![key])}/m²` : kind === "area" ? `${lines![key]} m²` : kind === "count" ? String(lines![key]) : money(lines![key]);
   return (
     <div className="space-y-8">
       <Section title="Product">
         <InputList>
-          {PRODUCT_FIELDS.map(([k, label, options]) => (
+          {cfg.productFields.map(({ key: k, label, options }) => (
             <SelectInput
               key={k}
               id={`product-${k}`}
@@ -262,12 +248,7 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
       <Section title="What the product sets" intro="Applied when you save a changed product. You can still adjust each line on the Costs tab afterwards.">
         {lines ? (
           <InputList>
-            {[
-              ["Build rate", `${money(lines.buildRate)}/m²`],
-              ["GFA per dwelling", `${lines.gfaEach} m²`],
-              ["Subdivision", money(lines.subdiv)],
-              ["Pools & extras", money(lines.extras)],
-            ].map(([l, v]) => (
+            {cfg.productLineRows.map(({ key, label, kind }) => [label, lineValue(key, kind)]).map(([l, v]) => (
               <div key={l} className="flex justify-between gap-4 px-3 py-2 text-sm">
                 <span>{l}</span>
                 <span className="font-medium tabular-nums">{v}</span>
@@ -291,6 +272,9 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
 type SaleRowState = { key: string; id?: string; address: string; sold_date: string; price: string; land_m2: string; gfa_m2: string; beds: string; baths: string; cars: string; adjustment_pct: string; source_url: string; licensed: boolean; included: boolean };
 
 const EXIT_KEYS = ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"];
+/** Townhouses also choose how many to keep and when sales settle (4c). */
+const TOWNHOUSE_EXIT_KEYS = [...EXIT_KEYS, "keep", "salesTiming"];
+const KEEP_EXIT = "Sell all but N, keep N";
 
 function rowsFrom(bundle: SiteBundle): SaleRowState[] {
   return bundle.sales.map((s) => ({
@@ -330,15 +314,17 @@ function draftFrom(r: SaleRowState): SaleDraft {
 }
 
 export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
+  const cfg = configFor(devTypeOf(bundle));
+  const exitKeys = cfg.devType === "townhouses" ? TOWNHOUSE_EXIT_KEYS : EXIT_KEYS;
   const startRows = rowsFrom(bundle);
   const [rows, setRows] = useState(startRows);
   const [nextKey, setNextKey] = useState(0);
-  const f = useFields(Object.fromEntries(EXIT_KEYS.map((k) => [k, str(inputs[k])])));
+  const f = useFields(Object.fromEntries(exitKeys.map((k) => [k, k === "keep" ? str(inputs.keep ?? 1) : str(inputs[k])])));
   const salesChanged = (rs: SaleRowState[]) => JSON.stringify(rs.map(draftFrom)) !== JSON.stringify(startRows.map(draftFrom));
 
   const report = (rs: SaleRowState[], values: Record<string, string>) => {
     const edit: SiteEdit = {
-      inputs: changedInputs(values, f.initial, EXIT_KEYS, ["scenario"]),
+      inputs: changedInputs(values, f.initial, exitKeys, ["scenario", "salesTiming"]),
       sales: salesChanged(rs) ? rs.map(draftFrom) : undefined,
     };
     onDraft(isEmpty(edit) ? null : edit);
@@ -368,7 +354,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
     <div className="space-y-8">
       <Section
         title="Comparable sales"
-        intro="Recent sales of new or near-new duplexes and semis nearby, ideally within 12 months and 1.5 km. Adjust % normalises each sale to your product (+ if your dwelling is better)."
+        intro={cfg.salesIntro}
       >
         {rows.length === 0 && <Note>No sales yet. Add the first one below.</Note>}
         <ul className="space-y-3">
@@ -439,10 +425,29 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
             label="Exit strategy"
             value={f.values.scenario}
             changed={f.changed("scenario")}
-            options={DUPLEX_EXITS}
+            options={cfg.exits}
             onChange={(v) => report(rows, f.set("scenario", v))}
           />
+          {cfg.devType === "townhouses" && f.values.scenario === KEEP_EXIT && (
+            <NumberInput id="exit-keep" label="Dwellings kept" hint="Valued at the sale price and counted as a return" value={f.values.keep} changed={f.changed("keep")} onChange={(v) => report(rows, f.set("keep", v))} />
+          )}
+          {cfg.devType === "townhouses" && (
+            <SelectInput
+              id="exit-timing"
+              label="Sales timing"
+              value={f.values.salesTiming}
+              changed={f.changed("salesTiming")}
+              options={[
+                ["end", "At the end (all settle together)"],
+                ["staged", "Staged over the sales period"],
+              ]}
+              onChange={(v) => report(rows, f.set("salesTiming", v))}
+            />
+          )}
         </InputList>
+        {cfg.devType === "townhouses" && f.values.salesTiming === "staged" && (
+          <Note>Staged: whole dwellings settle evenly across the sales months (any remainder in the last month). Each settlement repays the loan first, which saves interest.</Note>
+        )}
         <NumberRows
           rows={[
             ["priceOverride", "Sale price per dwelling (override)", "$", "0 = use the median of the sales"],
@@ -471,6 +476,8 @@ const SITE_TEXT: [key: string, label: string][] = [
 ];
 
 export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
+  const cfg = configFor(devTypeOf(bundle));
+  const CONTROL_KEYS = cfg.controlKeys;
   const s = bundle.site;
   const rec = s as unknown as Record<string, unknown>;
   const site = useFields({
@@ -539,7 +546,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
           ))}
           <SelectInput
             id="site-permit"
-            label="Dual occupancy in land use table"
+            label={`${cfg.useName} in land use table`}
             value={site.values.permissibility}
             changed={site.changed("permissibility")}
             options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
@@ -567,7 +574,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
             <ConfirmableRow
               key={k}
               k={k}
-              label={CONTROL_LABELS[k]}
+              label={cfg.controlLabels[k] ?? k}
               unit={k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" ? "m" : "m²"}
               ctrl={ctrl}
               setValue={setValue}
@@ -685,7 +692,11 @@ function ConfirmedBox({ id, label, checked, onChange }: { id: string; label: str
 /* ---------------- Quick screen ---------------- */
 
 export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
-  const product = productFromJson(bundle.scenario?.product).stored;
+  const devType = devTypeOf(bundle) ?? "duplex";
+  const cfg = configFor(devType);
+  const product = productFromJson(bundle.scenario?.product, devType).stored;
+  const bedOptions = cfg.productFields.find((x) => x.key === "beds")?.options ?? ["3", "4", "5"];
+  const dwellingOptions = cfg.productFields.find((x) => x.key === "dwellings")?.options ?? [];
   const startTotal = String(totalMonths({ approve: Number(inputs.mApprove) || 0, build: Number(inputs.mBuild) || 0, sell: Number(inputs.mSell) || 0 }));
   const f = useFields({
     purchase: str(inputs.purchase),
@@ -698,6 +709,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     permissibility: bundle.site.permissibility ?? "",
     quality: product.quality,
     beds: product.beds,
+    dwellings: product.dwellings ?? "",
   });
   const change = (k: string, v: string) => {
     // Q2 (4b-3): changing site area or frontage unticks its Confirmed box.
@@ -715,11 +727,11 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     for (const key of ["site_area_m2", "frontage_m"] as const) if (n[key] !== f.initial[key]) site[key] = numberFromField(n[key]);
     for (const key of ["site_area_accepted", "frontage_accepted"] as const) if (n[key] !== f.initial[key]) site[key] = n[key] === "yes";
     if (n.permissibility !== f.initial.permissibility) site.permissibility = n.permissibility || null;
-    const productChanged = n.quality !== product.quality || n.beds !== product.beds;
+    const productChanged = n.quality !== product.quality || n.beds !== product.beds || (devType === "townhouses" && n.dwellings !== product.dwellings);
     const edit: SiteEdit = {
       inputs: Object.keys(inputsEdit).length ? inputsEdit : undefined,
       site: Object.keys(site).length ? site : undefined,
-      product: productChanged ? { ...product, quality: n.quality, beds: n.beds } : undefined,
+      product: productChanged ? { ...product, quality: n.quality, beds: n.beds, ...(devType === "townhouses" ? { dwellings: n.dwellings } : {}) } : undefined,
     };
     onDraft(isEmpty(edit) ? null : edit);
   };
@@ -743,16 +755,19 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
         <NumberInput id="q-total" label="Programme" hint="Total months, split the standard way" unit="months" value={f.values.total} changed={f.changed("total")} onChange={(v) => change("total", v)} />
         <SelectInput
           id="q-permit"
-          label="Dual occupancy permitted in the zone?"
+          label={`${cfg.useName} permitted in the zone?`}
           value={f.values.permissibility}
           changed={f.changed("permissibility")}
           options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
           onChange={(v) => change("permissibility", v)}
         />
+        {devType === "townhouses" && (
+          <SelectInput id="q-dwellings" label="Dwellings" value={f.values.dwellings} changed={f.changed("dwellings")} options={dwellingOptions} onChange={(v) => change("dwellings", v)} />
+        )}
         <SelectInput id="q-quality" label="Finish level" value={f.values.quality} changed={f.changed("quality")} options={PRODUCT_OPTIONS.quality} onChange={(v) => change("quality", v)} />
-        <SelectInput id="q-beds" label="Bedrooms per dwelling" value={f.values.beds} changed={f.changed("beds")} options={["3", "4", "5"]} onChange={(v) => change("beds", v)} />
+        <SelectInput id="q-beds" label="Bedrooms per dwelling" value={f.values.beds} changed={f.changed("beds")} options={bedOptions} onChange={(v) => change("beds", v)} />
       </InputList>
-      <Note>Margins use the organisation target of {pct(targetMarginPct(bundle.orgDefaults) / 100, 0)}.</Note>
+      <Note>Margins use the organisation target of {pct(targetMarginPct(bundle.orgDefaults, devType) / 100, 0)}.</Note>
     </Section>
   );
 }

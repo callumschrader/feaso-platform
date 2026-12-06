@@ -5,7 +5,7 @@ import { Notice } from "@/components/ui";
 import { FullResults, PhoneSummary, QuickResults, type ResultsSource } from "@/components/feaso/results";
 import { requireUser } from "@/lib/auth/session";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
-import { statusLabel } from "@/lib/sites/labels";
+import { devTypeLabel, statusLabel } from "@/lib/sites/labels";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { versionToken } from "@/lib/sites/edit";
 import { stillToResolve } from "@/lib/sites/flags";
@@ -100,6 +100,7 @@ async function SiteContent({ params, searchParams }: Props) {
         <h1 className="text-3xl font-semibold">{s.name}</h1>
         {s.address && <p className="text-olive/80">{s.address}</p>}
         <ul className="flex flex-wrap gap-2 text-sm" aria-label="Site details">
+          {bundle.scenario && <li className="rounded-full bg-olive/10 px-3 py-1" data-testid="site-type">{devTypeLabel(bundle.scenario.dev_type)}</li>}
           <li className="rounded-full bg-olive/10 px-3 py-1">{statusLabel(s.status)}</li>
           <li className="rounded-full bg-olive/10 px-3 py-1">{view === "full" ? "Full analysis" : "Quick screen"}</li>
           <li className="rounded-full bg-olive/10 px-3 py-1">{s.visibility === "organisation" ? "Shared with the organisation" : "Private"}</li>

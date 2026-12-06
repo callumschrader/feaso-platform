@@ -42,9 +42,9 @@ Unique (org_id, user_id).
 | zone | text | e.g. "R2 Low Density" |
 | permissibility | text check in ('Permitted','Prohibited','Check') | |
 | pathway | text | DA / CDC / Housing SEPP LMR |
-| controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}` |
+| controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}`. Duplex sites use the first five; townhouse sites (4c) also use `sitePerDwelling` (min site area per dwelling, m²) and need `minSub` only for Torrens title |
 | checks | jsonb | `{"<item>": {"s": status, "n": note}}`, using the checklist items from the current tool |
-| variations | jsonb not null default '{}' | Phase 4b-2. Variations sought on failed standards, keyed by test id (`siteArea`, `frontage`, `fsr`, `height`, `subdivision`; never `permissibility`): `{"frontage": {"clause": "cl 4.6", "note": "…", "setBy": "<user uuid>", "setAt": "<timestamptz>"}}`. The database checks the shape and keys (`sites_variations_shape`); the app requires a note and sets `setBy`/`setAt` on the server |
+| variations | jsonb not null default '{}' | Phase 4b-2. Variations sought on failed standards, keyed by test id (`siteArea`, `sitePerDwelling` (townhouses, migration `20261206061708_sites_variations_site_per_dwelling`, 4c-2), `frontage`, `fsr`, `height`, `subdivision`; never `permissibility`): `{"frontage": {"clause": "cl 4.6", "note": "…", "setBy": "<user uuid>", "setAt": "<timestamptz>"}}`. The database checks the shape and keys (`sites_variations_shape`); the app requires a note and sets `setBy`/`setAt` on the server |
 | status | text check in ('screening','full','offer','acquired','not_proceeding') | pipeline |
 | research_status | text check in ('none','requested','running','done','failed') | |
 | visibility | text check in ('private','organisation') | default private |
@@ -55,7 +55,7 @@ Unique (org_id, user_id).
 | --- | --- | --- |
 | org_id, site_id | uuid | |
 | name | text | e.g. "Duplex – sell both" |
-| dev_type | text check in ('duplex','townhouses') | extendable |
+| dev_type | text check in ('duplex','townhouses') | extendable. Chosen on New site and fixed from then on (4c, Q7); the app runs the engine module for it, and townhouse scenarios store the product as `{dwellings, layout, title, quality, beds, baths, cars}` (text) |
 | mode | text check in ('quick','full') | |
 | product | jsonb | type-specific selectors (see calc-spec) |
 | inputs | jsonb | all engine inputs (see calc-spec, "Inputs"), plus `proposedHeight` (m, default 8.5) for the height test. `targetMarginPct` here is ignored: the target always comes from `organisations.defaults` |
@@ -188,7 +188,7 @@ Written by the app on save (Phase 4b-2) and by `npm run recalc:results` (`src/li
 The townhouse build rates (3,400 / 4,100 / 5,000) were confirmed by the owner in Phase 4c.
 
 Phase 4c additions (no schema change; jsonb keys):
-- `targetMarginByType`: `{"townhouses": 20}`, the townhouse target margin on cost, falling back to `targetMarginPct` when absent. Read by the engine (`townhouseWithDefaults`, 4c-1); set on `/admin/settings` in 4c-2. Duplex always uses `targetMarginPct`, so this key never changes a duplex request hash.
+- `targetMarginByType`: `{"townhouses": 20}`, the townhouse target margin on cost, falling back to `targetMarginPct` when absent. Read by the engine (`townhouseWithDefaults`, 4c-1); set on `/admin/settings` (4c-2), where saving recalculates the sites whose results it put out of date. Duplex always uses `targetMarginPct`, so this key never changes a duplex request hash.
 - Other townhouse defaults (layout adjustments, title costs, programme 4/12/3, soft costs) are engine constants (calc-spec §10), as the duplex pool and subdivision costs are.
 
 ## Migration from the current tool
