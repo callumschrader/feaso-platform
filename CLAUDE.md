@@ -183,7 +183,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Target margin per development type (when townhouses are built).** The target is one org-wide setting (`organisations.defaults.targetMarginPct`); consider a target per development type.
 - **Frontage and site-area "accepted" flags (planned for 4b-3, approved option A: `frontage_accepted`/`frontage_source` and the same pair for site area; migration to be shown first).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Until then, site area and frontage typed on the New site form count as confirmed.
-- **Deploy order for 4b-2:** apply the `sites_variations` migration to production **before** merging 4b-2 (the app reads `sites.variations`), then run `recalc:results` on production (engine 1.2.0 marks saved results out of date). Both on the owner's approval.
+- **Deploy order for 4b-2:** the `sites_variations` migration is applied to production (6 Dec 2026). After merging, run `recalc:results` on production (engine 1.2.0 marks saved results out of date), on the owner's approval.
 
 ## Database changes (staging first)
 
