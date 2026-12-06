@@ -1,6 +1,6 @@
 # Worked example: 4 townhouses (Phase 4c)
 
-**Status: CANDIDATE, awaiting the owner's check.** It isn't a benchmark until the owner has checked it by hand or in a spreadsheet (ITP 4). After sign-off it becomes a benchmark file and test.
+**Status: SIGNED OFF by the owner, 6 Dec 2026.** It is now the townhouse benchmark: `docs/benchmarks-townhouses.json` holds the script's figures (at the end and staged), checked by `src/lib/engine/benchmarks-townhouses.test.ts` to $1 / 0.0001. (The script's header comment still says "candidate"; the script is left exactly as signed off.)
 
 - **Invented data.** No real site.
 - **Independent calculation:** `townhouses-4.mjs` is written from `docs/calc-spec.md` and doesn't use the engine. Run `node docs/worked-examples/townhouses-4.mjs` to print every step and rewrite the CSV.

@@ -220,7 +220,7 @@ Rates and costs below are the placeholders the owner approved on 6 Dec 2026.
 - Revenue: price per dwelling from comps of townhouses/terraces, or the override. The **end-unit premium is deferred** (open item; it needs a price mix in core).
 - Exit: "Sell all" or "Sell all but N, keep N" with `keep` from 1 to dwellings − 1.
 - Sales timing: "end" (default; strata lots usually settle together on registration) or "staged" (§9).
-- **Check:** one townhouse scenario against a hand calculation (ITP 4): `docs/worked-examples/townhouses-4.md`, awaiting the owner's check before it becomes a benchmark test.
+- **Check:** one townhouse scenario against a hand calculation (ITP 4): `docs/worked-examples/townhouses-4.md`, signed off by the owner on 6 Dec 2026 and now the benchmark `docs/benchmarks-townhouses.json` (at the end and staged).
 
 ## 11. Tests required
 - Unit tests:
@@ -230,7 +230,7 @@ Rates and costs below are the placeholders the owner approved on 6 Dec 2026.
   - equity-first debt allocation
   - IRR with no sign change returns NaN
   - RLV and break-even convergence
-- Benchmark tests: every value in `benchmarks.json` within $1 / 0.0001.
+- Benchmark tests: every value in `benchmarks.json` and `benchmarks-townhouses.json` within $1 / 0.0001.
 - Property tests: increasing price never reduces profit; increasing build rate never increases profit.
 - Reference comparison: the engine is run against `reference-engine.js` (loaded unchanged) over 500 seeded random scenarios and must agree exactly.
 

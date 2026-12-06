@@ -165,7 +165,7 @@ A persistent results panel shows:
 
 ## 7. Acceptance (hold points)
 - ITP 3: cross-organisation isolation test; Viewer can't edit; no secrets in the browser; existing sites imported.
-- ITP 4: `benchmarks.json` passes; townhouse module checked against one hand calculation.
+- ITP 4: `benchmarks.json` passes; townhouse module checked against one hand calculation (signed off 6 Dec 2026; `benchmarks-townhouses.json`).
 - ITP 5: research on 5 test addresses returns the correct zoning, FSR and height, with working source links.
 - ITP 6: the report format is signed off by the team.
 - ITP 7: full test suite, security review, spend cap, user trial, backup restore, and the one-view-at-a-time screen test.

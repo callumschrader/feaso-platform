@@ -5,7 +5,7 @@
 Multi-user development feasibility platform for NSW. v1 covers **duplex (dual occupancy)** and **townhouses**. Class 2 apartments and industrial/self-storage come later, so the calculation engine stays **modular per development type**.
 
 Specs live in `/docs`. Read them before starting a work package:
-`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
+`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `benchmarks-townhouses.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
 
 ## Standing rules
 
@@ -21,7 +21,7 @@ How these apply in this codebase:
 - Schema changes go through migrations in `/supabase/migrations`, and only after approval. `docs/data-model.md` is the source of truth.
 - Every new table needs RLS policies **and** explicit grants. These Supabase projects don't auto-grant tables to API roles (see `…_api_grants.sql`).
 - Never edit a migration that has already been applied. Add a new one.
-- The engine must reproduce `docs/benchmarks.json` within $1 for money and 0.0001 for ratios.
+- The engine must reproduce `docs/benchmarks.json` and `docs/benchmarks-townhouses.json` within $1 for money and 0.0001 for ratios.
 
 ## Stack
 
@@ -76,7 +76,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  │                   (staged sales), standards-marks (unconfirmed/variation rules shared by types)
 │     │  ├─ duplex/          exits, product rules, standards tests
 │     │  ├─ townhouses/      exits, defaults, product rules, standards tests (Phase 4c)
-│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), reference (vs reference-engine.js), properties
+│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
@@ -116,7 +116,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - Entry point: `runFeasibility(devType, { inputs, site, checks }, { drawMethod })` in `src/lib/engine/index.ts`. It returns the analysis (every money figure, IRRs, RLV, break-even, 5×5 grid), the standards tests, and the quick and full verdicts (Go / Marginal / No-go).
 - Inputs are strict: no strings, no NaN, no silent defaults. Fill gaps first with `duplexWithDefaults(partial, orgSettings)` (scenario → org settings → spec defaults) and `duplexSiteWithDefaults` (proposed height 8.5 m). Bad inputs throw `EngineInputError` with a list of `issues`.
 - Product selectors aren't applied inside `runFeasibility`. The app calls `applyDuplexProduct` (or `applyTownhouseProduct`) when a selector changes and stores the resulting buildRate, gfaEach, subdiv and extras in the inputs, as the current tool did.
-- **Results must not change by accident.** `benchmarks.test.ts` must stay within $1 / 0.0001, and `reference.test.ts` must agree exactly with `docs/reference/reference-engine.js` under the default options. Any new behaviour goes behind an option that is off by default (calc-spec §9).
+- **Results must not change by accident.** `benchmarks.test.ts` and `benchmarks-townhouses.test.ts` must stay within $1 / 0.0001, and `reference.test.ts` must agree exactly with `docs/reference/reference-engine.js` under the default options. Any new behaviour goes behind an option that is off by default (calc-spec §9).
 - Duty tables are data (`core/duty-tables.ts`). Add next year's table there and point the org setting `dutyTable` at it.
 - Adding a development type: implement `DevTypeModule` (`core/module.ts`) in a new folder and register it in `MODULES`. Core already handles any number of dwellings, and any `sold` count.
 - **Townhouses (Phase 4c):** `townhouseWithDefaults` (scenario → townhouse defaults → org → spec; the townhouse programme and costs beat the org's duplex-sized ones), `townhouseSiteWithDefaults` (the site carries the product's `title`; `sitePerDwelling` and, except for Torrens, `minSub` are optional). Exits "Sell all" / "Sell all but N, keep N" (`keep`). Target: `targetMarginByType.townhouses`, else `targetMarginPct`.
@@ -191,7 +191,6 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Townhouse migration on production (4c-2).** `20261206061708_sites_variations_site_per_dwelling` is applied to staging only. Production dry run, then push only with the owner's approval, before merge.
-- **Townhouse worked example sign-off (4c).** `docs/worked-examples/townhouses-4.md` waits for the owner's check before it becomes a benchmark test.
 - **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
