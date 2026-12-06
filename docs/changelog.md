@@ -1,5 +1,34 @@
 # Changelog
 
+## Phase 4: Calculation engine, duplex (6 Dec 2026, branch `phase-4-engine`)
+
+Delivered (code only: no database, schema or Vercel changes):
+- **Engine** in `src/lib/engine/`. It is pure TypeScript, with no React, Supabase or I/O.
+  - **Core:** NSW transfer duty with tables by financial year (`NSW-2026-27`, data in `core/duty-tables.ts`), sales evidence statistics, development costs, finance (average draw: equity first, simple interest, capitalised), monthly project and equity cash flows, IRR, GST margin scheme, profit and margins, residual land value, break-even price, and the 5×5 sale-price × build-cost grid.
+  - **Verdicts:** quick and full, Go / Marginal / No-go.
+  - **Inputs:** strict checks and `withDefaults` (scenario → org settings → spec defaults).
+  - **Any dwelling count:** core takes `dwellings` and `sold` as numbers, so townhouses can reuse it.
+- **S-curve option** (`drawMethod: "sCurve"`, off by default): a sine-squared construction draw with interest compounding monthly on the drawn balance. The full definition is in calc-spec §9. On the two benchmark sites it raises interest by about 1%.
+- **Duplex module:** exits 'Sell both' / 'Sell one, keep one' (any other label is refused), product rules (`applyDuplexProduct`) and the six standards tests.
+- **Townhouses:** a registered slot (`DevTypeModule` contract). It reports "not available yet" until a later package builds it.
+- **Entry point:** `runFeasibility(devType, { inputs, site, checks }, options)`.
+- **Approved decisions** (calc-spec §12):
+  - duty on a threshold uses the lower bracket, as the current tool does
+  - the height test now uses a `proposedHeight` input (default 8.5 m), so it can fail
+  - "Review" is renamed **Marginal**
+  - `mBuild` must be at least 1 month
+  - the "Sample comp" rule is dropped
+  - unknown exit labels are refused
+- **Tests:** 848 new unit tests (994 total):
+  - **Benchmarks:** `docs/benchmarks.json` reproduced for both sites, every value and grid cell. Worst gaps are $0.48 and 0.00005, the same as the current tool's (rounding in the file).
+  - **Reference comparison:** `reference-engine.js`, loaded unchanged, gives identical results over 500 seeded random scenarios. The comparison covers RLV, break-even, sensitivity and the standards tests.
+  - **Unit tests** for every module, including those listed in calc-spec §11.
+  - **Property tests:** a higher price never lowers profit, and a higher build rate never raises it, under both draw methods.
+
+Open items:
+- **GST modes** (`gstMode`: full GST / none) are deferred. They're needed before any deal that doesn't use the margin scheme. Also deferred: `timeAdjustComps`, and `stagedSales` for townhouses.
+- The engine isn't wired into the app yet. The Sites list still shows "Not calculated".
+
 ## Phase 3c: Site import and Sites list (5 Dec 2026, branch `phase-3-auth`)
 
 Delivered (staging and production):

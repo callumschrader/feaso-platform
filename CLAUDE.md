@@ -66,6 +66,13 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  └─ (app)/              signed-in area: header layout, Sites (/), admin/users
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status
 │  └─ lib/
+│     ├─ engine/             feasibility engine, pure TS (see "Calculation engine")
+│     │  ├─ index.ts         runFeasibility(devType, …), module registry, public exports
+│     │  ├─ core/            duty (+ duty-tables), comps, costs, finance, s-curve, cashflow, irr,
+│     │  │                   revenue, calc, solvers, sensitivity, analyse, checklist, verdict,
+│     │  │                   validate, defaults, module (DevTypeModule contract)
+│     │  ├─ duplex/          exits, product rules, standards tests
+│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), reference (vs reference-engine.js), properties
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
@@ -90,14 +97,17 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 └─ vitest.db.config.mts      database tests (tests/db/**), reads .env.test.local only
 ```
 
-Planned additions (not created yet):
-```
-src/lib/engine/
-├─ core/          duty, comp stats, costs, finance, IRR, solvers (shared)
-├─ duplex/        product rules + standards tests
-└─ townhouses/    product rules + standards tests
-```
-Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` has a sibling `*.test.ts`.
+Planned: `src/lib/engine/townhouses/` (a later package). Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` that calculates has a sibling `*.test.ts`. Type-only files (`types.ts`, `module.ts`) and the test fixture `core/test-inputs.ts` don't.
+
+## Calculation engine
+
+- Entry point: `runFeasibility(devType, { inputs, site, checks }, { drawMethod })` in `src/lib/engine/index.ts`. It returns the analysis (every money figure, IRRs, RLV, break-even, 5×5 grid), the standards tests, and the quick and full verdicts (Go / Marginal / No-go).
+- Inputs are strict: no strings, no NaN, no silent defaults. Fill gaps first with `duplexWithDefaults(partial, orgSettings)` (scenario → org settings → spec defaults) and `duplexSiteWithDefaults` (proposed height 8.5 m). Bad inputs throw `EngineInputError` with a list of `issues`.
+- Product selectors aren't applied inside `runFeasibility`. The app calls `applyDuplexProduct` when a selector changes and stores the resulting buildRate, gfaEach, subdiv and extras in the inputs, as the current tool did.
+- **Results must not change by accident.** `benchmarks.test.ts` must stay within $1 / 0.0001, and `reference.test.ts` must agree exactly with `docs/reference/reference-engine.js` under the default options. Any new behaviour goes behind an option that is off by default (calc-spec §9).
+- Duty tables are data (`core/duty-tables.ts`). Add next year's table there and point the org setting `dutyTable` at it.
+- Adding a development type: implement `DevTypeModule` (`core/module.ts`) in a new folder and register it in `MODULES`. Core already handles any number of dwellings, and any `sold` count.
+- Decisions taken where the spec and the reference differed: `docs/calc-spec.md` §12.
 
 ## Run locally
 
@@ -147,6 +157,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
+- **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Frontage "accepted" flag (for the site edit screen; no schema change yet).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Decide how to flag it when the edit screen is built.
 
 ## Database changes (staging first)
