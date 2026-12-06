@@ -1,0 +1,80 @@
+/** Display formatting for the site screens (pure, tested). AUD, en-AU. */
+
+const money0 = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
+const num = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 2 });
+
+const ok = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** $1,234,567 (rounded to the dollar); "—" when missing. */
+export function money(v: number | null | undefined): string {
+  return ok(v) ? money0.format(Math.round(v) || 0) : "—";
+}
+
+/** $1.23m / $850k / $900 for compact figures. */
+export function moneyShort(v: number | null | undefined): string {
+  if (!ok(v)) return "—";
+  const a = Math.abs(v);
+  const sign = v < 0 ? "−" : "";
+  if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(2)}m`;
+  if (a >= 1e4) return `${sign}$${Math.round(a / 1e3)}k`;
+  return `${sign}$${Math.round(a)}`;
+}
+
+/** A ratio as a percentage: 0.1990 → "19.9%". "—" when missing (e.g. IRR with no answer). */
+export function pct(v: number | null | undefined, digits = 1): string {
+  return ok(v) ? `${(v * 100).toFixed(digits)}%` : "—";
+}
+
+/** A stored percentage number: 8.5 → "8.5%". */
+export function pctValue(v: number | null | undefined): string {
+  return ok(v) ? `${num.format(v)}%` : "—";
+}
+
+/** Plain number with up to 2 decimals and an optional unit: 12.2 → "12.2 m". */
+export function quantity(v: number | null | undefined, unit = ""): string {
+  if (!ok(v)) return "—";
+  return unit ? `${num.format(v)} ${unit}` : num.format(v);
+}
+
+/** "2026-06-01" → "Jun 2026". */
+export function monthYear(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  if (!m) return "—";
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const i = Number(m[2]) - 1;
+  return i >= 0 && i < 12 ? `${names[i]} ${m[1]}` : "—";
+}
+
+/**
+ * Heat-map colour for a margin on cost, as the current tool: red for a loss,
+ * through sand, to olive at target + 10 points. Returns the text colour too.
+ */
+export function heatColour(margin: number | null | undefined, targetPct: number): { background: string; color: string } {
+  if (!ok(margin)) return { background: "rgb(230,224,212)", color: "#283223" };
+  const tg = targetPct / 100;
+  const t = Math.max(0, Math.min(1, (margin + 0.05) / (tg + 0.15)));
+  const k = [
+    [169, 71, 47],
+    [217, 191, 140],
+    [143, 162, 117],
+    [49, 61, 42],
+  ];
+  const x = t * 3;
+  const i = Math.min(2, Math.floor(x));
+  const f = x - i;
+  const rgb = k[i].map((v, j) => Math.round(v + (k[i + 1][j] - v) * f));
+  const dark = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 < 140;
+  return { background: `rgb(${rgb.join(",")})`, color: dark ? "#f3ebdd" : "#283223" };
+}
+
+/** Only http(s) links are shown as links (research sources come from outside). */
+export function safeUrl(u: unknown): string | null {
+  if (typeof u !== "string") return null;
+  try {
+    const url = new URL(u.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}

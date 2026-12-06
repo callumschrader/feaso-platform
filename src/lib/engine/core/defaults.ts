@@ -1,5 +1,5 @@
-import { DEFAULT_DUTY_TABLE } from "./duty-tables";
-import type { CoreInputs } from "./types";
+import { DEFAULT_DUTY_TABLE } from "./duty-tables.ts";
+import type { CoreInputs } from "./types.ts";
 
 /** Organisation settings that feed scenario defaults (data-model.md, organisations.settings). */
 export interface OrgSettings {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { calc } from "./calc";
-import { npv } from "./irr";
-import { earlwood } from "./test-inputs";
+import { calc } from "./calc.ts";
+import { npv } from "./irr.ts";
+import { earlwood } from "./test-inputs.ts";
 
 describe("calc", () => {
   it("defaults to the average draw method", () => {

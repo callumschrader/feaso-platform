@@ -1,10 +1,13 @@
-import { DUTY_TABLES } from "./duty-tables";
-import type { Comp, CoreInputs } from "./types";
+import { DUTY_TABLES } from "./duty-tables.ts";
+import type { Comp, CoreInputs } from "./types.ts";
 
 /** Thrown when inputs are missing or invalid. `issues` lists every problem found. */
 export class EngineInputError extends Error {
-  constructor(public readonly issues: string[]) {
+  readonly issues: string[];
+  // No parameter properties: scripts run this file with Node's type stripping.
+  constructor(issues: string[]) {
     super(`Invalid engine inputs: ${issues.join("; ")}`);
+    this.issues = issues;
     this.name = "EngineInputError";
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EngineInputError } from "../core/validate";
-import { type DuplexSite, duplexSiteWithDefaults, duplexStandards, validateDuplexSite } from "./standards";
+import { EngineInputError } from "../core/validate.ts";
+import { type DuplexSite, duplexSiteWithDefaults, duplexStandards, validateDuplexSite } from "./standards.ts";
 
 const site: DuplexSite = {
   siteArea: 600,
@@ -79,5 +79,41 @@ describe("validateDuplexSite", () => {
 
   it("refuses a non-object", () => {
     expect(() => validateDuplexSite(undefined)).toThrow(/site must be an object/);
+  });
+});
+
+describe("unconfirmed values (Q3)", () => {
+  const ids = (s: DuplexSite) => duplexStandards(s, 150);
+
+  it("makes every test that relies on an unconfirmed value unresolved, even if it would pass or fail", () => {
+    const t = ids({ ...site, unconfirmed: ["frontage"] });
+    expect(t.find((x) => x.id === "frontage")).toMatchObject({ status: "unresolved", unconfirmed: ["frontage"] });
+    const failing = ids({ ...site, frontage: 5, unconfirmed: ["minFront"] });
+    expect(failing.find((x) => x.id === "frontage")).toMatchObject({ status: "unresolved", unconfirmed: ["minFront"] });
+    expect(t.filter((x) => x.status === "unresolved")).toHaveLength(1);
+  });
+
+  it("site area affects the site area, FSR and subdivision tests", () => {
+    const t = ids({ ...site, unconfirmed: ["siteArea"] });
+    expect(t.filter((x) => x.unconfirmed).map((x) => x.id)).toEqual(["siteArea", "fsr", "subdivision"]);
+  });
+
+  it("maps each control to its test", () => {
+    const by = (k: "minLot" | "maxFSR" | "maxHt" | "minSub") => ids({ ...site, unconfirmed: [k] }).filter((x) => x.unconfirmed).map((x) => x.id);
+    expect(by("minLot")).toEqual(["siteArea"]);
+    expect(by("maxFSR")).toEqual(["fsr"]);
+    expect(by("maxHt")).toEqual(["height"]);
+    expect(by("minSub")).toEqual(["subdivision"]);
+  });
+
+  it("changes nothing when everything is confirmed", () => {
+    expect(ids({ ...site, unconfirmed: [] })).toEqual(ids(site));
+  });
+
+  it("validates and de-duplicates the list", () => {
+    expect(validateDuplexSite({ ...site, unconfirmed: ["maxHt", "maxHt"] }).unconfirmed).toEqual(["maxHt"]);
+    expect(validateDuplexSite({ ...site, unconfirmed: [] })).toEqual(site);
+    expect(() => validateDuplexSite({ ...site, unconfirmed: ["permit"] })).toThrow(/"permit" can't be marked unconfirmed/);
+    expect(() => validateDuplexSite({ ...site, unconfirmed: "maxHt" })).toThrow(/must be a list/);
   });
 });

@@ -63,8 +63,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  ├─ login/              password + sign-in link (public)
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
-│  │  └─ (app)/              signed-in area: header layout, Sites (/), admin/users
-│  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status
+│  │  └─ (app)/              signed-in area: header layout, Sites (/), sites/[id] (site page), admin/users
+│  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
+│  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid)
 │  └─ lib/
 │     ├─ engine/             feasibility engine, pure TS (see "Calculation engine")
 │     │  ├─ index.ts         runFeasibility(devType, …), module registry, public exports
@@ -77,7 +78,10 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
-│     ├─ sites/              labels.ts (status labels, dates; pure, tested)
+│     ├─ sites/              site screens' data. Pure + tested: labels, format, programme, research,
+│     │                      engine-request (database rows → engine request), results (evaluate,
+│     │                      store, staleness), list. load.ts (loadSiteBundle, RLS client),
+│     │                      recalc.ts (backfill; tested against staging)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
 │        ├─ health.ts        server-side reachability check
@@ -88,7 +92,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ supabase/
 │  ├─ config.jsonc           CLI config (from `supabase init`)
 │  └─ migrations/            schema, RLS, grants, seed (see data-model.md)
-├─ scripts/                  bootstrap-admin.mts (first Admin, one-off), import-sites.mts (one-off), dev-staging.mts
+├─ scripts/                  bootstrap-admin.mts (first Admin, one-off), import-sites.mts (one-off), dev-staging.mts,
+│                            recalc-results.mts (results backfill), e2e.mts (page tests, never skipped)
 ├─ tests/db/                 RLS, audit, 2FA, link, import and page tests against STAGING (`npm run test:db`)
 ├─ .env.example              variable names only
 ├─ .env.test.example         variable names for .env.test.local (staging)
@@ -108,6 +113,9 @@ Planned: `src/lib/engine/townhouses/` (a later package). Engine modules are pure
 - Duty tables are data (`core/duty-tables.ts`). Add next year's table there and point the org setting `dutyTable` at it.
 - Adding a development type: implement `DevTypeModule` (`core/module.ts`) in a new folder and register it in `MODULES`. Core already handles any number of dwellings, and any `sold` count.
 - Decisions taken where the spec and the reference differed: `docs/calc-spec.md` §12.
+- **Stored results.** The app saves each scenario's result in `scenarios.results` (shape in `docs/data-model.md`) with `engineVersion` and a `requestHash` of the engine request. Results are out of date when either changes. **Bump `ENGINE_VERSION` in `index.ts` whenever results could change**, then run `recalc:results` (staging, then production on approval). Viewers always see the saved results (they can't read licensed sales); Analysts and Admins see a fresh calculation when the saved one is out of date.
+- **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b).
+- Engine and `src/lib/sites` files use relative imports with `.ts` extensions, so scripts can run them with Node's type stripping (no `@/` alias, no parameter properties).
 
 ## Run locally
 
@@ -129,9 +137,10 @@ npm run dev                    # http://localhost:3000
 | `npm run test:db` | RLS and audit tests against the staging project (needs `.env.test.local`) |
 | `npm run db:types` | regenerate `database.types.ts` from staging |
 | `npm run dev:staging` | dev server against the staging project (refuses production) |
-| `E2E_BASE_URL=http://localhost:3100 npm run test:db` | also run page access tests against a running staging app (`node scripts/dev-staging.mts build` then `start --port 3100`) |
+| `npm run test:e2e` | builds the app against staging, starts it on :3100, runs `test:db` **including the page tests** (they fail rather than skip), then stops it. `-- --no-build` reuses the last build |
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
+| `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--apply]` | recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
 
@@ -158,7 +167,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
-- **Frontage "accepted" flag (for the site edit screen; no schema change yet).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Decide how to flag it when the edit screen is built.
+- **Target margin per development type (when townhouses are built).** The target is one org-wide setting (`organisations.defaults.targetMarginPct`); consider a target per development type.
+- **Frontage "accepted" flag (planned for 4b-3, approved option A: `frontage_accepted`/`frontage_source` and the same pair for site area; migration to be shown first).** `sites.frontage_m` is a plain number, so an imported placeholder frontage can't be marked unconfirmed the way `controls` entries can (`accepted: false`). Two imported sites have placeholder frontages. Decide how to flag it when the edit screen is built.
 
 ## Database changes (staging first)
 

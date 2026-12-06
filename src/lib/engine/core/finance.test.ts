@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { costs } from "./costs";
-import { allocateDebt, averageFinance, establishmentFees, funding } from "./finance";
-import { earlwood } from "./test-inputs";
+import { costs } from "./costs.ts";
+import { allocateDebt, averageFinance, establishmentFees, funding } from "./finance.ts";
+import { earlwood } from "./test-inputs.ts";
 
 describe("allocateDebt (equity first)", () => {
   it("uses equity on land first", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { irr, monthlyIrr, npv } from "./irr";
+import { irr, monthlyIrr, npv } from "./irr.ts";
 
 describe("npv", () => {
   it("discounts month i by (1 + r)^i", () => {

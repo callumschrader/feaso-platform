@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mfaStep, type MfaStep, type Role } from "./mfa";
@@ -29,6 +30,10 @@ export type CurrentUser = {
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // Request time only: Supabase reads the clock (Date.now) when it loads the
+  // session, which Cache Components refuses inside any prerender, including
+  // the runtime App Shell prerender that partial prefetching does.
+  await connection();
   const supabase = await createSupabaseServerClient();
 
   // getClaims() verifies the JWT (signature + expiry); never trust getSession() on the server.

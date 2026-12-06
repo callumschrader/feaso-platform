@@ -7,11 +7,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { calc } from "./core/calc";
-import { breakEvenPrice, residualLandValue } from "./core/solvers";
-import { duty } from "./core/duty";
-import { duplexToCore } from "./duplex";
-import { duplexStandards } from "./duplex/standards";
+import { calc } from "./core/calc.ts";
+import { breakEvenPrice, residualLandValue } from "./core/solvers.ts";
+import { duty } from "./core/duty.ts";
+import { duplexToCore } from "./duplex/index.ts";
+import { duplexStandards } from "./duplex/standards.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type RefFn = (...a: any[]) => any;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { analyse } from "../core/analyse";
-import { earlwood } from "../core/test-inputs";
-import { EngineInputError } from "../core/validate";
+import { analyse } from "../core/analyse.ts";
+import { earlwood } from "../core/test-inputs.ts";
+import { EngineInputError } from "../core/validate.ts";
 import { duplexModule, duplexToCore, duplexWithDefaults } from ".";
-import type { DuplexSite } from "./standards";
+import type { DuplexSite } from "./standards.ts";
 
 const inputs: Record<string, unknown> = { ...earlwood(), scenario: "Sell both" };
 delete inputs.dwellings;

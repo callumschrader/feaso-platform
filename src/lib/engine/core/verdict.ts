@@ -1,4 +1,4 @@
-import type { ChecklistSummary } from "./checklist";
+import type { ChecklistSummary } from "./checklist.ts";
 
 /**
  * Verdicts (calc-spec §8). Thresholds on margin on cost (MoC):
@@ -30,6 +30,8 @@ export interface StandardsTest {
   label: string;
   status: TestStatus;
   detail: string;
+  /** Unconfirmed values this test relies on (it is then "unresolved"). */
+  unconfirmed?: string[];
 }
 
 export interface VerdictResult {
@@ -46,6 +48,10 @@ function marginReasons(moc: number, targetPct: number): { noGo: string[]; margin
   }
   if (points < targetPct - EPS_POINTS) return { noGo: [], marginal: [`Margin on cost below the ${targetPct}% target`] };
   return { noGo: [], marginal: [] };
+}
+
+function unresolvedReason(t: StandardsTest): string {
+  return t.unconfirmed?.length ? `Unconfirmed: ${t.label}` : `Unresolved: ${t.label}`;
 }
 
 function decide(noGo: string[], marginal: string[]): VerdictResult {
@@ -78,7 +84,7 @@ export function fullVerdict(x: FullVerdictInput): VerdictResult {
   const left = x.checklist.total - x.checklist.done;
   const marginal = [
     ...m.marginal,
-    ...unresolved.map((t) => `Unresolved: ${t.label}`),
+    ...unresolved.map(unresolvedReason),
     ...(left > 0 ? [`${left} of ${x.checklist.total} checklist items not yet reviewed`] : []),
   ];
   return decide(noGo, marginal);
@@ -102,7 +108,7 @@ export function quickVerdict(x: QuickVerdictInput): VerdictResult {
   const noGo = [...x.gatingTests.filter((t) => t.status === "fail").map((t) => `Fails: ${t.label}`), ...m.noGo];
   const marginal = [
     ...m.marginal,
-    ...[...x.gatingTests, ...x.otherChecks].filter((t) => t.status === "unresolved").map((t) => `Unresolved: ${t.label}`),
+    ...[...x.gatingTests, ...x.otherChecks].filter((t) => t.status === "unresolved").map(unresolvedReason),
   ];
   return decide(noGo, marginal);
 }

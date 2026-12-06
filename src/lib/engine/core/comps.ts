@@ -1,4 +1,4 @@
-import type { Comp, CompStats } from "./types";
+import type { Comp, CompStats } from "./types.ts";
 
 /**
  * Sales evidence statistics (calc-spec §3): median of the adjusted prices and

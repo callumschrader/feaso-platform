@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { calc } from "./calc";
-import { sensitivity, SENSITIVITY_STEPS } from "./sensitivity";
-import { earlwood } from "./test-inputs";
+import { calc } from "./calc.ts";
+import { sensitivity, SENSITIVITY_STEPS } from "./sensitivity.ts";
+import { earlwood } from "./test-inputs.ts";
 
 describe("sensitivity", () => {
   const g = sensitivity(earlwood());

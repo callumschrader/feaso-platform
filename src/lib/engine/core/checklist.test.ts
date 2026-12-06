@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHECKLIST_ITEMS, summariseChecklist } from "./checklist";
+import { CHECKLIST_ITEMS, summariseChecklist } from "./checklist.ts";
 
 describe("checklist", () => {
   it("has the current tool's 25 items", () => {

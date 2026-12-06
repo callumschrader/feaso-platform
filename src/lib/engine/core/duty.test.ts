@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { duty } from "./duty";
-import { DUTY_TABLES } from "./duty-tables";
+import { duty } from "./duty.ts";
+import { DUTY_TABLES } from "./duty-tables.ts";
 
 const T = "NSW-2026-27";
 

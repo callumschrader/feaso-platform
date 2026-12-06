@@ -1,0 +1,71 @@
+/**
+ * Loads everything the site screens need, with whichever client is passed:
+ * the user's RLS client in the app (so RLS decides what they see), or a
+ * secret-key client in the recalc:results script. No secrets are read here.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  SALE_COLUMNS,
+  SCENARIO_COLUMNS,
+  SITE_COLUMNS,
+  type ResearchRow,
+  type SaleRow,
+  type ScenarioRow,
+  type SiteBundle,
+  type SiteRow,
+} from "./types.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(v: string): boolean {
+  return UUID.test(v);
+}
+
+export class LoadError extends Error {}
+
+/**
+ * The site and its active scenario (or its first, if none is marked active),
+ * sales, latest finished research and the org defaults. Returns null when the
+ * site doesn't exist or this client can't read it.
+ */
+export async function loadSiteBundle(
+  db: SupabaseClient,
+  siteId: string,
+  opts: { includeResearch: boolean },
+): Promise<SiteBundle | null> {
+  if (!isUuid(siteId)) return null;
+  const s = await db.from("sites").select(SITE_COLUMNS).eq("id", siteId).maybeSingle();
+  if (s.error) throw new LoadError(`site: ${s.error.code}`);
+  if (!s.data) return null;
+  const site = s.data as unknown as SiteRow;
+
+  const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
+  const [scen, sales, research, org] = await Promise.all([
+    site.active_scenario_id
+      ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
+      : scenarioQuery.order("created_at").limit(1).maybeSingle(),
+    db.from("sales_evidence").select(SALE_COLUMNS).eq("site_id", site.id).order("sold_date", { ascending: false, nullsFirst: false }).order("address"),
+    opts.includeResearch
+      ? db
+          .from("research_runs")
+          .select("id, status, started_at, finished_at, step_claude")
+          .eq("site_id", site.id)
+          .in("status", ["ok", "partial"])
+          .order("finished_at", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    db.from("organisations").select("defaults").eq("id", site.org_id).maybeSingle(),
+  ]);
+  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org]] as const) {
+    if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
+  }
+
+  return {
+    site,
+    scenario: (scen.data as unknown as ScenarioRow | null) ?? null,
+    sales: (sales.data as unknown as SaleRow[] | null) ?? [],
+    research: (research.data as unknown as ResearchRow | null) ?? null,
+    orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
+  };
+}

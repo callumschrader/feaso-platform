@@ -233,4 +233,10 @@ Where this spec and `reference-engine.js` differed or were silent:
 | Q3 | gstMode, timeAdjustComps, stagedSales | Deferred. gstMode is needed before any deal that doesn't use the margin scheme. |
 | Q4 | Inputs | Strict: numbers must be finite numbers (no strings, no NaN), with no silent coercion. `withDefaults(partial, orgSettings)` fills missing keys (scenario → org settings → §1 defaults). |
 
+### Phase 4b-1 additions (approved 6 Dec 2026)
+| # | Topic | Decision |
+| --- | --- | --- |
+| Q3-4b | Unconfirmed values | `site.unconfirmed` lists values not yet confirmed (siteArea, frontage, minLot, minFront, maxFSR, maxHt, minSub). A standards test that depends on one is reported "unresolved" with `unconfirmed` set, so the verdict is at best Marginal. Dependencies: siteArea → siteArea, minLot; frontage → frontage, minFront; fsr → siteArea, maxFSR; height → maxHt; subdivision → siteArea, minSub; permissibility → none. Absent list → no change (benchmarks and reference unaffected). |
+| V | `ENGINE_VERSION` | `1.1.0`, exported from `index.ts` and stored with each saved result. Bump it whenever any result could change; saved results then show as out of date until recalculated. |
+
 Other input rules: all numeric inputs ≥ 0; months, `dwellings` and `sold` are whole numbers; `sold` ≤ `dwellings`; `lvr` ≤ 100.

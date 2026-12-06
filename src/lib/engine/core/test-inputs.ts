@@ -2,7 +2,7 @@
  * Test-only fixture: the Earlwood benchmark site (docs/benchmarks.json) as core
  * inputs. Not used by the engine itself.
  */
-import type { CoreInputs } from "./types";
+import type { CoreInputs } from "./types.ts";
 
 export function earlwood(overrides: Partial<CoreInputs> = {}): CoreInputs {
   return {

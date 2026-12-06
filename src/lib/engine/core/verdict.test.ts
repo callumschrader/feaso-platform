@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fullVerdict, quickVerdict, type StandardsTest, type TestStatus } from "./verdict";
+import { fullVerdict, quickVerdict, type StandardsTest, type TestStatus } from "./verdict.ts";
 
 const t = (id: string, status: TestStatus): StandardsTest => ({ id, label: id, status, detail: "" });
 const complete = { total: 25, done: 25, issues: 0 };
@@ -95,5 +95,15 @@ describe("quickVerdict", () => {
     expect(q(0.2)).toBe("go");
     expect(q(0.17)).toBe("marginal");
     expect(q(0.14)).toBe("no-go");
+  });
+});
+
+describe("unconfirmed tests", () => {
+  it("are reported as Unconfirmed and make the verdict at best Marginal", () => {
+    const u: StandardsTest = { id: "frontage", label: "Frontage ≥ min", status: "unresolved", detail: "", unconfirmed: ["frontage"] };
+    const full = fullVerdict({ marginOnCost: 0.4, targetPct: 20, tests: [u], checklist: complete });
+    expect(full).toEqual({ verdict: "marginal", label: "Marginal", reasons: ["Unconfirmed: Frontage ≥ min"] });
+    const quick = quickVerdict({ marginOnCost: 0.4, targetPct: 20, gatingTests: [u], otherChecks: [] });
+    expect(quick.reasons).toEqual(["Unconfirmed: Frontage ≥ min"]);
   });
 });

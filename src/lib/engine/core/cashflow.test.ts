@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { equityCashFlow, evenHardDraw, monthlyOutflows, projectCashFlow } from "./cashflow";
-import { costs } from "./costs";
-import { earlwood } from "./test-inputs";
+import { equityCashFlow, evenHardDraw, monthlyOutflows, projectCashFlow } from "./cashflow.ts";
+import { costs } from "./costs.ts";
+import { earlwood } from "./test-inputs.ts";
 
 const small = (o = {}) => {
   const s = earlwood({ mApprove: 2, mBuild: 3, mSell: 1, ...o });

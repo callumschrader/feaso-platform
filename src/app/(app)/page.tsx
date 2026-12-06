@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import { VerdictChip } from "@/components/feaso/bits";
 import { Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
-import { formatUpdated, statusLabel, VERDICT_PLACEHOLDER } from "@/lib/sites/labels";
+import { money, pct } from "@/lib/sites/format";
+import { formatUpdated, statusLabel } from "@/lib/sites/labels";
+import { listSummary, type ListSummary } from "@/lib/sites/list";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Sites · Initial Feaso" };
@@ -18,7 +22,7 @@ export default function SitesPage() {
   );
 }
 
-type SiteRow = { id: string; name: string; address: string | null; status: string; updated_at: string };
+type SiteRow = { id: string; name: string; address: string | null; status: string; updated_at: string; active_scenario_id: string | null };
 
 async function SiteList() {
   const user = await requireUser();
@@ -26,7 +30,7 @@ async function SiteList() {
   // RLS decides which sites this person can see; the org filter keeps it to their organisation.
   const { data, error } = await supabase
     .from("sites")
-    .select("id, name, address, status, updated_at")
+    .select("id, name, address, status, updated_at, active_scenario_id")
     .eq("org_id", user.membership.orgId)
     .order("updated_at", { ascending: false })
     .limit(500);
@@ -40,23 +44,41 @@ async function SiteList() {
     return <Notice tone="info">No sites yet.</Notice>;
   }
 
+  // Saved results of each site's active scenario (only the small summary is fetched).
+  const scenarioIds = sites.map((s) => s.active_scenario_id).filter((x): x is string => !!x);
+  const summaries = new Map<string, ListSummary>();
+  if (scenarioIds.length) {
+    const res = await supabase.from("scenarios").select("id, mode, status:results->status, summary:results->summary").in("id", scenarioIds);
+    if (res.error) console.error("scenario summaries failed:", res.error.code);
+    for (const row of res.data ?? []) summaries.set(row.id as string, listSummary(row));
+  }
+  const summaryOf = (s: SiteRow) => (s.active_scenario_id ? summaries.get(s.active_scenario_id) : undefined) ?? listSummary(null);
+
   return (
     <section aria-label="Sites" className="space-y-3">
       <p className="text-sm text-olive/70">
-        {sites.length} {sites.length === 1 ? "site" : "sites"}. Verdicts appear once the feasibility calculations are built.
+        {sites.length} {sites.length === 1 ? "site" : "sites"}. Verdict and figures are from each site&apos;s last saved results.
       </p>
 
       {/* Phone: cards */}
       <ul className="divide-y-2 divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50 md:hidden">
         {sites.map((s) => (
           <li key={s.id} className="space-y-1 p-4">
-            <p className="font-medium">{s.name}</p>
+            <Link href={`/sites/${s.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+              {s.name}
+            </Link>
             {s.address && <p className="text-sm text-olive/80">{s.address}</p>}
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
               <dt className="text-olive/70">Status</dt>
               <dd>{statusLabel(s.status)}</dd>
               <dt className="text-olive/70">Verdict</dt>
-              <dd className="text-olive/70">{VERDICT_PLACEHOLDER}</dd>
+              <dd>
+                <VerdictChip verdict={summaryOf(s).verdict} incomplete={summaryOf(s).incomplete} />
+              </dd>
+              <dt className="text-olive/70">Profit</dt>
+              <dd className="tabular-nums">{money(summaryOf(s).profit)}</dd>
+              <dt className="text-olive/70">Margin on cost</dt>
+              <dd className="tabular-nums">{pct(summaryOf(s).marginOnCost)}</dd>
               <dt className="text-olive/70">Updated</dt>
               <dd>{formatUpdated(s.updated_at)}</dd>
             </dl>
@@ -74,16 +96,26 @@ async function SiteList() {
               <th scope="col" className="px-4 py-3 font-medium">Address</th>
               <th scope="col" className="px-4 py-3 font-medium">Status</th>
               <th scope="col" className="px-4 py-3 font-medium">Verdict</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Profit</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Margin on cost</th>
               <th scope="col" className="px-4 py-3 font-medium">Last updated</th>
             </tr>
           </thead>
           <tbody className="divide-y-2 divide-olive/10">
             {sites.map((s) => (
               <tr key={s.id}>
-                <th scope="row" className="px-4 py-3 font-medium">{s.name}</th>
+                <th scope="row" className="px-4 py-3 font-medium">
+                  <Link href={`/sites/${s.id}`} className="underline underline-offset-4">
+                    {s.name}
+                  </Link>
+                </th>
                 <td className="px-4 py-3">{s.address ?? "—"}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{statusLabel(s.status)}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-olive/70">{VERDICT_PLACEHOLDER}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <VerdictChip verdict={summaryOf(s).verdict} incomplete={summaryOf(s).incomplete} />
+                </td>
+                <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{money(summaryOf(s).profit)}</td>
+                <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">{pct(summaryOf(s).marginOnCost)}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{formatUpdated(s.updated_at)}</td>
               </tr>
             ))}

@@ -3,7 +3,7 @@
  * dwelling (capped at FSR), subdivision cost and extras. Unchanged from the
  * current tool.
  */
-import { EngineInputError } from "../core/validate";
+import { EngineInputError } from "../core/validate.ts";
 
 export const DUPLEX_TYPES = ["Attached side-by-side", "Detached side-by-side", "Front & back"] as const;
 export const DUPLEX_TITLES = ["Torrens", "Strata"] as const;

@@ -1,12 +1,12 @@
-import { equityCashFlow, evenHardDraw, monthlyOutflows, projectCashFlow } from "./cashflow";
-import { compStats } from "./comps";
-import { costs } from "./costs";
-import { duty } from "./duty";
-import { averageFinance, establishmentFees, funding, type DebtAllocation } from "./finance";
-import { irr } from "./irr";
-import { revenue } from "./revenue";
-import { compoundingFinance, sCurveDraws } from "./s-curve";
-import type { CalcOverrides, CompStats, CoreInputs, DrawMethod, EngineOptions } from "./types";
+import { equityCashFlow, evenHardDraw, monthlyOutflows, projectCashFlow } from "./cashflow.ts";
+import { compStats } from "./comps.ts";
+import { costs } from "./costs.ts";
+import { duty } from "./duty.ts";
+import { averageFinance, establishmentFees, funding, type DebtAllocation } from "./finance.ts";
+import { irr } from "./irr.ts";
+import { revenue } from "./revenue.ts";
+import { compoundingFinance, sCurveDraws } from "./s-curve.ts";
+import type { CalcOverrides, CompStats, CoreInputs, DrawMethod, EngineOptions } from "./types.ts";
 
 /** One run of the model. Money keys match docs/benchmarks.json where they overlap. */
 export interface CalcResult {

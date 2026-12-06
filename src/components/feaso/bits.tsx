@@ -1,0 +1,127 @@
+import type { ReactNode } from "react";
+
+/**
+ * Small display pieces for the feasibility screens (server components).
+ * Status is always given in words as well as colour.
+ */
+
+type Verdict = "go" | "marginal" | "no-go";
+
+const VERDICT_STYLE: Record<Verdict, string> = {
+  go: "border-[#5d7448] bg-[#5d7448]/15",
+  marginal: "border-tan bg-tan/20",
+  "no-go": "border-[#a9472f] bg-[#a9472f]/12",
+};
+const VERDICT_LABEL: Record<Verdict, string> = { go: "Go", marginal: "Marginal", "no-go": "No-go" };
+const VERDICT_TEXT: Record<"quick" | "full", Record<Verdict, string>> = {
+  full: { go: "Proceed to detailed due diligence", marginal: "Marginal or unverified", "no-go": "Does not stack up as entered" },
+  quick: { go: "Worth a full analysis", marginal: "Marginal: worth a closer look", "no-go": "Unlikely to work as entered" },
+};
+
+export function verdictLabel(v: string | null | undefined): string {
+  return v && v in VERDICT_LABEL ? VERDICT_LABEL[v as Verdict] : "Not calculated";
+}
+
+/** The big verdict line at the top of a results panel. */
+export function VerdictBanner({ verdict, view }: { verdict: Verdict | null; view: "quick" | "full" }) {
+  if (!verdict) {
+    return (
+      <div className="rounded-lg border-2 border-olive/20 bg-white/60 px-4 py-3">
+        <p className="text-xl font-bold">No verdict</p>
+        <p className="text-sm text-olive/80">Fill in the missing values listed below.</p>
+      </div>
+    );
+  }
+  return (
+    <div className={`flex flex-wrap items-baseline gap-x-3 rounded-lg border-2 px-4 py-3 ${VERDICT_STYLE[verdict]}`} data-verdict={verdict}>
+      <p className="text-xl font-bold">{VERDICT_LABEL[verdict]}</p>
+      <p className="font-medium">{VERDICT_TEXT[view][verdict]}</p>
+    </div>
+  );
+}
+
+/** Compact verdict for tables and cards. */
+export function VerdictChip({ verdict, incomplete }: { verdict: string | null | undefined; incomplete?: boolean }) {
+  if (verdict && verdict in VERDICT_LABEL) {
+    return (
+      <span className={`inline-block rounded-full border px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${VERDICT_STYLE[verdict as Verdict]}`}>
+        {VERDICT_LABEL[verdict as Verdict]}
+      </span>
+    );
+  }
+  return <span className="text-olive/70">{incomplete ? "Incomplete" : "Not calculated"}</span>;
+}
+
+export type TestStatus = "pass" | "fail" | "unresolved";
+
+/** Standards-test result: Complies / Fails / Check / Unconfirmed. */
+export function TestPill({ status, unconfirmed }: { status: TestStatus; unconfirmed?: boolean }) {
+  if (unconfirmed) return <UnconfirmedPill />;
+  const s = {
+    pass: ["bg-[#5d7448]/15 text-[#46592f]", "Complies"],
+    fail: ["bg-[#a9472f]/15 text-[#8f3a25]", "Fails"],
+    unresolved: ["bg-tan/25 text-[#6e5a3c]", "Check"],
+  }[status];
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${s[0]}`}>{s[1]}</span>;
+}
+
+/** Marks a value that hasn't been confirmed (accepted: false). */
+export function UnconfirmedPill({ title }: { title?: string }) {
+  return (
+    <span
+      className="inline-block rounded-full border border-dashed border-[#8f3a25] bg-[#a9472f]/10 px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-[#8f3a25]"
+      title={title ?? "Not yet confirmed: check this value before relying on it"}
+    >
+      Unconfirmed
+    </span>
+  );
+}
+
+/** A labelled value in a responsive grid. */
+export function Stat({ label, value, note }: { label: ReactNode; value: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="rounded-md border-2 border-olive/10 bg-white/50 px-3 py-2">
+      <dt className="text-sm text-olive/75">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+      {note && <dd className="text-xs text-olive/70">{note}</dd>}
+    </div>
+  );
+}
+
+export function StatGrid({ children }: { children: ReactNode }) {
+  return <dl className="grid grid-cols-2 gap-2">{children}</dl>;
+}
+
+/** Read-only field list: label on the left, value on the right; stacks on a phone. */
+export function Fields({ rows }: { rows: [ReactNode, ReactNode, ReactNode?][] }) {
+  return (
+    <dl className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
+      {rows.map(([label, value, extra], i) => (
+        <div key={i} className="grid gap-x-4 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <dt className="text-sm text-olive/80">{label}</dt>
+          <dd className="flex flex-wrap items-center gap-2 font-medium tabular-nums sm:justify-end">
+            {value}
+            {extra}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Section({ title, children, intro }: { title: string; children: ReactNode; intro?: ReactNode }) {
+  return (
+    <section className="space-y-3" aria-label={title}>
+      <h2 className="text-xl font-semibold">{title}</h2>
+      {intro && <div className="text-sm text-olive/80">{intro}</div>}
+      {children}
+    </section>
+  );
+}
+
+export function Note({ children }: { children: ReactNode }) {
+  return <p className="text-sm text-olive/75">{children}</p>;
+}
+
+export const TAX_NOTE =
+  "Before income tax. A build-to-sell company usually pays company tax (25% or 30%) on the profit, with no CGT discount. Get accounting advice.";

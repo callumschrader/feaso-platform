@@ -1,5 +1,5 @@
-import { calc, type CalcResult } from "./calc";
-import type { CoreInputs, EngineOptions } from "./types";
+import { calc, type CalcResult } from "./calc.ts";
+import type { CoreInputs, EngineOptions } from "./types.ts";
 
 /**
  * Bisection for a decreasing function: returns x in [lo, hi] where fn(x) ≈ 0

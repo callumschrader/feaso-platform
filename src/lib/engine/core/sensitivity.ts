@@ -1,5 +1,5 @@
-import { calc } from "./calc";
-import type { CoreInputs, EngineOptions } from "./types";
+import { calc } from "./calc.ts";
+import type { CoreInputs, EngineOptions } from "./types.ts";
 
 export const SENSITIVITY_STEPS = [-0.1, -0.05, 0, 0.05, 0.1] as const;
 

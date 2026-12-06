@@ -1,5 +1,5 @@
-import type { Costs } from "./costs";
-import type { CoreInputs } from "./types";
+import type { Costs } from "./costs.ts";
+import type { CoreInputs } from "./types.ts";
 
 /**
  * Hard cost drawn in build month k (1..mBuild). The average method spreads it

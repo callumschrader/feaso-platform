@@ -53,8 +53,8 @@ Unique (org_id, user_id).
 | dev_type | text check in ('duplex','townhouses') | extendable |
 | mode | text check in ('quick','full') | |
 | product | jsonb | type-specific selectors (see calc-spec) |
-| inputs | jsonb | all engine inputs (see calc-spec, "Inputs") |
-| results | jsonb | last computed outputs (cached; recomputed on read) |
+| inputs | jsonb | all engine inputs (see calc-spec, "Inputs"), plus `proposedHeight` (m, default 8.5) for the height test. `targetMarginPct` here is ignored: the target always comes from `organisations.defaults` |
+| results | jsonb | last saved outputs; see "Stored results" below |
 | lender_terms_id | uuid null | |
 
 ### research_runs
@@ -149,6 +149,23 @@ Migrations: `supabase/migrations/2026120110*.sql`. Approved additions beyond the
 - **Everyone can read their own membership row** (`memberships_select` also allows `user_id = auth.uid()`). This lets the app tell an Admin who hasn't done 2FA that they need to.
 - **Removing a user** deletes their membership (instant loss of data access through RLS) and bans their sign-in in Supabase Auth. `created_by` on their sites is kept. Re-inviting the same email lifts the ban.
 - **Emails and sign-in status** are read from Supabase Auth with the secret key, on the server, after an Admin check. There's no email column in `memberships`.
+
+## Stored results (scenarios.results)
+Written by the app on save (Phase 4b-2) and by `npm run recalc:results` (`src/lib/sites/results.ts`, `recalc.ts`):
+```json
+{
+  "schema": 1, "engineVersion": "1.1.0", "computedAt": "2026-12-06T00:00:00.000Z",
+  "requestHash": "…", "status": "ok",
+  "issues": [], "unconfirmed": ["minFront"],
+  "summary": {"verdictQuick": "go", "verdictFull": "marginal", "profit": 0, "marginOnCost": 0, "…": "…"},
+  "analysis": {"…": "money figures, IRRs, RLV, break-even, 5×5 grid (null where not finite)"},
+  "quick": {"verdict": "go", "…": "…"}, "full": {"…": "…"},
+  "standards": [], "quickChecks": []
+}
+```
+- `status` is `ok` or `incomplete` (inputs the engine refused; `issues` holds plain-English reasons, and `summary` may hold money-only figures).
+- **Out of date** when `requestHash` (a hash of the engine request built from the site, scenario, included sales and org defaults) or `engineVersion` differs. The Sites list reads only `results->status` and `results->summary`.
+- Viewers see the saved results. Analysts and Admins see a fresh calculation when the saved one is out of date.
 
 ## Defaults (organisations.defaults)
 ```json

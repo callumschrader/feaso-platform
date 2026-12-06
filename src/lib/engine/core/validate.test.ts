@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { earlwood } from "./test-inputs";
-import { EngineInputError, validateCoreInputs } from "./validate";
+import { earlwood } from "./test-inputs.ts";
+import { EngineInputError, validateCoreInputs } from "./validate.ts";
 
 const issuesOf = (input: unknown): string[] => {
   try {

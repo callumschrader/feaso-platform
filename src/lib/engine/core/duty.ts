@@ -1,4 +1,4 @@
-import { DUTY_TABLES } from "./duty-tables";
+import { DUTY_TABLES } from "./duty-tables.ts";
 
 /**
  * NSW transfer duty: the base of the bracket the value falls in plus the rate on

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { calc } from "./calc";
-import { bisect, breakEvenPrice, residualLandValue } from "./solvers";
-import { earlwood } from "./test-inputs";
+import { calc } from "./calc.ts";
+import { bisect, breakEvenPrice, residualLandValue } from "./solvers.ts";
+import { earlwood } from "./test-inputs.ts";
 
 describe("bisect", () => {
   it("finds the root of a decreasing function", () => {
