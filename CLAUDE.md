@@ -190,7 +190,6 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
 - **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
-- **Townhouse migration on production (4c-2).** `20261206061708_sites_variations_site_per_dwelling` is applied to staging only. Production dry run, then push only with the owner's approval, before merge.
 - **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.

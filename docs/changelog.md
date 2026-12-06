@@ -2,7 +2,7 @@
 
 ## Phase 4c-2: Townhouses in the app (6 Dec 2026, branch `phase-4c-townhouses`)
 
-Delivered (staging: migration applied 6 Dec 2026; production: **not yet**, waits for the owner's approval of the dry run):
+Delivered (staging and production: migration applied 6 Dec 2026, production with the owner's approval; no recalculation needed, since no stored result changes):
 - **Migration** `20261206061708_sites_variations_site_per_dwelling.sql`: widens the `sites_variations_shape` check to allow `sitePerDwelling`. No new columns, policies or grants.
 - **Development types in the app** (`src/lib/sites/dev-types.ts`): one config per type holds the exits, controls and their labels, variable tests, product fields and lines, defaults and wording. The duplex config reproduces the pre-4c behaviour exactly (the pinned duplex request hashes still pass).
 - **New site:** choose Duplex or Townhouses (fixed from then on) and, for townhouses, 3 to 12 dwellings. The townhouse scenario starts as "Townhouses – sell all", Strata terraces, Premium, with the product lines set from the dwelling count.
@@ -14,7 +14,7 @@ Delivered (staging: migration applied 6 Dec 2026; production: **not yet**, waits
 - **Tests:** unit tests for the type configs, townhouse rows through request, results and editing (the worked example reproduced from database rows); database tests on staging for creating and editing townhouse sites under each role, refusing values of the other type, a variation on site area per dwelling, and the townhouse target; page tests for New site, the Sites list type, the townhouse screens for the owner and a Viewer, and the Settings form.
 
 Open items:
-- Production migration: dry run, then push only with the owner's approval, before merge.
+- End-unit premium for terraces (deferred), and contributions as a per-site check against the council's plan (both carried from 4c-1).
 
 ## Phase 4c-1: Townhouse engine and staged sales (6 Dec 2026, branch `phase-4c-townhouses`)
 
