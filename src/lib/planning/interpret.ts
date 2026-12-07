@@ -141,7 +141,7 @@ export function interpret(layers: readonly LayerResult[], checkedOn: string): In
     if (!layer || layer.status === "failed") continue;
     const source = describe(layer, layer.features[0]);
     if (layer.status === "not found") {
-      out.checklist.push({ item, status: "", note: `Not mapped on the Planning Portal ${layer.label} layer (checked ${checkedOn}).`, source, sourceUrl: layer.url });
+      out.checklist.push({ item, status: "", note: `Not affected per map (confirm via s10.7): nothing mapped on the Planning Portal ${layer.label} layer (checked ${checkedOn}).`, source, sourceUrl: layer.url });
       continue;
     }
     const what = layer.features
