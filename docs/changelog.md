@@ -2,7 +2,7 @@
 
 ## Phase 5a: Planning lookup (7 Dec 2026, branch `phase-5a-planning`)
 
-Delivered (staging: migration applied 7 Dec 2026; **production migration not yet applied**, it waits for the owner's approval before merge):
+Delivered (staging and production: migration applied 7 Dec 2026, production with the owner's approval after the preview check; no recalculation needed, since no stored result changes):
 - **Migration** `20261207094850_research_provenance.sql`: `sites.field_meta` (source and Confirmed flag for researched zone, council, lot/DP, permissibility, pathway, location and checklist items; no entry means confirmed, so no request hash moves) and `research_runs.inputs`, `steps`, `proposals`. Shape checks; no new policies or grants.
 - **Planning lookup** (`src/lib/planning/`): NSW address point, lot/DP and site area from the cadastre, zoning, LEP, FSR, height, minimum subdivision lot size, heritage, flood, bushfire, acid sulfate, landslide, aircraft noise, coastal and an indicative low and mid-rise note, each with its source link and the date. Retries the Portal's intermittent errors; a layer that still fails makes the run "partial". Free, no API key.
 - **Never overwrites:** empty values are filled, unconfirmed; any value already on the site (confirmed or not) is kept, and the lookup's value waits as a difference to Accept (written unconfirmed) or Reject. Each run is stored in `research_runs` and audited.

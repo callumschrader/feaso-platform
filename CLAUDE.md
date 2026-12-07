@@ -207,7 +207,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Vercel Pro before 5c.** The owner is on Hobby (non-commercial use only, and research needs functions that run up to 300 s). The owner upgrades before Phase 5c.
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
-- **5a deploy:** `20261207094850_research_provenance` is applied to staging only. Production dry run, then push with the owner's approval, before merging `phase-5a-planning`. No recalculation is needed (`field_meta` defaults to empty = confirmed).
+- **5a deploy:** the `research_provenance` migration is applied to staging and production (7 Dec 2026, production with the owner's approval). No recalculation is needed (`field_meta` defaults to empty = confirmed).
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.
 
 ## Database changes (staging first)
