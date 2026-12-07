@@ -29,7 +29,7 @@ describe("interpret: recorded ITP 5 addresses", () => {
     expect(i.gaps.map((g) => g.field)).toEqual(["maxFSR"]);
     const acid = i.checklist.find((c) => c.item === "Acid sulfate soils")!;
     expect(acid.status).toBe("Needs review");
-    expect(i.checklist.find((c) => c.item === "Flood planning area")).toMatchObject({ status: "", note: expect.stringMatching(/^Not mapped/) });
+    expect(i.checklist.find((c) => c.item === "Flood planning area")).toMatchObject({ status: "", note: expect.stringContaining("Not affected per map (confirm via s10.7): nothing mapped") });
   });
 
   it("Marrickville: FSR 0.6 with the clause areas noted", async () => {

@@ -504,7 +504,13 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-testid="planning-differences"');
       expect(page.body).toContain("Accept (unconfirmed)");
       expect(page.body).toContain("Canterbury-Bankstown LEP 2023");
-      expect(page.body).toContain("Not on the map, so check these yourself");
+      expect(page.body).toContain('data-testid="planning-findings"');
+      expect(page.body).toContain("Found on map");
+      expect(page.body).toContain("Not affected per map (confirm via s10.7)");
+      expect(page.body).toContain("Not on the map — check the LEP/DCP or council");
+      // FSR isn't mapped at Earlwood: it must read as "not on the map", not as clear.
+      const fsr = page.body.slice(page.body.indexOf('data-finding="maxFSR"'));
+      expect(fsr.slice(0, 600)).toContain('data-state="unmapped"');
       expect(page.body).toContain("CC BY 4.0");
     });
 

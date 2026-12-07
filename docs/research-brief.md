@@ -21,6 +21,7 @@ Point queries (WGS84, `query` with the point, `f=json`), retried on the Portal's
 - **Low and mid-rise housing:** `Planning_Portal_SEPP` town centres (766, within 800 m) and exclusions (776). Station areas aren't published as a layer, so the note is indicative only.
 - **Licence:** Planning Portal and Spatial Services data are CC BY 4.0; the attribution is shown with every lookup.
 - **Filling:** empty → filled (unconfirmed, with source); equal → same; different → a difference to accept or reject. Nothing is confirmed automatically.
+- **Three states, shown for every value and hazard** (`src/lib/planning/findings.ts`): "Found on map"; "Not affected per map (confirm via s10.7)", only for a hazard layer that was read and maps nothing at the site; "Not on the map — check the LEP/DCP or council" for everything else (no value, several values, a value set by clause, a layer that couldn't be read, no lot or boundary). A missing value is never shown as clear. A hazard that isn't mapped is written to the checklist with no status and the note "Not affected per map (confirm via s10.7): …".
 
 ## 2. Claude research (API, web search + fetch)
 Inputs to the call:

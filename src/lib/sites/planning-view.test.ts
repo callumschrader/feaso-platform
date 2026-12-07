@@ -18,17 +18,30 @@ async function storedRun(): Promise<PlanningRunRow> {
 }
 
 describe("readPlanningRun", () => {
-  it("groups proposals and carries gaps, layers, LMR note and attribution", async () => {
+  it("one row per value and hazard, in the three states, with what happened on the site", async () => {
     const v = readPlanningRun(await storedRun())!;
     expect(v.status).toBe("ok");
     expect(v.matchedAddress).toBe("43 PRINCE EDWARD AVENUE EARLWOOD");
     // The benchmark site already has zone, area and controls, so most proposals wait as differences.
     expect(v.pending.map((p) => p.field)).toEqual(expect.arrayContaining(["siteArea", "zone", "maxHt", "minSub"]));
-    expect(v.filled.map((p) => p.field)).toEqual(expect.arrayContaining(["location", "lotDp", "council"]));
-    expect(v.gaps).toEqual([{ label: "Max FSR", note: expect.stringMatching(/No floor space ratio is mapped/), url: expect.stringMatching(/^https:/) }]);
-    expect(v.layers).toHaveLength(14);
+    expect(v.findings).toHaveLength(15);
+    const row = (field: string) => v.findings.find((f) => f.field === field)!;
+    expect(row("maxFSR")).toMatchObject({ state: "unmapped", onSite: null, detail: expect.stringMatching(/No floor space ratio is mapped/), url: expect.stringMatching(/^https:/) });
+    expect(row("council")).toMatchObject({ state: "found", value: "Canterbury-Bankstown LEP 2023", onSite: "filled" });
+    expect(row("zone")).toMatchObject({ state: "found", onSite: "pending" });
+    expect(row("check:Flood planning area")).toMatchObject({ state: "clear" });
+    expect(row("check:Acid sulfate soils")).toMatchObject({ state: "found" });
     expect(v.lmr).toMatch(/indicative only/);
     expect(v.attribution).toHaveLength(2);
+  });
+
+  it("a stored layer that's missing or junk shows as not on the map, never clear", async () => {
+    const row = await storedRun();
+    const lookup = (row.step_planning as { lookup: { layers: { key: string; status: string }[] } }).lookup;
+    lookup.layers = lookup.layers.filter((l) => l.key !== "flood").map((l) => (l.key === "bushfire" ? { ...l, status: "weird" } : l));
+    const v = readPlanningRun(row)!;
+    expect(v.findings.find((f) => f.field === "check:Flood planning area")!.state).toBe("unmapped");
+    expect(v.findings.find((f) => f.field === "check:Bushfire prone land")!.state).toBe("unmapped");
   });
 
   it("drops unsafe links and reports a failed lookup's reason", async () => {
@@ -43,6 +56,6 @@ describe("readPlanningRun", () => {
   it("is null without a run and survives junk", () => {
     expect(readPlanningRun(null)).toBeNull();
     const v = readPlanningRun({ id: "r", status: "weird", started_at: null, finished_at: null, step_planning: "junk", proposals: 5, updated_at: "" })!;
-    expect(v).toMatchObject({ status: "failed", pending: [], layers: [], gaps: [] });
+    expect(v).toMatchObject({ status: "failed", pending: [], findings: [] });
   });
 });

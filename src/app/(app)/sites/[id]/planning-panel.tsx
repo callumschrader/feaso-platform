@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
-import type { PlanningView } from "@/lib/sites/planning-view";
+import { FINDING_STATE_TEXT, type FindingState } from "@/lib/planning/findings";
+import { ON_SITE_TEXT, type FindingRow, type PlanningView } from "@/lib/sites/planning-view";
 import type { Proposal } from "@/lib/sites/proposals";
 import { decidePlanningAction, lookUpPlanningAction } from "./actions";
 
@@ -30,7 +31,51 @@ const STATUS_TEXT: Record<PlanningView["status"], string> = {
   running: "Still running.",
 };
 
-const LAYER_STATUS: Record<string, string> = { found: "Mapped here", "not found": "Not mapped here", failed: "Couldn't check" };
+/** Every state is written out; none is shown by colour alone, and a missing value never looks clear. */
+const STATE_STYLE: Record<FindingState, string> = {
+  found: "border-olive bg-olive/10 text-olive",
+  clear: "border-olive/40 bg-white/70 text-olive",
+  unmapped: "border-dashed border-[#8f3a25] bg-[#a9472f]/10 text-[#8f3a25]",
+};
+
+function StateLabel({ state }: { state: FindingState }) {
+  return (
+    <span className={`inline-block rounded-md border-2 px-2 py-0.5 text-sm font-semibold ${STATE_STYLE[state]}`} data-state={state}>
+      {FINDING_STATE_TEXT[state]}
+    </span>
+  );
+}
+
+function FindingsTable({ title, rows }: { title: string; rows: FindingRow[] }) {
+  return (
+    <div className="space-y-2">
+      <h4 className="font-semibold">{title}</h4>
+      <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
+        {rows.map((f) => (
+          <li key={f.field} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]" data-finding={f.field}>
+            <span className="font-medium">{f.label}</span>
+            <span className="space-y-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <StateLabel state={f.state} />
+                {f.value && <span className="font-semibold">{f.value}</span>}
+              </span>
+              {f.detail && <span className="block text-olive/80">{f.detail}</span>}
+              <span className="block text-xs text-olive/70">
+                {f.url && (
+                  <a href={f.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    Map layer
+                  </a>
+                )}
+                {f.url && f.onSite && " · "}
+                {f.onSite && ON_SITE_TEXT[f.onSite]}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function dateText(iso: string | null): string {
   if (!iso) return "";
@@ -143,54 +188,24 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
               </div>
             )}
 
-            {view.filled.length > 0 && (
-              <div className="space-y-1">
-                <h3 className="font-semibold">Filled in (unconfirmed)</h3>
-                <ul className="space-y-1 text-sm">
-                  {view.filled.map((p) => (
-                    <li key={p.field}>
-                      <span className="font-medium">{p.label}:</span> {p.display} <span className="text-olive/70">· <SourceLink p={p} /></span>
-                      {p.note && <span className="block text-olive/70">{p.note}</span>}
-                    </li>
-                  ))}
-                </ul>
+            {view.findings.length > 0 && (
+              <div className="space-y-4" data-testid="planning-findings">
+                <h3 className="font-semibold">What the map says</h3>
+                <FindingsTable title="Planning controls and the lot" rows={view.findings.filter((f) => f.group === "controls")} />
+                <FindingsTable title="Hazards and constraints" rows={view.findings.filter((f) => f.group === "hazards")} />
+                <Note>
+                  &quot;Not affected per map&quot; means the layer was read and nothing is mapped at the site. It isn&apos;t a clearance: confirm it on the
+                  s10.7 planning certificate.
+                </Note>
               </div>
             )}
 
-            {view.gaps.length > 0 && (
-              <div className="space-y-1">
-                <h3 className="font-semibold">Not on the map, so check these yourself</h3>
-                <ul className="list-disc space-y-1 pl-5 text-sm">
-                  {view.gaps.map((g, i) => (
-                    <li key={i}>
-                      <span className="font-medium">{g.label}:</span> {g.note}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {(view.lmr || view.notes.length > 0) && (
+            {view.lmr && (
               <div className="space-y-1 text-sm">
-                <h3 className="font-semibold">Also worth knowing</h3>
-                {view.notes.map((n) => (
-                  <p key={n}>{n}</p>
-                ))}
-                {view.lmr && <p>Low and mid-rise housing: {view.lmr}</p>}
+                <h3 className="font-semibold">Low and mid-rise housing (indicative)</h3>
+                <p>{view.lmr}</p>
               </div>
             )}
-
-            <details className="text-sm">
-              <summary className="min-h-11 cursor-pointer py-2 font-medium">Layers checked ({view.layers.length})</summary>
-              <ul className="space-y-1 pb-2">
-                {view.layers.map((l) => (
-                  <li key={l.label} className="flex flex-wrap justify-between gap-2 border-b border-olive/10 py-1">
-                    <span>{l.url ? <a href={l.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{l.label}</a> : l.label}</span>
-                    <span className={l.status === "failed" ? "font-medium text-[#8f3a25]" : "text-olive/80"}>{LAYER_STATUS[l.status] ?? l.status}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
 
             {view.decided.length > 0 && (
               <details className="text-sm">
@@ -204,8 +219,6 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
                 </ul>
               </details>
             )}
-
-            {view.same.length > 0 && <Note>{view.same.length} value{view.same.length === 1 ? "" : "s"} already matched the lookup.</Note>}
             <p className="text-xs text-olive/60">{view.attribution.join(" ")}</p>
           </>
         )}
