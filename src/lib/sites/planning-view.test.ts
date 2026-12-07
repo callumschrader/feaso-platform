@@ -35,13 +35,13 @@ describe("readPlanningRun", () => {
     expect(v.attribution).toHaveLength(2);
   });
 
-  it("a stored layer that's missing or junk shows as not on the map, never clear", async () => {
+  it("a stored layer that's missing or junk shows as Couldn't check, never clear", async () => {
     const row = await storedRun();
     const lookup = (row.step_planning as { lookup: { layers: { key: string; status: string }[] } }).lookup;
     lookup.layers = lookup.layers.filter((l) => l.key !== "flood").map((l) => (l.key === "bushfire" ? { ...l, status: "weird" } : l));
     const v = readPlanningRun(row)!;
-    expect(v.findings.find((f) => f.field === "check:Flood planning area")!.state).toBe("unmapped");
-    expect(v.findings.find((f) => f.field === "check:Bushfire prone land")!.state).toBe("unmapped");
+    expect(v.findings.find((f) => f.field === "check:Flood planning area")!.state).toBe("unread");
+    expect(v.findings.find((f) => f.field === "check:Bushfire prone land")!.state).toBe("unread");
   });
 
   it("drops unsafe links and reports a failed lookup's reason", async () => {

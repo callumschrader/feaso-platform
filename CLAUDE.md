@@ -79,7 +79,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
-│     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (3 states)
+│     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
 │     │                      (queries + retries), address, geometry (lot area), lookup, interpret; server-fetch.ts
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
@@ -138,7 +138,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - `runPlanningLookup` (`src/lib/sites/planning-run.ts`) runs as the user's RLS client: editors only (Admins, owner Analysts), with RLS as the final gate. It stores a `research_runs` row (`step_planning`, `proposals`) and logs a `research` event.
 - **Research never overwrites a value already on the site**, confirmed or not: it fills empty values (unconfirmed, with source) and leaves differences `pending` for Accept/Reject (`decideProposal`, guarded by the version token).
 - Sources for values without their own column live in `sites.field_meta`; **no entry means confirmed**, so request hashes don't move. Changing a researched value by hand sets source "Entered by hand" and unticks it.
-- **Three states only** (`mapFindings`): "Found on map", "Not affected per map (confirm via s10.7)" (only a hazard layer that was read), "Not on the map — check the LEP/DCP or council" (everything else). Never show a missing or unread value in a way that could read as clear.
+- **Four states only** (`mapFindings`): "Found on map", "Not affected per map (confirm via s10.7)" (only a hazard layer that was read), "Not on the map — check the LEP/DCP or council" (read, but no usable value), "Couldn't check — the map didn't load. Look up again." (query failed or never ran). Never show a missing or unread value in a way that could read as clear.
 - Tests never call the NSW services: they use `replayFetch` with `src/lib/planning/fixtures/`. The only live call is `npm run live:planning`.
 
 ## Editing sites (Phase 4b-2)

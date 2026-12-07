@@ -1,6 +1,6 @@
 /**
  * One line per value and hazard the planning lookup checks, each in exactly
- * one of three states (Phase 5a):
+ * one of four states (Phase 5a):
  *
  *   found     "Found on map"
  *   clear     "Not affected per map (confirm via s10.7)": a hazard layer was
@@ -8,19 +8,22 @@
  *   unmapped  "Not on the map — check the LEP/DCP or council": no usable
  *             value, several values, a layer that couldn't be read, or a
  *             value the map doesn't give
+ *   unread    "Couldn't check — the map didn't load. Look up again.": the
+ *             layer (or lot or boundary) query failed or never ran
  *
- * Only a hazard layer that was actually read can be "clear". A missing value
- * is never shown as clear. Pure, tested.
+ * Only a hazard layer that was actually read can be "clear". A missing or
+ * unread value is never shown as clear. Pure, tested.
  */
 import type { Interpreted, LayerResult } from "./interpret.ts";
 import { CHECKLIST_FOR, type LayerKey } from "./layers.ts";
 
-export type FindingState = "found" | "clear" | "unmapped";
+export type FindingState = "found" | "clear" | "unmapped" | "unread";
 
 export const FINDING_STATE_TEXT: Record<FindingState, string> = {
   found: "Found on map",
   clear: "Not affected per map (confirm via s10.7)",
   unmapped: "Not on the map — check the LEP/DCP or council",
+  unread: "Couldn't check — the map didn't load. Look up again.",
 };
 
 export type Finding = {
@@ -41,7 +44,6 @@ export type FindingsInput = {
   property: { status: string; areaM2: number | null; url: string } | null;
 };
 
-const COULD_NOT_READ = "The map couldn't be read on this run. Look up again, or check it yourself.";
 
 const HAZARDS: { key: LayerKey; label: string; field: string | null }[] = [
   ...(Object.entries(CHECKLIST_FOR) as [LayerKey, string][]).map(([key, item]) => ({ key, label: item, field: `check:${item}` })),
@@ -63,8 +65,12 @@ export function mapFindings(input: FindingsInput, found: Interpreted): Finding[]
       out.push({ field, group: "controls", label, state: "found", value: typeof v.value === "number" ? fmt(v.value, unit) : v.value, detail: v.note ?? null, url: v.sourceUrl });
       return;
     }
-    const why = !layer || layer.status === "failed" ? COULD_NOT_READ : (gap(field) ?? (field === "council" ? "The zoning layer didn't name the LEP." : null));
-    out.push({ field, group: "controls", label, state: "unmapped", value: null, detail: why, url: layer?.url ?? null });
+    if (!layer || layer.status === "failed") {
+      out.push({ field, group: "controls", label, state: "unread", value: null, detail: null, url: layer?.url ?? null });
+      return;
+    }
+    const why = gap(field) ?? (field === "council" ? "The zoning layer didn't name the LEP." : null);
+    out.push({ field, group: "controls", label, state: "unmapped", value: null, detail: why, url: layer.url });
   };
 
   control("zone", "Zoning", "zoning");
@@ -77,20 +83,24 @@ export function mapFindings(input: FindingsInput, found: Interpreted): Finding[]
   out.push(
     lot?.status === "found" && lot.lotDp
       ? { field: "lotDp", group: "controls", label: "Lot / DP", state: "found", value: lot.lotDp, detail: null, url: lot.url }
-      : { field: "lotDp", group: "controls", label: "Lot / DP", state: "unmapped", value: null, detail: lot?.status === "failed" ? COULD_NOT_READ : "No lot was found at the address point.", url: lot?.url ?? null },
+      : !lot || lot.status === "failed"
+        ? { field: "lotDp", group: "controls", label: "Lot / DP", state: "unread", value: null, detail: null, url: lot?.url ?? null }
+        : { field: "lotDp", group: "controls", label: "Lot / DP", state: "unmapped", value: null, detail: "No lot was found at the address point.", url: lot.url },
   );
   const prop = input.property;
   out.push(
     prop?.status === "found" && prop.areaM2
       ? { field: "siteArea", group: "controls", label: "Site area", state: "found", value: fmt(prop.areaM2, " m²"), detail: "Calculated from the property boundary, not a survey.", url: prop.url }
-      : { field: "siteArea", group: "controls", label: "Site area", state: "unmapped", value: null, detail: prop?.status === "failed" ? COULD_NOT_READ : "No property boundary was found at the address point.", url: prop?.url ?? null },
+      : !prop || prop.status === "failed"
+        ? { field: "siteArea", group: "controls", label: "Site area", state: "unread", value: null, detail: null, url: prop?.url ?? null }
+        : { field: "siteArea", group: "controls", label: "Site area", state: "unmapped", value: null, detail: "No property boundary was found at the address point.", url: prop.url },
   );
 
   for (const h of HAZARDS) {
     const layer = by.get(h.key);
     const field = h.field ?? h.key;
     if (!layer || layer.status === "failed") {
-      out.push({ field, group: "hazards", label: h.label, state: "unmapped", value: null, detail: COULD_NOT_READ, url: layer?.url ?? null });
+      out.push({ field, group: "hazards", label: h.label, state: "unread", value: null, detail: null, url: layer?.url ?? null });
       continue;
     }
     const finding = found.checklist.find((c) => c.item === h.label);

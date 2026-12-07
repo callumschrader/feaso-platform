@@ -514,6 +514,20 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain("CC BY 4.0");
     });
 
+    it("a layer that didn't load shows Couldn't check, never clear", async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood", share: true });
+      if (!r.ok) throw new Error(`create partial site: ${r.error}`);
+      const fail = () => ({ status: 502, body: "<html>" });
+      const run = await runPlanningLookup(w.users.aAnalyst1.client, a, r.siteId, replayFetch(["earlwood"], { "Planning/Hazard/MapServer/1/": fail }), { backoffMs: 0, attempts: 1 });
+      expect(run).toMatchObject({ ok: true, status: "partial" });
+      const page = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
+      const flood = page.body.slice(page.body.indexOf('data-finding="check:Flood planning area"'));
+      expect(flood.slice(0, 800)).toContain('data-state="unread"');
+      expect(flood.slice(0, 800)).not.toContain('data-state="clear"');
+      expect(page.body).toMatch(/Couldn(&#x27;|')t check — the map didn(&#x27;|')t load. Look up again./);
+    });
+
     it("owner Analyst, Site & planning: researched values show their source and an unticked Confirmed box", async () => {
       ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", pl), "full mode");
       const page = await get(site(pl, "site"), await cookieFor(w.users.aAnalyst1));

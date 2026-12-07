@@ -26,7 +26,7 @@ type Props = {
 
 const STATUS_TEXT: Record<PlanningView["status"], string> = {
   ok: "Every layer was read.",
-  partial: "Some layers couldn't be read; try again later for those.",
+  partial: "Some layers didn't load: they show Couldn't check below. Look up again.",
   failed: "The lookup didn't find the site.",
   running: "Still running.",
 };
@@ -36,11 +36,18 @@ const STATE_STYLE: Record<FindingState, string> = {
   found: "border-olive bg-olive/10 text-olive",
   clear: "border-olive/40 bg-white/70 text-olive",
   unmapped: "border-dashed border-[#8f3a25] bg-[#a9472f]/10 text-[#8f3a25]",
+  // Solid and filled, unlike every other state: nothing was learned, so it must stand out.
+  unread: "border-[#8f3a25] bg-[#8f3a25] text-cream",
 };
 
 function StateLabel({ state }: { state: FindingState }) {
   return (
     <span className={`inline-block rounded-md border-2 px-2 py-0.5 text-sm font-semibold ${STATE_STYLE[state]}`} data-state={state}>
+      {state === "unread" && (
+        <span aria-hidden="true" className="mr-1">
+          ⚠
+        </span>
+      )}
       {FINDING_STATE_TEXT[state]}
     </span>
   );
@@ -195,7 +202,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
                 <FindingsTable title="Hazards and constraints" rows={view.findings.filter((f) => f.group === "hazards")} />
                 <Note>
                   &quot;Not affected per map&quot; means the layer was read and nothing is mapped at the site. It isn&apos;t a clearance: confirm it on the
-                  s10.7 planning certificate.
+                  s10.7 planning certificate. &quot;Couldn&apos;t check&quot; means the map didn&apos;t load, so nothing is known about that item.
                 </Note>
               </div>
             )}

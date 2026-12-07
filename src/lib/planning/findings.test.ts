@@ -12,11 +12,12 @@ async function findings(name: FixtureName, address: string, override?: Parameter
 const row = (f: Finding[], field: string) => f.find((x) => x.field === field)!;
 
 describe("mapFindings", () => {
-  it("states the three labels exactly", () => {
+  it("states the four labels exactly", () => {
     expect(FINDING_STATE_TEXT).toEqual({
       found: "Found on map",
       clear: "Not affected per map (confirm via s10.7)",
       unmapped: "Not on the map — check the LEP/DCP or council",
+      unread: "Couldn't check — the map didn't load. Look up again.",
     });
   });
 
@@ -38,14 +39,15 @@ describe("mapFindings", () => {
     expect(f.filter((x) => x.group === "controls").every((x) => x.state !== "clear")).toBe(true);
   });
 
-  it("a layer that couldn't be read is not on the map, never clear (controls and hazards)", async () => {
+  it("a layer that didn't load is Couldn't check, never clear (controls and hazards)", async () => {
     const fail = () => ({ status: 502, body: "<html>" });
     const f = await findings("earlwood", "43 Prince Edward Ave, Earlwood", { "Planning/Hazard/MapServer/1/": fail, "EPI_Primary_Planning_Layers/MapServer/5/": fail });
-    expect(row(f, "check:Flood planning area")).toMatchObject({ state: "unmapped", detail: expect.stringMatching(/couldn't be read/) });
-    expect(row(f, "maxHt")).toMatchObject({ state: "unmapped", value: null, detail: expect.stringMatching(/couldn't be read/) });
+    expect(row(f, "check:Flood planning area")).toMatchObject({ state: "unread", value: null });
+    expect(row(f, "maxHt")).toMatchObject({ state: "unread", value: null });
+    expect(row(f, "check:Acid sulfate soils").state).toBe("found"); // the rest still read
   });
 
-  it("several values, or no lot and boundary, are not on the map", () => {
+  it("several values or no lot are not on the map; a query never made is Couldn't check", () => {
     const layers: LayerResult[] = [
       { key: "height", label: "Height of Building", status: "found", features: [{ MAX_B_H_M: 8.5 }, { MAX_B_H_M: 9.5 }], url: "https://x/h" },
       { key: "flood", label: "Flood Planning", status: "not found", features: [], url: "https://x/f" },
@@ -53,9 +55,10 @@ describe("mapFindings", () => {
     const f = mapFindings({ layers, lot: { status: "not found", lotDp: null, url: "https://x/l" }, property: null }, interpret(layers, "2026-12-07"));
     expect(row(f, "maxHt")).toMatchObject({ state: "unmapped", detail: expect.stringMatching(/More than one/) });
     expect(row(f, "lotDp").state).toBe("unmapped");
-    expect(row(f, "siteArea").state).toBe("unmapped");
-    expect(row(f, "zone")).toMatchObject({ state: "unmapped", detail: expect.stringMatching(/couldn't be read/) }); // layer missing
+    expect(row(f, "siteArea").state).toBe("unread"); // property query never made
+    expect(row(f, "zone").state).toBe("unread"); // layer missing
     expect(row(f, "check:Flood planning area").state).toBe("clear");
-    expect(row(f, "check:Bushfire prone land").state).toBe("unmapped"); // never asked
+    expect(row(f, "check:Bushfire prone land").state).toBe("unread"); // never asked
+    expect(f.filter((x) => x.state === "clear").map((x) => x.field)).toEqual(["check:Flood planning area"]);
   });
 });
