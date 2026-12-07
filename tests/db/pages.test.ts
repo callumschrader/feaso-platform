@@ -12,6 +12,8 @@ import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { createSite, storeResults } from "@/lib/sites/save";
+import { runPlanningLookup } from "@/lib/sites/planning-run";
+import { replayFetch } from "@/lib/planning/test-fetch";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { totp } from "./totp";
 
@@ -471,6 +473,59 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const admin = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));
       expect(admin.body).toContain('id="target-margin-townhouses"');
       expect(admin.body).toContain("Townhouse target margin on cost (%)");
+    });
+  });
+
+  describe("Planning lookup (5a)", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    let pl: string;
+
+    beforeAll(async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Planning page`, address: "43 Prince Edward Ave, Earlwood", siteArea: 619, share: true });
+      if (!r.ok) throw new Error(`create planning site: ${r.error}`);
+      pl = r.siteId;
+      // Recorded NSW responses: the page tests never call the real services.
+      const run = await runPlanningLookup(w.users.aAnalyst1.client, a, pl, replayFetch(["earlwood"]), { backoffMs: 0, attempts: 1 });
+      if (!run.ok) throw new Error(`lookup: ${run.error}`);
+    });
+
+    it("New site offers address suggestions and the lookup, ticked", async () => {
+      const page = await get("/sites/new", await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('role="combobox"');
+      expect(page.body).toContain('data-testid="new-site-lookup"');
+      expect(page.body).toMatch(/name="lookup"[^>]*checked/);
+    });
+
+    it("owner Analyst, quick screen: the lookup panel with the button, the filled values and the site area difference", async () => {
+      const page = await get(site(pl), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-testid="planning-panel"');
+      expect(page.body).toContain("Look up planning again");
+      expect(page.body).toContain('data-testid="planning-differences"');
+      expect(page.body).toContain("Accept (unconfirmed)");
+      expect(page.body).toContain("Canterbury-Bankstown LEP 2023");
+      expect(page.body).toContain("Not on the map, so check these yourself");
+      expect(page.body).toContain("CC BY 4.0");
+    });
+
+    it("owner Analyst, Site & planning: researched values show their source and an unticked Confirmed box", async () => {
+      ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", pl), "full mode");
+      const page = await get(site(pl, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('id="site-zone-ok"');
+      expect(page.body).toContain("NSW Planning Portal, Land Zoning (Canterbury-Bankstown LEP 2023");
+      const research = await get(site(pl, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain('data-testid="planning-panel"');
+    });
+
+    it("another Analyst sees the lookup read-only; a Viewer sees the values with Unconfirmed but no lookup", async () => {
+      const other = await get(site(pl, "research"), await cookieFor(w.users.aAnalyst2));
+      expect(other.body).toContain('data-testid="planning-panel"');
+      expect(other.body).not.toContain("Look up planning again");
+      expect(other.body).not.toContain("Accept (unconfirmed)");
+      const viewer = await get(site(pl, "site"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).not.toContain('data-testid="planning-panel"');
+      expect(viewer.body).toMatch(/Source: (<!-- -->)?NSW Planning Portal, Land Zoning/);
+      expect(viewer.body).toContain("Unconfirmed");
     });
   });
 

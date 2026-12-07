@@ -2,8 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
+import { searchable } from "@/lib/planning/address";
+import { searchAddresses } from "@/lib/planning/lookup";
+import { serverFetch } from "@/lib/planning/server-fetch";
 import { numberFromField } from "@/lib/sites/edit";
-import { createSite } from "@/lib/sites/save";
+import { runPlanningLookup } from "@/lib/sites/planning-run";
+import { canCreate, createSite } from "@/lib/sites/save";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type NewSiteState = { error?: string; errors?: string[]; values?: Record<string, string> };
@@ -22,6 +26,7 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     share: field("share"),
     devType: field("devType") || "duplex",
     dwellings: field("dwellings"),
+    lookup: field("lookup"),
   };
   const db = await createSupabaseServerClient();
   const res = await createSite(
@@ -39,5 +44,28 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     },
   );
   if (!res.ok) return { error: res.error, errors: res.errors, values };
+  // Planning lookup (5a): free; whatever it finds arrives unconfirmed. The site
+  // exists either way, and its page shows how the lookup went.
+  if (values.lookup === "on" && values.address.trim()) {
+    try {
+      await runPlanningLookup(db, { userId: user.id, orgId: user.membership.orgId, role: user.membership.role }, res.siteId, serverFetch);
+    } catch (e) {
+      console.error("new site planning lookup failed:", e instanceof Error ? e.message : "unknown");
+    }
+  }
   redirect(`/sites/${res.siteId}`);
+}
+
+export type AddressSuggestion = { label: string };
+
+/** Address suggestions for New site (NSW address points). Analysts and Admins only. */
+export async function suggestAddressesAction(typed: string): Promise<AddressSuggestion[]> {
+  const user = await requireUser();
+  if (!canCreate({ userId: user.id, orgId: user.membership.orgId, role: user.membership.role })) return [];
+  if (typeof typed !== "string" || typed.length > 200 || !searchable(typed)) return [];
+  try {
+    return (await searchAddresses(serverFetch, typed, 8)).map((m) => ({ label: m.label }));
+  } catch {
+    return [];
+  }
 }

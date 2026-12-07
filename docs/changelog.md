@@ -1,5 +1,15 @@
 # Changelog
 
+## Phase 5a: Planning lookup (7 Dec 2026, branch `phase-5a-planning`)
+
+Delivered (staging and production: migration applied 7 Dec 2026, production with the owner's approval after the preview check; no recalculation needed, since no stored result changes):
+- **Migration** `20261207094850_research_provenance.sql`: `sites.field_meta` (source and Confirmed flag for researched zone, council, lot/DP, permissibility, pathway, location and checklist items; no entry means confirmed, so no request hash moves) and `research_runs.inputs`, `steps`, `proposals`. Shape checks; no new policies or grants.
+- **Planning lookup** (`src/lib/planning/`): NSW address point, lot/DP and site area from the cadastre, zoning, LEP, FSR, height, minimum subdivision lot size, heritage, flood, bushfire, acid sulfate, landslide, aircraft noise, coastal and an indicative low and mid-rise note, each with its source link and the date. Retries the Portal's intermittent errors; a layer that still fails makes the run "partial". Free, no API key.
+- **Never overwrites:** empty values are filled, unconfirmed; any value already on the site (confirmed or not) is kept, and the lookup's value waits as a difference to Accept (written unconfirmed) or Reject. Each run is stored in `research_runs` and audited.
+- **Screens:** a Planning lookup panel on the quick screen and the Research tab (button, filled values, differences, gaps, layers checked, attribution); Analysts see someone else's shared site's lookup read-only, Viewers don't see runs. Site & planning shows each researched value's source with a Confirmed box (changing the value unticks it); the read-only panels show the source and the Unconfirmed pill. New site suggests NSW addresses as you type and can run the lookup when the site is created (ticked by default).
+- **No `ENGINE_VERSION` bump:** results don't change; benchmarks and the pinned duplex hashes pass.
+- **Tests:** unit tests on recorded fixtures for the address, geometry, ArcGIS client, lookup, interpretation, proposals, field meta and edits; database tests on staging (fill, differences, partial and failed runs, each role, a forged role, Viewers can't read runs, Accept/Reject and conflicts, Confirmed ticks, the shape check); page tests for the panel, the Confirmed boxes, the Viewer's Unconfirmed values and New site. `npm run live:planning` is the manual live check (`--record` refreshes the fixtures).
+
 ## Phase 4c-2: Townhouses in the app (6 Dec 2026, branch `phase-4c-townhouses`)
 
 Delivered (staging and production: migration applied 6 Dec 2026, production with the owner's approval; no recalculation needed, since no stored result changes):

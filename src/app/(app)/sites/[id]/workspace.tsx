@@ -36,6 +36,8 @@ type Props = {
   stale: boolean;
   /** Read-only research panel, rendered on the server. */
   research: ReactNode;
+  /** Planning lookup panel (5a): on the Research tab, and above the quick screen. */
+  planning: ReactNode;
 };
 
 type Problem = { error: string; errors?: string[] };
@@ -48,7 +50,7 @@ const FORMS: Record<Exclude<Tab, "research">, (p: FormProps) => ReactNode> = {
   finance: FinanceForm,
 };
 
-export function SiteWorkspace({ bundle, token, view, tab, results, source, stale, research }: Props) {
+export function SiteWorkspace({ bundle, token, view, tab, results, source, stale, research, planning }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<SiteEdit | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -127,9 +129,13 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
           {view === "full" && <TabBar siteId={bundle.site.id} tab={tab} onNavigate={guard} />}
 
           {editTab === "research" ? (
-            research
+            <>
+              {planning}
+              {research}
+            </>
           ) : (
             <>
+              {editTab === "quick" && planning}
               {Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />}
               {editTab === "site" && (
                 <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />

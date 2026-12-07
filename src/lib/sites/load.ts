@@ -5,9 +5,11 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  PLANNING_RUN_COLUMNS,
   SALE_COLUMNS,
   SCENARIO_COLUMNS,
   SITE_COLUMNS,
+  type PlanningRunRow,
   type ResearchRow,
   type SaleRow,
   type ScenarioRow,
@@ -40,7 +42,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org] = await Promise.all([
+  const [scen, sales, research, org, planning] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -51,13 +53,25 @@ export async function loadSiteBundle(
           .select("id, status, started_at, finished_at, step_claude")
           .eq("site_id", site.id)
           .in("status", ["ok", "partial"])
+          .not("step_claude", "is", null)
           .order("finished_at", { ascending: false, nullsFirst: false })
           .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     db.from("organisations").select("defaults").eq("id", site.org_id).maybeSingle(),
+    // The latest finished planning lookup (5a), whatever its outcome.
+    opts.includeResearch
+      ? db
+          .from("research_runs")
+          .select(PLANNING_RUN_COLUMNS)
+          .eq("site_id", site.id)
+          .not("step_planning", "is", null)
+          .order("started_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org]] as const) {
+  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
   }
 
@@ -66,6 +80,7 @@ export async function loadSiteBundle(
     scenario: (scen.data as unknown as ScenarioRow | null) ?? null,
     sales: (sales.data as unknown as SaleRow[] | null) ?? [],
     research: (research.data as unknown as ResearchRow | null) ?? null,
+    planning: (planning.data as unknown as PlanningRunRow | null) ?? null,
     orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
   };
 }

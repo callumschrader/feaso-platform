@@ -1,0 +1,225 @@
+{
+ "address": "4 Morrow St, Gerringong",
+ "recordedAt": "2026-12-07T10:08:45.405Z",
+ "responses": {
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/FeatureServer/1/query?where=address+LIKE+%274+MORROW+STREET+GERRINGONG%25%27&outFields=address&returnGeometry=true&outSR=4326&resultRecordCount=10&orderByFields=address&f=json": {
+   "objectIdFieldName": "rid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPoint",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "hasZ": false,
+   "features": [
+    {
+     "attributes": {
+      "address": "4 MORROW STREET GERRINGONG"
+     },
+     "geometry": {
+      "x": 150.82773929931173,
+      "y": -34.74881870903526
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/2/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Kiama Local Environmental Plan 2011",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "KIAMA",
+      "COMMENCED_DATE": 1639699200000,
+      "AMENDMENT": "Amendment No 21",
+      "LAY_CLASS": "Low Density Residential",
+      "SYM_CODE": "R2",
+      "LEGIS_REF_CLAUSE": null,
+      "LEGIS_REF_AREA": null
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/1/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CFSR&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Kiama Local Environmental Plan 2011",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "KIAMA",
+      "COMMENCED_DATE": 1323993600000,
+      "AMENDMENT": null,
+      "LAY_CLASS": "0.45-0.49",
+      "SYM_CODE": 3,
+      "LEGIS_REF_CLAUSE": "Clause 4.4",
+      "LEGIS_REF_AREA": null,
+      "FSR": 0.45
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/8/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=lotnumber%2Csectionnumber%2Cplanlabel&returnGeometry=false&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "features": [
+    {
+     "attributes": {
+      "lotnumber": "2",
+      "sectionnumber": null,
+      "planlabel": "DP610559"
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/12/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=propid%2Cvalnetlotcount&returnGeometry=true&f=json": {
+   "objectIdFieldName": "RID",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "features": [
+    {
+     "attributes": {
+      "propid": 1027949,
+      "valnetlotcount": 1
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         150.82746779766555,
+         -34.748876203796954
+        ],
+        [
+         150.82750491829893,
+         -34.74868428533317
+        ],
+        [
+         150.8275107348904,
+         -34.7486850917181
+        ],
+        [
+         150.82801079107645,
+         -34.74876083742888
+        ],
+        [
+         150.827970246739,
+         -34.74895245124547
+        ],
+        [
+         150.82777187402058,
+         -34.74892261048201
+        ],
+        [
+         150.82757560785154,
+         -34.74889311846373
+        ],
+        [
+         150.82746779766555,
+         -34.748876203796954
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/5/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CMAX_B_H_M%2CMAX_B_H%2CUNITS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Kiama Local Environmental Plan 2011",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "KIAMA",
+      "COMMENCED_DATE": 1323993600000,
+      "AMENDMENT": null,
+      "LAY_CLASS": "8-8.9",
+      "SYM_CODE": 9,
+      "LEGIS_REF_CLAUSE": "Clause 4.3",
+      "LEGIS_REF_AREA": null,
+      "MAX_B_H_M": 8.5,
+      "MAX_B_H": 8.5,
+      "UNITS": "m"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/4/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CLOT_SIZE%2CUNITS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Kiama Local Environmental Plan 2011",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "KIAMA",
+      "COMMENCED_DATE": 1639699200000,
+      "AMENDMENT": "Amendment No 21",
+      "LAY_CLASS": "450-474",
+      "SYM_CODE": "G",
+      "LEGIS_REF_CLAUSE": "Clause 4.1",
+      "LEGIS_REF_AREA": null,
+      "LOT_SIZE": 450,
+      "UNITS": "m²"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_Hazard/MapServer/229/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=d_Category%2CCategory&returnGeometry=false&f=json": {
+   "displayFieldName": "StartDate",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Hazard/MapServer/2/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Protection/MapServer/1/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Protection/MapServer/2/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_NAME%2CANEF_CODE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/0/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CH_ID%2CH_NAME%2CSIG%2CLEGIS_REF_CLAUSE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/6/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Hazard/MapServer/1/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_SEPP/MapServer/766/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&distance=800&units=esriSRUnit_Meter&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CLABEL%2CPRECINCT&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/7/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "State Environmental Planning Policy (Resilience and Hazards) 2021",
+      "LABEL": "Coastal Use Area"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_SEPP/MapServer/776/query?geometry=%7B%22x%22%3A150.82773929931173%2C%22y%22%3A-34.74881870903526%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  }
+ }
+}

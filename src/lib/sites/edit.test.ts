@@ -9,7 +9,9 @@ import {
   productFromJson,
   productLines,
   versionToken,
+  BY_HAND,
   type SaleDraft,
+  type SiteEdit,
 } from "./edit";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS } from "./test-bundle";
@@ -241,5 +243,45 @@ describe("numberFromField", () => {
     expect(numberFromField(" $1,250,000 ")).toBe(1250000);
     expect(numberFromField("8.5")).toBe(8.5);
     expect(numberFromField("abc")).toBeNaN();
+  });
+});
+
+describe("Confirmed ticks on researched fields (5a)", () => {
+  const meta = {
+    zone: { source: "NSW Planning Portal, Land Zoning", sourceUrl: "https://x", accepted: false, runId: "r1", at: "t" },
+    checks: { "Flood planning area": { source: "NSW Planning Portal, Flood Planning", accepted: false } },
+  };
+  const researched = () =>
+    benchmarkBundle(0, { site: { zone: "R2 Low Density Residential", field_meta: meta, checks: { "Flood planning area": { s: "", n: "Not mapped" } } } });
+
+  it("ticks a researched field and a checklist item", () => {
+    const p = parseEdit("site", { fieldMeta: { fields: { zone: true }, checks: { "Flood planning area": true } } });
+    expect(p.ok).toBe(true);
+    const a = applyEdit(researched(), (p as { value: SiteEdit }).value);
+    const m = a.sitePatch!.field_meta as Record<string, Record<string, unknown>>;
+    expect(m.zone).toMatchObject({ accepted: true, source: "NSW Planning Portal, Land Zoning", sourceUrl: "https://x" });
+    expect((m.checks as Record<string, Record<string, unknown>>)["Flood planning area"].accepted).toBe(true);
+  });
+
+  it("changing a researched value by hand records that and unticks it", () => {
+    const a = applyEdit(researched(), { site: { zone: "R3 Medium Density Residential" } });
+    expect((a.sitePatch!.field_meta as Record<string, unknown>).zone).toEqual({ source: BY_HAND, sourceUrl: null, accepted: false, runId: null, at: null });
+  });
+
+  it("can change and tick in one save", () => {
+    const a = applyEdit(researched(), { site: { zone: "R3" }, fieldMeta: { fields: { zone: true } } });
+    expect((a.sitePatch!.field_meta as Record<string, Record<string, unknown>>).zone).toMatchObject({ source: BY_HAND, accepted: true });
+  });
+
+  it("leaves field_meta alone for fields without a source, and for unchanged values", () => {
+    expect(applyEdit(researched(), { site: { council: "Some LEP" } }).sitePatch).not.toHaveProperty("field_meta");
+    expect(applyEdit(benchmarkBundle(0), { fieldMeta: { fields: { zone: true } } }).sitePatch).toBeNull();
+  });
+
+  it("refuses ticks on other tabs and unknown keys", () => {
+    expect(parseEdit("costs", { fieldMeta: { fields: { zone: true } } }).ok).toBe(false);
+    expect(parseEdit("site", { fieldMeta: { fields: { frontage: true } } })).toMatchObject({ ok: false });
+    expect(parseEdit("site", { fieldMeta: { checks: { "Not an item": true } } })).toMatchObject({ ok: false });
+    expect(parseEdit("site", { fieldMeta: { fields: { zone: "yes" } } })).toMatchObject({ ok: false });
   });
 });

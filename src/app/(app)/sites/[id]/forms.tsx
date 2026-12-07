@@ -9,6 +9,7 @@ import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
+import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
 import { money, pct } from "@/lib/sites/format";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
@@ -475,10 +476,19 @@ const SITE_TEXT: [key: string, label: string][] = [
   ["pathway", "Approval pathway"],
 ];
 
+/** sites columns whose value can carry a source in field_meta (5a). */
+const META_KEY_OF: Record<string, FieldMetaKey> = { council: "council", lot_dp: "lotDp", zone: "zone", pathway: "pathway", permissibility: "permissibility" };
+
 export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const cfg = configFor(devTypeOf(bundle));
   const CONTROL_KEYS = cfg.controlKeys;
   const s = bundle.site;
+  const meta = readFieldMeta(s.field_meta);
+  // Confirmed ticks for researched fields ("f.<key>") and checklist items ("c.<item>"): "yes"/"no".
+  const ticks = useFields({
+    ...Object.fromEntries(Object.entries(meta.fields).map(([k, e]) => [`f.${k}`, e!.accepted ? "yes" : "no"])),
+    ...Object.fromEntries(Object.entries(meta.checks).map(([k, e]) => [`c.${k}`, e.accepted ? "yes" : "no"])),
+  });
   const rec = s as unknown as Record<string, unknown>;
   const site = useFields({
     ...Object.fromEntries(SITE_TEXT.map(([k]) => [k, str(rec[k])])),
@@ -508,7 +518,15 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const startChecks = readChecks(s.checks);
   const [checks, setChecks] = useState(startChecks);
 
-  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks) => {
+  // Changing a researched value unticks its Confirmed box (as for the controls, Q2 4b-3).
+  const setSiteText = (k: string, v: string) => {
+    const key = META_KEY_OF[k];
+    const tk = key && meta.fields[key] ? ticks.set(`f.${key}`, "no") : ticks.values;
+    build(site.set(k, v), undefined, undefined, undefined, tk);
+  };
+  const tick = (k: string, on: boolean) => build(undefined, undefined, undefined, undefined, ticks.set(k, on ? "yes" : "no"));
+
+  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks, tk = ticks.values) => {
     const sitePatch: NonNullable<SiteEdit["site"]> = {};
     for (const [k] of SITE_TEXT) if (sv[k] !== site.initial[k]) sitePatch[k as "name"] = sv[k];
     for (const [k, col] of [
@@ -528,7 +546,23 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       }
     }
     const checksChanged = JSON.stringify(ch) !== JSON.stringify(startChecks);
+    const fieldTicks: Partial<Record<FieldMetaKey, boolean>> = {};
+    for (const [col, key] of Object.entries(META_KEY_OF)) {
+      if (!meta.fields[key]) continue;
+      const valueChanged = sv[col] !== site.initial[col];
+      if (valueChanged || tk[`f.${key}`] !== ticks.initial[`f.${key}`]) fieldTicks[key] = tk[`f.${key}`] === "yes";
+    }
+    const checkTicks: Record<string, boolean> = {};
+    for (const item of Object.keys(meta.checks)) {
+      const valueChanged = JSON.stringify(ch[item] ?? null) !== JSON.stringify(startChecks[item] ?? null);
+      if (valueChanged || tk[`c.${item}`] !== ticks.initial[`c.${item}`]) checkTicks[item] = tk[`c.${item}`] === "yes";
+    }
+    const fieldMeta =
+      Object.keys(fieldTicks).length || Object.keys(checkTicks).length
+        ? { ...(Object.keys(fieldTicks).length ? { fields: fieldTicks } : {}), ...(Object.keys(checkTicks).length ? { checks: checkTicks } : {}) }
+        : undefined;
     const edit: SiteEdit = {
+      fieldMeta,
       site: Object.keys(sitePatch).length ? sitePatch : undefined,
       controls: Object.keys(controls).length ? controls : undefined,
       checks: checksChanged ? (Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, { s: v?.s ?? "", n: v?.n ?? "" }])) as SiteEdit["checks"]) : undefined,
@@ -541,17 +575,30 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     <div className="space-y-8">
       <Section title="Site">
         <InputList>
-          {SITE_TEXT.map(([k, label]) => (
-            <TextInput key={k} id={`site-${k}`} label={label} value={site.values[k]} changed={site.changed(k)} onChange={(v) => build(site.set(k, v))} />
-          ))}
-          <SelectInput
-            id="site-permit"
-            label={`${cfg.useName} in land use table`}
-            value={site.values.permissibility}
-            changed={site.changed("permissibility")}
-            options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
-            onChange={(v) => build(site.set("permissibility", v))}
-          />
+          {SITE_TEXT.map(([k, label]) => {
+            const key = META_KEY_OF[k];
+            return (
+              <div key={k}>
+                <TextInput id={`site-${k}`} label={label} value={site.values[k]} changed={site.changed(k)} onChange={(v) => setSiteText(k, v)} />
+                {key && meta.fields[key] && (
+                  <MetaLine id={`site-${k}-ok`} entry={meta.fields[key]!} checked={ticks.values[`f.${key}`] === "yes"} onChange={(on) => tick(`f.${key}`, on)} />
+                )}
+              </div>
+            );
+          })}
+          <div>
+            <SelectInput
+              id="site-permit"
+              label={`${cfg.useName} in land use table`}
+              value={site.values.permissibility}
+              changed={site.changed("permissibility")}
+              options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
+              onChange={(v) => setSiteText("permissibility", v)}
+            />
+            {meta.fields.permissibility && (
+              <MetaLine id="site-permit-ok" entry={meta.fields.permissibility} checked={ticks.values["f.permissibility"] === "yes"} onChange={(on) => tick("f.permissibility", on)} />
+            )}
+          </div>
         </InputList>
         <ul className="space-y-3">
           {(
@@ -604,11 +651,12 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
               {items.map((item, i) => {
                 const c = checks[item];
                 const id = `check-${group.length}-${i}`;
+                const m = meta.checks[item];
                 const setItem = (patch: { s?: string; n?: string }) => {
                   const next = { ...checks, [item]: { s: c?.s ?? "", n: c?.n ?? "", ...patch } };
                   if (!next[item]!.s && !next[item]!.n) delete next[item];
                   setChecks(next);
-                  build(undefined, undefined, undefined, next);
+                  build(undefined, undefined, undefined, next, m ? ticks.set(`c.${item}`, "no") : undefined);
                 };
                 return (
                   <li key={item} className="grid gap-2 px-3 py-2 text-sm sm:grid-cols-[1fr_12rem]">
@@ -629,6 +677,11 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
                       value={c?.n ?? ""}
                       onChange={(e) => setItem({ n: e.target.value })}
                     />
+                    {m && (
+                      <div className="sm:col-span-2">
+                        <MetaLine id={`${id}-ok`} entry={m} checked={ticks.values[`c.${item}`] === "yes"} onChange={(on) => tick(`c.${item}`, on)} flush />
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -636,6 +689,28 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
           </div>
         ))}
       </Section>
+    </div>
+  );
+}
+
+/** The source of a researched value and its Confirmed box (5a). */
+function MetaLine({ id, entry, checked, onChange, flush }: { id: string; entry: MetaEntry; checked: boolean; onChange: (on: boolean) => void; flush?: boolean }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-x-4 text-sm ${flush ? "" : "px-3 pb-2"}`}>
+      <span className="text-xs text-olive/70">
+        Source:{" "}
+        {entry.sourceUrl ? (
+          <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            {entry.source}
+          </a>
+        ) : (
+          entry.source
+        )}
+      </span>
+      <label htmlFor={id} className="flex min-h-11 items-center gap-2">
+        <input id={id} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        Confirmed
+      </label>
     </div>
   );
 }

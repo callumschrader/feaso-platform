@@ -79,6 +79,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
+│     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis
+│     │                      (queries + retries), address, geometry (lot area), lookup, interpret; server-fetch.ts
+│     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: dev-types (per-type config: exits, controls,
@@ -130,6 +133,13 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Variation sought** (`sites.variations`, engine 1.2.0): a failed standard with a variation shows "Fails: variation sought" and counts as unresolved (calc-spec §12, V-4b).
 - **Site area and frontage** have their own Confirmed flags (`sites.site_area_accepted` / `frontage_accepted`, 4b-3), fed into `site.unconfirmed` by `unconfirmedKeys`. Changing any confirmable value in the app (site area, frontage, a control) unticks its box; the user re-ticks it. New sites start unconfirmed.
 
+## Planning lookup (Phase 5a)
+
+- `runPlanningLookup` (`src/lib/sites/planning-run.ts`) runs as the user's RLS client: editors only (Admins, owner Analysts), with RLS as the final gate. It stores a `research_runs` row (`step_planning`, `proposals`) and logs a `research` event.
+- **Research never overwrites a value already on the site**, confirmed or not: it fills empty values (unconfirmed, with source) and leaves differences `pending` for Accept/Reject (`decideProposal`, guarded by the version token).
+- Sources for values without their own column live in `sites.field_meta`; **no entry means confirmed**, so request hashes don't move. Changing a researched value by hand sets source "Entered by hand" and unticks it.
+- Tests never call the NSW services: they use `replayFetch` with `src/lib/planning/fixtures/`. The only live call is `npm run live:planning`.
+
 ## Editing sites (Phase 4b-2)
 
 - **Who:** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. Enforced three times: the page only renders the editor for editors, `save.ts` checks `canEdit`, and RLS refuses the write anyway (tested with a forged role).
@@ -163,6 +173,7 @@ npm run dev                    # http://localhost:3000
 | `npm run test:e2e` | builds the app against staging, starts it on :3100, runs `test:db` **including the page tests** (they fail rather than skip), then stops it. `-- --no-build` reuses the last build |
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
+| `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--apply]` | recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
@@ -193,6 +204,10 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
+- **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
+- **Vercel Pro before 5c.** The owner is on Hobby (non-commercial use only, and research needs functions that run up to 300 s). The owner upgrades before Phase 5c.
+- **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **5a deploy:** the `research_provenance` migration is applied to staging and production (7 Dec 2026, production with the owner's approval). No recalculation is needed (`field_meta` defaults to empty = confirmed).
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.
 
 ## Database changes (staging first)
