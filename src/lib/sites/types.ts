@@ -37,6 +37,11 @@ export type SiteRow = {
   checks: Json;
   /** Variations sought on failed standards, keyed by test id (4b-2). */
   variations: Json;
+  /** From geocoding (5a). */
+  lat: number | null;
+  lng: number | null;
+  /** Source and Confirmed flag of fields without their own (5a); see field-meta.ts. */
+  field_meta: Json;
   status: string;
   research_status: string;
   visibility: string;
@@ -45,7 +50,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, status, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, status, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;
@@ -85,6 +90,19 @@ export const SALE_COLUMNS =
 /** One entry of sites.variations. */
 export type VariationEntry = { clause: string; note: string; setBy: string | null; setAt: string | null };
 
+/** A planning lookup run (5a): research_runs with step_planning set. */
+export type PlanningRunRow = {
+  id: string;
+  status: string;
+  started_at: string | null;
+  finished_at: string | null;
+  step_planning: Json;
+  proposals: Json;
+  updated_at: string;
+};
+
+export const PLANNING_RUN_COLUMNS = "id, status, started_at, finished_at, step_planning, proposals, updated_at";
+
 export type ResearchRow = {
   id: string;
   status: string;
@@ -100,6 +118,8 @@ export type SiteBundle = {
   sales: SaleRow[];
   /** Latest finished research run; null if none or not readable (Viewers). */
   research: ResearchRow | null;
+  /** Latest finished planning lookup; null if none or not readable (Viewers). Optional so older fixtures still type-check. */
+  planning?: PlanningRunRow | null;
   /** organisations.defaults */
   orgDefaults: Json;
 };

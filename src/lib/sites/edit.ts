@@ -15,7 +15,8 @@ import { DUPLEX_TITLES, DUPLEX_TYPES, POOLS, QUALITIES, type DuplexProduct, type
 import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
 import { MAX_TOWNHOUSES, MIN_TOWNHOUSES } from "../engine/townhouses/product.ts";
 import { APP_DEV_TYPES, configFor, devTypeOf, duplexRatesFrom, productFromJson, productIssues, type AppDevType } from "./dev-types.ts";
-import { readControls } from "./engine-request.ts";
+import { readChecks, readControls } from "./engine-request.ts";
+import { FIELD_META_KEYS, META_COLUMN, readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { hash53 } from "./results.ts";
 import { type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
 
@@ -77,7 +78,12 @@ export type SiteEdit = {
   product?: Record<string, string>;
   /** The full list of sales wanted for the site. */
   sales?: SaleDraft[];
+  /** Confirmed ticks for fields and checklist items that carry a source in sites.field_meta (5a). */
+  fieldMeta?: { fields?: Partial<Record<FieldMetaKey, boolean>>; checks?: Record<string, boolean> };
 };
+
+/** Source recorded when someone changes a researched value by hand. */
+export const BY_HAND = "Entered by hand";
 
 /* ------------------------------------------------------------------ */
 /* What each tab may change                                             */
@@ -148,13 +154,13 @@ const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
   quick: ["site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS, "permissibility"],
 };
 
-const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean }> = {
-  site: { controls: true, checks: true, product: false, sales: false },
-  product: { controls: false, checks: false, product: true, sales: false },
-  sales: { controls: false, checks: false, product: false, sales: true },
-  costs: { controls: false, checks: false, product: false, sales: false },
-  finance: { controls: false, checks: false, product: false, sales: false },
-  quick: { controls: false, checks: false, product: true, sales: false },
+const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean; fieldMeta: boolean }> = {
+  site: { controls: true, checks: true, product: false, sales: false, fieldMeta: true },
+  product: { controls: false, checks: false, product: true, sales: false, fieldMeta: false },
+  sales: { controls: false, checks: false, product: false, sales: true, fieldMeta: false },
+  costs: { controls: false, checks: false, product: false, sales: false, fieldMeta: false },
+  finance: { controls: false, checks: false, product: false, sales: false, fieldMeta: false },
+  quick: { controls: false, checks: false, product: true, sales: false, fieldMeta: false },
 };
 
 const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
@@ -299,7 +305,8 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
       (k === "controls" && parts.controls) ||
       (k === "checks" && parts.checks) ||
       (k === "product" && parts.product) ||
-      (k === "sales" && parts.sales);
+      (k === "sales" && parts.sales) ||
+      (k === "fieldMeta" && parts.fieldMeta);
     if (!allowed) errors.push(`This tab can't change "${k}"`);
   }
 
@@ -369,6 +376,8 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
     }
   }
 
+  if (raw.fieldMeta !== undefined) out.fieldMeta = parseTicks(raw.fieldMeta, errors);
+
   if (raw.inputs !== undefined) {
     if (!isObj(raw.inputs)) errors.push("Inputs: not valid");
     else {
@@ -405,6 +414,37 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
+}
+
+/** Confirmed ticks for researched fields and checklist items (5a). */
+function parseTicks(raw: unknown, errors: string[]): NonNullable<SiteEdit["fieldMeta"]> {
+  const out: NonNullable<SiteEdit["fieldMeta"]> = {};
+  if (!isObj(raw)) {
+    errors.push("Confirmed ticks: not valid");
+    return out;
+  }
+  for (const k of Object.keys(raw)) if (k !== "fields" && k !== "checks") errors.push(`Confirmed ticks: unknown part "${k}"`);
+  if (raw.fields !== undefined) {
+    out.fields = {};
+    if (!isObj(raw.fields)) errors.push("Confirmed ticks: not valid");
+    else
+      for (const [k, v] of Object.entries(raw.fields)) {
+        if (!(FIELD_META_KEYS as readonly string[]).includes(k)) errors.push(`Confirmed ticks: unknown field "${k}"`);
+        else if (typeof v !== "boolean") errors.push(`Confirmed ticks: "${k}" must be yes or no`);
+        else out.fields[k as FieldMetaKey] = v;
+      }
+  }
+  if (raw.checks !== undefined) {
+    out.checks = {};
+    if (!isObj(raw.checks)) errors.push("Confirmed ticks: not valid");
+    else
+      for (const [item, v] of Object.entries(raw.checks)) {
+        if (!CHECKLIST_ITEMS.includes(item)) errors.push(`Unknown checklist item "${item}"`);
+        else if (typeof v !== "boolean") errors.push(`${item}: confirmed must be yes or no`);
+        else out.checks[item] = v;
+      }
+  }
+  return out;
 }
 
 /** Duplex control labels (kept for existing callers; use configFor(devType).controlLabels). */
@@ -471,6 +511,8 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
     patchSite("controls", next);
   }
   if (edit.checks) patchSite("checks", edit.checks);
+  const meta = metaAfterEdit(bundle.site, site, edit);
+  if (meta) patchSite("field_meta", meta);
 
   let scenario = bundle.scenario;
   let scenarioPatch: AppliedEdit["scenarioPatch"] = null;
@@ -523,6 +565,46 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
   }
 
   return { bundle: { ...bundle, site, scenario, sales }, sitePatch, scenarioPatch, sales: changes, issues };
+}
+
+/**
+ * sites.field_meta after an edit (5a): a researched value changed by hand
+ * gets the source "Entered by hand" and is unticked unless the edit ticks it;
+ * explicit ticks apply to fields and checklist items that carry a source.
+ * Null when nothing changes.
+ */
+function metaAfterEdit(before: SiteBundle["site"], after: SiteBundle["site"], edit: SiteEdit): Json | null {
+  const meta = readFieldMeta(before.field_meta);
+  let changed = false;
+  const ticks = edit.fieldMeta ?? {};
+  for (const k of FIELD_META_KEYS) {
+    const e = meta.fields[k];
+    if (!e) continue;
+    const col = k === "location" ? null : META_COLUMN[k];
+    const valueChanged = col !== null && (before[col] ?? null) !== (after[col] ?? null);
+    const tick = ticks.fields?.[k];
+    if (valueChanged) {
+      meta.fields[k] = { source: BY_HAND, sourceUrl: null, accepted: tick ?? false, runId: null, at: null };
+      changed = true;
+    } else if (tick !== undefined && tick !== e.accepted) {
+      meta.fields[k] = { ...e, accepted: tick };
+      changed = true;
+    }
+  }
+  const was = readChecks(before.checks);
+  const now = readChecks(after.checks);
+  for (const [item, e] of Object.entries(meta.checks)) {
+    const valueChanged = (was[item]?.s ?? "") !== (now[item]?.s ?? "") || (was[item]?.n ?? "") !== (now[item]?.n ?? "");
+    const tick = ticks.checks?.[item];
+    if (valueChanged) {
+      meta.checks[item] = { source: BY_HAND, sourceUrl: null, accepted: tick ?? false, runId: null, at: null };
+      changed = true;
+    } else if (tick !== undefined && tick !== e.accepted) {
+      meta.checks[item] = { ...e, accepted: tick };
+      changed = true;
+    }
+  }
+  return changed ? writeFieldMeta(meta) : null;
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

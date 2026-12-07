@@ -44,6 +44,7 @@ Unique (org_id, user_id).
 | pathway | text | DA / CDC / Housing SEPP LMR |
 | controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}`. Duplex sites use the first five; townhouse sites (4c) also use `sitePerDwelling` (min site area per dwelling, m²) and need `minSub` only for Torrens title |
 | checks | jsonb | `{"<item>": {"s": status, "n": note}}`, using the checklist items from the current tool |
+| field_meta | jsonb not null default '{}' | Phase 5a (migration `20261207094850_research_provenance`). Source and Confirmed flag of researched values that have no column of their own: `{"zone": {"source", "sourceUrl", "accepted", "runId", "at"}, …, "checks": {"<item>": {…}}}`. Keys limited to `zone, permissibility, council, lotDp, location, pathway, checks` (`sites_field_meta_shape`). **No entry means confirmed** (or never researched), so existing sites and request hashes don't change. A value changed by hand gets source "Entered by hand" and is unticked; the user ticks Confirmed on Site & planning. Controls, site area and frontage keep their own source/accepted |
 | variations | jsonb not null default '{}' | Phase 4b-2. Variations sought on failed standards, keyed by test id (`siteArea`, `sitePerDwelling` (townhouses, migration `20261206061708_sites_variations_site_per_dwelling`, 4c-2), `frontage`, `fsr`, `height`, `subdivision`; never `permissibility`): `{"frontage": {"clause": "cl 4.6", "note": "…", "setBy": "<user uuid>", "setAt": "<timestamptz>"}}`. The database checks the shape and keys (`sites_variations_shape`); the app requires a note and sets `setBy`/`setAt` on the server |
 | status | text check in ('screening','full','offer','acquired','not_proceeding') | pipeline |
 | research_status | text check in ('none','requested','running','done','failed') | |
@@ -76,6 +77,11 @@ Unique (org_id, user_id).
 | cost_aud | numeric | |
 | status | text check in ('running','ok','partial','failed') | default 'running' |
 | error | text | |
+| inputs | jsonb | Phase 5a. What the run was asked: `{kind: "planning", address, devType}` |
+| steps | jsonb not null default '{}' | Phase 5a. Status per step: `{"planning": {"status", "at"}}` (object, checked) |
+| proposals | jsonb not null default '[]' | Phase 5a. Values the run found and what happened to each: `[{field, label, value, display, source, sourceUrl, note?, current?, outcome: filled|same|pending|accepted|rejected, decidedBy?, decidedAt?}]` (array, checked). A run never overwrites a value already on the site: a difference is `pending` until an editor accepts (written unconfirmed) or rejects it |
+
+`step_planning` (5a) holds `{lookup, found}`: `lookup` is the raw result (`schema: 1`, `checkedAt`, the address match and candidates, lot/DP, property area from the boundary, each layer's status, features and query URL, attribution) and `found` its interpretation (zone, council, maxFSR, maxHt, minSub, gaps, checklist findings, the indicative low and mid-rise note). Runs with only `step_planning` are planning lookups; the Research panel reads the latest run with `step_claude`. The lookup writes an audit `research` event (`{step: "planning", status}`) through `log_event`.
 
 ### sales_evidence
 | Column | Type | Notes |

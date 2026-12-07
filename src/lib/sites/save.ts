@@ -44,7 +44,7 @@ export function canCreate(actor: Actor): boolean {
 
 type Loaded = { ok: true; bundle: SiteBundle } | { ok: false; result: SaveResult };
 
-async function loadForEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
+export async function loadForEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
   if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, result: { ok: false, error: NOT_FOUND } };
   if (!canEdit(actor, bundle.site)) return { ok: false, result: { ok: false, error: NOT_ALLOWED } };
@@ -53,13 +53,13 @@ async function loadForEdit(db: SupabaseClient, actor: Actor, siteId: string, tok
 }
 
 /** Updates one row only if it's unchanged since it was read. False when nothing was updated. */
-async function guardedUpdate(db: SupabaseClient, table: string, id: string, seenUpdatedAt: string, patch: Record<string, unknown>): Promise<boolean> {
+export async function guardedUpdate(db: SupabaseClient, table: string, id: string, seenUpdatedAt: string, patch: Record<string, unknown>): Promise<boolean> {
   const res = await db.from(table).update(patch).eq("id", id).eq("updated_at", seenUpdatedAt).select("id");
   if (res.error) throw new SaveError(res.error.code === "23505" ? "A sale at that address and date is already listed." : FAILED, res.error.code);
   return (res.data?.length ?? 0) > 0;
 }
 
-class SaveError extends Error {
+export class SaveError extends Error {
   readonly code: string | undefined;
   // No parameter properties: scripts may load this file with Node's type stripping.
   constructor(message: string, code?: string) {
@@ -77,7 +77,8 @@ export async function storeResults(db: SupabaseClient, siteId: string, now: Date
   return !res.error && (res.data?.length ?? 0) > 0;
 }
 
-async function run(fn: () => Promise<SaveResult>): Promise<SaveResult> {
+/** Runs a save, turning unexpected errors into a plain message (details only in the server log). */
+export async function runSave(fn: () => Promise<SaveResult>): Promise<SaveResult> {
   try {
     return await fn();
   } catch (e) {
@@ -92,7 +93,7 @@ async function run(fn: () => Promise<SaveResult>): Promise<SaveResult> {
 
 /** Saves one tab's edits. */
 export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string, tab: string, raw: unknown, now = new Date()): Promise<SaveResult> {
-  return run(async () => {
+  return runSave(async () => {
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
@@ -139,7 +140,7 @@ export function setVariation(
   raw: unknown | null,
   now = new Date(),
 ): Promise<SaveResult> {
-  return run(async () => {
+  return runSave(async () => {
     const parsed = raw === null ? null : parseVariation(raw);
     if (parsed && !parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
     const loaded = await loadForEdit(db, actor, siteId, token);
@@ -165,7 +166,7 @@ export function setVariation(
 
 /** Quick screen ↔ full analysis. Moving to full also sets a Screening site's status to Full feasibility. */
 export function setMode(db: SupabaseClient, actor: Actor, siteId: string, token: string, mode: string, now = new Date()): Promise<SaveResult> {
-  return run(async () => {
+  return runSave(async () => {
     if (mode !== "quick" && mode !== "full") return { ok: false, error: "Unknown view." };
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
@@ -181,7 +182,7 @@ export function setMode(db: SupabaseClient, actor: Actor, siteId: string, token:
 }
 
 export function setStatus(db: SupabaseClient, actor: Actor, siteId: string, token: string, status: string): Promise<SaveResult> {
-  return run(async () => {
+  return runSave(async () => {
     if (!(SITE_STATUSES as readonly string[]).includes(status)) return { ok: false, error: "Unknown status." };
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;

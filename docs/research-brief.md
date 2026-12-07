@@ -12,6 +12,16 @@ This is the method the research pipeline follows for each address. Steps 1 and 3
 4. Get the lot/DP from the NSW cadastre (Spatial Services) where available.
 5. Store everything in `research_runs.step_planning`. The values are suggestions in `sites.controls` until the user accepts them.
 
+### As built (Phase 5a, endpoints confirmed live 7 Dec 2026)
+Point queries (WGS84, `query` with the point, `f=json`), retried on the Portal's intermittent 502/500 responses. Code: `src/lib/planning/`; manual live check `npm run live:planning` (the tests replay recorded fixtures).
+- **Address:** Spatial Services `NSW_Geocoded_Addressing_Theme/FeatureServer/1` (field `address`, e.g. "43 PRINCE EDWARD AVENUE EARLWOOD"). Exact match, or a single match; otherwise the run fails with up to 5 candidates.
+- **Lot / DP:** `NSW_Land_Parcel_Property_Theme/FeatureServer/8` (lot). **Site area:** `…/FeatureServer/12` (property), calculated from the boundary on the WGS84 ellipsoid (`planlotarea` is often empty); marked "not a survey".
+- **EPI_Primary_Planning_Layers:** Heritage (0), FSR (1), Land Zoning (2), Lot Size (4) → **minSub** (minimum subdivision lot size), Height of Building (5). One mapped value is proposed; several values, or none (the LEP sets it by clause, e.g. FSR in Canterbury-Bankstown), become a gap to check, never a guess.
+- **Hazards:** `Planning/Hazard` Flood (1), Landslide (2); `ePlanning/Planning_Portal_Hazard` Bushfire (229); `Planning/Protection` Acid Sulfate (1), Airport Noise (2) (the ePlanning 234/235 versions error); `SEPP_Resilience_and_Hazards_2021` coastal (6, 7). Mapped → checklist "Needs review" with a note; not mapped → a note saying which layer was checked and when.
+- **Low and mid-rise housing:** `Planning_Portal_SEPP` town centres (766, within 800 m) and exclusions (776). Station areas aren't published as a layer, so the note is indicative only.
+- **Licence:** Planning Portal and Spatial Services data are CC BY 4.0; the attribution is shown with every lookup.
+- **Filling:** empty → filled (unconfirmed, with source); equal → same; different → a difference to accept or reject. Nothing is confirmed automatically.
+
 ## 2. Claude research (API, web search + fetch)
 Inputs to the call:
 - the address

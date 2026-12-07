@@ -3,6 +3,7 @@ import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
+import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
 import { money, monthYear, pct, pctValue, quantity } from "@/lib/sites/format";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
 import type { ResearchView } from "@/lib/sites/research";
@@ -113,8 +114,21 @@ const withHint = (label: string, hint?: string): ReactNode =>
     label
   );
 
+/** A site value with its source (when it has one) and an Unconfirmed pill until someone confirms it (5a). */
+function sourced(label: string, value: ReactNode, e: MetaEntry | undefined): [ReactNode, ReactNode, ReactNode?] {
+  return [
+    <>
+      {label}
+      {e?.source && <span className="block text-xs text-olive/60">Source: {e.source}</span>}
+    </>,
+    value,
+    e?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
+  ];
+}
+
 export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProps) {
   const s = bundle.site;
+  const meta = readFieldMeta(s.field_meta);
   const devType = devTypeOf(bundle);
   const cfg = configFor(devType);
   const controls = readControls(s.controls);
@@ -130,12 +144,12 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
           rows={[
             ["Site name", s.name],
             ["Address", s.address ?? "—"],
-            ["Council / LEP", s.council ?? "—"],
-            ["Lot / DP", s.lot_dp ?? "—"],
+            sourced("Council / LEP", s.council ?? "—", meta.fields.council),
+            sourced("Lot / DP", s.lot_dp ?? "—", meta.fields.lotDp),
             ...siteMeasureRows(s),
-            ["Zoning", s.zone ?? "—"],
-            [`${cfg.useName} in land use table`, s.permissibility ?? "—"],
-            ["Approval pathway", s.pathway ?? "—"],
+            sourced("Zoning", s.zone ?? "—", meta.fields.zone),
+            sourced(`${cfg.useName} in land use table`, s.permissibility ?? "—", meta.fields.permissibility),
+            sourced("Approval pathway", s.pathway ?? "—", meta.fields.pathway),
           ]}
         />
       </Section>
@@ -226,13 +240,22 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
               {items.map((item) => {
                 const c = checks[item];
+                const m = meta.checks[item];
                 return (
                   <li key={item} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[1fr_10rem]">
-                    <span>{item}</span>
+                    <span>
+                      {item}
+                      {m?.accepted === false && (
+                        <span className="ml-2">
+                          <UnconfirmedPill />
+                        </span>
+                      )}
+                    </span>
                     <span className={c?.s === "Issue" ? "font-semibold text-[#8f3a25]" : c?.s ? "font-medium" : "text-olive/60"}>
                       {c?.s || "Not checked"}
                     </span>
                     {c?.n && <span className="text-olive/75 sm:col-span-2">{c.n}</span>}
+                    {m?.source && <span className="text-xs text-olive/60 sm:col-span-2">Source: {m.source}</span>}
                   </li>
                 );
               })}

@@ -9,11 +9,13 @@ import { devTypeLabel, statusLabel } from "@/lib/sites/labels";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { versionToken } from "@/lib/sites/edit";
 import { stillToResolve } from "@/lib/sites/flags";
+import { readPlanningRun } from "@/lib/sites/planning-view";
 import { readResearch } from "@/lib/sites/research";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
 import { canEdit } from "@/lib/sites/save";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { PlanningPanel } from "./planning-panel";
 import { SiteNotFound } from "./site-not-found";
 import { CostsPanel, FinancePanel, ProductPanel, QuickInputs, ResearchPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
 import { TABS, type Tab } from "./tabs";
@@ -93,6 +95,11 @@ async function SiteContent({ params, searchParams }: Props) {
   const editable = canEdit({ userId: user.id, orgId: user.membership.orgId, role }, s);
   const tab = readTab(sp.tab);
   const research = <ResearchPanel research={readResearch(bundle.research)} canReadResearch={author} researchStatus={s.research_status} />;
+  const token = versionToken(bundle);
+  // Viewers can't read research runs (RLS), so they get no lookup panel.
+  const planning = author ? (
+    <PlanningPanel siteId={s.id} token={token} view={readPlanningRun(bundle.planning)} editable={editable} hasAddress={!!s.address?.trim()} />
+  ) : null;
 
   return (
     <article className="space-y-6">
@@ -111,18 +118,22 @@ async function SiteContent({ params, searchParams }: Props) {
       {editable ? (
         <SiteWorkspace
           bundle={bundle}
-          token={versionToken(bundle)}
+          token={token}
           view={view}
           tab={tab}
           results={results}
           source={source}
           stale={stale}
           research={research}
+          planning={planning}
         />
       ) : view === "quick" ? (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
           <PhoneSummary results={results} view="quick" stale={stale} />
-          <QuickInputs {...panel} />
+          <div className="min-w-0 space-y-6">
+            {planning}
+            <QuickInputs {...panel} />
+          </div>
           <aside id="results" aria-label="Quick screen result" className="scroll-mt-4">
             <QuickResults results={results} source={source} exit={exit} flags={flags} stale={stale} />
           </aside>
@@ -130,7 +141,18 @@ async function SiteContent({ params, searchParams }: Props) {
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="full">
           <PhoneSummary results={results} view="full" stale={stale} />
-          <FullView panel={panel} tab={tab} siteId={s.id} author={author} research={research} />
+          <FullView
+            panel={panel}
+            tab={tab}
+            siteId={s.id}
+            author={author}
+            research={
+              <>
+                {planning}
+                {research}
+              </>
+            }
+          />
           <aside id="results" aria-label="Results" className="scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
             <FullResults results={results} source={source} exit={exit} flags={flags} stale={stale} />
           </aside>
