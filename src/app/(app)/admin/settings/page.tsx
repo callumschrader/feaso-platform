@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { pct } from "@/lib/sites/format";
 import { requireAdmin } from "@/lib/auth/session";
@@ -6,6 +7,7 @@ import { orgSettingsFrom, targetMarginPct } from "@/lib/sites/engine-request";
 import type { Json } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
+import { BudgetForm } from "./budget-form";
 import { SettingsForm } from "./settings-form";
 
 export const metadata: Metadata = { title: "Settings · Admin · Initial Feaso" };
@@ -30,13 +32,14 @@ export default function AdminSettingsPage() {
 async function Settings() {
   const me = await requireAdmin();
   const supabase = await createSupabaseServerClient();
-  const { data: org } = await supabase.from("organisations").select("defaults, updated_at").eq("id", me.membership.orgId).single();
+  const { data: org } = await supabase.from("organisations").select("defaults, updated_at, monthly_spend_cap_aud, usd_aud_rate").eq("id", me.membership.orgId).single();
   if (!org) return <p>Couldn&apos;t load the settings. Reload to try again.</p>;
   const defaults = org.defaults as Json;
   const target = targetMarginPct(defaults);
   const townhouseTarget = targetMarginPct(defaults, "townhouses");
   const townhouseOwn = orgSettingsFrom(defaults).targetMarginByType?.townhouses !== undefined;
   return (
+    <>
     <section aria-labelledby="target" className="space-y-6" data-testid="settings-target">
       <h2 id="target" className="text-xl font-semibold">
         Target margin
@@ -56,5 +59,18 @@ async function Settings() {
         <SettingsForm target={townhouseTarget} seen={org.updated_at} devType="townhouses" label="Townhouse target margin on cost (%)" />
       </div>
     </section>
+    <section aria-labelledby="budget" className="space-y-6" data-testid="settings-budget">
+      <h2 id="budget" className="text-xl font-semibold">
+        Research budget
+      </h2>
+      <div className="max-w-prose space-y-2 text-olive/85">
+        <p>
+          Paid research (Claude web research and paste extraction) stops for the month once this budget is used. Admins see the spend and the run log
+          on <Link href="/admin/spend" className="underline underline-offset-4">Spend</Link>; Analysts only see that the budget is near or used.
+        </p>
+      </div>
+      <BudgetForm capAud={Number(org.monthly_spend_cap_aud)} rate={Number(org.usd_aud_rate)} seen={org.updated_at} />
+    </section>
+    </>
   );
 }

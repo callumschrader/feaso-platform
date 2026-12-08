@@ -14,6 +14,7 @@ import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "
 import { createSite, storeResults } from "@/lib/sites/save";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
+import { releaseSpend, reserveSpend } from "@/lib/spend/ledger";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { totp } from "./totp";
 
@@ -546,6 +547,61 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(viewer.body).not.toContain('data-testid="planning-panel"');
       expect(viewer.body).toMatch(/Source: (<!-- -->)?NSW Planning Portal, Land Zoning/);
       expect(viewer.body).toContain("Unconfirmed");
+    });
+  });
+
+  describe("Spend cap (5c-1)", () => {
+    const NOTICE = 'data-testid="spend-notice"';
+
+    it("Spend page: only an Admin with 2FA gets the panel and run log; the Admin menu links it", async () => {
+      const admin = await get("/admin/spend", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(admin.body).toContain('data-testid="spend-panel"');
+      expect(admin.body).toContain('data-testid="spend-log"');
+      expect(admin.body).toContain("monthly research budget");
+      expect((await get("/admin/users", await cookieFor(w.users.aAdmin, { mfa: true }))).body).toContain('href="/admin/spend"');
+
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer)]) {
+        const page = await get("/admin/spend", cookie);
+        expect(page.body).not.toContain('data-testid="spend-panel"');
+        expect(page.body).not.toContain('data-testid="spend-log"');
+      }
+      const noMfa = await get("/admin/spend", await cookieFor(w.users.aAdmin));
+      expect(noMfa.body).not.toContain('data-testid="spend-panel"');
+      expect(noMfa.body).toContain("/auth/mfa");
+      expect((await get("/admin/spend")).status).toBe(307);
+    });
+
+    it("Settings: the Admin gets the budget and rate form", async () => {
+      const page = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(page.body).toContain('id="spend-cap"');
+      expect(page.body).toContain('id="usd-aud-rate"');
+      expect(page.body).toContain("Save budget");
+      expect((await get("/admin/settings", await cookieFor(w.users.aAnalyst1))).body).not.toContain('id="spend-cap"');
+    });
+
+    it("near budget: Analysts see the notice (no figures) on the Sites list and New site; Viewers don't; none when the budget is fine", async () => {
+      const analyst = await cookieFor(w.users.aAnalyst1);
+      expect((await get("/", analyst)).body).not.toContain(NOTICE);
+
+      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 14 }).eq("id", w.orgA), "small cap");
+      const r = await reserveSpend(w.admin, { orgId: w.orgA, siteId: null, runId: null, userId: w.users.aAnalyst1.id, kind: "research", amountAud: 12 });
+      if (!r.ok) throw new Error("reserve for the notice test failed");
+      try {
+        for (const path of ["/", "/sites/new"]) {
+          const page = await get(path, analyst);
+          expect(page.body).toContain(NOTICE);
+          expect(page.body).toContain("Near this month");
+          expect(page.body).not.toContain("spend-panel");
+          expect(page.body).not.toContain('href="/admin/spend"');
+        }
+        expect((await get("/", await cookieFor(w.users.aViewer))).body).not.toContain(NOTICE);
+        const admin = await get("/", await cookieFor(w.users.aAdmin, { mfa: true }));
+        expect(admin.body).toContain(NOTICE);
+        expect(admin.body).toContain('href="/admin/spend"');
+      } finally {
+        await releaseSpend(w.admin, r.usageId);
+        ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "restore cap");
+      }
     });
   });
 

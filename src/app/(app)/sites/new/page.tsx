@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { SpendNotice } from "@/components/spend-notice";
 import { Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { NewSiteForm } from "./new-site-form";
@@ -26,5 +27,10 @@ async function NewSiteContent() {
   if (user.membership.role === "viewer") {
     return <Notice tone="info">Only Analysts and Admins can add sites.</Notice>;
   }
-  return <NewSiteForm />;
+  return (
+    <>
+      <SpendNotice orgId={user.membership.orgId} isAdmin={user.membership.role === "admin"} />
+      <NewSiteForm />
+    </>
+  );
 }

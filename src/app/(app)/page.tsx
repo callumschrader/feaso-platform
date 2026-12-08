@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { OutOfDatePill, VerdictChip } from "@/components/feaso/bits";
+import { SpendNotice } from "@/components/spend-notice";
 import { buttonClass, Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { money, pct } from "@/lib/sites/format";
@@ -43,9 +44,12 @@ async function SiteList() {
   const sites = (data ?? []) as SiteRow[];
   const canAdd = user.membership.role !== "viewer";
   const newSite = canAdd && (
-    <Link href="/sites/new" className={buttonClass.primary}>
-      New site
-    </Link>
+    <div className="space-y-3">
+      <SpendNotice orgId={user.membership.orgId} isAdmin={user.membership.role === "admin"} />
+      <Link href="/sites/new" className={buttonClass.primary}>
+        New site
+      </Link>
+    </div>
   );
   if (!sites.length) {
     return (

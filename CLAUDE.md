@@ -57,7 +57,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
-│  ├─ app/                   App Router routes (admin/: users and settings, with the Users | Settings menu)
+│  ├─ app/                   App Router routes (admin/: users, settings and spend, with the Users | Settings | Spend menu)
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
 │  │  ├─ login/              password + sign-in link (public)
@@ -77,6 +77,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  ├─ duplex/          exits, product rules, standards tests
 │     │  ├─ townhouses/      exits, defaults, product rules, standards tests (Phase 4c)
 │     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
+│     ├─ spend/              monthly spend cap (5c-1). Pure + tested: pricing (US$ per model, cost from usage),
+│     │                      budget (limits, month summary, bands, messages). Tested against staging: ledger.ts
+│     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -132,6 +135,12 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b). Users tick "Confirmed" themselves; editing a value doesn't tick it.
 - **Variation sought** (`sites.variations`, engine 1.2.0): a failed standard with a variation shows "Fails: variation sought" and counts as unresolved (calc-spec §12, V-4b).
 - **Site area and frontage** have their own Confirmed flags (`sites.site_area_accepted` / `frontage_accepted`, 4b-3), fed into `site.unconfirmed` by `unconfirmedKeys`. Changing any confirmable value in the app (site area, frontage, a control) unticks its box; the user re-ticks it. New sites start unconfirmed.
+
+## Spend cap (Phase 5c-1)
+
+- **Before any paid API call** (Claude research, paste extraction), reserve its worst case with `reserveSpend` (`src/lib/spend/ledger.ts`, `RESERVE_AUD`: A$12 research, A$1 paste) using the **secret-key** client; refuse the call if the reservation is refused (`refusalMessage`: no figures for Analysts). After the call, `settleSpend` with the usage (priced per model by `pricing.ts`, so a refusal fallback's model is priced at its own rates); if no call was made, `releaseSpend`. Never call the API without a reservation.
+- Spend lives in `api_usage`, written only by the `reserve_spend` / `settle_spend` / `release_spend` functions (service_role only) and read by Admins only. Analysts see only `spend_band()` (`SpendNotice`); Viewers see nothing.
+- **Prices** in `pricing.ts` come from the pricing page (8 Dec 2026). Update the table and its test when prices change. Budget (A$0–1,000 whole dollars) and rate (1.0–2.5) are set on `/admin/settings`; the Spend page is `/admin/spend`. The Anthropic Console limits (production US$70, staging US$10) are the backstop.
 
 ## Planning lookup (Phase 5a)
 
@@ -206,8 +215,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
-- **Vercel Pro before 5c.** The owner is on Hobby (non-commercial use only, and research needs functions that run up to 300 s). The owner upgrades before Phase 5c.
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **5c-1 deploy:** the `spend_cap` migration is applied to staging (8 Dec 2026); production before merge, with the owner's approval. No recalculation needed (no request hash reads the new columns).
 - **5a deploy:** the `research_provenance` migration is applied to staging and production (7 Dec 2026, production with the owner's approval). No recalculation is needed (`field_meta` defaults to empty = confirmed).
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.
 

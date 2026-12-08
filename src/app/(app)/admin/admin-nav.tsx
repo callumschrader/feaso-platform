@@ -1,13 +1,14 @@
 import Link from "next/link";
 
-/** Users | Settings, shown at the top of each Admin page. Links only: each page checks requireAdmin() itself. */
-export function AdminNav({ current }: { current: "users" | "settings" }) {
+/** Users | Settings | Spend, shown at the top of each Admin page. Links only: each page checks requireAdmin() itself. */
+export function AdminNav({ current }: { current: "users" | "settings" | "spend" }) {
   const items = [
     ["users", "/admin/users", "Users"],
     ["settings", "/admin/settings", "Settings"],
+    ["spend", "/admin/spend", "Spend"],
   ] as const;
   return (
-    <nav aria-label="Admin" className="flex gap-1 border-b-2 border-olive/10">
+    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto border-b-2 border-olive/10">
       {items.map(([key, href, label]) => (
         <Link
           key={key}

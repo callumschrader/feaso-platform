@@ -12,7 +12,8 @@ Ask before changing this schema. Changes go through migrations in `/supabase/mig
 | name | text | e.g. "JAC Projects" |
 | logo_path | text | Supabase Storage path |
 | defaults | jsonb | Organisation defaults (see "Defaults" below) |
-| monthly_spend_cap_aud | numeric | Default 100 (Claude API) |
+| monthly_spend_cap_aud | numeric | Default 100 (Claude API). Whole dollars, 0 to 1,000 (`organisations_spend_cap_range`, 5c-1); 0 switches paid research off |
+| usd_aud_rate | numeric not null default 1.55 | Phase 5c-1 (migration `20261208102218_spend_cap`). A$ per US$ for API costs, 1.0 to 2.5. A column, not a `defaults` key, so request hashes don't move |
 
 ### memberships
 | Column | Type | Notes |
@@ -131,14 +132,37 @@ Unique (site_id, address, sold_date).
 | entity, entity_id | text, uuid | |
 | detail | jsonb | |
 
+### api_usage (Phase 5c-1)
+The spend record for the monthly cap: one row per paid call. Kept apart from `research_runs` because editors can update and delete runs (and deleting a site deletes its runs), and Analysts can read runs but must not see costs.
+| Column | Type | Notes |
+| --- | --- | --- |
+| org_id | uuid fk organisations | cascade on org delete |
+| site_id | uuid null fk sites | set null when the site is deleted: spend outlives it |
+| run_id | uuid null fk research_runs | set null when the run is deleted |
+| created_by | uuid | the user who started the call |
+| kind | text check in ('research','paste_sales') | |
+| status | text check in ('reserved','settled','released') | default 'reserved' |
+| reserved_aud | numeric | worst-case estimate reserved before the call (A$12 research, A$1 paste) |
+| model | text | the requested model |
+| cost_usd, usd_aud_rate, cost_aud | numeric | set when settled; each row keeps the rate it used |
+| usage | jsonb | `{byModel: [{model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, cacheWrite1hTokens?}], searches, fetches, unpriced}` |
+| settled_at | timestamptz | |
+- **Reads:** the org's Admins only (RLS). **Writes:** none directly, not even with the secret key. Only these functions write, and only `service_role` may call them:
+  - `reserve_spend(p_org, p_site, p_run, p_user, p_kind, p_amount_aud)` → `(usage_id, ok, spent_aud, cap_aud)`. Checks the user is an Admin or Analyst of the org and that the site and run belong to it, locks the organisation row (one reservation at a time per org), then refuses (`ok = false`) if this Sydney month's settled costs + open reservations + the amount would pass the cap.
+  - `settle_spend(p_id, p_model, p_cost_usd, p_rate, p_usage)` → cost in A$ (4 dp). Only from `reserved`.
+  - `release_spend(p_id)`: no paid call was made. Only from `reserved`.
+- A reservation that's never settled (the function died) keeps counting at its full amount; the Spend page shows it as "Not settled" after 6 minutes.
+- `spend_band(p_org)` (Admins with 2FA and Analysts; null for anyone else): `ok`, `near` (80% or more of the cap) or `used` (100% or more), never a figure.
+- Locked after insert: `org_id`, `kind`, `created_by`, `reserved_aud`, `created_at`. Audited by the usual triggers.
+
 ### api_spend (view)
-Monthly totals per organisation (Sydney time) from `research_runs.cost_aud`: columns `org_id, month, cost_aud, runs`. `security_invoker`, so it applies the caller's RLS. Document-extraction cost is added when lender upload is built. **Enforce the cap server-side with the secret key**: an Analyst can't see other users' private runs, so their view of the total is incomplete.
+Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
 
 ## Row-level security (summary)
 - **Read:** a member of `org_id` can read sites where `visibility = 'organisation'` OR `created_by = auth.uid()`. Admins read all sites in the org. The same rule applies to child tables through `site_id`.
 - **Write:** Analysts and Admins write their own sites; Admins write any site in the org. Viewers write nothing.
 - **Public links:** served by a server route that checks `public_token` and `public_expires_at` using the service role. Never exposed through RLS.
-- **Viewer detail (approved Phase 3a):** Viewers read sites with `visibility = 'organisation'` and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend.
+- **Viewer detail (approved Phase 3a):** Viewers read sites with `visibility = 'organisation'` and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend. Analysts read no spend either (5c-1): only `spend_band()`.
 - **Lender terms:** organisation-wide rows (`site_id` null) are read by Admins and Analysts and written by Admins only.
 - **Memberships:** members read their org's list; only Admins insert, update or delete.
 - **Organisations:** members read; Admins update; rows are created only with the secret key.
