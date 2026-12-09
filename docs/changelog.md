@@ -2,7 +2,7 @@
 
 ## Phase 5c-1: Spend cap (8 Dec 2026, branch `phase-5c-research`)
 
-Delivered (staging: migration applied 8 Dec 2026; production before merge, with the owner's approval; no recalculation needed, since no request hash reads the new columns). No paid API call exists yet: the cap is built first.
+Delivered (staging: migration applied 8 Dec 2026; production: applied 9 Dec 2026 with the owner's approval, after the preview check, and its generated types match staging's; no recalculation needed, since no request hash reads the new columns). No paid API call exists yet: the cap is built first.
 - **Migration** `20261208102218_spend_cap.sql`:
   - `organisations.usd_aud_rate` (default 1.55, 1.0–2.5), and the cap limited to whole dollars from A$0 to A$1,000
   - `api_usage`, the spend record, which Admins can read and nobody can write directly
