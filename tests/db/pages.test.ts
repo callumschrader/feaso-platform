@@ -14,6 +14,8 @@ import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "
 import { createSite, storeResults } from "@/lib/sites/save";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
+import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
+import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { totp } from "./totp";
 
@@ -546,6 +548,125 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(viewer.body).not.toContain('data-testid="planning-panel"');
       expect(viewer.body).toMatch(/Source: (<!-- -->)?NSW Planning Portal, Land Zoning/);
       expect(viewer.body).toContain("Unconfirmed");
+    });
+  });
+
+  describe("Spend cap (5c-1)", () => {
+    const NOTICE = 'data-testid="spend-notice"';
+
+    it("Spend page: only an Admin with 2FA gets the panel and run log; the Admin menu links it", async () => {
+      const admin = await get("/admin/spend", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(admin.body).toContain('data-testid="spend-panel"');
+      expect(admin.body).toContain('data-testid="spend-log"');
+      expect(admin.body).toContain("monthly research budget");
+      expect((await get("/admin/users", await cookieFor(w.users.aAdmin, { mfa: true }))).body).toContain('href="/admin/spend"');
+
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer)]) {
+        const page = await get("/admin/spend", cookie);
+        expect(page.body).not.toContain('data-testid="spend-panel"');
+        expect(page.body).not.toContain('data-testid="spend-log"');
+      }
+      const noMfa = await get("/admin/spend", await cookieFor(w.users.aAdmin));
+      expect(noMfa.body).not.toContain('data-testid="spend-panel"');
+      expect(noMfa.body).toContain("/auth/mfa");
+      expect((await get("/admin/spend")).status).toBe(307);
+    });
+
+    it("usage report: FY selector, monthly totals, the label, the run log and Export CSV, for the Admin only", async () => {
+      const now = new Date();
+      const fy = fyOf(now);
+      const r = await reserveSpend(w.admin, { orgId: w.orgA, siteId: w.a.sharedSite, runId: null, userId: w.users.aAnalyst1.id, kind: "research", amountAud: 12 });
+      if (!r.ok) throw new Error("reserve for the report test failed");
+      const s = await settleSpend(
+        w.admin,
+        r.usageId,
+        "claude-opus-5-5",
+        { byModel: [{ model: "claude-opus-5-5", inputTokens: 200_000, outputTokens: 15_000, cacheReadTokens: 50_000, cacheWriteTokens: 0 }], searches: 18, fetches: 9 },
+        1.55,
+      );
+      if (!s.ok) throw new Error("settle for the report test failed");
+
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      const page = await get(`/admin/spend?fy=${fy}`, admin);
+      expect(page.body).toContain('data-testid="spend-report"');
+      expect(page.body).toContain('id="fy"');
+      expect(page.body).toContain(`Usage report: financial year ${fyLabel(fy)}`);
+      expect(page.body).toContain("Not a tax invoice; use your Anthropic invoices for tax records.");
+      expect(page.body).toContain('data-testid="fy-total"');
+      expect(page.body).toContain("A$2.00"); // the settled call (A$1.9995) in the month and the total
+      expect(page.body).toContain(`href="/admin/spend/export?fy=${fy}"`);
+      // An unknown year falls back to the current one.
+      expect((await get("/admin/spend?fy=1999", admin)).body).toContain(`Usage report: financial year ${fyLabel(fy)}`);
+
+      const res = await fetch(`${BASE}/admin/spend/export?fy=${fy}`, { headers: { cookie: admin }, redirect: "manual" });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/csv");
+      expect(res.headers.get("content-disposition")).toContain(reportFilename(fy));
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      const csv = (await res.text()).replace(/^\uFEFF/, "");
+      const lines = csv.split("\r\n");
+      expect(lines[0]).toBe(REPORT_LABEL);
+      expect(lines).toContain(CSV_HEADER.join(","));
+      expect(lines.some((l) => l.includes(",Research,") && l.includes(",claude-opus-5-5,200000,15000,50000,0,18,9,1.29,1.55,1.9995,Settled,"))).toBe(true);
+      expect(lines).toContain("Monthly summary");
+      expect(lines.some((l) => l.startsWith(`Total ${fyLabel(fy)},`))).toBe(true);
+
+      const audit = must(
+        await w.admin.from("audit_log").select("action, user_id, entity, detail").eq("org_id", w.orgA).eq("action", "export").eq("entity", "api_usage"),
+        "audit",
+      ) as { user_id: string; detail: { report?: string; fy?: string; rows?: number } }[];
+      expect(audit.some((a) => a.user_id === w.users.aAdmin.id && a.detail.report === "usage" && a.detail.fy === fyLabel(fy) && (a.detail.rows ?? 0) >= 1)).toBe(true);
+    });
+
+    it("Export CSV: Analysts and Viewers are sent away, an Admin without 2FA is sent to 2FA, signed out to sign in; none of them is audited", async () => {
+      const before = (must(await w.admin.from("audit_log").select("id").eq("org_id", w.orgA).eq("action", "export").eq("entity", "api_usage"), "audit") as unknown[]).length;
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer)]) {
+        const res = await fetch(`${BASE}/admin/spend/export`, { headers: { cookie }, redirect: "manual" });
+        expect(res.status).toBe(307);
+        expect(new URL(res.headers.get("location")!, BASE).pathname).toBe("/");
+        expect(res.headers.get("content-type") ?? "").not.toContain("text/csv");
+      }
+      const noMfa = await fetch(`${BASE}/admin/spend/export`, { headers: { cookie: await cookieFor(w.users.aAdmin) }, redirect: "manual" });
+      expect(noMfa.status).toBe(307);
+      expect(new URL(noMfa.headers.get("location")!, BASE).pathname).toBe("/auth/mfa");
+      const out = await fetch(`${BASE}/admin/spend/export`, { redirect: "manual" });
+      expect(out.status).toBe(307);
+      expect(new URL(out.headers.get("location")!, BASE).pathname).toBe("/login");
+      const after = (must(await w.admin.from("audit_log").select("id").eq("org_id", w.orgA).eq("action", "export").eq("entity", "api_usage"), "audit") as unknown[]).length;
+      expect(after).toBe(before);
+    });
+
+    it("Settings: the Admin gets the budget and rate form", async () => {
+      const page = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(page.body).toContain('id="spend-cap"');
+      expect(page.body).toContain('id="usd-aud-rate"');
+      expect(page.body).toContain("Save budget");
+      expect((await get("/admin/settings", await cookieFor(w.users.aAnalyst1))).body).not.toContain('id="spend-cap"');
+    });
+
+    it("near budget: Analysts see the notice (no figures) on the Sites list and New site; Viewers don't; none when the budget is fine", async () => {
+      const analyst = await cookieFor(w.users.aAnalyst1);
+      expect((await get("/", analyst)).body).not.toContain(NOTICE);
+
+      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 14 }).eq("id", w.orgA), "small cap");
+      const r = await reserveSpend(w.admin, { orgId: w.orgA, siteId: null, runId: null, userId: w.users.aAnalyst1.id, kind: "research", amountAud: 12 });
+      if (!r.ok) throw new Error("reserve for the notice test failed");
+      try {
+        for (const path of ["/", "/sites/new"]) {
+          const page = await get(path, analyst);
+          expect(page.body).toContain(NOTICE);
+          expect(page.body).toContain("Near this month");
+          expect(page.body).not.toContain("spend-panel");
+          expect(page.body).not.toContain('href="/admin/spend"');
+        }
+        expect((await get("/", await cookieFor(w.users.aViewer))).body).not.toContain(NOTICE);
+        const admin = await get("/", await cookieFor(w.users.aAdmin, { mfa: true }));
+        expect(admin.body).toContain(NOTICE);
+        expect(admin.body).toContain('href="/admin/spend"');
+      } finally {
+        await releaseSpend(w.admin, r.usageId);
+        ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "restore cap");
+      }
     });
   });
 

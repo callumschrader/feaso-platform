@@ -14,6 +14,86 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_usage: {
+        Row: {
+          cost_aud: number | null
+          cost_usd: number | null
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          model: string | null
+          org_id: string
+          reserved_aud: number
+          run_id: string | null
+          settled_at: string | null
+          site_id: string | null
+          status: string
+          updated_at: string
+          usage: NonNullable<Json>
+          usd_aud_rate: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          cost_aud?: number | null
+          cost_usd?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          model?: string | null
+          org_id: string
+          reserved_aud: number
+          run_id?: string | null
+          settled_at?: string | null
+          site_id?: string | null
+          status?: string
+          updated_at?: string
+          usage?: NonNullable<Json>
+          usd_aud_rate?: number | null
+        }
+        Update: {
+          cost_aud?: number | null
+          cost_usd?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          model?: string | null
+          org_id?: string
+          reserved_aud?: number
+          run_id?: string | null
+          settled_at?: string | null
+          site_id?: string | null
+          status?: string
+          updated_at?: string
+          usage?: NonNullable<Json>
+          usd_aud_rate?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_usage_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_usage_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "research_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "api_usage_site_id_fkey"
+            columns: ["site_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -183,6 +263,7 @@ export type Database = {
           monthly_spend_cap_aud: number
           name: string
           updated_at: string
+          usd_aud_rate: number
         }
         ComputedFields: never
         Insert: {
@@ -193,6 +274,7 @@ export type Database = {
           monthly_spend_cap_aud?: number
           name: string
           updated_at?: string
+          usd_aud_rate?: number
         }
         Update: {
           created_at?: string
@@ -202,6 +284,7 @@ export type Database = {
           monthly_spend_cap_aud?: number
           name?: string
           updated_at?: string
+          usd_aud_rate?: number
         }
         Relationships: []
       }
@@ -596,10 +679,19 @@ export type Database = {
           cost_aud: number | null
           month: string | null
           org_id: string | null
+          reserved_aud: number | null
           runs: number | null
         }
         ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "api_usage_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {
@@ -613,6 +705,34 @@ export type Database = {
         }
         Returns: string
       }
+      release_spend: { Args: { p_id: string }; Returns: undefined }
+      reserve_spend: {
+        Args: {
+          p_amount_aud: number
+          p_kind: string
+          p_org: string
+          p_run: string
+          p_site: string
+          p_user: string
+        }
+        Returns: {
+          cap_aud: number
+          ok: boolean
+          spent_aud: number
+          usage_id: string
+        }[]
+      }
+      settle_spend: {
+        Args: {
+          p_cost_usd: number
+          p_id: string
+          p_model: string
+          p_rate: number
+          p_usage: Json
+        }
+        Returns: number
+      }
+      spend_band: { Args: { p_org: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

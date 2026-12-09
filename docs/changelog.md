@@ -1,5 +1,37 @@
 # Changelog
 
+## Phase 5c-1: Spend cap (8 Dec 2026, branch `phase-5c-research`)
+
+Delivered (staging: migration applied 8 Dec 2026; production: applied 9 Dec 2026 with the owner's approval, after the preview check, and its generated types match staging's; no recalculation needed, since no request hash reads the new columns). No paid API call exists yet: the cap is built first.
+- **Migration** `20261208102218_spend_cap.sql`:
+  - `organisations.usd_aud_rate` (default 1.55, 1.0–2.5), and the cap limited to whole dollars from A$0 to A$1,000
+  - `api_usage`, the spend record, which Admins can read and nobody can write directly
+  - `reserve_spend`, `settle_spend`, `release_spend` (secret key only) and `spend_band` (Admins and Analysts: a band, never a figure)
+  - `api_spend` rebuilt on `api_usage`
+- **Cap design:** a paid call first reserves its worst case (A$12 research, A$1 paste; owner decision). The organisation row is locked while the month's settled costs plus open reservations are added up (Sydney time), so concurrent runs can't pass the cap together. The reservation is then replaced by the actual cost, or released if no call was made. A reservation that never settles keeps counting in full.
+- **Pricing** (`src/lib/spend/pricing.ts`): Opus 5.5 and Sonnet 5.5 rates and web search (US$10 per 1,000) from the pricing page on 8 Dec 2026, priced model by model so a refusal fallback is charged at its own rates. An unknown model is charged at the dearest known rates and flagged.
+- **Admin → Spend** (`/admin/spend`): this month against the budget, a meter, the 80% warning, settled and reserved amounts, runs left unsettled, and the run log: who, when, site, model, tokens, searches, fetches, US$ and A$ costs, and runs over the estimate.
+- **Usage report by financial year** (added before the production dry run; no schema change):
+  - **Financial year selector** on Spend (1 July to 30 June, Sydney time), defaulting to the current year. Shows totals by month and for the year in US$ and A$ (settled costs, each at its stored rate), reservations not yet settled, and that year's run log.
+  - **Export CSV** (`/admin/spend/export?fy=2026`, Admins with 2FA): one row per paid call (date/time in Sydney, run kind, site, model, tokens, searches, fetches, US$ cost, rate, A$ cost, status, who ran it), then the monthly summary and total. Every export is recorded in the audit log (`export` on `api_usage`, with the year and row count) before the file is sent; if that fails, no file. Text that could run as a spreadsheet formula is defused.
+  - The page and the file are labelled "Usage report: costs calculated from usage at the stored exchange rate. Not a tax invoice; use your Anthropic invoices for tax records."
+- **Admin → Settings:** monthly research budget (A$) and exchange rate, saved together; audited by the trigger; conflict guard; nothing to recalculate.
+- **Analysts** see "Near this month's research budget…" or "This month's research budget is used…" on the Sites list and New site (no figures). Viewers see nothing.
+- **Tests:** unit tests for prices, costs, fallback pricing, the Sydney month, bands and the settings limits. Staging tests:
+  - reserve, settle and release; 10 reservations at once against room for 2
+  - a cap of A$0; each organisation has its own cap
+  - bad requests refused; spend kept when a site is deleted
+  - no user's own login (Admin included) can call the functions or write `api_usage`, and neither can the secret key directly
+  - only Admins read the record and the view; `spend_band` per role
+  - settings ranges in the app and in the database, the audit entry, forged roles, another org's Admin, the conflict guard
+  - financial-year reads per role, newest first, with another year empty
+  - page tests: the Spend page and the budget form per role, and the notice for Analysts and Admins but not Viewers
+  - page tests: the FY report and the CSV export's content, headers and audit entry; Analysts, Viewers, an Admin without 2FA and signed-out visitors are redirected, and none of them is audited
+  - unit tests for financial years (the Sydney midnight boundary), monthly totals, CSV quoting and formula defusing
+
+  Totals: 1,363 unit tests; 212 database and page tests, 0 skipped.
+- **Not covered by a test:** the month boundary inside the database (the clock can't be set from a test; the same Sydney-month rule is unit-tested in TypeScript).
+
 ## Phase 5a: Planning lookup (7 Dec 2026, branch `phase-5a-planning`)
 
 Delivered (staging and production: migration applied 7 Dec 2026, production with the owner's approval after the preview check; no recalculation needed, since no stored result changes):
