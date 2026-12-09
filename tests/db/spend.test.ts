@@ -8,7 +8,8 @@
  * No paid API is called: these tests only exercise the ledger.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadSpendOverview, releaseSpend, reserveSpend, settleSpend, spendBand } from "@/lib/spend/ledger";
+import { loadSpendOverview, loadUsageRows, releaseSpend, reserveSpend, settleSpend, spendBand } from "@/lib/spend/ledger";
+import { fyOf, fyRange } from "@/lib/spend/report";
 import { saveSpendSettings, SPEND_SETTINGS_CONFLICT, SPEND_SETTINGS_NOT_ALLOWED } from "@/lib/spend/settings";
 import type { CallUsage } from "@/lib/spend/pricing";
 import { createWorld, destroyWorld, must, ok, type World } from "./fixtures";
@@ -208,17 +209,28 @@ describe("who can do what", () => {
     await setCap(w.orgA, 100);
   });
 
-  it("the Admin's Spend overview reads the month and the run log", async () => {
+  it("the Admin's Spend overview reads the month; the usage report reads the financial year; Analysts get nothing", async () => {
     await clearOpen();
     const r = (await reserve({ amountAud: 1, kind: "paste_sales" })) as { ok: true; usageId: string };
-    const o = await loadSpendOverview(w.users.aAdmin.client, w.orgA);
+    const now = new Date();
+    const o = await loadSpendOverview(w.users.aAdmin.client, w.orgA, now);
     expect(o).not.toBeNull();
     expect(o!.summary.reservedAud).toBe(1);
-    expect(o!.log.some((e) => e.id === r.usageId && e.status === "reserved" && e.kind === "paste_sales")).toBe(true);
-    expect(o!.log.some((e) => e.status === "settled" && e.costAud === 1.9995 && e.usage.searches === 18)).toBe(true);
-    // An Analyst gets an empty log (RLS), never another member's spend.
-    const analyst = await loadSpendOverview(w.users.aAnalyst1.client, w.orgA);
-    expect(analyst?.log ?? []).toHaveLength(0);
+
+    const rows = await loadUsageRows(w.users.aAdmin.client, w.orgA, fyRange(fyOf(now)), now);
+    expect(rows).not.toBeNull();
+    expect(rows!.some((e) => e.id === r.usageId && e.status === "reserved" && e.kind === "paste_sales" && e.siteName)).toBe(true);
+    const settled = rows!.find((e) => e.status === "settled" && e.costAud === 1.9995)!;
+    expect(settled).toMatchObject({ costUsd: 1.29, rate: 1.55, searches: 18, fetches: 9, inputTokens: 200_000, byUserId: w.users.aAnalyst1.id, model: "claude-opus-5-5" });
+    // Newest first.
+    const times = rows!.map((e) => e.createdAt);
+    expect([...times].sort().reverse()).toEqual(times);
+    // Another financial year holds none of them.
+    expect(await loadUsageRows(w.users.aAdmin.client, w.orgA, fyRange(fyOf(now) - 1), now)).toEqual([]);
+    // Analysts, Viewers and another org's Admin read nothing (RLS).
+    for (const c of [w.users.aAnalyst1.client, w.users.aViewer.client, w.users.bAdmin.client]) {
+      expect(await loadUsageRows(c, w.orgA, fyRange(fyOf(now)), now)).toEqual([]);
+    }
     await releaseSpend(w.admin, r.usageId);
   });
 });

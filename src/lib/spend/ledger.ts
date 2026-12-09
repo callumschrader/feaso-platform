@@ -12,6 +12,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { costUsd, toAud, type CallUsage, type SpendKind } from "./pricing.ts";
 import { isStale, summariseMonth, type MonthSummary, type UsageRow } from "./budget.ts";
+import type { ReportRow } from "./report.ts";
 
 export type Reservation =
   | { ok: true; usageId: string; spentAud: number; capAud: number }
@@ -80,30 +81,32 @@ export async function spendBand(db: SupabaseClient, orgId: string): Promise<"ok"
   return res.data === "ok" || res.data === "near" || res.data === "used" ? res.data : null;
 }
 
-export type LogEntry = {
-  id: string;
-  createdAt: string;
-  kind: SpendKind;
-  status: "reserved" | "settled" | "released";
-  notSettled: boolean;
-  overEstimate: boolean;
-  reservedAud: number;
-  costAud: number | null;
-  costUsd: number | null;
-  rate: number | null;
-  model: string | null;
-  siteId: string | null;
-  siteName: string | null;
-  runId: string | null;
-  by: string | null;
-  usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; searches: number; fetches: number; models: string[]; unpriced: string[] };
-};
-
-export type SpendOverview = { summary: MonthSummary; rate: number; log: LogEntry[] };
+export type SpendOverview = { summary: MonthSummary; rate: number; capAud: number };
 
 const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : 0);
 
-function readUsage(u: unknown): LogEntry["usage"] {
+/** This month's summary for the Admin's Spend page, read with the Admin's own RLS client. */
+export async function loadSpendOverview(db: SupabaseClient, orgId: string, now: Date = new Date()): Promise<SpendOverview | null> {
+  // The month's rows only: anything created in the last 32 days covers it.
+  const since = new Date(now.getTime() - 32 * 86_400_000).toISOString();
+  const [org, month] = await Promise.all([
+    db.from("organisations").select("monthly_spend_cap_aud, usd_aud_rate").eq("id", orgId).maybeSingle(),
+    db.from("api_usage").select("status, reserved_aud, cost_aud, created_at").eq("org_id", orgId).gte("created_at", since),
+  ]);
+  if (org.error || !org.data || month.error) {
+    console.error("spend overview failed:", org.error?.code ?? month.error?.code);
+    return null;
+  }
+  const capAud = num(org.data.monthly_spend_cap_aud);
+  const summary = summariseMonth(
+    (month.data ?? []).map((r) => ({ ...r, reserved_aud: num(r.reserved_aud), cost_aud: r.cost_aud === null ? null : num(r.cost_aud) })) as UsageRow[],
+    capAud,
+    now,
+  );
+  return { summary, rate: num(org.data.usd_aud_rate), capAud };
+}
+
+function readUsage(u: unknown) {
   const o = u && typeof u === "object" && !Array.isArray(u) ? (u as Record<string, unknown>) : {};
   const byModel = Array.isArray(o.byModel) ? (o.byModel as Record<string, unknown>[]) : [];
   const sum = (k: string) => byModel.reduce((a, m) => a + num(m?.[k]), 0);
@@ -119,69 +122,67 @@ function readUsage(u: unknown): LogEntry["usage"] {
   };
 }
 
-/** The month summary and run log for the Admin's Spend page, read with the Admin's own RLS client. */
-export async function loadSpendOverview(db: SupabaseClient, orgId: string, now: Date = new Date(), limit = 100): Promise<SpendOverview | null> {
-  const [org, rows, members] = await Promise.all([
-    db.from("organisations").select("monthly_spend_cap_aud, usd_aud_rate").eq("id", orgId).maybeSingle(),
-    db
-      .from("api_usage")
-      .select("id, created_at, kind, status, reserved_aud, cost_aud, cost_usd, usd_aud_rate, model, site_id, run_id, created_by, usage, sites(name)")
-      .eq("org_id", orgId)
-      .order("created_at", { ascending: false })
-      .limit(limit),
-    db.from("memberships").select("user_id, display_name").eq("org_id", orgId),
-  ]);
-  if (org.error || !org.data || rows.error) {
-    console.error("spend overview failed:", org.error?.code ?? rows.error?.code);
-    return null;
-  }
+const PAGE = 1000;
+
+/**
+ * Every paid call in [from, to), newest first, read with the Admin's own RLS
+ * client (Analysts get none). `by` is the member's display name where set;
+ * the page fills in emails for the rest. Paged, so a long year isn't cut off.
+ */
+export async function loadUsageRows(db: SupabaseClient, orgId: string, range: { from: string; to: string }, now: Date = new Date()): Promise<ReportRow[] | null> {
+  const members = await db.from("memberships").select("user_id, display_name").eq("org_id", orgId);
   const names = new Map((members.data ?? []).map((m) => [m.user_id as string, (m.display_name as string | null) ?? null]));
-  const data = (rows.data ?? []) as unknown as (UsageRow & {
-    id: string;
-    kind: SpendKind;
-    cost_usd: number | null;
-    usd_aud_rate: number | null;
-    model: string | null;
-    site_id: string | null;
-    run_id: string | null;
-    created_by: string | null;
-    usage: unknown;
-    sites: { name: string | null } | null;
-  })[];
-  const cap = num(org.data.monthly_spend_cap_aud);
-  // The summary needs every row of this month, not just the newest `limit`.
-  const monthStart = new Date(now.getTime() - 32 * 86_400_000).toISOString();
-  const month = await db.from("api_usage").select("status, reserved_aud, cost_aud, created_at").eq("org_id", orgId).gte("created_at", monthStart);
-  if (month.error) {
-    console.error("spend overview failed:", month.error.code);
-    return null;
+  const out: ReportRow[] = [];
+  for (let page = 0; ; page++) {
+    const res = await db
+      .from("api_usage")
+      .select("id, created_at, kind, status, reserved_aud, cost_aud, cost_usd, usd_aud_rate, model, site_id, created_by, usage, sites(name)")
+      .eq("org_id", orgId)
+      .gte("created_at", range.from)
+      .lt("created_at", range.to)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (res.error) {
+      console.error("usage report failed:", res.error.code);
+      return null;
+    }
+    const data = (res.data ?? []) as unknown as {
+      id: string;
+      created_at: string;
+      kind: SpendKind;
+      status: UsageRow["status"];
+      reserved_aud: number | string;
+      cost_aud: number | string | null;
+      cost_usd: number | string | null;
+      usd_aud_rate: number | string | null;
+      model: string | null;
+      site_id: string | null;
+      created_by: string | null;
+      usage: unknown;
+      sites: { name: string | null } | null;
+    }[];
+    for (const r of data) {
+      const u = readUsage(r.usage);
+      out.push({
+        id: r.id,
+        createdAt: r.created_at,
+        kind: r.kind,
+        status: r.status,
+        notSettled: isStale({ status: r.status, created_at: r.created_at }, now),
+        siteId: r.site_id,
+        siteName: r.sites?.name ?? null,
+        siteDeleted: r.site_id === null,
+        model: r.model,
+        ...u,
+        costUsd: r.cost_usd === null ? null : num(r.cost_usd),
+        rate: r.usd_aud_rate === null ? null : num(r.usd_aud_rate),
+        costAud: r.cost_aud === null ? null : num(r.cost_aud),
+        reservedAud: num(r.reserved_aud),
+        byUserId: r.created_by,
+        by: r.created_by ? (names.get(r.created_by) ?? null) : null,
+      });
+    }
+    if (data.length < PAGE) return out;
   }
-  const summary = summariseMonth(
-    (month.data ?? []).map((r) => ({ ...r, reserved_aud: num(r.reserved_aud), cost_aud: r.cost_aud === null ? null : num(r.cost_aud) })) as UsageRow[],
-    cap,
-    now,
-  );
-  const log: LogEntry[] = data.map((r) => {
-    const costAud = r.cost_aud === null ? null : num(r.cost_aud);
-    const reservedAud = num(r.reserved_aud);
-    return {
-      id: r.id,
-      createdAt: r.created_at,
-      kind: r.kind,
-      status: r.status,
-      notSettled: isStale(r, now),
-      overEstimate: costAud !== null && costAud > reservedAud,
-      reservedAud,
-      costAud,
-      costUsd: r.cost_usd === null ? null : num(r.cost_usd),
-      rate: r.usd_aud_rate === null ? null : num(r.usd_aud_rate),
-      model: r.model,
-      siteId: r.site_id,
-      siteName: r.sites?.name ?? null,
-      runId: r.run_id,
-      by: r.created_by ? (names.get(r.created_by) ?? null) : null,
-      usage: readUsage(r.usage),
-    };
-  });
-  return { summary, rate: num(org.data.usd_aud_rate), log };
 }

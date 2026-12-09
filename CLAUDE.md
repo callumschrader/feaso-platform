@@ -78,7 +78,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  ├─ townhouses/      exits, defaults, product rules, standards tests (Phase 4c)
 │     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
 │     ├─ spend/              monthly spend cap (5c-1). Pure + tested: pricing (US$ per model, cost from usage),
-│     │                      budget (limits, month summary, bands, messages). Tested against staging: ledger.ts
+│     │                      budget (limits, month summary, bands, messages), report (financial years, monthly totals, CSV).
+│     │                      report.server.ts (server-only: names/emails). Tested against staging: ledger.ts
 │     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
@@ -140,7 +141,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 - **Before any paid API call** (Claude research, paste extraction), reserve its worst case with `reserveSpend` (`src/lib/spend/ledger.ts`, `RESERVE_AUD`: A$12 research, A$1 paste) using the **secret-key** client; refuse the call if the reservation is refused (`refusalMessage`: no figures for Analysts). After the call, `settleSpend` with the usage (priced per model by `pricing.ts`, so a refusal fallback's model is priced at its own rates); if no call was made, `releaseSpend`. Never call the API without a reservation.
 - Spend lives in `api_usage`, written only by the `reserve_spend` / `settle_spend` / `release_spend` functions (service_role only) and read by Admins only. Analysts see only `spend_band()` (`SpendNotice`); Viewers see nothing.
-- **Prices** in `pricing.ts` come from the pricing page (8 Dec 2026). Update the table and its test when prices change. Budget (A$0–1,000 whole dollars) and rate (1.0–2.5) are set on `/admin/settings`; the Spend page is `/admin/spend`. The Anthropic Console limits (production US$70, staging US$10) are the backstop.
+- **Prices** in `pricing.ts` come from the pricing page (8 Dec 2026). Update the table and its test when prices change. Budget (A$0–1,000 whole dollars) and rate (1.0–2.5) are set on `/admin/settings`; the Spend page is `/admin/spend`, with a usage report by financial year (1 July–30 June, Sydney) and an audited CSV export (`/admin/spend/export?fy=`). Label anything showing costs as a usage report, not a tax invoice (`REPORT_LABEL`). The Anthropic Console limits (production US$70, staging US$10) are the backstop.
 
 ## Planning lookup (Phase 5a)
 

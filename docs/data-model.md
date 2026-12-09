@@ -154,6 +154,7 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 - A reservation that's never settled (the function died) keeps counting at its full amount; the Spend page shows it as "Not settled" after 6 minutes.
 - `spend_band(p_org)` (Admins with 2FA and Analysts; null for anyone else): `ok`, `near` (80% or more of the cap) or `used` (100% or more), never a figure.
 - Locked after insert: `org_id`, `kind`, `created_by`, `reserved_aud`, `created_at`. Audited by the usual triggers.
+- **Usage report export** (Admin → Spend, CSV by financial year): each export is recorded through `log_event` as `export` on `api_usage` (entity id: the organisation), detail `{report: "usage", fy, rows, format: "csv"}`.
 
 ### api_spend (view)
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
