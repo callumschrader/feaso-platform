@@ -4,7 +4,7 @@
  * EARLWOOD"), and back into something readable. Pure, tested.
  */
 
-const STREET_TYPES: Record<string, string> = {
+export const STREET_TYPES: Record<string, string> = {
   AV: "AVENUE",
   AVE: "AVENUE",
   AVNU: "AVENUE",

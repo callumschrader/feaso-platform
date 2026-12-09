@@ -80,9 +80,20 @@ Unique (org_id, user_id).
 | error | text | |
 | inputs | jsonb | Phase 5a. What the run was asked: `{kind: "planning", address, devType}` |
 | steps | jsonb not null default '{}' | Phase 5a. Status per step: `{"planning": {"status", "at"}}` (object, checked) |
+| kind | text not null default 'planning' | Phase 5c-2 (M5c-2). 'planning', 'research' (Claude), 'paste_sales' (5c-3) or 'imported' (old tool). Backfilled from `inputs.kind`; index (site_id, kind, started_at desc). Unique (id, site_id), so a sale's run can be tied to the same site |
 | proposals | jsonb not null default '[]' | Phase 5a. Values the run found and what happened to each: `[{field, label, value, display, source, sourceUrl, note?, current?, outcome: filled|same|pending|accepted|rejected, decidedBy?, decidedAt?}]` (array, checked). A run never overwrites a value already on the site: a difference is `pending` until an editor accepts (written unconfirmed) or rejects it |
 
-`step_planning` (5a) holds `{lookup, found}`: `lookup` is the raw result (`schema: 1`, `checkedAt`, the address match and candidates, lot/DP, property area from the boundary, each layer's status, features and query URL, attribution) and `found` its interpretation (zone, council, maxFSR, maxHt, minSub, gaps, checklist findings, the indicative low and mid-rise note). Runs with only `step_planning` are planning lookups; the Research panel reads the latest run with `step_claude`. The lookup writes an audit `research` event (`{step: "planning", status}`) through `log_event`.
+`step_planning` (5a) holds `{lookup, found}`: `lookup` is the raw result (`schema: 1`, `checkedAt`, the address match and candidates, lot/DP, property area from the boundary, each layer's status, features and query URL, attribution) and `found` its interpretation (zone, council, maxFSR, maxHt, minSub, gaps, checklist findings, the indicative low and mid-rise note). Runs with only `step_planning` are planning lookups. The lookup writes an audit `research` event (`{step: "planning", status}`) through `log_event`.
+
+**Claude research runs (5c-2, `kind = 'research'`):**
+- `inputs`: `{kind: "research", address, devType, promptVersion, model, effort, refreshLookup}`.
+- `steps`: `{planning: {status, runId, reused}, claude: {status}, sales: {status, added}}`, each status waiting / running / done / failed / skipped. The page polls these, and nothing else, while a run is going.
+- `step_claude`: `{schema: 2, promptVersion, model, fallbackModel, stopReason, error, date, output, issues, seen}`. `output` is the answer after the checks in `src/lib/research/validate.ts`; `issues` lists what the checks left out; `seen` lists the pages searched up or opened, at most 150.
+- `step_sales`: `{added, skipped}`.
+- `proposals`: as for 5a, plus `hold: true` for a value that differs from the Planning Portal, or a sale that differs from one on file (`field: "sale:<id>"`). A held proposal is never filled, even into an empty field.
+- `model` is set; `cost_aud` and `searches` stay 0. Costs and tokens live only in `api_usage` (linked by `run_id`), which only Admins can read. Analysts can read research runs, so no cost goes here.
+- The run's planning step is its own `kind = 'planning'` run (or a reused one under 7 days old).
+- The old tool's imported research (`kind = 'imported'`) is still shown, under "Earlier research (imported)".
 
 ### sales_evidence
 | Column | Type | Notes |
@@ -98,7 +109,18 @@ Unique (org_id, user_id).
 | source_url | text null | |
 | licensed | boolean default false | true = hide from public links |
 | included | boolean default true | |
-Unique (site_id, address, sold_date).
+| accepted | boolean not null default true | 5c-2. false = not yet confirmed. Research and paste sales arrive false; a person ticks Confirmed |
+| new_build | boolean null | 5c-2. New or near-new (research) |
+| description | text null (≤280) | 5c-2. A short summary in the researcher's own words, never listing text |
+| adj_reason | text null (≤200) | 5c-2. Why the suggested adjustment |
+| distance_m | numeric null (≥0) | 5c-2. From the site; null when the sale's address wasn't found on the NSW address register |
+| sold_date_precision | text not null default 'day' | 5c-2. 'day' or 'month' (a month-only date is stored as the 1st) |
+| address_key | text null (1–300) | 5c-2. Normalised address for de-duplication (`src/lib/research/comps.ts`) |
+| seen_in | text null | 5c-2. 'opened' or 'search_only' (research sales) |
+| run_id | uuid null | 5c-2. The research run that added it; FK (run_id, site_id) → research_runs (id, site_id), set null on delete |
+
+Unique (site_id, address, sold_date). Unique (site_id, address_key, sale month) where both are set (5c-2).
+Checks (5c-2): `source not in ('claude','paste') or accepted or not included` (a research or paste sale must be confirmed before it's used in the price); `source <> 'claude' or licensed` (owner decision 5c Q2: Claude-found sales are licensed, so Viewers never see them).
 
 ### lender_terms
 | Column | Type | Notes |

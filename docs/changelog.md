@@ -1,5 +1,37 @@
 # Changelog
 
+## Phase 5c-2: Claude research (9 Dec 2026, branch `phase-5c-research`)
+
+Built and tested on recorded fixtures only (no paid call has been made yet). Migration M5c-2 is applied to staging (9 Dec 2026); production comes before the merge, with the owner's approval. No recalculation is needed: no request hash reads the new columns, and existing sales count as confirmed.
+- **Migration** `20261209073321_claude_research.sql`:
+  - `research_runs.kind` (backfilled) and a unique key (id, site_id)
+  - `sales_evidence`: accepted, new_build, description, adj_reason, distance_m, sold_date_precision, address_key, seen_in and run_id (FK to a run of the same site)
+  - one sale per address and month on a site
+  - checks: research and paste sales must be confirmed before they're used in the price, and Claude sales are licensed
+  - the first push failed, because the composite FK needed the unique key, and rolled back in full; the corrected file was approved and pushed
+- **Research** (`src/lib/research/`, method in research-brief "As built (Phase 5c-2)"):
+  - Opus 5.5 at medium effort, with web search and web fetch, structured output, the refusal fallback and resumed paused turns
+  - every answer is checked: ranges, links the run actually saw, planning values only from opened pages, sales tagged "seen in search only"
+  - usage is priced per model from `usage.iterations`
+- **The run** (`src/lib/sites/research-run.ts`):
+  - **Before the call:** the A$12 reservation, then the planning lookup (one under 7 days old is reused, unless refreshed).
+  - **The call:** Claude, then settlement at the actual usage, or release if no call was made.
+  - **After the call:** sales are de-duplicated by normalised address and month and added unconfirmed, "Use in price" off, licensed, with distance and flags. Values go into the site under the 5a rules, with the Planning Portal as the authority for zone, FSR, height and subdivision lot size: a different research value is held as "Differs from the Planning Portal", with both values shown.
+  - **Recording:** the run is audited (`research`, `{step: "claude", status, model, salesAdded}`) and the site's research status becomes done.
+  - **Running:** the run continues after the response (`after()`, `maxDuration` 300 s) while the page polls step states every 3 seconds. A run silent for 6 minutes is marked failed and its reservation released.
+- **Screens:**
+  - **Research panel** (Analysts and Admins): Run research ("up to about A$12"), with an optional "Refresh the planning lookup first", the budget notice and live step states. It shows the summary, the differences to Accept or Reject (a sale difference updates that sale's price and date), what was filled, the listing (context only, never the purchase price), planning values with clauses and links, LMR, DCP, constraints, gaps, what the checks left out and the sources. No costs or prompts.
+  - **Earlier research:** the old tool's research still shows, as "Earlier research (imported)".
+  - **Sales tab:** research sales show "from research" and "Unconfirmed", their description and adjustment reason, new or established, month-only dates, "seen in search only", and far/old/not-located flags. They have a Confirmed box, and "Use in the price" stays off until it's ticked; the database refuses it too.
+  - **New site:** "Run research now" (unticked).
+  - **Viewers:** see no runs, costs or research sales.
+- **Tests:**
+  - **Unit:** reading responses, usage and fallback pricing, the checks, the call loop (resume, cost stop, refusal, cut-off), comparables (keys, de-duplication, distance, flags), research proposals (Portal authority, held differences, constraints), the panel view, and sale Confirmed parsing.
+  - **Staging:** reserve → settle, the reused lookup, results into the site, sales and repeats, audit, Viewers, Confirmed before use (app and database), the sale difference, who may run it (including a forged role), the budget refusal (no figures for Analysts), a failed call released, a refusal settled, the stale run, and the M5c-2 constraints.
+  - **Page tests:** the panel per role, the Sales tab, New site.
+  - **Guards:** a test setup (`tests/no-paid-api.ts`) removes the key and makes any Anthropic request throw. The app under `test:e2e` has no key.
+- **Live check, written but not run:** `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only]`. It needs the flag, uses the staging key and project only, runs Earlwood on Opus 5.5 and then Sonnet 5.5 side by side, and stops before Sonnet if Opus cost over US$5.
+
 ## Phase 5c-1: Spend cap (8 Dec 2026, branch `phase-5c-research`)
 
 Delivered (staging: migration applied 8 Dec 2026; production: applied 9 Dec 2026 with the owner's approval, after the preview check, and its generated types match staging's; no recalculation needed, since no request hash reads the new columns). No paid API call exists yet: the cap is built first.

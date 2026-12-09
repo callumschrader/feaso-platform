@@ -65,6 +65,8 @@ export type SaleDraft = {
   source_url: string | null;
   licensed: boolean;
   included: boolean;
+  /** Confirmed (5c-2). Only research and paste sales start unconfirmed; absent = unchanged (true for a new sale). */
+  accepted?: boolean;
 };
 
 export type SiteEdit = {
@@ -261,6 +263,8 @@ function parseSale(x: unknown, i: number, errors: string[]): SaleDraft | null {
   const source_url = text(x.source_url, `${at} link`, e, 500);
   if (source_url && !/^https?:\/\//i.test(source_url)) e.push(`${at} link: must start with http:// or https://`);
   for (const k of ["licensed", "included"] as const) if (typeof x[k] !== "boolean") e.push(`${at}: ${k} must be yes or no`);
+  if (x.accepted !== undefined && typeof x.accepted !== "boolean") e.push(`${at}: confirmed must be yes or no`);
+  if (x.accepted === false && x.included === true) e.push(`${at}: tick Confirmed before using it in the price`);
   const sale: SaleDraft = {
     ...(id ? { id } : {}),
     address: address ?? "",
@@ -275,6 +279,7 @@ function parseSale(x: unknown, i: number, errors: string[]): SaleDraft | null {
     source_url,
     licensed: x.licensed === true,
     included: x.included === true,
+    ...(typeof x.accepted === "boolean" ? { accepted: x.accepted } : {}),
   };
   errors.push(...e);
   return e.length ? null : sale;
@@ -492,7 +497,7 @@ export type AppliedEdit = {
   issues: string[];
 };
 
-const SALE_FIELDS = ["address", "sold_date", "price", "land_m2", "gfa_m2", "beds", "baths", "cars", "adjustment_pct", "source_url", "licensed", "included"] as const;
+const SALE_FIELDS = ["address", "sold_date", "price", "land_m2", "gfa_m2", "beds", "baths", "cars", "adjustment_pct", "source_url", "licensed", "included", "accepted"] as const;
 
 export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
   const issues: string[] = [];
@@ -552,7 +557,7 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
         }
         wanted.add(d.id);
         const patch: Partial<SaleDraft> = {};
-        for (const f of SALE_FIELDS) if (!sameValue(old[f], d[f])) (patch as Record<string, unknown>)[f] = d[f];
+        for (const f of SALE_FIELDS) if (d[f] !== undefined && !sameValue(old[f], d[f])) (patch as Record<string, unknown>)[f] = d[f];
         if (Object.keys(patch).length) changes!.update.push({ id: d.id, seenUpdatedAt: old.updated_at, patch });
         next.push({ ...old, ...patch } as SaleRow);
       } else {

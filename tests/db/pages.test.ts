@@ -14,6 +14,8 @@ import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "
 import { createSite, storeResults } from "@/lib/sites/save";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
+import { replayClaude } from "@/lib/research/test-claude";
+import { executeResearch, startResearch } from "@/lib/sites/research-run";
 import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
@@ -674,5 +676,68 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const res = await get("/login", await cookieFor(w.users.aViewer));
     expect(res.status).toBe(307);
     expect(new URL(res.location!, BASE).pathname).toBe("/");
+  });
+
+  describe("Claude research (5c-2)", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    let rs: string;
+
+    beforeAll(async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Research page`, address: "43 Prince Edward Ave, Earlwood", share: true });
+      if (!r.ok) throw new Error(`create research site: ${r.error}`);
+      rs = r.siteId;
+      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "cap");
+      // Replayed Claude and NSW responses: the page tests never call a paid API or the real services.
+      const s = await startResearch(w.users.aAnalyst1.client, w.admin, a, rs);
+      if (!s.ok) throw new Error(`start research: ${s.error}`);
+      await executeResearch(w.users.aAnalyst1.client, w.admin, a, rs, s.runId, s.usageId, { claude: replayClaude("earlwood"), fetchFn: replayFetch(["earlwood"]) });
+      ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", rs), "full mode");
+    });
+
+    it("owner Analyst: the run, the Portal difference, what was filled, the listing (context only) and no costs", async () => {
+      const page = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-testid="research-panel"');
+      expect(page.body).toContain('data-status="partial"');
+      expect(page.body).toContain('data-testid="research-steps"');
+      expect(page.body).toContain('data-testid="research-differences"');
+      expect(page.body).toContain("Differs from the Planning Portal (Portal: 8.5 m)");
+      expect(page.body).toContain('data-testid="research-filled"');
+      expect(page.body).toContain('data-testid="research-listing"');
+      expect(page.body).toContain("never used as the purchase price");
+      expect(page.body).toContain('data-testid="research-sales"');
+      // The app under test has no Anthropic key: the button is there but can't start a paid run.
+      expect(page.body).toContain('data-testid="run-research"');
+      expect(page.body).toMatch(/Claude research isn(&#x27;|')t set up on this server/);
+      expect(page.body).not.toMatch(/US\$|0\.4256|cost_usd|input_tokens/i);
+    });
+
+    it("owner Analyst, Sales tab: research sales arrive unconfirmed, not used, with their details", async () => {
+      const page = await get(site(rs, "sales"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain("2/12 Banks St, Earlwood");
+      expect(page.body).toContain("from research");
+      expect(page.body).toContain("Confirmed (checked against the source)");
+      expect(page.body).toContain("Seen in search only (page not opened)");
+      expect(page.body).toContain("Sold more than 24 months ago");
+      expect(page.body).toContain('data-testid="sale-research-info"');
+    });
+
+    it("another Analyst sees the run read-only; a Viewer sees no run and no research sales", async () => {
+      const other = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst2));
+      expect(other.body).toContain('data-testid="research-panel"');
+      expect(other.body).not.toContain('data-testid="run-research"');
+      expect(other.body).not.toContain("Accept (unconfirmed)");
+      const viewer = await get(site(rs, "research"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).not.toContain('data-testid="research-panel"');
+      expect(viewer.body).toContain("Research is visible to Analysts and Admins.");
+      const sales = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
+      expect(sales.body).not.toContain("Banks St");
+    });
+
+    it("New site offers Run research now, unticked", async () => {
+      const page = await get("/sites/new", await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-testid="new-site-research"');
+      expect(page.body).not.toMatch(/name="research"[^>]*checked/);
+    });
   });
 });

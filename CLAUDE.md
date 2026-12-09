@@ -81,6 +81,10 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      budget (limits, month summary, bands, messages), report (financial years, monthly totals, CSV).
 │     │                      report.server.ts (server-only: names/emails). Tested against staging: ledger.ts
 │     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
+│     ├─ research/           Claude research (5c-2). Pure + tested on fixtures/: prompt (system prompt, schema,
+│     │                      PROMPT_VERSION), call (request + pause_turn loop, ClaudeFn), transcript (usage,
+│     │                      sources seen, JSON), validate (the checks), comps (address key, de-dup, distance, flags).
+│     │                      client.server.ts (server-only: the SDK and ANTHROPIC_API_KEY); test-claude.ts (replay)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -95,7 +99,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      token; runs in the browser for the preview and on the server).
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
 │     │                      save.ts (saves, variations, mode, status, New site), recalc.ts (backfill),
-│     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date")
+│     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
+│     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
+│     │                      pure + tested: research-proposals, research-run-view, research-steps
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
 │        ├─ health.ts        server-side reachability check
@@ -143,6 +149,16 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - Spend lives in `api_usage`, written only by the `reserve_spend` / `settle_spend` / `release_spend` functions (service_role only) and read by Admins only. Analysts see only `spend_band()` (`SpendNotice`); Viewers see nothing.
 - **Prices** in `pricing.ts` come from the pricing page (8 Dec 2026). Update the table and its test when prices change. Budget (A$0–1,000 whole dollars) and rate (1.0–2.5) are set on `/admin/settings`; the Spend page is `/admin/spend`, with a usage report by financial year (1 July–30 June, Sydney) and an audited CSV export (`/admin/spend/export?fy=`). Label anything showing costs as a usage report, not a tax invoice (`REPORT_LABEL`). The Anthropic Console limits (production US$70, staging US$10) are the backstop.
 
+## Claude research (Phase 5c-2)
+
+- **Never call Claude in tests.** Pass a replayed `ClaudeFn` (`replayClaude`, fixtures in `src/lib/research/fixtures/`). `tests/no-paid-api.ts` (both Vitest configs) deletes the key and throws on any Anthropic request; `test:e2e` starts the app with no key. The only live call is `npm run live:claude -- --confirm-spend`, run only with the owner's go-ahead, and it reports the actual cost.
+- `earlwood.json` is **synthetic** (hand-built in the recorded format) until the live check records a real one (`--record`, sanitised: no page text, search content or thinking).
+- A run: `startResearch` (request: canEdit, one run at a time, records the run, **reserves A$12 with the secret key**) then `executeResearch` in `after()` (planning lookup, reused under 7 days; Claude; settle or release; sales; proposals; audit). Pages that start runs set `maxDuration = 300`. Site and run writes use the user's RLS client.
+- Everything Claude returns goes through `validateOutput`: planning values need an opened page, every link must be one the run saw, and anything else is dropped and listed. Results reach the site under the 5a rules (`planFill`). The **Planning Portal is the authority** for zone, FSR, height and minSub: a differing research value is a held proposal (`hold: true`), never filled.
+- Research sales: `source 'claude'`, `accepted false`, `included false`, `licensed true`, de-duplicated by `address_key` + month (the one on file wins). A research or paste sale must be confirmed before "Use in price" (app and database).
+- Never store costs or tokens in `research_runs` (Analysts can read it): they live in `api_usage`. Listing price guides and results are shown in the Research panel only, never proposed.
+- Bump `PROMPT_VERSION` (`src/lib/research/prompt.ts`) whenever the prompt or schema changes.
+
 ## Planning lookup (Phase 5a)
 
 - `runPlanningLookup` (`src/lib/sites/planning-run.ts`) runs as the user's RLS client: editors only (Admins, owner Analysts), with RLS as the final gate. It stores a `research_runs` row (`step_planning`, `proposals`) and logs a `research` event.
@@ -184,6 +200,7 @@ npm run dev                    # http://localhost:3000
 | `npm run test:e2e` | builds the app against staging, starts it on :3100, runs `test:db` **including the page tests** (they fail rather than skip), then stops it. `-- --no-build` reuses the last build |
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
+| `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--apply]` | recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
 
@@ -217,6 +234,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **5c-2 deploy:** M5c-2 (`claude_research`) is applied to staging (9 Dec 2026). Production before merge, with the owner's approval. Then the paid live check (`live:claude`, owner's go-ahead), which may replace the synthetic fixture. No recalculation needed.
 - **5c-1 deploy:** the `spend_cap` migration is applied to staging (8 Dec 2026) and production (9 Dec 2026, with the owner's approval; production types identical to staging's). No recalculation needed (no request hash reads the new columns).
 - **5a deploy:** the `research_provenance` migration is applied to staging and production (7 Dec 2026, production with the owner's approval). No recalculation is needed (`field_meta` defaults to empty = confirmed).
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.

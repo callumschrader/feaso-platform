@@ -1,12 +1,16 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { searchable } from "@/lib/planning/address";
 import { searchAddresses } from "@/lib/planning/lookup";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { numberFromField } from "@/lib/sites/edit";
+import { claudeConfigured, serverClaude } from "@/lib/research/client.server";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
+import { executeResearch, startResearch } from "@/lib/sites/research-run";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { canCreate, createSite } from "@/lib/sites/save";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -27,6 +31,7 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     devType: field("devType") || "duplex",
     dwellings: field("dwellings"),
     lookup: field("lookup"),
+    research: field("research"),
   };
   const db = await createSupabaseServerClient();
   const res = await createSite(
@@ -51,6 +56,23 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
       await runPlanningLookup(db, { userId: user.id, orgId: user.membership.orgId, role: user.membership.role }, res.siteId, serverFetch);
     } catch (e) {
       console.error("new site planning lookup failed:", e instanceof Error ? e.message : "unknown");
+    }
+  }
+  // Claude research (5c-2): reserved now, run after the redirect. A refusal
+  // (budget, no key) leaves a failed run on the site page saying why.
+  if (values.research === "on" && values.address.trim() && claudeConfigured()) {
+    const actor = { userId: user.id, orgId: user.membership.orgId, role: user.membership.role };
+    const secret = createSupabaseAdminClient();
+    const siteId = res.siteId;
+    const started = await startResearch(db, secret, actor, siteId);
+    if (started.ok) {
+      after(async () => {
+        try {
+          await executeResearch(db, secret, actor, siteId, started.runId, started.usageId, { claude: serverClaude(), fetchFn: serverFetch });
+        } catch (e) {
+          console.error("new site research failed:", e instanceof Error ? e.message : "unknown");
+        }
+      });
     }
   }
   redirect(`/sites/${res.siteId}`);

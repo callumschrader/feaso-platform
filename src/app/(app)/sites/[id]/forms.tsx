@@ -11,6 +11,7 @@ import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type 
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
 import { money, pct } from "@/lib/sites/format";
+import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
 
@@ -270,7 +271,29 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
 
 /* ---------------- Sales ---------------- */
 
-type SaleRowState = { key: string; id?: string; address: string; sold_date: string; price: string; land_m2: string; gfa_m2: string; beds: string; baths: string; cars: string; adjustment_pct: string; source_url: string; licensed: boolean; included: boolean };
+type SaleRowState = {
+  key: string;
+  id?: string;
+  address: string;
+  sold_date: string;
+  price: string;
+  land_m2: string;
+  gfa_m2: string;
+  beds: string;
+  baths: string;
+  cars: string;
+  adjustment_pct: string;
+  source_url: string;
+  licensed: boolean;
+  included: boolean;
+  accepted: boolean;
+  /** Research details, shown read-only (5c-2). */
+  source?: string;
+  info?: { description: string | null; reason: string | null; searchOnly: boolean; newBuild: boolean | null; monthOnly: boolean; flags: string[] };
+};
+
+/** Research and paste sales start unconfirmed and carry their Confirmed box (5c-2). */
+const confirmable = (r: SaleRowState) => r.source === "claude" || r.source === "paste";
 
 const EXIT_KEYS = ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"];
 /** Townhouses also choose how many to keep and when sales settle (4c). */
@@ -293,6 +316,23 @@ function rowsFrom(bundle: SiteBundle): SaleRowState[] {
     source_url: s.source_url ?? "",
     licensed: s.licensed,
     included: s.included,
+    accepted: s.accepted ?? true,
+    source: s.source,
+    info:
+      s.source === "claude" || s.source === "paste"
+        ? {
+            description: s.description ?? null,
+            reason: s.adj_reason ?? null,
+            searchOnly: s.seen_in === "search_only",
+            newBuild: s.new_build ?? null,
+            monthOnly: s.sold_date_precision === "month",
+            flags: compFlags(
+              { source: s.source, distance_m: s.distance_m ?? null, sold_date: s.sold_date },
+              new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }),
+              bundle.site.lat !== null && bundle.site.lng !== null,
+            ).map((f) => FLAG_TEXT[f]),
+          }
+        : undefined,
   }));
 }
 
@@ -311,6 +351,7 @@ function draftFrom(r: SaleRowState): SaleDraft {
     source_url: r.source_url.trim() || null,
     licensed: r.licensed,
     included: r.included,
+    ...(confirmable(r) ? { accepted: r.accepted } : {}),
   };
 }
 
@@ -338,7 +379,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
   const addRow = () => {
     const next = [
       ...rows,
-      { key: `new-${nextKey}`, address: "", sold_date: "", price: "", land_m2: "", gfa_m2: "", beds: "", baths: "", cars: "", adjustment_pct: "0", source_url: "", licensed: false, included: true },
+      { key: `new-${nextKey}`, address: "", sold_date: "", price: "", land_m2: "", gfa_m2: "", beds: "", baths: "", cars: "", adjustment_pct: "0", source_url: "", licensed: false, included: true, accepted: true },
     ];
     setNextKey(nextKey + 1);
     setRows(next);
@@ -365,6 +406,8 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                 <p className="font-medium">
                   Sale {i + 1}
                   {!r.id && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs">new</span>}
+                  {r.source === "claude" && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">from research</span>}
+                  {confirmable(r) && !r.accepted && <span className="ml-2 rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
                 </p>
                 <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
                   Remove
@@ -398,10 +441,44 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   </label>
                 ))}
               </div>
+              {r.info && (
+                <div className="space-y-1 text-sm text-olive/80" data-testid="sale-research-info">
+                  {r.info.description && <p>{r.info.description}</p>}
+                  {r.info.reason && <p>Suggested adjustment: {r.info.reason}</p>}
+                  <p className="flex flex-wrap gap-x-3 text-xs">
+                    {r.info.newBuild === true && <span>New or near-new</span>}
+                    {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
+                    {r.info.monthOnly && <span>Sale month only</span>}
+                    {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
+                    {r.info.flags.map((t) => (
+                      <span key={t} className="font-medium text-[#8f3a25]">
+                        {t}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                {confirmable(r) && (
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-olive"
+                      checked={r.accepted}
+                      onChange={(e) => updateRow(r.key, e.target.checked ? { accepted: true } : { accepted: false, included: false })}
+                    />
+                    Confirmed (checked against the source)
+                  </label>
+                )}
                 <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-5 accent-olive" checked={r.included} onChange={(e) => updateRow(r.key, { included: e.target.checked })} />
-                  Use in the price
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-olive"
+                    checked={r.included}
+                    disabled={confirmable(r) && !r.accepted}
+                    onChange={(e) => updateRow(r.key, { included: e.target.checked })}
+                  />
+                  Use in the price{confirmable(r) && !r.accepted && <span className="text-olive/60"> (confirm it first)</span>}
                 </label>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="checkbox" className="size-5 accent-olive" checked={r.licensed} onChange={(e) => updateRow(r.key, { licensed: e.target.checked })} />

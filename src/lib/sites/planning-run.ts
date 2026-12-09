@@ -148,7 +148,15 @@ export function decideProposal(
     if (i < 0 || proposals[i].outcome !== "pending") return { ok: false, error: "This difference has already been decided." };
     const at = now.toISOString();
 
-    if (decision === "accept") {
+    if (decision === "accept" && field.startsWith("sale:")) {
+      // A research sale that differs from one already on file (5c-2): take its price and date.
+      const sale = bundle.sales.find((s) => s.id === field.slice(5));
+      if (!sale) return { ok: false, error: "That sale is no longer on the site." };
+      const v = proposals[i].value as { s: string; n: string };
+      const price = Number(v.s);
+      if (!Number.isFinite(price) || !/^\d{4}-\d{2}-\d{2}$/.test(v.n)) return { ok: false, error: "This difference can't be applied." };
+      if (!(await guardedUpdate(db, "sales_evidence", sale.id, sale.updated_at, { price, sold_date: v.n }))) return { ok: false, error: CONFLICT };
+    } else if (decision === "accept") {
       if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, acceptPatch(bundle.site, proposals[i], runId, at)))) return { ok: false, error: CONFLICT };
     }
     const next = proposals.map((p, j) => (j === i ? { ...p, outcome: decision === "accept" ? "accepted" : "rejected", decidedBy: actor.userId, decidedAt: at } : p));

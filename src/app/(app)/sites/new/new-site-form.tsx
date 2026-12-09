@@ -11,7 +11,7 @@ const TYPES = [
   ["townhouses", "Townhouses (3 to 12 dwellings)"],
 ] as const;
 
-export function NewSiteForm() {
+export function NewSiteForm({ researchAvailable }: { researchAvailable: boolean }) {
   const [state, action] = useActionState<NewSiteState, FormData>(createSiteAction, {});
   const v = state.values ?? {};
   const [devType, setDevType] = useState(v.devType === "townhouses" ? "townhouses" : "duplex");
@@ -38,6 +38,17 @@ export function NewSiteForm() {
           <span className="block text-sm text-olive/70">
             Free (NSW Planning Portal and cadastre) and takes about 20 seconds. Zoning, LEP, height, FSR, lot/DP, site area and hazards are filled in
             unconfirmed, with their sources.
+          </span>
+        </span>
+      </label>
+      <label className="flex min-h-11 items-start gap-3" data-testid="new-site-research">
+        <input type="checkbox" name="research" className="mt-0.5 size-5 accent-olive" defaultChecked={v.research === "on"} disabled={!researchAvailable} />
+        <span>
+          Run research now
+          <span className="block text-sm text-olive/70">
+            {researchAvailable
+              ? "Claude searches the web for the listing, LEP and DCP controls, constraints and comparable sales. Uses up to about A$12 of this month's research budget and finishes a few minutes after the site is created. Everything it finds arrives unconfirmed."
+              : "Claude research isn't set up on this server."}
           </span>
         </span>
       </label>

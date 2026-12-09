@@ -39,7 +39,8 @@ function product(bundle: SiteBundle): Record<string, string> {
 
 /* ---------------- Research ---------------- */
 
-export function ResearchPanel({ research, canReadResearch, researchStatus }: { research: ResearchView | null; canReadResearch: boolean; researchStatus: string }) {
+/** Viewers' note, and research imported from the old tool (Analysts and Admins; Claude research has its own panel, 5c-2). */
+export function ResearchPanel({ research, canReadResearch, title = "Research" }: { research: ResearchView | null; canReadResearch: boolean; title?: string }) {
   if (!canReadResearch) {
     return (
       <Section title="Research">
@@ -47,16 +48,7 @@ export function ResearchPanel({ research, canReadResearch, researchStatus }: { r
       </Section>
     );
   }
-  if (!research) {
-    return (
-      <Section title="Research">
-        <Note>
-          No research on this site yet{researchStatus === "requested" || researchStatus === "running" ? " (research has been requested)" : ""}. Running
-          research from here comes in a later release.
-        </Note>
-      </Section>
-    );
-  }
+  if (!research) return null;
   const block = (title: string, body: string) =>
     body ? (
       <div className="space-y-1">
@@ -65,7 +57,7 @@ export function ResearchPanel({ research, canReadResearch, researchStatus }: { r
       </div>
     ) : null;
   return (
-    <Section title="Research" intro={research.date ? `Researched ${research.date}.` : undefined}>
+    <Section title={title} intro={research.date ? `Researched ${research.date}.` : undefined}>
       {block("Findings", research.summary)}
       {block("Planning notes", research.planning)}
       {block("Sales notes", research.sales)}

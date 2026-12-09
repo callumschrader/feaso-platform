@@ -1,0 +1,309 @@
+{
+  "synthetic": true,
+  "note": "Hand-built in the recorded format for tests (5c-2). Replace with a real recording from `npm run live:claude -- --confirm-spend --record` after the owner's go-ahead. URLs are illustrative.",
+  "address": "43 Prince Edward Ave, Earlwood",
+  "devType": "duplex",
+  "today": "2026-12-09",
+  "responses": [
+    {
+      "id": "msg_fixture_1",
+      "model": "claude-opus-5-5",
+      "stop_reason": "pause_turn",
+      "container": {
+        "id": "container_fixture"
+      },
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "sig"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_1",
+          "name": "web_search",
+          "input": {
+            "query": "43 Prince Edward Ave Earlwood sold"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_1",
+          "content": [
+            {
+              "type": "web_search_result",
+              "url": "https://www.realestate.com.au/sold/property-house-nsw-earlwood-141234567",
+              "title": "43 Prince Edward Avenue, Earlwood - sold",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "url": "https://www.planningportal.nsw.gov.au/spatialviewer/#/find-a-property/address",
+              "title": "NSW Planning Portal",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ]
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_2",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury-Bankstown LEP 2023 dual occupancy 4.1A"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_2",
+          "content": [
+            {
+              "type": "web_search_result",
+              "url": "https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ]
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_3",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_3",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012",
+            "retrieved_at": "2026-12-09T08:00:00Z",
+            "content": {
+              "type": "document",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_4",
+          "name": "web_search",
+          "input": {
+            "query": "Earlwood new duplex sold 2026"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_4",
+          "content": [
+            {
+              "type": "web_search_result",
+              "url": "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543",
+              "title": "2/12 Banks Street, Earlwood",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "url": "https://www.domain.com.au/1-12-banks-street-earlwood-nsw-2206-2019876544",
+              "title": "1/12 Banks Street, Earlwood",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "url": "https://www.allhomes.com.au/14-wolli-creek-road-earlwood-nsw-2206",
+              "title": "14 Wolli Creek Road, Earlwood",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ]
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_5",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury Bankstown flood Earlwood"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_5",
+          "content": [
+            {
+              "type": "web_search_result",
+              "url": "https://www.cbcity.nsw.gov.au/development/flooding",
+              "title": "Flooding - City of Canterbury Bankstown",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 12000,
+        "output_tokens": 1500,
+        "cache_creation_input_tokens": 3000,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 3000,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 4,
+          "web_fetch_requests": 1
+        },
+        "iterations": null
+      }
+    },
+    {
+      "id": "msg_fixture_2",
+      "model": "claude-opus-5-5",
+      "stop_reason": "end_turn",
+      "container": null,
+      "content": [
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_6",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.realestate.com.au/sold/property-house-nsw-earlwood-141234567"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_6",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://www.realestate.com.au/sold/property-house-nsw-earlwood-141234567",
+            "retrieved_at": "2026-12-09T08:00:00Z",
+            "content": {
+              "type": "document",
+              "title": "43 Prince Edward Avenue, Earlwood",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_7",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.cbcity.nsw.gov.au/development/planning-controls/dcp"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_7",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://www.cbcity.nsw.gov.au/development/planning-controls/dcp",
+            "retrieved_at": "2026-12-09T08:00:00Z",
+            "content": {
+              "type": "document",
+              "title": "Canterbury-Bankstown DCP 2023",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_8",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_8",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543",
+            "retrieved_at": "2026-12-09T08:00:00Z",
+            "content": {
+              "type": "document",
+              "title": "2/12 Banks Street, Earlwood",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_9",
+          "name": "web_search",
+          "input": {
+            "query": "Earlwood duplex sold Banks Street"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_9",
+          "content": [
+            {
+              "type": "web_search_result",
+              "url": "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543",
+              "title": "2/12 Banks Street, Earlwood",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "{\"listing\":{\"status\":\"sold\",\"priceGuide\":\"$2.2m - $2.4m\",\"salePrice\":2310000,\"saleDate\":\"2026-03-14\",\"landArea\":619,\"frontage\":14.02,\"lotDp\":\"Lot 15 DP 13843\",\"description\":\"Single-storey brick house on a level, rectangular block; marketed with development potential (STCA).\",\"sourceUrls\":[\"https://www.realestate.com.au/sold/property-house-nsw-earlwood-141234567\"]},\"controls\":{\"zone\":{\"value\":\"R2 Low Density Residential\",\"clause\":\"Land Zoning Map\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false},\"permissibility\":{\"value\":\"Permitted\",\"clause\":\"Land Use Table, Zone R2\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false},\"minLot\":{\"value\":600,\"clause\":\"cl 4.1A(2)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false},\"minFront\":{\"value\":15,\"clause\":\"cl 4.1A(2)(b)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false},\"sitePerDwelling\":null,\"maxFSR\":{\"value\":0.5,\"clause\":\"cl 4.4(2A)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false},\"maxHt\":{\"value\":9,\"clause\":\"cl 4.3\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false},\"minSub\":{\"value\":460,\"clause\":\"cl 4.1\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\",\"placeholder\":false}},\"lmr\":{\"likelyInside\":false,\"confidence\":\"medium\",\"note\":\"About 1.4 km from Earlwood shops; not within 800 m of a listed station or town centre.\"},\"dcp\":[{\"control\":\"Minimum frontage, dual occupancy\",\"value\":\"15 m\",\"sourceUrl\":\"https://www.cbcity.nsw.gov.au/development/planning-controls/dcp\"}],\"constraints\":[{\"item\":\"heritage\",\"status\":\"not found\",\"note\":\"Not listed in Schedule 5.\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\"},{\"item\":\"flood\",\"status\":\"not found\",\"note\":\"Council flood page mentions Wolli Creek.\",\"sourceUrl\":\"https://www.cbcity.nsw.gov.au/development/flooding\"},{\"item\":\"trees\",\"status\":\"found\",\"note\":\"Large street tree at the frontage; tree controls apply to driveway works.\",\"sourceUrl\":\"https://www.cbcity.nsw.gov.au/development/planning-controls/dcp\"},{\"item\":\"contamination\",\"status\":\"not checked\",\"note\":\"\",\"sourceUrl\":\"\"}],\"sales\":[{\"address\":\"2/12 Banks St, Earlwood\",\"date\":\"2026-08-14\",\"price\":1950000,\"land\":310,\"gfa\":230,\"beds\":4,\"baths\":3,\"cars\":1,\"newBuild\":true,\"description\":\"New attached duplex half, four bedrooms, 2025 build.\",\"suggestedAdjPct\":2,\"adjReason\":\"Slightly smaller lot than the subject's halves.\",\"url\":\"https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543\"},{\"address\":\"1/12 Banks St, Earlwood\",\"date\":\"2026-07\",\"price\":1890000,\"land\":309,\"gfa\":null,\"beds\":4,\"baths\":3,\"cars\":1,\"newBuild\":true,\"description\":\"The other half of the same duplex.\",\"suggestedAdjPct\":0,\"adjReason\":\"Comparable.\",\"url\":\"https://www.domain.com.au/1-12-banks-street-earlwood-nsw-2206-2019876544\"},{\"address\":\"5A Hill St, Earlwood\",\"date\":\"2026-05-02\",\"price\":2100000,\"land\":320,\"gfa\":250,\"beds\":5,\"baths\":3,\"cars\":2,\"newBuild\":true,\"description\":\"A sale whose link the run never saw.\",\"suggestedAdjPct\":0,\"adjReason\":\"\",\"url\":\"https://example.com/never-seen\"},{\"address\":\"2/12 Banks Street Earlwood NSW 2206\",\"date\":\"2026-08-20\",\"price\":1950000,\"land\":310,\"gfa\":230,\"beds\":4,\"baths\":3,\"cars\":1,\"newBuild\":true,\"description\":\"Repeat of the first sale.\",\"suggestedAdjPct\":2,\"adjReason\":\"\",\"url\":\"https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543\"},{\"address\":\"9 Long Rd, Earlwood\",\"date\":\"2027-01-01\",\"price\":1800000,\"land\":300,\"gfa\":null,\"beds\":4,\"baths\":2,\"cars\":1,\"newBuild\":true,\"description\":\"Future date.\",\"suggestedAdjPct\":0,\"adjReason\":\"\",\"url\":\"https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543\"},{\"address\":\"14 Wolli Creek Rd, Earlwood\",\"date\":\"2024-06\",\"price\":1500000,\"land\":450,\"gfa\":null,\"beds\":3,\"baths\":1,\"cars\":1,\"newBuild\":false,\"description\":\"Established house, older sale, context only.\",\"suggestedAdjPct\":40,\"adjReason\":\"Older stock.\",\"url\":\"https://www.allhomes.com.au/14-wolli-creek-road-earlwood-nsw-2206\"}],\"summary\":\"A level 619 m² R2 lot in Earlwood.\\n\\nThe key planning issue is the 15 m minimum frontage against a 14.02 m frontage.\\n\\nNew duplex halves nearby sold for about $1.9m–$1.95m in 2026.\",\"gaps\":[\"Frontage: confirm by survey (listing says 14.02 m).\",\"s10.7 certificate for flood and contamination.\"],\"sources\":[{\"title\":\"Canterbury-Bankstown LEP 2023\",\"url\":\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0012\"},{\"title\":\"Never seen\",\"url\":\"https://example.com/never-seen\"}]}"
+        }
+      ],
+      "usage": {
+        "input_tokens": 38000,
+        "output_tokens": 6500,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3000,
+        "server_tool_use": {
+          "web_search_requests": 1,
+          "web_fetch_requests": 3
+        },
+        "iterations": [
+          {
+            "type": "message",
+            "model": "claude-opus-5-5",
+            "input_tokens": 30000,
+            "output_tokens": 4000,
+            "cache_read_input_tokens": 3000,
+            "cache_creation_input_tokens": 0
+          },
+          {
+            "type": "message",
+            "model": "claude-opus-5-5",
+            "input_tokens": 8000,
+            "output_tokens": 2500,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 0
+          }
+        ]
+      }
+    }
+  ]
+}

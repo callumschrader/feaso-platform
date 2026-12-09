@@ -1,0 +1,117 @@
+/**
+ * The latest Claude research run (5c-2), read for the Research panel. The
+ * run's content came from the web and its row can be edited by the site's
+ * editors, so everything is re-checked: text is cut to length and only
+ * http(s) links are kept as links. No costs, prompts or tokens are here:
+ * those live in api_usage, which only Admins can read. Pure, tested.
+ */
+import { CONSTRAINT_ITEMS, type ConstraintKey } from "../research/prompt.ts";
+import { safeUrl } from "./format.ts";
+import { readProposals, type Proposal } from "./proposals.ts";
+import { readSteps, type Steps } from "./research-steps.ts";
+import type { ResearchRunRow } from "./types.ts";
+
+export type ResearchRunView = {
+  runId: string;
+  status: "running" | "ok" | "partial" | "failed";
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+  steps: Steps;
+  date: string | null;
+  fallbackModel: string | null;
+  summary: string;
+  listing: { status: string; priceGuide: string | null; salePrice: number | null; saleDate: string | null; description: string; links: string[] } | null;
+  values: { label: string; value: string; clause: string; url: string | null }[];
+  lmr: string | null;
+  dcp: { control: string; value: string; url: string | null }[];
+  constraints: { item: string; status: string; note: string; url: string | null }[];
+  gaps: string[];
+  issues: string[];
+  sources: { title: string; url: string }[];
+  salesAdded: number;
+  salesSkipped: number;
+  pending: Proposal[];
+  decided: Proposal[];
+  filled: Proposal[];
+};
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const text = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+const VALUE_LABELS: [string, string, (v: unknown) => string][] = [
+  ["zone", "Zone", (v) => text(v, 100)],
+  ["permissibility", "Permissibility", (v) => text(v, 20)],
+  ["minLot", "Minimum lot size", (v) => (num(v) === null ? "" : `${num(v)!.toLocaleString("en-AU")} m²`)],
+  ["minFront", "Minimum frontage", (v) => (num(v) === null ? "" : `${num(v)} m`)],
+  ["sitePerDwelling", "Site area per dwelling", (v) => (num(v) === null ? "" : `${num(v)!.toLocaleString("en-AU")} m²`)],
+  ["maxFSR", "FSR", (v) => (num(v) === null ? "" : `${num(v)}:1`)],
+  ["maxHt", "Height", (v) => (num(v) === null ? "" : `${num(v)} m`)],
+  ["minSub", "Minimum subdivision lot size", (v) => (num(v) === null ? "" : `${num(v)!.toLocaleString("en-AU")} m²`)],
+];
+
+const LMR_TEXT = (l: Obj): string | null => {
+  const note = text(l.note);
+  const inside = l.likelyInside === true ? "Likely inside" : l.likelyInside === false ? "Likely outside" : "Unclear whether inside or outside";
+  const conf = ["low", "medium", "high"].includes(String(l.confidence)) ? String(l.confidence) : "low";
+  return `${inside} a low and mid-rise housing area (${conf} confidence).${note ? ` ${note}` : ""}`;
+};
+
+export function readResearchRun(row: ResearchRunRow | null | undefined): ResearchRunView | null {
+  if (!row) return null;
+  const c = isObj(row.step_claude) ? row.step_claude : {};
+  const out = isObj(c.output) ? c.output : {};
+  const status = (["running", "ok", "partial", "failed"] as const).find((s) => s === row.status) ?? "failed";
+  const controls = isObj(out.controls) ? out.controls : {};
+  const l = isObj(out.listing) ? out.listing : null;
+  const sales = isObj(row.step_sales) ? row.step_sales : {};
+  const proposals = readProposals(row.proposals);
+  return {
+    runId: row.id,
+    status,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    error: text(row.error, 300) || null,
+    steps: readSteps(row.steps),
+    date: text(c.date, 10) || null,
+    fallbackModel: text(c.fallbackModel, 60) || null,
+    summary: text(out.summary, 3000),
+    listing: l
+      ? {
+          status: text(l.status, 20),
+          priceGuide: text(l.priceGuide, 80) || null,
+          salePrice: num(l.salePrice),
+          saleDate: text(l.saleDate, 10) || null,
+          description: text(l.description, 280),
+          links: list(l.sourceUrls).map(safeUrl).filter((u): u is string => !!u),
+        }
+      : null,
+    values: VALUE_LABELS.flatMap(([k, label, fmt]) => {
+      const e = controls[k];
+      if (!isObj(e)) return [];
+      const value = fmt(e.value);
+      return value ? [{ label, value, clause: text(e.clause, 80), url: safeUrl(e.sourceUrl) }] : [];
+    }),
+    lmr: isObj(out.lmr) ? LMR_TEXT(out.lmr) : null,
+    dcp: list(out.dcp).flatMap((d) => (isObj(d) && text(d.control) ? [{ control: text(d.control, 100), value: text(d.value, 300), url: safeUrl(d.sourceUrl) }] : [])),
+    constraints: list(out.constraints).flatMap((x) => {
+      if (!isObj(x) || !(String(x.item) in CONSTRAINT_ITEMS)) return [];
+      const st = ["found", "not found", "not checked"].includes(String(x.status)) ? String(x.status) : "not checked";
+      return [{ item: CONSTRAINT_ITEMS[x.item as ConstraintKey], status: st, note: text(x.note, 300), url: safeUrl(x.sourceUrl) }];
+    }),
+    gaps: list(out.gaps).map((g) => text(g, 300)).filter(Boolean),
+    issues: list(c.issues).map((g) => text(g, 300)).filter(Boolean),
+    sources: list(out.sources).flatMap((s) => {
+      const url = isObj(s) ? safeUrl(s.url) : null;
+      return url ? [{ title: text((s as Obj).title, 200) || url, url }] : [];
+    }),
+    salesAdded: num(sales.added) ?? 0,
+    salesSkipped: list(sales.skipped).length,
+    pending: proposals.filter((p) => p.outcome === "pending"),
+    decided: proposals.filter((p) => p.outcome === "accepted" || p.outcome === "rejected"),
+    filled: proposals.filter((p) => p.outcome === "filled"),
+  };
+}

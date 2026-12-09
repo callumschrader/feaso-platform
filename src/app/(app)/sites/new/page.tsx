@@ -4,9 +4,13 @@ import { Suspense } from "react";
 import { SpendNotice } from "@/components/spend-notice";
 import { Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
+import { claudeConfigured } from "@/lib/research/client.server";
 import { NewSiteForm } from "./new-site-form";
 
 export const metadata: Metadata = { title: "New site · Initial Feaso" };
+
+// "Run research now" carries on after the site is created (after()), for up to 5 minutes.
+export const maxDuration = 300;
 
 export default function NewSitePage() {
   return (
@@ -30,7 +34,7 @@ async function NewSiteContent() {
   return (
     <>
       <SpendNotice orgId={user.membership.orgId} isAdmin={user.membership.role === "admin"} />
-      <NewSiteForm />
+      <NewSiteForm researchAvailable={claudeConfigured()} />
     </>
   );
 }

@@ -81,11 +81,23 @@ export type SaleRow = {
   source_url: string | null;
   licensed: boolean;
   included: boolean;
+  /** false = not yet confirmed (research and paste sales, 5c-2); a sale must be confirmed before it's used in the price. Optional so older fixtures still type-check. */
+  accepted?: boolean;
+  new_build?: boolean | null;
+  /** A short summary in the researcher's own words (never listing text). */
+  description?: string | null;
+  adj_reason?: string | null;
+  /** From the site, metres; null when not located. */
+  distance_m?: number | null;
+  sold_date_precision?: string;
+  /** "opened" | "search_only" (research sales). */
+  seen_in?: string | null;
+  run_id?: string | null;
   updated_at: string;
 };
 
 export const SALE_COLUMNS =
-  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, updated_at";
+  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, accepted, new_build, description, adj_reason, distance_m, sold_date_precision, seen_in, run_id, updated_at";
 
 /** One entry of sites.variations. */
 export type VariationEntry = { clause: string; note: string; setBy: string | null; setAt: string | null };
@@ -111,6 +123,22 @@ export type ResearchRow = {
   step_claude: Json;
 };
 
+/** The latest Claude research run (5c-2), whatever its state. */
+export type ResearchRunRow = {
+  id: string;
+  status: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  steps: Json;
+  step_claude: Json;
+  step_sales: Json;
+  proposals: Json;
+  updated_at: string;
+};
+
+export const RESEARCH_RUN_COLUMNS = "id, status, started_at, finished_at, error, steps, step_claude, step_sales, proposals, updated_at";
+
 /** Everything the site screens and the engine need for one site. */
 export type SiteBundle = {
   site: SiteRow;
@@ -120,6 +148,8 @@ export type SiteBundle = {
   research: ResearchRow | null;
   /** Latest finished planning lookup; null if none or not readable (Viewers). Optional so older fixtures still type-check. */
   planning?: PlanningRunRow | null;
+  /** Latest Claude research run (5c-2), any state; null if none or not readable (Viewers). */
+  researchRun?: ResearchRunRow | null;
   /** organisations.defaults */
   orgDefaults: Json;
 };
