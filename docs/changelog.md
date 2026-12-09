@@ -2,6 +2,22 @@
 
 ## Phase 5c-2: Claude research (9 Dec 2026, branch `phase-5c-research`)
 
+**Live check (9 Dec 2026, staging key, JAC Projects staging ledger):**
+- **First attempt:** both requests were refused (400 "The compiled grammar is too large"), at no cost, and both reservations were released.
+- **Fix, prompt version 5c-2.2:** plain JSON with the format in the cached instructions, one repair attempt, and a retry without an enforced format; the app and the script share this path.
+- **Rerun:**
+
+  | Model | Time | Cost | Searches | Fetches |
+  | --- | --- | --- | --- | --- |
+  | Opus 5.5 | 228 s | US$1.0867 | 12 | 15 |
+  | Sonnet 5.5 | 127 s | US$0.4256 | 9 | 14 |
+
+  Total US$1.5123 (A$2.34). The Console showed US$1.51, so cost tracking is verified; code execution isn't charged separately. Recordings: `fixtures/earlwood-live-opus.json` and `earlwood-live-sonnet.json`.
+- **Owner decisions:**
+  - Keep Opus 5.5 at medium; keep the A$12 reservation until after ITP 5.
+  - Values that match the Portal show as "Matches Portal".
+  - Tighter comparables, prompt version 5c-2.3: see research-brief "As built".
+
 Built and tested on recorded fixtures only (no paid call has been made yet). Migration M5c-2 is applied to staging (9 Dec 2026); production comes before the merge, with the owner's approval. No recalculation is needed: no request hash reads the new columns, and existing sales count as confirmed.
 - **Migration** `20261209073321_claude_research.sql`:
   - `research_runs.kind` (backfilled) and a unique key (id, site_id)
@@ -10,7 +26,7 @@ Built and tested on recorded fixtures only (no paid call has been made yet). Mig
   - checks: research and paste sales must be confirmed before they're used in the price, and Claude sales are licensed
   - the first push failed, because the composite FK needed the unique key, and rolled back in full; the corrected file was approved and pushed
 - **Research** (`src/lib/research/`, method in research-brief "As built (Phase 5c-2)"):
-  - Opus 5.5 at medium effort, with web search and web fetch, structured output, the refusal fallback and resumed paused turns
+  - Opus 5.5 at medium effort, with web search and web fetch, a plain JSON answer (format in the cached instructions, one repair attempt), the refusal fallback and resumed paused turns
   - every answer is checked: ranges, links the run actually saw, planning values only from opened pages, sales tagged "seen in search only"
   - usage is priced per model from `usage.iterations`
 - **The run** (`src/lib/sites/research-run.ts`):
@@ -30,7 +46,7 @@ Built and tested on recorded fixtures only (no paid call has been made yet). Mig
   - **Staging:** reserve → settle, the reused lookup, results into the site, sales and repeats, audit, Viewers, Confirmed before use (app and database), the sale difference, who may run it (including a forged role), the budget refusal (no figures for Analysts), a failed call released, a refusal settled, the stale run, and the M5c-2 constraints.
   - **Page tests:** the panel per role, the Sales tab, New site.
   - **Guards:** a test setup (`tests/no-paid-api.ts`) removes the key and makes any Anthropic request throw. The app under `test:e2e` has no key.
-- **Live check, written but not run:** `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only]`. It needs the flag, uses the staging key and project only, runs Earlwood on Opus 5.5 and then Sonnet 5.5 side by side, and stops before Sonnet if Opus cost over US$5.
+- **Live check** (run 9 Dec 2026, above): `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only]`. It needs the flag, uses the staging key and project only, runs Earlwood on Opus 5.5 and then Sonnet 5.5 side by side, and stops before Sonnet if Opus cost over US$5.
 
 ## Phase 5c-1: Spend cap (8 Dec 2026, branch `phase-5c-research`)
 

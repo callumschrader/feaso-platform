@@ -112,6 +112,15 @@ export function planSales(found: ResearchSale[], existing: ExistingSale[], locat
 }
 
 /** The sales_evidence row for a new research sale. */
+const PRODUCT_LABEL: Record<string, string> = { "duplex half": "Duplex half", "semi-detached": "Semi-detached", townhouse: "Townhouse", terrace: "Terrace", villa: "Villa" };
+
+/** The stored description: product, title and build year where shown, then Claude's words (at most 280 characters). */
+export function saleDescription(s: Pick<ResearchSale, "product" | "title" | "buildYear" | "description">): string | null {
+  const facts = [s.product ? PRODUCT_LABEL[s.product] : null, s.title ? `${s.title} title` : null, s.buildYear ? `built ${s.buildYear}` : null].filter(Boolean).join(", ");
+  const text = [facts ? `${facts}.` : "", s.description].filter(Boolean).join(" ");
+  return text ? text.slice(0, 280) : null;
+}
+
 export function saleRow(s: SalePlan["insert"][number], ids: { orgId: string; siteId: string; runId: string }) {
   return {
     org_id: ids.orgId,
@@ -128,7 +137,7 @@ export function saleRow(s: SalePlan["insert"][number], ids: { orgId: string; sit
     baths: s.baths,
     cars: s.cars,
     new_build: s.newBuild,
-    description: s.description || null,
+    description: saleDescription(s),
     adjustment_pct: s.adjustmentPct,
     adj_reason: s.adjReason || null,
     distance_m: s.distanceM,

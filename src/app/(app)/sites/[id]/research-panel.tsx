@@ -268,12 +268,36 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                       <span className="font-medium">{x.label}</span>
                       <span>
                         {x.value}
-                        {x.clause && <span className="text-olive/70"> · {x.clause}</span>} · <Link url={x.url}>source</Link>
+                        {x.clause && <span className="text-olive/70"> · {x.clause}</span>}
+                        {x.matchesPortal ? (
+                          <span className="ml-2 rounded bg-olive/10 px-1.5 py-0.5 text-xs" data-testid="matches-portal">
+                            Matches Portal
+                          </span>
+                        ) : (
+                          <> · <Link url={x.url}>source</Link></>
+                        )}
                       </span>
                     </li>
                   ))}
                 </ul>
                 <Note>The Planning Portal lookup is the authority for zoning, FSR, height and subdivision lot size; differences are flagged above.</Note>
+              </div>
+            )}
+
+            {v.context.length > 0 && (
+              <div className="space-y-1 text-sm" data-testid="research-context">
+                <h3 className="font-semibold">Other sales, for context only</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.context.map((c, i) => (
+                    <li key={i}>
+                      <Link url={c.url}>{c.address}</Link>: ${c.price.toLocaleString("en-AU")}
+                      {c.date && <>, {c.date}</>}
+                      {c.buildYear !== null && <>, built {c.buildYear}</>}
+                      {c.why && <span className="text-olive/70"> ({c.why})</span>}
+                    </li>
+                  ))}
+                </ul>
+                <Note>Established or older stock: not comparables, not added to Sales, never used in the price.</Note>
               </div>
             )}
 

@@ -2,16 +2,27 @@
  * One Claude research call (Phase 5c-2): the request settings, and the loop
  * that resumes a paused server-tool turn. The function that actually calls
  * the API is passed in (ClaudeFn): the app passes the SDK (client.server.ts),
- * tests a replay of recorded responses. Pure apart from that function.
+ * the live check its own SDK client, tests a replay of recorded responses.
+ * The app and the live check both go through runCall, so they handle errors
+ * the same way. Pure apart from that function.
  *
  * Owner decisions (5c): claude-opus-5-5 at medium effort, web search and web
  * fetch, refusal fallback on ("default") and logged. Between continuations
  * the cost so far is checked against the reservation, so a run never spends
  * past what was reserved for it.
+ *
+ * Answer format (5c-2.2): plain JSON, its format written into the cached
+ * system prompt and checked in code. If a request ever asks the API to
+ * enforce the schema (structured: true) and the API refuses it, the call is
+ * retried once without. If the answer isn't valid JSON or doesn't have the
+ * format's shape, ONE repair request asks for the corrected JSON (no new
+ * research); if that fails too, the call fails cleanly with its usage, so
+ * the run is settled at its actual cost.
  */
 import { costUsd, NO_USAGE, addUsage, type CallUsage } from "../spend/pricing.ts";
 import { OUTPUT_SCHEMA, SYSTEM_PROMPT, userMessage, type PromptInput } from "./prompt.ts";
 import { answerText, extractJson, usageOf, usedFallback, type ClaudeMessage } from "./transcript.ts";
+import { shapeProblems } from "./validate.ts";
 
 export const RESEARCH_MODEL = "claude-opus-5-5";
 export const PASTE_MODEL = "claude-sonnet-5-5";
@@ -28,7 +39,12 @@ export type ClaudeRequest = Record<string, unknown> & { model: string; messages:
 /** Sends one request and returns the final message (streamed by the real client). */
 export type ClaudeFn = (req: ClaudeRequest) => Promise<ClaudeMessage>;
 
-export type CallSettings = { model?: string; effort?: "low" | "medium" | "high"; structured?: boolean };
+export type CallSettings = {
+  model?: string;
+  effort?: "low" | "medium" | "high";
+  /** Ask the API to enforce OUTPUT_SCHEMA. Off: the API refused it as too large (9 Dec 2026). */
+  structured?: boolean;
+};
 
 export function researchRequest(input: PromptInput, s: CallSettings = {}): ClaudeRequest {
   return {
@@ -36,9 +52,9 @@ export function researchRequest(input: PromptInput, s: CallSettings = {}): Claud
     max_tokens: MAX_TOKENS,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
-    // Fixed system prompt, cached across runs.
+    // Fixed system prompt (with the answer format), cached across runs.
     system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: s.effort ?? "medium", ...(s.structured === false ? {} : { format: { type: "json_schema", schema: OUTPUT_SCHEMA } }) },
+    output_config: { effort: s.effort ?? "medium", ...(s.structured ? { format: { type: "json_schema", schema: OUTPUT_SCHEMA } } : {}) },
     tools: [
       {
         type: "web_search_20260318",
@@ -52,6 +68,17 @@ export function researchRequest(input: PromptInput, s: CallSettings = {}): Claud
   };
 }
 
+/** The API refused to enforce the output schema (e.g. "The compiled grammar is too large"). */
+export function isFormatRefusal(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  const status = (e as { status?: unknown } | null)?.status;
+  return (status === undefined || status === 400) && /grammar|output_config|json_schema|strict tools|format/i.test(msg);
+}
+
+export function repairMessage(problems: string[]): string {
+  return `Your last reply couldn't be used: ${problems.join("; ")}. Don't search or fetch again. Reply with only the corrected JSON object in the answer format from your instructions, nothing before or after it.`;
+}
+
 export type CallOutcome = {
   messages: ClaudeMessage[];
   usage: CallUsage;
@@ -62,14 +89,13 @@ export type CallOutcome = {
   answer: unknown;
   /** Why there's no usable answer, if there isn't one. */
   error: string | null;
+  /** The API was asked to enforce the schema, refused, and the call went on without. */
+  formatRetried: boolean;
+  /** A repair request was sent (and whether it produced a usable answer). */
+  repair: "none" | "ok" | "failed";
 };
 
-/**
- * Runs the call, resuming `pause_turn` up to MAX_CONTINUATIONS times while
- * the cost so far (US$) stays under `limitUsd`. Never throws for an API
- * answer it can read; a thrown ClaudeFn error propagates with the usage so
- * far attached (`CallError`).
- */
+/** A thrown ClaudeFn error, with the usage so far attached. */
 export class CallError extends Error {
   readonly usage: CallUsage;
   readonly model: string;
@@ -80,35 +106,87 @@ export class CallError extends Error {
   }
 }
 
-export async function runCall(claude: ClaudeFn, req: ClaudeRequest, limitUsd: number): Promise<CallOutcome> {
+/** Why an answer can't be used ([] if it can), and the parsed answer. */
+function readAnswer(msg: ClaudeMessage): { answer: unknown; problems: string[] } {
+  const answer = extractJson(answerText(msg));
+  if (!answer) return { answer: null, problems: ["it wasn't valid JSON"] };
+  return { answer, problems: shapeProblems(answer) };
+}
+
+/**
+ * Runs the call, resuming `pause_turn` up to MAX_CONTINUATIONS times while
+ * the cost so far (US$) stays under `limitUsd`, then repairs an unusable
+ * answer once. Never throws for an API answer it can read; a thrown ClaudeFn
+ * error propagates as a CallError with the usage so far.
+ */
+export async function runCall(claude: ClaudeFn, request: ClaudeRequest, limitUsd: number): Promise<CallOutcome> {
   const messages: ClaudeMessage[] = [];
   let usage = NO_USAGE;
-  let convo = [...req.messages];
   let container: string | null = null;
-  let last: ClaudeMessage | null = null;
-  for (let i = 0; i <= MAX_CONTINUATIONS; i++) {
-    let msg: ClaudeMessage;
-    try {
-      msg = await claude({ ...req, messages: convo, ...(container ? { container } : {}) });
-    } catch (e) {
-      throw new CallError(e instanceof Error ? e.message : "Claude call failed", usage, last?.model ?? req.model);
+  let req = request;
+  let formatRetried = false;
+
+  const send = async (convo: ClaudeRequest["messages"]): Promise<ClaudeMessage> => {
+    for (;;) {
+      try {
+        const msg = await claude({ ...req, messages: convo, ...(container ? { container } : {}) });
+        messages.push(msg);
+        usage = addUsage(usage, usageOf(msg));
+        if (msg.container?.id) container = msg.container.id;
+        return msg;
+      } catch (e) {
+        // Same handling in the app and the live check: drop the enforced schema once and retry.
+        const cfg = req.output_config as { format?: unknown } | undefined;
+        if (!formatRetried && cfg?.format && isFormatRefusal(e)) {
+          formatRetried = true;
+          const { format: _drop, ...rest } = cfg as Record<string, unknown>;
+          void _drop;
+          req = { ...req, output_config: rest };
+          continue;
+        }
+        throw new CallError(e instanceof Error ? e.message : "Claude call failed", usage, messages.at(-1)?.model ?? req.model);
+      }
     }
-    messages.push(msg);
-    usage = addUsage(usage, usageOf(msg));
-    last = msg;
-    if (msg.container?.id) container = msg.container.id;
-    if (msg.stop_reason !== "pause_turn") break;
-    if (i === MAX_CONTINUATIONS) break;
-    if (costUsd(usage).usd >= limitUsd) break;
-    // Resume: the paused response goes back unchanged as the assistant turn.
-    convo = [...convo, { role: "assistant", content: msg.content }];
-  }
-  const fallbackModel = messages.map(usedFallback).find((m) => m) ?? null;
-  const out: CallOutcome = { messages, usage, model: last!.model, fallbackModel, stopReason: last!.stop_reason, answer: null, error: null };
-  if (last!.stop_reason === "refusal") return { ...out, error: "Claude declined the request." };
-  if (last!.stop_reason === "pause_turn") return { ...out, error: costUsd(usage).usd >= limitUsd ? "Stopped at the run's spending limit." : "Stopped after too many continuations." };
-  if (last!.stop_reason === "max_tokens") return { ...out, error: "The answer was cut off (too long)." };
-  const answer = extractJson(answerText(last!));
-  if (!answer) return { ...out, error: "The answer wasn't valid JSON." };
-  return { ...out, answer };
+  };
+
+  /** Sends, then resumes paused turns within the limits. Returns the conversation and the last message. */
+  const converse = async (convo: ClaudeRequest["messages"]) => {
+    let msg = await send(convo);
+    for (let i = 0; i < MAX_CONTINUATIONS && msg.stop_reason === "pause_turn" && costUsd(usage).usd < limitUsd; i++) {
+      // Resume: the paused response goes back unchanged as the assistant turn.
+      convo = [...convo, { role: "assistant", content: msg.content }];
+      msg = await send(convo);
+    }
+    return { convo: [...convo, { role: "assistant" as const, content: msg.content }], last: msg };
+  };
+
+  const first = await converse(req.messages);
+  const convo = first.convo;
+  let last = first.last;
+  const done = (over: Partial<CallOutcome>): CallOutcome => ({
+    messages,
+    usage,
+    model: last.model,
+    fallbackModel: messages.map(usedFallback).find((m) => m) ?? null,
+    stopReason: last.stop_reason,
+    answer: null,
+    error: null,
+    formatRetried,
+    repair: "none",
+    ...over,
+  });
+
+  if (last.stop_reason === "refusal") return done({ error: "Claude declined the request." });
+  if (last.stop_reason === "pause_turn") return done({ error: costUsd(usage).usd >= limitUsd ? "Stopped at the run's spending limit." : "Stopped after too many continuations." });
+
+  let read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last);
+  if (!read.problems.length) return done({ answer: read.answer });
+
+  // One repair attempt, if there's budget left for it.
+  if (costUsd(usage).usd >= limitUsd) return done({ error: `The answer couldn't be used (${read.problems.join("; ")}), and the run reached its spending limit.` });
+  ({ last } = await converse([...convo, { role: "user", content: repairMessage(read.problems) }]));
+  if (last.stop_reason === "refusal") return done({ error: "Claude declined the request.", repair: "failed" });
+  read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last);
+  if (read.problems.length) return done({ error: `The answer couldn't be used, even after one repair attempt (${read.problems.join("; ")}).`, repair: "failed" });
+  return done({ answer: read.answer, repair: "ok" });
 }

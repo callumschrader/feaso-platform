@@ -22,7 +22,10 @@ export type ResearchRunView = {
   fallbackModel: string | null;
   summary: string;
   listing: { status: string; priceGuide: string | null; salePrice: number | null; saleDate: string | null; description: string; links: string[] } | null;
-  values: { label: string; value: string; clause: string; url: string | null }[];
+  /** matchesPortal: research found the Planning Portal's value ("Matches Portal"). */
+  values: { label: string; value: string; clause: string; url: string | null; matchesPortal: boolean }[];
+  /** Established or older sales: context only, never comparables, never in Sales (5c-2.3). */
+  context: { address: string; date: string; price: number; buildYear: number | null; why: string; description: string; url: string | null }[];
   lmr: string | null;
   dcp: { control: string; value: string; url: string | null }[];
   constraints: { item: string; status: string; note: string; url: string | null }[];
@@ -93,8 +96,12 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
       const e = controls[k];
       if (!isObj(e)) return [];
       const value = fmt(e.value);
-      return value ? [{ label, value, clause: text(e.clause, 80), url: safeUrl(e.sourceUrl) }] : [];
+      return value ? [{ label, value, clause: text(e.clause, 80), url: safeUrl(e.sourceUrl), matchesPortal: e.matchesPortal === true }] : [];
     }),
+    context: list(out.context).flatMap((x) => {
+      if (!isObj(x) || num(x.price) === null || !text(x.address)) return [];
+      return [{ address: text(x.address, 200), date: text(x.soldDate, 10), price: num(x.price)!, buildYear: num(x.buildYear), why: text(x.why, 120), description: text(x.description, 280), url: safeUrl(x.url) }];
+    }).slice(0, 12),
     lmr: isObj(out.lmr) ? LMR_TEXT(out.lmr) : null,
     dcp: list(out.dcp).flatMap((d) => (isObj(d) && text(d.control) ? [{ control: text(d.control, 100), value: text(d.value, 300), url: safeUrl(d.sourceUrl) }] : [])),
     constraints: list(out.constraints).flatMap((x) => {

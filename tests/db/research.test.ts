@@ -75,13 +75,13 @@ describe("a research run", () => {
     const u = await usageRow(run.usageId);
     expect(u).toMatchObject({ status: "settled", model: "claude-opus-5-5", cost_usd: 0.4256, usd_aud_rate: 1.55 });
     expect(Number(u.cost_aud)).toBeCloseTo(0.6597, 4);
-    expect(run.result).toMatchObject({ status: "partial", salesAdded: 3, costUsd: 0.4256, error: null });
+    expect(run.result).toMatchObject({ status: "partial", salesAdded: 2, costUsd: 0.4256, error: null });
   });
 
   it("ran the planning lookup first and gave Claude the Portal's values as the authority", async () => {
     const r = await runRow(run.runId);
     expect(r).toMatchObject({ kind: "research", status: "partial", run_by: w.users.aAnalyst1.id, model: "claude-opus-5-5", cost_aud: 0, searches: 0 });
-    expect(r.steps).toMatchObject({ planning: { status: "done", reused: false }, claude: { status: "done" }, sales: { status: "done", added: 3 } });
+    expect(r.steps).toMatchObject({ planning: { status: "done", reused: false }, claude: { status: "done" }, sales: { status: "done", added: 2 } });
     expect(r.inputs).toMatchObject({ kind: "research", address: EARLWOOD, devType: "duplex", promptVersion: expect.stringMatching(/^5c-2/), model: "claude-opus-5-5", effort: "medium" });
     expect(claude.requests).toHaveLength(2);
     expect(claude.requests[0].messages[0].content).toContain('"value":"R2 Low Density Residential"');
@@ -109,10 +109,11 @@ describe("a research run", () => {
 
   it("adds sales unconfirmed, not used in the price, licensed, de-duplicated, with distance unknown when not located", async () => {
     const sales = await salesOf(siteId);
-    expect(sales.map((s) => s.address)).toEqual(["1/12 Banks St, Earlwood", "14 Wolli Creek Rd, Earlwood", "2/12 Banks St, Earlwood"]);
+    // The established house is context only (5c-2.3): never added to Sales.
+    expect(sales.map((s) => s.address)).toEqual(["1/12 Banks St, Earlwood", "2/12 Banks St, Earlwood"]);
     for (const s of sales) expect(s).toMatchObject({ source: "claude", accepted: false, included: false, licensed: true, run_id: run.runId, distance_m: null });
     expect(sales[0]).toMatchObject({ seen_in: "search_only", sold_date: "2026-07-01", sold_date_precision: "month", address_key: "1/12 BANKS STREET EARLWOOD" });
-    expect(sales[2]).toMatchObject({ seen_in: "opened", adjustment_pct: 2, adj_reason: expect.any(String), new_build: true, gfa_m2: 230 });
+    expect(sales[1]).toMatchObject({ seen_in: "opened", adjustment_pct: 2, adj_reason: expect.any(String), new_build: true, gfa_m2: 230, description: expect.stringMatching(/^Duplex half, Torrens title, built 2025\. /) });
     // Nothing was used in the price, so the stored results didn't move.
     const b = await loadSiteBundle(w.users.aAnalyst1.client, siteId, { includeResearch: true });
     expect(b!.researchRun!.id).toBe(run.runId);
@@ -120,14 +121,14 @@ describe("a research run", () => {
 
   it("is audited, without figures", async () => {
     const events = must(await w.admin.from("audit_log").select("action, user_id, detail").eq("entity", "research_runs").eq("entity_id", run.runId), "audit") as { action: string; detail: Record<string, unknown> }[];
-    expect(events).toContainEqual(expect.objectContaining({ action: "research", detail: { step: "claude", status: "partial", model: "claude-opus-5-5", salesAdded: 3 } }));
+    expect(events).toContainEqual(expect.objectContaining({ action: "research", detail: { step: "claude", status: "partial", model: "claude-opus-5-5", salesAdded: 2 } }));
   });
 
   it("a second run reuses the lookup (under 7 days) and doesn't add the same sales again", async () => {
     const again = await research(w.users.aAnalyst1, siteId);
     expect((await runRow(again.runId)).steps).toMatchObject({ planning: { status: "done", reused: true } });
     expect(again.result.salesAdded).toBe(0);
-    expect(await salesOf(siteId)).toHaveLength(3);
+    expect(await salesOf(siteId)).toHaveLength(2);
     expect(must(await w.admin.from("research_runs").select("id").eq("site_id", siteId).eq("kind", "planning"), "p")).toHaveLength(1);
   });
 

@@ -706,6 +706,10 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-testid="research-listing"');
       expect(page.body).toContain("never used as the purchase price");
       expect(page.body).toContain('data-testid="research-sales"');
+      // 5c-2.3: a value that matches the Portal, and established stock shown as context only.
+      expect(page.body).toContain('data-testid="matches-portal"');
+      expect(page.body).toContain('data-testid="research-context"');
+      expect(page.body).toContain("14 Wolli Creek Rd, Earlwood");
       // The app under test has no Anthropic key: the button is there but can't start a paid run.
       expect(page.body).toContain('data-testid="run-research"');
       expect(page.body).toMatch(/Claude research isn(&#x27;|')t set up on this server/);

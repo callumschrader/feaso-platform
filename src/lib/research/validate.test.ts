@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/earlwood.json" with { type: "json" };
 import { answerText, extractJson, seenSources, type ClaudeMessage } from "./transcript.ts";
-import { parseSaleDate, validateOutput } from "./validate.ts";
+import { matchesPortal, parseSaleDate, shapeProblems, validateOutput } from "./validate.ts";
 
 const msgs = fixture.responses as unknown as ClaudeMessage[];
 const seen = seenSources(msgs);
@@ -26,14 +26,19 @@ describe("validateOutput on the Earlwood fixture", () => {
     expect(by).toEqual({ heritage: "not found", flood: "not checked", trees: "found", contamination: "not checked" });
   });
 
-  it("sales: drops unseen links and future dates, tags search-only, cuts adjustments over ±30%", () => {
-    expect(output.sales.map((s) => s.address)).toEqual(["2/12 Banks St, Earlwood", "1/12 Banks St, Earlwood", "2/12 Banks Street Earlwood NSW 2206", "14 Wolli Creek Rd, Earlwood"]);
-    expect(output.sales[0]).toMatchObject({ seenIn: "opened", soldDate: "2026-08-14", precision: "day", adjustmentPct: 2 });
-    expect(output.sales[1]).toMatchObject({ seenIn: "search_only", soldDate: "2026-07-01", precision: "month" });
-    expect(output.sales[3].adjustmentPct).toBe(0);
+  it("sales: drops unseen links, future dates and other products, opened pages first, cuts adjustments over ±30%", () => {
+    expect(output.sales.map((s) => s.address)).toEqual(["2/12 Banks St, Earlwood", "2/12 Banks Street Earlwood NSW 2206", "1/12 Banks St, Earlwood"]);
+    expect(output.sales[0]).toMatchObject({ seenIn: "opened", soldDate: "2026-08-14", precision: "day", adjustmentPct: 2, product: "duplex half", title: "Torrens", buildYear: 2025 });
+    expect(output.sales[2]).toMatchObject({ seenIn: "search_only", soldDate: "2026-07-01", precision: "month", adjustmentPct: 0 });
+    expect(issues.join("\n")).toMatch(/7\/20 Homer St.*dropped, a different product \(apartment\)/);
     expect(issues.join("\n")).toMatch(/5A Hill St.*wasn't a page the research saw/);
     expect(issues.join("\n")).toMatch(/9 Long Rd.*no valid sale date/);
     expect(issues.join("\n")).toMatch(/outside ±30%/);
+  });
+
+  it("keeps the established house as labelled context, never a comparable, and lists the shortfall", () => {
+    expect(output.context).toEqual([expect.objectContaining({ address: "14 Wolli Creek Rd, Earlwood", buildYear: 1950, why: "established house, shows land value" })]);
+    expect(output.gaps.join("\n")).toMatch(/Only 3 comparable sales of new or near-new product found \(aim: 5–8\)/);
   });
 
   it("keeps only sources the run saw", () => {
@@ -78,7 +83,7 @@ describe("validateOutput refusals", () => {
 
   it("cuts descriptions to 280 characters", () => {
     const r = validateOutput(
-      { sales: [{ address: "1 A St, Earlwood", date: "2026-01-01", price: 1e6, description: "x".repeat(400), url: "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543" }] },
+      { sales: [{ address: "1 A St, Earlwood", date: "2026-01-01", price: 1e6, product: "townhouse", description: "x".repeat(400), url: "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543" }] },
       seen,
       TODAY,
     );
@@ -94,5 +99,54 @@ describe("parseSaleDate", () => {
     expect(parseSaleDate("2026-02-30", TODAY)).toBeNull();
     expect(parseSaleDate("1999-12", TODAY)).toBeNull();
     expect(parseSaleDate("April 2026", TODAY)).toBeNull();
+  });
+});
+
+describe("shapeProblems", () => {
+  it("accepts the fixture's answer and names what's wrong otherwise", () => {
+    expect(shapeProblems(raw)).toEqual([]);
+    expect(shapeProblems("x")).toEqual(["the answer isn't a JSON object"]);
+    const bad = { ...raw, sales: {}, controls: { maxHt: 8.5 } } as Record<string, unknown>;
+    delete bad.summary;
+    expect(shapeProblems(bad)).toEqual(['"sales" should be array, not object', '"summary" is missing', "controls.maxHt should be {value, clause, sourceUrl, placeholder} or null"]);
+  });
+});
+
+describe("comparables (5c-2.3)", () => {
+  const url = "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543";
+  const base = { address: "1 A St, Earlwood", date: "2026-01-01", price: 1.8e6, product: "semi-detached", url };
+  const run = (s: Record<string, unknown>) => validateOutput({ sales: [{ ...base, ...s }] }, seen, TODAY);
+
+  it("an older build or an established sale becomes context, with why", () => {
+    expect(run({ buildYear: 2010 }).output.context[0].why).toBe("built 2010");
+    expect(run({ newBuild: false }).output.context[0].why).toBe("established, not new");
+    expect(run({ product: "house", newBuild: true }).output.context[0].why).toBe("an established house");
+    expect(run({ product: undefined }).output.sales).toEqual([]);
+    expect(run({ buildYear: 2022 }).output.sales).toHaveLength(1);
+  });
+
+  it("apartments and other products are dropped outright", () => {
+    for (const product of ["apartment", "other"]) {
+      const r = run({ product });
+      expect([r.output.sales.length, r.output.context.length]).toEqual([0, 0]);
+    }
+  });
+});
+
+describe("planning values that match the Portal", () => {
+  const portal = { zone: "R2 Low Density Residential", maxFSR: null, maxHt: 8.5, minSub: 460 };
+  it("are kept as Matches Portal whatever their source, with no gap or dropped line", () => {
+    const r = validateOutput({ controls: { zone: { value: "R2 Low Density Residential", clause: "", sourceUrl: "", placeholder: false }, maxHt: { value: 8.5, clause: "cl 4.3", sourceUrl: "https://example.com/x", placeholder: false }, minSub: { value: 450, clause: "", sourceUrl: "", placeholder: false } } }, seen, TODAY, portal);
+    expect(r.output.controls.zone).toEqual({ value: "R2 Low Density Residential", clause: "", sourceUrl: "", matchesPortal: true });
+    expect(r.output.controls.maxHt).toMatchObject({ value: 8.5, matchesPortal: true, sourceUrl: "" });
+    expect(r.output.controls.minSub).toBeUndefined();
+    expect(r.issues).toEqual(["Minimum subdivision lot size: dropped, its source wasn't a page the research opened."]);
+    expect(r.output.gaps.filter((g) => /Zone|Height/.test(g))).toEqual([]);
+  });
+  it("matchesPortal compares zones by code", () => {
+    expect(matchesPortal("zone", "R2", portal)).toBe(true);
+    expect(matchesPortal("zone", "R3 Medium Density", portal)).toBe(false);
+    expect(matchesPortal("maxFSR", 0.5, portal)).toBe(false);
+    expect(matchesPortal("minLot", 460, portal)).toBe(false);
   });
 });

@@ -14,7 +14,20 @@
 import { CONSTRAINT_KEYS, CONTROL_FIELDS, type ConstraintKey, type ControlField } from "./prompt.ts";
 import { urlKey } from "./transcript.ts";
 
-export type Sourced<T> = { value: T; clause: string; sourceUrl: string };
+/** A planning value. `matchesPortal`: the same as the Planning Portal's, so kept whatever its source (sourceUrl may then be ""). */
+export type Sourced<T> = { value: T; clause: string; sourceUrl: string; matchesPortal?: boolean };
+
+/** What a comparable is (5c-2.3). Houses, apartments and "other" are never comparables. */
+export const COMP_PRODUCTS = ["duplex half", "semi-detached", "townhouse", "terrace", "villa"] as const;
+export const NOT_COMP_PRODUCTS = ["house", "apartment", "other"] as const;
+export type CompProduct = (typeof COMP_PRODUCTS)[number];
+export const TITLES = ["Torrens", "strata", "community"] as const;
+/** Built within roughly the last 5 years counts as new or near-new (6 allows for the year boundary). */
+export const NEW_BUILD_YEARS = 6;
+export const MIN_COMPS = 5;
+
+/** An established or older sale, kept as labelled context in the Research panel only: never a comparable, never added to Sales. */
+export type ContextSale = { address: string; soldDate: string; precision: "day" | "month"; price: number; buildYear: number | null; description: string; url: string; why: string };
 
 export type ResearchSale = {
   address: string;
@@ -28,6 +41,10 @@ export type ResearchSale = {
   baths: number | null;
   cars: number | null;
   newBuild: boolean | null;
+  /** 5c-2.3: what it is, its title and build year, where shown. */
+  product: CompProduct | null;
+  title: (typeof TITLES)[number] | null;
+  buildYear: number | null;
   description: string;
   adjustmentPct: number;
   adjReason: string;
@@ -54,6 +71,8 @@ export type ResearchOutput = {
   dcp: { control: string; value: string; sourceUrl: string }[];
   constraints: { item: ConstraintKey; status: "found" | "not found" | "not checked"; note: string; sourceUrl: string | null }[];
   sales: ResearchSale[];
+  /** Established or older sales: context only (5c-2.3). */
+  context: ContextSale[];
   summary: string;
   gaps: string[];
   sources: { title: string; url: string }[];
@@ -118,7 +137,23 @@ export function parseSaleDate(v: unknown, today: string): { date: string; precis
   return { date, precision };
 }
 
-export function validateOutput(raw: unknown, seen: Seen, today: string): { output: ResearchOutput; issues: string[] } {
+/** The Planning Portal's values for the site (the authority for these four). */
+export type PortalFacts = { zone?: string | null; maxFSR?: number | null; maxHt?: number | null; minSub?: number | null } | null;
+
+const zoneCode = (z: string) => z.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
+
+/** True when research found the same value as the Portal (zones compared by code, e.g. "R2"). */
+export function matchesPortal(f: ControlField, value: string | number, portal: PortalFacts | undefined): boolean {
+  if (!portal) return false;
+  if (f === "zone") return typeof value === "string" && !!portal.zone && zoneCode(portal.zone) === zoneCode(value);
+  if (f === "maxFSR" || f === "maxHt" || f === "minSub") {
+    const p = portal[f];
+    return typeof p === "number" && typeof value === "number" && Math.abs(p - value) < 1e-9;
+  }
+  return false;
+}
+
+export function validateOutput(raw: unknown, seen: Seen, today: string, portal?: PortalFacts): { output: ResearchOutput; issues: string[] } {
   const issues: string[] = [];
   const r = isObj(raw) ? raw : {};
   if (!isObj(raw)) issues.push("The answer wasn't a JSON object.");
@@ -131,7 +166,8 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
     return seen.opened.has(k) ? "opened" : seen.searched.has(k) ? "search" : null;
   };
 
-  // Controls: an opened source, a value in range.
+  // Controls: a value in range, from an opened source, unless it matches the
+  // Planning Portal (the authority), which needs no other source: "Matches Portal".
   const controls: ResearchOutput["controls"] = {};
   const c = isObj(r.controls) ? r.controls : {};
   for (const f of CONTROL_FIELDS) {
@@ -139,29 +175,19 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
     if (!isObj(e) || e.value === null || e.value === undefined) continue;
     const url = typeof e.sourceUrl === "string" ? e.sourceUrl.trim() : "";
     const clause = text(e.clause, 80);
-    if (e.placeholder === true) {
-      gaps.push(`${LABEL[f]}: not confirmed by research.`);
-      continue;
-    }
-    const h = how(url);
-    if (h !== "opened") {
-      issues.push(`${LABEL[f]}: dropped, ${h === "search" ? "only seen in a search result" : "its source wasn't a page the research opened"}.`);
-      gaps.push(`${LABEL[f]}: not confirmed from an opened source.`);
-      continue;
-    }
+    let value: string | number;
     if (f === "zone") {
-      const z = text(e.value, 100);
-      if (!/^[A-Z]{1,3}\d{0,2}\b/.test(z)) {
+      value = text(e.value, 100);
+      if (!/^[A-Z]{1,3}\d{0,2}\b/.test(value)) {
         issues.push("Zone: not a zone code, dropped.");
         continue;
       }
-      controls.zone = { value: z, clause, sourceUrl: url };
     } else if (f === "permissibility") {
       if (e.value !== "Permitted" && e.value !== "Prohibited" && e.value !== "Check") {
         issues.push("Permissibility: not Permitted, Prohibited or Check, dropped.");
         continue;
       }
-      controls.permissibility = { value: e.value, clause, sourceUrl: url };
+      value = e.value;
     } else {
       const [min, max] = CONTROL_RANGES[f];
       const v = numIn(e.value, min, max);
@@ -169,8 +195,23 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
         issues.push(`${LABEL[f]}: ${JSON.stringify(e.value)} is out of range, dropped.`);
         continue;
       }
-      controls[f] = { value: v, clause, sourceUrl: url };
+      value = v;
     }
+    const h = how(url);
+    if (matchesPortal(f, value, portal)) {
+      (controls as Record<string, Sourced<unknown>>)[f] = { value, clause, sourceUrl: h ? url : "", matchesPortal: true };
+      continue;
+    }
+    if (e.placeholder === true) {
+      gaps.push(`${LABEL[f]}: not confirmed by research.`);
+      continue;
+    }
+    if (h !== "opened") {
+      issues.push(`${LABEL[f]}: dropped, ${h === "search" ? "only seen in a search result" : "its source wasn't a page the research opened"}.`);
+      gaps.push(`${LABEL[f]}: not confirmed from an opened source.`);
+      continue;
+    }
+    (controls as Record<string, Sourced<unknown>>)[f] = { value, clause, sourceUrl: url };
   }
 
   // Listing: for the Research panel (and site area, frontage and lot/DP proposals when opened).
@@ -222,10 +263,18 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
     constraints.push({ item: x.item as ConstraintKey, status, note: text(x.note, 300), sourceUrl: h ? String(x.sourceUrl).trim() : null });
   }
 
-  // Sales.
+  // Sales: comparables (new or near-new duplex halves, semis, townhouses…) and
+  // labelled context (established or older stock). Houses, apartments and
+  // other products are never comparables.
   const sales: ResearchSale[] = [];
-  (Array.isArray(r.sales) ? r.sales : []).forEach((s, i) => {
-    const at = `Sale ${i + 1}`;
+  const context: ContextSale[] = [];
+  const thisYear = Number(today.slice(0, 4));
+  const rawSales = [
+    ...(Array.isArray(r.sales) ? r.sales.map((s) => ({ s, ctx: false })) : []),
+    ...(Array.isArray(r.context) ? r.context.map((s) => ({ s, ctx: true })) : []),
+  ];
+  rawSales.forEach(({ s, ctx }, i) => {
+    const at = `${ctx ? "Context sale" : "Sale"} ${i + 1}`;
     if (!isObj(s)) return void issues.push(`${at}: not a sale, dropped.`);
     const address = text(s.address, 200);
     const h = how(s.url);
@@ -233,6 +282,20 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
     const price = numIn(s.price, 100_000, 50_000_000);
     const why = !address ? "no address" : !h ? "its link wasn't a page the research saw" : !date ? "no valid sale date" : price === null ? "price missing or out of range" : null;
     if (why) return void issues.push(`${at}${address ? ` (${address})` : ""}: dropped, ${why}.`);
+    const buildYear = intIn(s.buildYear, 1800, thisYear);
+    const productRaw = typeof s.product === "string" ? s.product.trim().toLowerCase() : "";
+    const product = (COMP_PRODUCTS as readonly string[]).includes(productRaw) ? (productRaw as CompProduct) : null;
+    const notComp = (NOT_COMP_PRODUCTS as readonly string[]).includes(productRaw);
+    const old = buildYear !== null && thisYear - buildYear > NEW_BUILD_YEARS;
+    const established = s.newBuild === false || old;
+    // Context: asked for as context, established/older, or an unknown product.
+    if (ctx || established || !product) {
+      if (notComp && productRaw !== "house") return void issues.push(`${at} (${address}): dropped, a different product (${productRaw}).`);
+      const label = ctx ? "context" : notComp ? "an established house" : !product ? "product not shown as a duplex, semi or townhouse" : old ? `built ${buildYear}` : "established, not new";
+      if (!ctx) issues.push(`${at} (${address}): moved to context, ${label}.`);
+      context.push({ address, soldDate: date!.date, precision: date!.precision, price: price!, buildYear, description: text(s.description, 280), url: String(s.url).trim(), why: ctx ? text(s.why ?? s.adjReason, 120) || "context" : label });
+      return;
+    }
     let adj = typeof s.suggestedAdjPct === "number" && Number.isFinite(s.suggestedAdjPct) ? s.suggestedAdjPct : 0;
     if (Math.abs(adj) > ADJ_LIMIT) {
       issues.push(`${at} (${address}): suggested adjustment ${adj}% is outside ±${ADJ_LIMIT}%, set to 0.`);
@@ -249,6 +312,9 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
       baths: intIn(s.baths, 0, 20),
       cars: intIn(s.cars, 0, 20),
       newBuild: typeof s.newBuild === "boolean" ? s.newBuild : null,
+      product,
+      title: (TITLES as readonly string[]).includes(String(s.title)) ? (s.title as (typeof TITLES)[number]) : null,
+      buildYear,
       description: text(s.description, 280),
       adjustmentPct: Math.round(adj * 10) / 10,
       adjReason: text(s.adjReason, 200),
@@ -256,16 +322,20 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
       seenIn: h === "opened" ? "opened" : "search_only",
     });
   });
+  // Prefer sales whose page was opened (stable: newest-first order kept within each group).
+  sales.sort((a, b) => (a.seenIn === b.seenIn ? 0 : a.seenIn === "opened" ? -1 : 1));
   if (sales.length > MAX_SALES) {
     issues.push(`Only the first ${MAX_SALES} sales were kept.`);
     sales.length = MAX_SALES;
   }
+  if (sales.length < MIN_COMPS) gaps.push(`Only ${sales.length} comparable sale${sales.length === 1 ? "" : "s"} of new or near-new product found (aim: ${MIN_COMPS}–8). Ask a local agent or check recent sold listings.`);
 
   const sources = (Array.isArray(r.sources) ? r.sources : []).flatMap((s) => (isObj(s) && how(s.url) ? [{ title: text(s.title, 200) || String(s.url), url: String(s.url).trim() }] : [])).slice(0, 40);
   const claudeGaps = (Array.isArray(r.gaps) ? r.gaps : []).map((g) => text(g, 300)).filter(Boolean);
 
   return {
     output: {
+      context: context.slice(0, MAX_SALES),
       listing,
       controls,
       lmr,
@@ -278,4 +348,37 @@ export function validateOutput(raw: unknown, seen: Seen, today: string): { outpu
     },
     issues,
   };
+}
+
+/**
+ * Whether an answer has the answer format's shape (ANSWER_FORMAT): the
+ * top-level keys with the right kinds of value. Problems here trigger the
+ * one repair attempt; individual bad values are left to validateOutput,
+ * which drops them. Returns the problems, empty when the shape is right.
+ */
+export function shapeProblems(raw: unknown): string[] {
+  if (!isObj(raw)) return ["the answer isn't a JSON object"];
+  const p: string[] = [];
+  const kind = (v: unknown) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
+  const want = (key: string, ok: string[]) => {
+    if (!(key in raw)) p.push(`"${key}" is missing`);
+    else if (!ok.includes(kind(raw[key]))) p.push(`"${key}" should be ${ok.join(" or ")}, not ${kind(raw[key])}`);
+  };
+  want("listing", ["object", "null"]);
+  want("controls", ["object"]);
+  want("lmr", ["object"]);
+  want("dcp", ["array"]);
+  want("constraints", ["array"]);
+  want("sales", ["array"]);
+  want("summary", ["string"]);
+  want("gaps", ["array"]);
+  want("sources", ["array"]);
+  if (isObj(raw.controls)) {
+    for (const f of CONTROL_FIELDS) {
+      const e = raw.controls[f];
+      if (e !== undefined && e !== null && !(isObj(e) && "value" in e && "sourceUrl" in e)) p.push(`controls.${f} should be {value, clause, sourceUrl, placeholder} or null`);
+    }
+  }
+  if (Array.isArray(raw.sales) && raw.sales.some((s) => !isObj(s))) p.push("every sale should be an object");
+  return p;
 }

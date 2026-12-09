@@ -21,6 +21,10 @@
  * resuming once it reaches US$5. The Anthropic Console limit on the staging
  * workspace (US$10/month) is the backstop.
  *
+ * The answer is plain JSON in the format written into the system prompt
+ * (prompt version 5c-2.2): the API refused the enforced schema as too large.
+ * runCall handles that refusal and makes one repair attempt, as in the app.
+ *
  * Paste extraction (5c-3) gets its own synthetic check when it's built.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,7 +34,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { FetchFn } from "../src/lib/planning/arcgis.ts";
 import { interpret } from "../src/lib/planning/interpret.ts";
 import { lookUpPlanning } from "../src/lib/planning/lookup.ts";
-import { researchRequest, runCall, type CallOutcome, type ClaudeFn } from "../src/lib/research/call.ts";
+import { CallError, researchRequest, runCall, type CallOutcome, type ClaudeFn } from "../src/lib/research/call.ts";
 import { seenSources, type ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { validateOutput } from "../src/lib/research/validate.ts";
 import { planningForPrompt } from "../src/lib/sites/research-run.ts";
@@ -99,6 +103,11 @@ function sanitise(m: ClaudeMessage): ClaudeMessage {
     if (b.type === "thinking") return { ...b, thinking: "", signature: "redacted" };
     if (b.type === "redacted_thinking") return { ...b, data: "redacted" };
     if (b.type === "web_search_tool_result" && Array.isArray(b.content)) return { ...b, content: b.content.map((r: Record<string, unknown>) => ({ ...r, encrypted_content: "x" })) };
+    // Code execution (used by the web tools to filter pages): its output is derived from page content.
+    if (b.type === "code_execution_tool_result" && b.content && typeof b.content === "object") {
+      const c = b.content as Record<string, unknown>;
+      return { ...b, content: { ...c, ...("encrypted_stdout" in c ? { encrypted_stdout: "x" } : {}), ...("stdout" in c ? { stdout: "" } : {}), ...("stderr" in c ? { stderr: "" } : {}) } };
+    }
     if (b.type === "web_fetch_tool_result" && b.content && typeof b.content === "object") {
       const c = b.content as Record<string, unknown>;
       const doc = (c.content ?? {}) as Record<string, unknown>;
@@ -109,7 +118,7 @@ function sanitise(m: ClaudeMessage): ClaudeMessage {
   return { ...m, content };
 }
 
-type Row = { model: string; ms: number; outcome: CallOutcome | null; usd: number; error: string | null; structured: boolean };
+type Row = { model: string; ms: number; outcome: CallOutcome | null; usd: number; error: string | null };
 const rows: Row[] = [];
 
 for (const r of RUNS) {
@@ -119,31 +128,33 @@ for (const r of RUNS) {
   const t0 = Date.now();
   let outcome: CallOutcome | null = null;
   let error: string | null = null;
-  let structured = true;
+  // The same call, answer format, retry and repair as the app (runCall).
+  let usage = null as CallOutcome["usage"] | null;
+  let usedModel = r.model;
   try {
-    try {
-      outcome = await runCall(claude, researchRequest(input, { model: r.model }), STOP_USD);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (!/output_config|format|json_schema|citation/i.test(msg)) throw e;
-      console.log(`  Structured output refused with these tools (${msg.slice(0, 160)}); retrying with a plain JSON answer.`);
-      structured = false;
-      outcome = await runCall(claude, researchRequest(input, { model: r.model, structured: false }), STOP_USD);
-    }
+    outcome = await runCall(claude, researchRequest(input, { model: r.model }), STOP_USD);
+    usage = outcome.usage;
+    usedModel = outcome.model;
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
+    if (e instanceof CallError && e.usage.byModel.length) {
+      usage = e.usage;
+      usedModel = e.model;
+    }
   }
-  const usd = outcome ? costUsd(outcome.usage).usd : 0;
+  const usd = usage ? costUsd(usage).usd : 0;
   if (reservation?.ok) {
-    if (outcome) await settleSpend(secret!, reservation.usageId, outcome.model, outcome.usage, RATE);
+    // Settled at the actual cost whenever anything was used; released only if nothing was.
+    if (usage) await settleSpend(secret!, reservation.usageId, usedModel, usage, RATE);
     else await releaseSpend(secret!, reservation.usageId);
   }
-  rows.push({ model: r.model, ms: Date.now() - t0, outcome, usd, error: error ?? outcome?.error ?? null, structured });
+  const structured = false;
+  rows.push({ model: r.model, ms: Date.now() - t0, outcome, usd, error: error ?? outcome?.error ?? null });
 
   if (outcome) {
     const seen = seenSources(outcome.messages);
     const v = outcome.answer ? validateOutput(outcome.answer, seen, today) : null;
-    console.log(`  stop: ${outcome.stopReason}; requests: ${outcome.messages.length}; fallback: ${outcome.fallbackModel ?? "none"}; structured output: ${structured ? "yes" : "no"}`);
+    console.log(`  stop: ${outcome.stopReason}; requests: ${outcome.messages.length}; fallback: ${outcome.fallbackModel ?? "none"}; schema enforced by the API: ${structured ? "yes" : "no"}${outcome.formatRetried ? " (refused, retried without)" : ""}; repair: ${outcome.repair}`);
     for (const m of outcome.usage.byModel) console.log(`  ${m.model}: input ${m.inputTokens}, output ${m.outputTokens}, cache read ${m.cacheReadTokens}, cache write ${m.cacheWriteTokens}`);
     console.log(`  searches ${outcome.usage.searches}, fetches ${outcome.usage.fetches}; pages opened ${seen.opened.size}, search results ${seen.searched.size}`);
     console.log(`  cost US$${usd.toFixed(4)} = A$${toAud(usd, RATE).toFixed(2)} at ${RATE}`);

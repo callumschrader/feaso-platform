@@ -219,7 +219,9 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     await settle();
 
     const seen = seenSources(outcome.messages);
-    const checked = outcome.answer ? validateOutput(outcome.answer, seen, today) : null;
+    const found = (planning.step?.found ?? null) as PortalValues;
+    const portalFacts = found ? { zone: found.zone?.value ?? null, maxFSR: found.maxFSR?.value ?? null, maxHt: found.maxHt?.value ?? null, minSub: found.minSub?.value ?? null } : null;
+    const checked = outcome.answer ? validateOutput(outcome.answer, seen, today, portalFacts) : null;
     const stepClaude = {
       schema: 2,
       promptVersion: PROMPT_VERSION,

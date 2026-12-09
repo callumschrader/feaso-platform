@@ -88,7 +88,7 @@ Unique (org_id, user_id).
 **Claude research runs (5c-2, `kind = 'research'`):**
 - `inputs`: `{kind: "research", address, devType, promptVersion, model, effort, refreshLookup}`.
 - `steps`: `{planning: {status, runId, reused}, claude: {status}, sales: {status, added}}`, each status waiting / running / done / failed / skipped. The page polls these, and nothing else, while a run is going.
-- `step_claude`: `{schema: 2, promptVersion, model, fallbackModel, stopReason, error, date, output, issues, seen}`. `output` is the answer after the checks in `src/lib/research/validate.ts`; `issues` lists what the checks left out; `seen` lists the pages searched up or opened, at most 150.
+- `step_claude`: `{schema: 2, promptVersion, model, fallbackModel, stopReason, error, date, output, issues, seen}`. `output` is the answer after the checks in `src/lib/research/validate.ts` (planning values may carry `matchesPortal: true`; sales carry product, title and buildYear; `context` holds established or older sales, shown in the Research panel only and never added to `sales_evidence`); `issues` lists what the checks left out; `seen` lists the pages searched up or opened, at most 150.
 - `step_sales`: `{added, skipped}`.
 - `proposals`: as for 5a, plus `hold: true` for a value that differs from the Planning Portal, or a sale that differs from one on file (`field: "sale:<id>"`). A held proposal is never filled, even into an empty field.
 - `model` is set; `cost_aud` and `searches` stay 0. Costs and tokens live only in `api_usage` (linked by `run_id`), which only Admins can read. Analysts can read research runs, so no cost goes here.

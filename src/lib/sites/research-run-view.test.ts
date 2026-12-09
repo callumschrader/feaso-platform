@@ -17,7 +17,8 @@ const row = (over: Partial<ResearchRunRow> = {}): ResearchRunRow => ({
     output: {
       summary: "Para one.\n\nPara two.",
       listing: { status: "sold", priceGuide: "$2.2m", salePrice: 2310000, saleDate: "2026-03-14", description: "Brick house.", sourceUrls: ["https://www.realestate.com.au/x", "javascript:alert(1)"] },
-      controls: { zone: { value: "R2 Low Density Residential", clause: "map", sourceUrl: "https://legislation.nsw.gov.au/a" }, maxFSR: { value: 0.5, clause: "cl 4.4", sourceUrl: "ftp://x" } },
+      controls: { zone: { value: "R2 Low Density Residential", clause: "map", sourceUrl: "https://legislation.nsw.gov.au/a", matchesPortal: true }, maxFSR: { value: 0.5, clause: "cl 4.4", sourceUrl: "ftp://x" } },
+      context: [{ address: "14 Wolli Creek Rd, Earlwood", soldDate: "2024-06-01", price: 1500000, buildYear: 1950, why: "established house", description: "Older.", url: "javascript:alert(1)" }, { address: "no price" }],
       lmr: { likelyInside: false, confidence: "medium", note: "1.4 km from shops." },
       dcp: [{ control: "Frontage", value: "15 m", sourceUrl: "https://council/x" }],
       constraints: [{ item: "trees", status: "found", note: "Street tree.", sourceUrl: "https://council/t" }, { item: "bogus", status: "found" }],
@@ -41,9 +42,10 @@ describe("readResearchRun", () => {
     expect(v.steps.planning).toMatchObject({ status: "done", reused: true });
     expect(v.listing).toMatchObject({ priceGuide: "$2.2m", salePrice: 2310000, links: ["https://www.realestate.com.au/x"] });
     expect(v.values).toEqual([
-      { label: "Zone", value: "R2 Low Density Residential", clause: "map", url: "https://legislation.nsw.gov.au/a" },
-      { label: "FSR", value: "0.5:1", clause: "cl 4.4", url: null },
+      { label: "Zone", value: "R2 Low Density Residential", clause: "map", url: "https://legislation.nsw.gov.au/a", matchesPortal: true },
+      { label: "FSR", value: "0.5:1", clause: "cl 4.4", url: null, matchesPortal: false },
     ]);
+    expect(v.context).toEqual([{ address: "14 Wolli Creek Rd, Earlwood", date: "2024-06-01", price: 1500000, buildYear: 1950, why: "established house", description: "Older.", url: null }]);
     expect(v.lmr).toBe("Likely outside a low and mid-rise housing area (medium confidence). 1.4 km from shops.");
     expect(v.constraints).toEqual([{ item: "Significant trees / tree controls", status: "found", note: "Street tree.", url: "https://council/t" }]);
     expect(v.sources).toEqual([{ title: "LEP", url: "https://legislation.nsw.gov.au/a" }]);
