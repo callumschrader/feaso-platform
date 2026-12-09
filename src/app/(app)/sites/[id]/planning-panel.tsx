@@ -1,7 +1,7 @@
 "use client";
 
 import { SourceLink } from "@/components/source-link";
-import { sourceLabel } from "@/lib/sites/format";
+import { sourceText } from "@/lib/sites/format";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Note, Section } from "@/components/feaso/bits";
@@ -91,13 +91,7 @@ function dateText(iso: string | null): string {
 function ProposalSource({ p }: { p: Pick<Proposal, "source" | "sourceUrl"> }) {
   return (
     <>
-      {p.source}
-      {sourceLabel(p.sourceUrl) && (
-        <>
-          {" · "}
-          <SourceLink url={p.sourceUrl} />
-        </>
-      )}
+      {sourceText(p.source, p.sourceUrl)} <SourceLink url={p.sourceUrl} />
     </>
   );
 }

@@ -70,7 +70,7 @@ Code is in `src/lib/research/` (pure, tested on fixtures) and `src/lib/sites/res
   - Unsure cases are kept and flagged "Possible duplicate of …" on the Sales tab: the same property at a different price with dates far apart, or 44 vs 44A at a similar price or date (likely the two halves of one duplex; the owner decides).
   - Within a run, repeats merge into the most complete record (an opened page first, then the most fields filled), with every link kept (`source_urls`).
   - Against sales on file, the row on file wins. A row used in the price is always kept and its values never change: it only gains links, and a different price is offered for Accept or Reject. A row not used in the price also has its empty fields filled.
-- **Source links:** every source is a link (http/https only, new tab, `rel="noopener noreferrer"`) labelled with the website's name (`sourceLabel`, `SourceLink`).
+- **Source links:** every source is one chip (http/https only, new tab, `rel="noopener noreferrer"`), labelled with the website's name and a new-tab icon, with the URL only as the tooltip (`sourceLabel`, `SourceLink`, `SourceLinks`).
 - **Matches Portal (5c-2.3, owner decision):** a zone, FSR, height or subdivision lot size equal to the Planning Portal's is kept and shown as "Matches Portal", whatever its source: not dropped, not a gap, never proposed.
 - **Schema:** the section 5 schema (`OUTPUT_SCHEMA`, kept as the reference shape), tightened as follows. Each planning value is `{value, clause, sourceUrl, placeholder}` or null. Constraints use fixed keys that map to checklist items. Sales add cars and a sale date that may be a month. Listing `lotDp` and `priceGuide` are as written.
 - **Checks** (`validate.ts`), before anything reaches a site:

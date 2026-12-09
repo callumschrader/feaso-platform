@@ -736,17 +736,23 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body.match(/data-testid="sale-research-info"/g)).toHaveLength(2); // the two Banks St halves only
     });
 
-    it("sources are links named after the website (new tab, noopener noreferrer); 44 and 44A are flagged, not merged", async () => {
+    it("each source is one chip named after the website (new tab, noopener noreferrer, URL only as the tooltip); 44 and 44A are flagged, not merged", async () => {
       const page = await get(site(rs, "sales"), await cookieFor(w.users.aAnalyst1));
-      expect(page.body).toMatch(/<a href="https:\/\/www\.domain\.com\.au\/44a-bayview" target="_blank" rel="noopener noreferrer"[^>]*data-testid="source-link">Domain</);
-      expect(page.body).toContain('data-testid="sale-more-links"');
-      expect(page.body).toContain("Raine &amp; Horne");
+      expect(page.body).toMatch(/<a href="https:\/\/www\.domain\.com\.au\/44a-bayview" target="_blank" rel="noopener noreferrer"[^>]*data-testid="source-link"><span class="truncate">Domain<\/span><svg aria-hidden="true"/);
+      expect(page.body).toMatch(/title="https:\/\/www\.domain\.com\.au\/44a-bayview" class="inline-flex min-h-11 [^"]*rounded-full/);
+      // Several sources: one row of chips.
+      expect(page.body).toMatch(/data-testid="sale-sources">.*?data-testid="source-links">.*?>Domain<.*?>Raine &amp; Horne</);
+      // The URL is editable only inside the "Edit link" disclosure, never shown as text.
+      expect(page.body).toMatch(/<details[^>]*data-testid="sale-link-edit"><summary[^>]*>Edit link<\/summary>/);
+      expect(page.body).not.toMatch(/>https?:\/\//);
+      expect(page.body).not.toContain("Open: ");
       expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44 Bayview Avenue, Earlwood/);
       expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44A Bayview Ave, Earlwood/);
       // Read-only Sales table: the same links and flag.
       const viewer = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
       expect(viewer.body).toContain('data-testid="possible-duplicate"');
-      expect(viewer.body).toMatch(/data-testid="source-link">Raine &amp; Horne</);
+      expect(viewer.body).toMatch(/data-testid="source-link"><span class="truncate">Raine &amp; Horne</);
+      expect(viewer.body).not.toMatch(/>https?:\/\//);
       // Research panel sources are links too, never raw URLs as text.
       const research = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst1));
       expect(research.body).toContain('rel="noopener noreferrer" title="https://legislation.nsw.gov.au');

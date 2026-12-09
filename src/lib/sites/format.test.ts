@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heatColour, money, moneyShort, monthYear, pct, pctValue, quantity, safeUrl, sourceLabel } from "./format";
+import { heatColour, money, moneyShort, monthYear, pct, pctValue, quantity, safeUrl, sourceLabel, sourceText } from "./format";
 
 describe("format", () => {
   it("money rounds to the dollar", () => {
@@ -68,5 +68,17 @@ describe("sourceLabel", () => {
     expect(sourceLabel("ftp://x.com/a")).toBeNull();
     expect(sourceLabel("not a url")).toBeNull();
     expect(sourceLabel(null)).toBeNull();
+  });
+});
+
+describe("sourceText", () => {
+  it("takes the link's host and any URL out of a source description", () => {
+    const leg = "https://legislation.nsw.gov.au/view/html/x";
+    expect(sourceText("cl 4.3, legislation.nsw.gov.au (Claude web research), 9 Dec 2026", leg)).toBe("cl 4.3, Claude web research, 9 Dec 2026");
+    expect(sourceText("legislation.nsw.gov.au (Claude web research), 9 Dec 2026", leg)).toBe("Claude web research, 9 Dec 2026");
+    expect(sourceText("Listing (domain.com.au, Claude web research), 9 Dec 2026; not a survey", "https://www.domain.com.au/x")).toBe("Listing (Claude web research), 9 Dec 2026; not a survey");
+    expect(sourceText("See https://example.com/a?b=1 for more", null)).toBe("See for more");
+    expect(sourceText("Planning Portal, Height of Building map, 9 Dec 2026", "https://mapprod3.environment.nsw.gov.au/x")).toBe("Planning Portal, Height of Building map, 9 Dec 2026");
+    expect(sourceText(null)).toBe("");
   });
 });

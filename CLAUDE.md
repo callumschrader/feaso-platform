@@ -244,7 +244,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging (9 Dec 2026). Both go to production before merge, with the owner's approval.
   - The paid live check is done (US$1.51, matching the Console). No recalculation needed.
   - `scripts/merge-duplicate-sales.mts` is staging only: it refuses production.
-- **Source links:** show any external link with `SourceLink` (`src/components/source-link.tsx`), never a raw `<a>`.
+- **Source links:** show any external link with `SourceLink` / `SourceLinks` (`src/components/source-link.tsx`), never a raw `<a>` and never the URL as text. Each source is one chip: the website's name and a new-tab icon, 44 px tall on a phone, with the URL only as the tooltip. Descriptions beside a chip go through `sourceText` (host and URLs removed). In the Sales editor, the URL is editable only under "Edit link".
 - **5c-1 deploy:** the `spend_cap` migration is applied to staging (8 Dec 2026) and production (9 Dec 2026, with the owner's approval; production types identical to staging's). No recalculation needed (no request hash reads the new columns).
 - **5a deploy:** the `research_provenance` migration is applied to staging and production (7 Dec 2026, production with the owner's approval). No recalculation is needed (`field_meta` defaults to empty = confirmed).
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.

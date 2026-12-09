@@ -4,7 +4,7 @@ import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/f
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
-import { money, monthYear, pct, pctValue, quantity, sourceLabel } from "@/lib/sites/format";
+import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
@@ -70,7 +70,8 @@ export function ResearchPanel({ research, canReadResearch, title = "Research" }:
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {research.sources.map((s, i) => (
               <li key={i}>
-                <SourceLink url={s.url} label={s.title} fallback={s.title} />
+                {s.title && !/^https?:/i.test(s.title) && <span>{s.title} </span>}
+                <SourceLink url={s.url} />
               </li>
             ))}
           </ul>
@@ -102,12 +103,23 @@ const withHint = (label: string, hint?: string): ReactNode =>
     label
   );
 
+/** A value's source: its description (no raw URL) and, when it has a link, one source chip. */
+function FieldSource({ source, url, className = "" }: { source: string; url?: string | null; className?: string }) {
+  const text = sourceText(source, url);
+  return (
+    <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-olive/60 ${className}`}>
+      {text && <span>Source: {text}</span>}
+      <SourceLink url={url} />
+    </span>
+  );
+}
+
 /** A site value with its source (when it has one) and an Unconfirmed pill until someone confirms it (5a). */
 function sourced(label: string, value: ReactNode, e: MetaEntry | undefined): [ReactNode, ReactNode, ReactNode?] {
   return [
     <>
       {label}
-      {e?.source && <span className="block text-xs text-olive/60">Source: {e.source}</span>}
+      {e?.source && <FieldSource source={e.source} url={e.sourceUrl} />}
     </>,
     value,
     e?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
@@ -151,7 +163,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
               return [
                 <>
                   {label}
-                  {c?.source && <span className="block text-xs text-olive/60">Source: {c.source}</span>}
+                  {c?.source && <FieldSource source={c.source} />}
                 </>,
                 unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
                 c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
@@ -243,7 +255,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                       {c?.s || "Not checked"}
                     </span>
                     {c?.n && <span className="text-olive/75 sm:col-span-2">{c.n}</span>}
-                    {m?.source && <span className="text-xs text-olive/60 sm:col-span-2">Source: {m.source}</span>}
+                    {m?.source && <FieldSource source={m.source} url={m.sourceUrl} className="sm:col-span-2" />}
                   </li>
                 );
               })}
@@ -325,11 +337,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                       {c.address}
                       {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs font-normal">Licensed</span>}
                     </p>
-                    {[c.source_url, ...(c.source_urls ?? [])].some((u) => sourceLabel(u)) && (
-                      <p className="text-xs">
-                        Source: <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
-                      </p>
-                    )}
+                    <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
                     {dups.has(c.id) && <p className="text-xs font-medium text-[#8f3a25]">Possible duplicate of {dups.get(c.id)!.join(" and ")}</p>}
                     <p className="text-olive/80">
                       {monthYear(c.sold_date)} · <strong className="text-olive tabular-nums">{money(c.price)}</strong>
@@ -394,7 +402,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                       <td className="px-3 py-2 text-right tabular-nums">{adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"}</td>
                       <td className="px-3 py-2">{c.included ? "Yes" : "No"}</td>
                       <td className="px-3 py-2">
-                        {[c.source_url, ...(c.source_urls ?? [])].some((u) => sourceLabel(u)) ? <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} /> : "—"}
+                        <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} fallback="—" />
                       </td>
                     </tr>
                   );
@@ -599,7 +607,7 @@ function siteMeasureRows(s: SiteBundle["site"]): [ReactNode, ReactNode, ReactNod
   ).map(([label, value, unit, source, accepted]) => [
     <>
       {label}
-      {source && <span className="block text-xs text-olive/60">Source: {source}</span>}
+      {source && <FieldSource source={source} />}
     </>,
     quantity(value, unit),
     accepted === false ? <UnconfirmedPill key="u" /> : undefined,

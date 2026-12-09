@@ -10,7 +10,7 @@ import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
-import { money, pct, sourceLabel } from "@/lib/sites/format";
+import { money, pct, sourceLabel, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
@@ -450,18 +450,15 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   </label>
                 ))}
               </div>
-              {(r.possibleDuplicateOf?.length || r.moreLinks?.length) ? (
-                <div className="space-y-1 text-sm">
-                  {r.possibleDuplicateOf?.length ? (
-                    <p className="font-medium text-[#8f3a25]" data-testid="possible-duplicate">
-                      Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Check both; if they&apos;re the same sale, remove one.
-                    </p>
-                  ) : null}
-                  {r.moreLinks?.length ? (
-                    <p className="text-xs" data-testid="sale-more-links">
-                      Also seen on: <SourceLinks urls={r.moreLinks} />
-                    </p>
-                  ) : null}
+              {r.possibleDuplicateOf?.length ? (
+                <p className="text-sm font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                  Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Check both; if they&apos;re the same sale, remove one.
+                </p>
+              ) : null}
+              {sourceLabel(r.source_url) || r.moreLinks?.length ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="sale-sources">
+                  <span>Sources:</span>
+                  <SourceLinks urls={[r.source_url, ...(r.moreLinks ?? [])]} />
                 </div>
               ) : null}
               {r.info && (
@@ -507,16 +504,15 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   <input type="checkbox" className="size-5 accent-olive" checked={r.licensed} onChange={(e) => updateRow(r.key, { licensed: e.target.checked })} />
                   Licensed data (hidden from Viewers)
                 </label>
-                <label className="flex min-w-60 flex-1 items-center gap-2 text-sm">
+              </div>
+              {/* The URL is edited here only; the row shows it as a chip above. */}
+              <details className="text-sm" data-testid="sale-link-edit">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">{r.source_url.trim() ? "Edit link" : "Add a link"}</summary>
+                <label className="mt-1 flex min-w-60 items-center gap-2">
                   <span className="shrink-0">Link</span>
                   <input className={cell} value={r.source_url} placeholder="https://…" onChange={(e) => updateRow(r.key, { source_url: e.target.value })} />
                 </label>
-                {sourceLabel(r.source_url) && (
-                  <span className="text-sm" data-testid="sale-source">
-                    Open: <SourceLink url={r.source_url} />
-                  </span>
-                )}
-              </div>
+              </details>
             </li>
           ))}
         </ul>
@@ -803,13 +799,7 @@ function MetaLine({ id, entry, checked, onChange, flush }: { id: string; entry: 
   return (
     <div className={`flex flex-wrap items-center gap-x-4 text-sm ${flush ? "" : "px-3 pb-2"}`}>
       <span className="text-xs text-olive/70">
-        Source: {entry.source}
-        {sourceLabel(entry.sourceUrl) && (
-          <>
-            {" · "}
-            <SourceLink url={entry.sourceUrl} />
-          </>
-        )}
+        Source: {sourceText(entry.source, entry.sourceUrl)} <SourceLink url={entry.sourceUrl} />
       </span>
       <label htmlFor={id} className="flex min-h-11 items-center gap-2">
         <input id={id} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />

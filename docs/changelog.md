@@ -3,6 +3,7 @@
 ## Phase 5c-2: Claude research (9 Dec 2026, branch `phase-5c-research`)
 
 **After the owner's preview run (9 Dec 2026):**
+- **Source chips (preview feedback):** each source is now a single chip: the website's name and a new-tab icon, with the full URL only as the tooltip. A sale's several sources form a row of chips. Chips are 44 px tall on a phone and keyboard-focusable with the focus ring. No raw URL is shown anywhere. In the Sales editor, the URL is edited only under "Edit link" / "Add a link". Source descriptions are shown without the host (`sourceText`).
 - **Clickable sources:** one `SourceLink` everywhere a source is shown: the Research panel, the planning lookup, field sources, earlier research and the Sales tab (read-only table and editor). Links are http/https only, open in a new tab with `noopener noreferrer`, and are labelled with the website's name.
 - **Duplicate sales:** the same property appeared 3 times (a hand-entered row with a description in its address, and two research rows). New matching rules are in research-brief "As built". Possible duplicates are flagged on the Sales tab, and merged rows keep every link.
 - **Migration** `20261209091436_sales_evidence_source_urls.sql` (`source_urls text[]`, at most 20). Applied to staging (9 Dec 2026); production comes before merge, with approval.
