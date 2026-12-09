@@ -1,9 +1,13 @@
 "use server";
 
+import { after } from "next/server";
 import { requireUser, type Member } from "@/lib/auth/session";
+import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.server";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
+import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
 import { saveEdit, setMode, setStatus, setVariation, type Actor, type SaveResult } from "@/lib/sites/save";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -42,6 +46,42 @@ export async function setModeAction(siteId: string, token: string, mode: string)
 export async function lookUpPlanningAction(siteId: string): Promise<LookupResult> {
   const { actor, db } = await context();
   return runPlanningLookup(db, actor, str(siteId), serverFetch);
+}
+
+/**
+ * Claude research (5c-2): reserves the worst case (A$12) and returns at once;
+ * the run carries on after the response (after(), up to the page's
+ * maxDuration) and the page polls researchStatusAction. The spend ledger is
+ * written with the secret key; everything else with the user's RLS client.
+ */
+export async function startResearchAction(siteId: string, refreshLookup: boolean): Promise<{ ok: true; runId: string } | { ok: false; error: string }> {
+  const { actor, db } = await context();
+  if (!claudeConfigured()) return { ok: false, error: NO_KEY };
+  const secret = createSupabaseAdminClient();
+  const started = await startResearch(db, secret, actor, str(siteId), { refreshLookup: refreshLookup === true });
+  if (!started.ok) return started;
+  const { runId, usageId } = started;
+  after(async () => {
+    let claude;
+    try {
+      claude = serverClaude();
+    } catch (e) {
+      console.error("research client failed:", e instanceof Error ? e.message : "unknown");
+      // No call made: the run fails and the reservation is released inside executeResearch.
+      claude = async () => {
+        throw new Error("Claude client unavailable");
+      };
+    }
+    await executeResearch(db, secret, actor, str(siteId), runId, usageId, { claude, fetchFn: serverFetch });
+  });
+  return { ok: true, runId };
+}
+
+/** Step states of a run, for polling (no costs, prompts or tokens). Analysts and Admins only (RLS hides runs from Viewers). */
+export async function researchStatusAction(siteId: string, runId: string): Promise<RunStatus | null> {
+  const { actor, db } = await context();
+  if (actor.role === "viewer") return null;
+  return researchStatus(db, createSupabaseAdminClient(), str(siteId), str(runId));
 }
 
 export async function decidePlanningAction(siteId: string, token: string, runId: string, field: string, decision: string): Promise<SaveResult> {

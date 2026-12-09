@@ -16,9 +16,11 @@
     "import:sites": "node scripts/import-sites.mts",
     "recalc:results": "node scripts/recalc-results.mts",
     "test:e2e": "node scripts/e2e.mts",
-    "live:planning": "node scripts/live-planning.mts"
+    "live:planning": "node scripts/live-planning.mts",
+    "live:claude": "node scripts/live-claude.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "next": "16.4.6",

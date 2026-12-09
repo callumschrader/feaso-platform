@@ -1,5 +1,64 @@
 # Changelog
 
+## Phase 5c-2: Claude research (9 Dec 2026, branch `phase-5c-research`)
+
+**After the owner's preview run (9 Dec 2026):**
+- **Source chips (preview feedback):** each source is now a single chip: the website's name and a new-tab icon, with the full URL only as the tooltip. A sale's several sources form a row of chips. Chips are 44 px tall on a phone and keyboard-focusable with the focus ring. No raw URL is shown anywhere. In the Sales editor, the URL is edited only under "Edit link" / "Add a link". Source descriptions are shown without the host (`sourceText`).
+- **Clickable sources:** one `SourceLink` everywhere a source is shown: the Research panel, the planning lookup, field sources, earlier research and the Sales tab (read-only table and editor). Links are http/https only, open in a new tab with `noopener noreferrer`, and are labelled with the website's name.
+- **Duplicate sales:** the same property appeared 3 times (a hand-entered row with a description in its address, and two research rows). New matching rules are in research-brief "As built". Possible duplicates are flagged on the Sales tab, and merged rows keep every link.
+- **Migration** `20261209091436_sales_evidence_source_urls.sql` (`source_urls text[]`, at most 20). Applied to staging and production (9 Dec 2026).
+- **Staging clean-up:** `scripts/merge-duplicate-sales.mts` (staging only, dry run unless `--apply`) merged the research copy of 44A Bayview into the hand-entered row that's used in the price. That row only gained the link. 44 Bayview is kept and flagged.
+- **Tests:**
+  - Unit: link labels; matching, including 12A/12B, units and 44/44A; merging; the clean-up plan.
+  - Staging: a sale on file that's used in the price is unchanged, gains the link, and leaves the engine's comparables as they were; one not used in the price has its gaps filled; 12A/12B stay separate; the 20-link limit.
+  - Page tests: links and the possible-duplicate flag.
+
+**Live check (9 Dec 2026, staging key, JAC Projects staging ledger):**
+- **First attempt:** both requests were refused (400 "The compiled grammar is too large"), at no cost, and both reservations were released.
+- **Fix, prompt version 5c-2.2:** plain JSON with the format in the cached instructions, one repair attempt, and a retry without an enforced format; the app and the script share this path.
+- **Rerun:**
+
+  | Model | Time | Cost | Searches | Fetches |
+  | --- | --- | --- | --- | --- |
+  | Opus 5.5 | 228 s | US$1.0867 | 12 | 15 |
+  | Sonnet 5.5 | 127 s | US$0.4256 | 9 | 14 |
+
+  Total US$1.5123 (A$2.34). The Console showed US$1.51, so cost tracking is verified; code execution isn't charged separately. Recordings: `fixtures/earlwood-live-opus.json` and `earlwood-live-sonnet.json`.
+- **Owner decisions:**
+  - Keep Opus 5.5 at medium; keep the A$12 reservation until after ITP 5.
+  - Values that match the Portal show as "Matches Portal".
+  - Tighter comparables, prompt version 5c-2.3: see research-brief "As built".
+
+Migrations M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging and production (9 Dec 2026, production with the owner's approval, after the preview check). Production's generated types are identical to staging's. No recalculation is needed: no request hash reads the new columns, and existing sales count as confirmed.
+- **Migration** `20261209073321_claude_research.sql`:
+  - `research_runs.kind` (backfilled) and a unique key (id, site_id)
+  - `sales_evidence`: accepted, new_build, description, adj_reason, distance_m, sold_date_precision, address_key, seen_in and run_id (FK to a run of the same site)
+  - one sale per address and month on a site
+  - checks: research and paste sales must be confirmed before they're used in the price, and Claude sales are licensed
+  - the first push failed, because the composite FK needed the unique key, and rolled back in full; the corrected file was approved and pushed
+- **Research** (`src/lib/research/`, method in research-brief "As built (Phase 5c-2)"):
+  - Opus 5.5 at medium effort, with web search and web fetch, a plain JSON answer (format in the cached instructions, one repair attempt), the refusal fallback and resumed paused turns
+  - every answer is checked: ranges, links the run actually saw, planning values only from opened pages, sales tagged "seen in search only"
+  - usage is priced per model from `usage.iterations`
+- **The run** (`src/lib/sites/research-run.ts`):
+  - **Before the call:** the A$12 reservation, then the planning lookup (one under 7 days old is reused, unless refreshed).
+  - **The call:** Claude, then settlement at the actual usage, or release if no call was made.
+  - **After the call:** sales are de-duplicated by normalised address and month and added unconfirmed, "Use in price" off, licensed, with distance and flags. Values go into the site under the 5a rules, with the Planning Portal as the authority for zone, FSR, height and subdivision lot size: a different research value is held as "Differs from the Planning Portal", with both values shown.
+  - **Recording:** the run is audited (`research`, `{step: "claude", status, model, salesAdded}`) and the site's research status becomes done.
+  - **Running:** the run continues after the response (`after()`, `maxDuration` 300 s) while the page polls step states every 3 seconds. A run silent for 6 minutes is marked failed and its reservation released.
+- **Screens:**
+  - **Research panel** (Analysts and Admins): Run research ("up to about A$12"), with an optional "Refresh the planning lookup first", the budget notice and live step states. It shows the summary, the differences to Accept or Reject (a sale difference updates that sale's price and date), what was filled, the listing (context only, never the purchase price), planning values with clauses and links, LMR, DCP, constraints, gaps, what the checks left out and the sources. No costs or prompts.
+  - **Earlier research:** the old tool's research still shows, as "Earlier research (imported)".
+  - **Sales tab:** research sales show "from research" and "Unconfirmed", their description and adjustment reason, new or established, month-only dates, "seen in search only", and far/old/not-located flags. They have a Confirmed box, and "Use in the price" stays off until it's ticked; the database refuses it too.
+  - **New site:** "Run research now" (unticked).
+  - **Viewers:** see no runs, costs or research sales.
+- **Tests:**
+  - **Unit:** reading responses, usage and fallback pricing, the checks, the call loop (resume, cost stop, refusal, cut-off), comparables (keys, de-duplication, distance, flags), research proposals (Portal authority, held differences, constraints), the panel view, and sale Confirmed parsing.
+  - **Staging:** reserve → settle, the reused lookup, results into the site, sales and repeats, audit, Viewers, Confirmed before use (app and database), the sale difference, who may run it (including a forged role), the budget refusal (no figures for Analysts), a failed call released, a refusal settled, the stale run, and the M5c-2 constraints.
+  - **Page tests:** the panel per role, the Sales tab, New site.
+  - **Guards:** a test setup (`tests/no-paid-api.ts`) removes the key and makes any Anthropic request throw. The app under `test:e2e` has no key.
+- **Live check** (run 9 Dec 2026, above): `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only]`. It needs the flag, uses the staging key and project only, runs Earlwood on Opus 5.5 and then Sonnet 5.5 side by side, and stops before Sonnet if Opus cost over US$5.
+
 ## Phase 5c-1: Spend cap (8 Dec 2026, branch `phase-5c-research`)
 
 Delivered (staging: migration applied 8 Dec 2026; production: applied 9 Dec 2026 with the owner's approval, after the preview check, and its generated types match staging's; no recalculation needed, since no request hash reads the new columns). No paid API call exists yet: the cap is built first.

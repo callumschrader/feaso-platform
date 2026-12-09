@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heatColour, money, moneyShort, monthYear, pct, pctValue, quantity, safeUrl } from "./format";
+import { heatColour, money, moneyShort, monthYear, pct, pctValue, quantity, safeUrl, sourceLabel, sourceText } from "./format";
 
 describe("format", () => {
   it("money rounds to the dollar", () => {
@@ -52,5 +52,33 @@ describe("format", () => {
     expect(safeUrl("data:text/html,hi")).toBeNull();
     expect(safeUrl("not a url")).toBeNull();
     expect(safeUrl(42)).toBeNull();
+  });
+});
+
+describe("sourceLabel", () => {
+  it("names well-known sites, else shows the host without www", () => {
+    expect(sourceLabel("https://www.domain.com.au/2a-undercliffe-road-earlwood-nsw-2206-2020148100")).toBe("Domain");
+    expect(sourceLabel("https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0336")).toBe("NSW Legislation");
+    expect(sourceLabel("https://apps.planningportal.nsw.gov.au/prweb/x")).toBe("NSW Planning Portal");
+    expect(sourceLabel("https://www.raineandhorne.com.au/bardwellparkkingsgroveearlwood/properties/44a")).toBe("Raine & Horne");
+    expect(sourceLabel("http://www2.example.com.au/a?b=c")).toBe("example.com.au");
+  });
+  it("refuses anything but http(s)", () => {
+    expect(sourceLabel("javascript:alert(1)")).toBeNull();
+    expect(sourceLabel("ftp://x.com/a")).toBeNull();
+    expect(sourceLabel("not a url")).toBeNull();
+    expect(sourceLabel(null)).toBeNull();
+  });
+});
+
+describe("sourceText", () => {
+  it("takes the link's host and any URL out of a source description", () => {
+    const leg = "https://legislation.nsw.gov.au/view/html/x";
+    expect(sourceText("cl 4.3, legislation.nsw.gov.au (Claude web research), 9 Dec 2026", leg)).toBe("cl 4.3, Claude web research, 9 Dec 2026");
+    expect(sourceText("legislation.nsw.gov.au (Claude web research), 9 Dec 2026", leg)).toBe("Claude web research, 9 Dec 2026");
+    expect(sourceText("Listing (domain.com.au, Claude web research), 9 Dec 2026; not a survey", "https://www.domain.com.au/x")).toBe("Listing (Claude web research), 9 Dec 2026; not a survey");
+    expect(sourceText("See https://example.com/a?b=1 for more", null)).toBe("See for more");
+    expect(sourceText("Planning Portal, Height of Building map, 9 Dec 2026", "https://mapprod3.environment.nsw.gov.au/x")).toBe("Planning Portal, Height of Building map, 9 Dec 2026");
+    expect(sourceText(null)).toBe("");
   });
 });

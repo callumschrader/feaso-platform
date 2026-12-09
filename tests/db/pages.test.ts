@@ -14,6 +14,8 @@ import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "
 import { createSite, storeResults } from "@/lib/sites/save";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
+import { replayClaude } from "@/lib/research/test-claude";
+import { executeResearch, startResearch } from "@/lib/sites/research-run";
 import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
@@ -674,5 +676,105 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const res = await get("/login", await cookieFor(w.users.aViewer));
     expect(res.status).toBe(307);
     expect(new URL(res.location!, BASE).pathname).toBe("/");
+  });
+
+  describe("Claude research (5c-2)", () => {
+    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    let rs: string;
+
+    beforeAll(async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Research page`, address: "43 Prince Edward Ave, Earlwood", share: true });
+      if (!r.ok) throw new Error(`create research site: ${r.error}`);
+      rs = r.siteId;
+      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "cap");
+      // 44 and 44A Bayview: possibly the two halves of one duplex, so kept apart and flagged (owner, 9 Dec 2026).
+      ok(
+        await w.admin.from("sales_evidence").insert([
+          { org_id: w.orgA, site_id: rs, address: "44A Bayview Ave, Earlwood – luxury duplex", sold_date: "2025-04-01", price: 3000000, source: "manual", included: false, source_url: "https://www.domain.com.au/44a-bayview", source_urls: ["https://www.raineandhorne.com.au/44a-bayview"] },
+          { org_id: w.orgA, site_id: rs, address: "44 Bayview Avenue, Earlwood", sold_date: "2025-03-27", price: 2975000, source: "manual", included: false, source_urls: [] },
+        ]),
+        "bayview",
+      );
+      // Replayed Claude and NSW responses: the page tests never call a paid API or the real services.
+      const s = await startResearch(w.users.aAnalyst1.client, w.admin, a, rs);
+      if (!s.ok) throw new Error(`start research: ${s.error}`);
+      await executeResearch(w.users.aAnalyst1.client, w.admin, a, rs, s.runId, s.usageId, { claude: replayClaude("earlwood"), fetchFn: replayFetch(["earlwood"]) });
+      ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", rs), "full mode");
+    });
+
+    it("owner Analyst: the run, the Portal difference, what was filled, the listing (context only) and no costs", async () => {
+      const page = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-testid="research-panel"');
+      expect(page.body).toContain('data-status="partial"');
+      expect(page.body).toContain('data-testid="research-steps"');
+      expect(page.body).toContain('data-testid="research-differences"');
+      expect(page.body).toContain("Differs from the Planning Portal (Portal: 8.5 m)");
+      expect(page.body).toContain('data-testid="research-filled"');
+      expect(page.body).toContain('data-testid="research-listing"');
+      expect(page.body).toContain("never used as the purchase price");
+      expect(page.body).toContain('data-testid="research-sales"');
+      // 5c-2.3: a value that matches the Portal, and established stock shown as context only.
+      expect(page.body).toContain('data-testid="matches-portal"');
+      expect(page.body).toContain('data-testid="research-context"');
+      expect(page.body).toContain("14 Wolli Creek Rd, Earlwood");
+      // The app under test has no Anthropic key: the button is there but can't start a paid run.
+      expect(page.body).toContain('data-testid="run-research"');
+      expect(page.body).toMatch(/Claude research isn(&#x27;|')t set up on this server/);
+      expect(page.body).not.toMatch(/US\$|0\.4256|cost_usd|input_tokens/i);
+    });
+
+    it("owner Analyst, Sales tab: research sales arrive unconfirmed, not used, with their details", async () => {
+      const page = await get(site(rs, "sales"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain("2/12 Banks St, Earlwood");
+      expect(page.body).toContain("from research");
+      expect(page.body).toContain("Confirmed (checked against the source)");
+      expect(page.body).toContain("Seen in search only (page not opened)");
+      expect(page.body).toContain('data-testid="sale-research-info"');
+      // 5c-2.3: product, title and build year lead the description; established stock never reaches Sales.
+      expect(page.body).toContain("Duplex half, Torrens title, built 2025.");
+      expect(page.body.match(/data-testid="sale-research-info"/g)).toHaveLength(2); // the two Banks St halves only
+    });
+
+    it("each source is one chip named after the website (new tab, noopener noreferrer, URL only as the tooltip); 44 and 44A are flagged, not merged", async () => {
+      const page = await get(site(rs, "sales"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toMatch(/<a href="https:\/\/www\.domain\.com\.au\/44a-bayview" target="_blank" rel="noopener noreferrer"[^>]*data-testid="source-link"><span class="truncate">Domain<\/span><svg aria-hidden="true"/);
+      expect(page.body).toMatch(/title="https:\/\/www\.domain\.com\.au\/44a-bayview" class="inline-flex min-h-11 [^"]*rounded-full/);
+      // Several sources: one row of chips.
+      expect(page.body).toMatch(/data-testid="sale-sources">.*?data-testid="source-links">.*?>Domain<.*?>Raine &amp; Horne</);
+      // The URL is editable only inside the "Edit link" disclosure, never shown as text.
+      expect(page.body).toMatch(/<details[^>]*data-testid="sale-link-edit"><summary[^>]*>Edit link<\/summary>/);
+      expect(page.body).not.toMatch(/>https?:\/\//);
+      expect(page.body).not.toContain("Open: ");
+      expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44 Bayview Avenue, Earlwood/);
+      expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44A Bayview Ave, Earlwood/);
+      // Read-only Sales table: the same links and flag.
+      const viewer = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain('data-testid="possible-duplicate"');
+      expect(viewer.body).toMatch(/data-testid="source-link"><span class="truncate">Raine &amp; Horne</);
+      expect(viewer.body).not.toMatch(/>https?:\/\//);
+      // Research panel sources are links too, never raw URLs as text.
+      const research = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain('rel="noopener noreferrer" title="https://legislation.nsw.gov.au');
+      expect(research.body).not.toMatch(/>https?:\/\//);
+    });
+
+    it("another Analyst sees the run read-only; a Viewer sees no run and no research sales", async () => {
+      const other = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst2));
+      expect(other.body).toContain('data-testid="research-panel"');
+      expect(other.body).not.toContain('data-testid="run-research"');
+      expect(other.body).not.toContain("Accept (unconfirmed)");
+      const viewer = await get(site(rs, "research"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).not.toContain('data-testid="research-panel"');
+      expect(viewer.body).toContain("Research is visible to Analysts and Admins.");
+      const sales = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
+      expect(sales.body).not.toContain("Banks St");
+    });
+
+    it("New site offers Run research now, unticked", async () => {
+      const page = await get("/sites/new", await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain('data-testid="new-site-research"');
+      expect(page.body).not.toMatch(/name="research"[^>]*checked/);
+    });
   });
 });

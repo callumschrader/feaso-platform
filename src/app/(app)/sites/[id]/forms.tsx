@@ -10,7 +10,10 @@ import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
-import { money, pct } from "@/lib/sites/format";
+import { money, pct, sourceLabel, sourceText } from "@/lib/sites/format";
+import { SourceLink, SourceLinks } from "@/components/source-link";
+import { possibleDuplicates } from "@/lib/research/dedupe";
+import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
 
@@ -270,7 +273,33 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
 
 /* ---------------- Sales ---------------- */
 
-type SaleRowState = { key: string; id?: string; address: string; sold_date: string; price: string; land_m2: string; gfa_m2: string; beds: string; baths: string; cars: string; adjustment_pct: string; source_url: string; licensed: boolean; included: boolean };
+type SaleRowState = {
+  key: string;
+  id?: string;
+  address: string;
+  sold_date: string;
+  price: string;
+  land_m2: string;
+  gfa_m2: string;
+  beds: string;
+  baths: string;
+  cars: string;
+  adjustment_pct: string;
+  source_url: string;
+  licensed: boolean;
+  included: boolean;
+  accepted: boolean;
+  /** Research details, shown read-only (5c-2). */
+  source?: string;
+  info?: { description: string | null; reason: string | null; searchOnly: boolean; newBuild: boolean | null; monthOnly: boolean; flags: string[] };
+  /** Further links kept from merged duplicates (read-only). */
+  moreLinks?: string[];
+  /** Other sales on the site that may be the same one (not merged: a person decides). */
+  possibleDuplicateOf?: string[];
+};
+
+/** Research and paste sales start unconfirmed and carry their Confirmed box (5c-2). */
+const confirmable = (r: SaleRowState) => r.source === "claude" || r.source === "paste";
 
 const EXIT_KEYS = ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"];
 /** Townhouses also choose how many to keep and when sales settle (4c). */
@@ -278,7 +307,10 @@ const TOWNHOUSE_EXIT_KEYS = [...EXIT_KEYS, "keep", "salesTiming"];
 const KEEP_EXIT = "Sell all but N, keep N";
 
 function rowsFrom(bundle: SiteBundle): SaleRowState[] {
+  const dups = possibleDuplicates(bundle.sales);
   return bundle.sales.map((s) => ({
+    moreLinks: s.source_urls ?? [],
+    possibleDuplicateOf: dups.get(s.id) ?? [],
     key: s.id,
     id: s.id,
     address: s.address,
@@ -293,6 +325,23 @@ function rowsFrom(bundle: SiteBundle): SaleRowState[] {
     source_url: s.source_url ?? "",
     licensed: s.licensed,
     included: s.included,
+    accepted: s.accepted ?? true,
+    source: s.source,
+    info:
+      s.source === "claude" || s.source === "paste"
+        ? {
+            description: s.description ?? null,
+            reason: s.adj_reason ?? null,
+            searchOnly: s.seen_in === "search_only",
+            newBuild: s.new_build ?? null,
+            monthOnly: s.sold_date_precision === "month",
+            flags: compFlags(
+              { source: s.source, distance_m: s.distance_m ?? null, sold_date: s.sold_date },
+              new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }),
+              bundle.site.lat !== null && bundle.site.lng !== null,
+            ).map((f) => FLAG_TEXT[f]),
+          }
+        : undefined,
   }));
 }
 
@@ -311,6 +360,7 @@ function draftFrom(r: SaleRowState): SaleDraft {
     source_url: r.source_url.trim() || null,
     licensed: r.licensed,
     included: r.included,
+    ...(confirmable(r) ? { accepted: r.accepted } : {}),
   };
 }
 
@@ -338,7 +388,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
   const addRow = () => {
     const next = [
       ...rows,
-      { key: `new-${nextKey}`, address: "", sold_date: "", price: "", land_m2: "", gfa_m2: "", beds: "", baths: "", cars: "", adjustment_pct: "0", source_url: "", licensed: false, included: true },
+      { key: `new-${nextKey}`, address: "", sold_date: "", price: "", land_m2: "", gfa_m2: "", beds: "", baths: "", cars: "", adjustment_pct: "0", source_url: "", licensed: false, included: true, accepted: true },
     ];
     setNextKey(nextKey + 1);
     setRows(next);
@@ -365,6 +415,8 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                 <p className="font-medium">
                   Sale {i + 1}
                   {!r.id && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs">new</span>}
+                  {r.source === "claude" && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">from research</span>}
+                  {confirmable(r) && !r.accepted && <span className="ml-2 rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
                 </p>
                 <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
                   Remove
@@ -398,20 +450,69 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   </label>
                 ))}
               </div>
+              {r.possibleDuplicateOf?.length ? (
+                <p className="text-sm font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                  Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Check both; if they&apos;re the same sale, remove one.
+                </p>
+              ) : null}
+              {sourceLabel(r.source_url) || r.moreLinks?.length ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="sale-sources">
+                  <span>Sources:</span>
+                  <SourceLinks urls={[r.source_url, ...(r.moreLinks ?? [])]} />
+                </div>
+              ) : null}
+              {r.info && (
+                <div className="space-y-1 text-sm text-olive/80" data-testid="sale-research-info">
+                  {r.info.description && <p>{r.info.description}</p>}
+                  {r.info.reason && <p>Suggested adjustment: {r.info.reason}</p>}
+                  <p className="flex flex-wrap gap-x-3 text-xs">
+                    {r.info.newBuild === true && <span>New or near-new</span>}
+                    {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
+                    {r.info.monthOnly && <span>Sale month only</span>}
+                    {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
+                    {r.info.flags.map((t) => (
+                      <span key={t} className="font-medium text-[#8f3a25]">
+                        {t}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                {confirmable(r) && (
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-olive"
+                      checked={r.accepted}
+                      onChange={(e) => updateRow(r.key, e.target.checked ? { accepted: true } : { accepted: false, included: false })}
+                    />
+                    Confirmed (checked against the source)
+                  </label>
+                )}
                 <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-5 accent-olive" checked={r.included} onChange={(e) => updateRow(r.key, { included: e.target.checked })} />
-                  Use in the price
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-olive"
+                    checked={r.included}
+                    disabled={confirmable(r) && !r.accepted}
+                    onChange={(e) => updateRow(r.key, { included: e.target.checked })}
+                  />
+                  Use in the price{confirmable(r) && !r.accepted && <span className="text-olive/60"> (confirm it first)</span>}
                 </label>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="checkbox" className="size-5 accent-olive" checked={r.licensed} onChange={(e) => updateRow(r.key, { licensed: e.target.checked })} />
                   Licensed data (hidden from Viewers)
                 </label>
-                <label className="flex min-w-60 flex-1 items-center gap-2 text-sm">
+              </div>
+              {/* The URL is edited here only; the row shows it as a chip above. */}
+              <details className="text-sm" data-testid="sale-link-edit">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">{r.source_url.trim() ? "Edit link" : "Add a link"}</summary>
+                <label className="mt-1 flex min-w-60 items-center gap-2">
                   <span className="shrink-0">Link</span>
                   <input className={cell} value={r.source_url} placeholder="https://…" onChange={(e) => updateRow(r.key, { source_url: e.target.value })} />
                 </label>
-              </div>
+              </details>
             </li>
           ))}
         </ul>
@@ -698,14 +799,7 @@ function MetaLine({ id, entry, checked, onChange, flush }: { id: string; entry: 
   return (
     <div className={`flex flex-wrap items-center gap-x-4 text-sm ${flush ? "" : "px-3 pb-2"}`}>
       <span className="text-xs text-olive/70">
-        Source:{" "}
-        {entry.sourceUrl ? (
-          <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-            {entry.source}
-          </a>
-        ) : (
-          entry.source
-        )}
+        Source: {sourceText(entry.source, entry.sourceUrl)} <SourceLink url={entry.sourceUrl} />
       </span>
       <label htmlFor={id} className="flex min-h-11 items-center gap-2">
         <input id={id} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />

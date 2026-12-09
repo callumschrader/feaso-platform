@@ -363,6 +363,7 @@ export type Database = {
           finished_at: string | null
           id: string
           inputs: Json | null
+          kind: string
           model: string | null
           org_id: string
           proposals: NonNullable<Json>
@@ -385,6 +386,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           inputs?: Json | null
+          kind?: string
           model?: string | null
           org_id: string
           proposals?: NonNullable<Json>
@@ -406,6 +408,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           inputs?: Json | null
+          kind?: string
           model?: string | null
           org_id?: string
           proposals?: NonNullable<Json>
@@ -432,67 +435,104 @@ export type Database = {
       }
       sales_evidence: {
         Row: {
+          accepted: boolean
           address: string
+          address_key: string | null
+          adj_reason: string | null
           adjustment_pct: number
           baths: number | null
           beds: number | null
           cars: number | null
           created_at: string
+          description: string | null
+          distance_m: number | null
           gfa_m2: number | null
           id: string
           included: boolean
           land_m2: number | null
           licensed: boolean
+          new_build: boolean | null
           org_id: string
           price: number | null
+          run_id: string | null
+          seen_in: string | null
           site_id: string
           sold_date: string | null
+          sold_date_precision: string
           source: string
           source_url: string | null
+          source_urls: string[]
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          accepted?: boolean
           address: string
+          address_key?: string | null
+          adj_reason?: string | null
           adjustment_pct?: number
           baths?: number | null
           beds?: number | null
           cars?: number | null
           created_at?: string
+          description?: string | null
+          distance_m?: number | null
           gfa_m2?: number | null
           id?: string
           included?: boolean
           land_m2?: number | null
           licensed?: boolean
+          new_build?: boolean | null
           org_id: string
           price?: number | null
+          run_id?: string | null
+          seen_in?: string | null
           site_id: string
           sold_date?: string | null
+          sold_date_precision?: string
           source?: string
           source_url?: string | null
+          source_urls?: string[]
           updated_at?: string
         }
         Update: {
+          accepted?: boolean
           address?: string
+          address_key?: string | null
+          adj_reason?: string | null
           adjustment_pct?: number
           baths?: number | null
           beds?: number | null
           cars?: number | null
           created_at?: string
+          description?: string | null
+          distance_m?: number | null
           gfa_m2?: number | null
           id?: string
           included?: boolean
           land_m2?: number | null
           licensed?: boolean
+          new_build?: boolean | null
           org_id?: string
           price?: number | null
+          run_id?: string | null
+          seen_in?: string | null
           site_id?: string
           sold_date?: string | null
+          sold_date_precision?: string
           source?: string
           source_url?: string | null
+          source_urls?: string[]
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "sales_evidence_run_fk"
+            columns: ["run_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "research_runs"
+            referencedColumns: ["id", "site_id"]
+          },
           {
             foreignKeyName: "sales_evidence_site_id_org_id_fkey"
             columns: ["site_id", "org_id"]

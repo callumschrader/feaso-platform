@@ -34,6 +34,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    setupFiles: ["./tests/no-paid-api.ts"],
     include: ["tests/db/**/*.test.ts"],
     env: {
       ...testEnv,

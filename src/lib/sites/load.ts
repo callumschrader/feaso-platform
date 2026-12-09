@@ -6,11 +6,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   PLANNING_RUN_COLUMNS,
+  RESEARCH_RUN_COLUMNS,
   SALE_COLUMNS,
   SCENARIO_COLUMNS,
   SITE_COLUMNS,
   type PlanningRunRow,
   type ResearchRow,
+  type ResearchRunRow,
   type SaleRow,
   type ScenarioRow,
   type SiteBundle,
@@ -42,7 +44,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning] = await Promise.all([
+  const [scen, sales, research, org, planning, researchRun] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -54,6 +56,7 @@ export async function loadSiteBundle(
           .eq("site_id", site.id)
           .in("status", ["ok", "partial"])
           .not("step_claude", "is", null)
+          .neq("kind", "research")
           .order("finished_at", { ascending: false, nullsFirst: false })
           .limit(1)
           .maybeSingle()
@@ -70,8 +73,12 @@ export async function loadSiteBundle(
           .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    // The latest Claude research run (5c-2), whatever its state.
+    opts.includeResearch
+      ? db.from("research_runs").select(RESEARCH_RUN_COLUMNS).eq("site_id", site.id).eq("kind", "research").order("started_at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning]] as const) {
+  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
   }
 
@@ -81,6 +88,7 @@ export async function loadSiteBundle(
     sales: (sales.data as unknown as SaleRow[] | null) ?? [],
     research: (research.data as unknown as ResearchRow | null) ?? null,
     planning: (planning.data as unknown as PlanningRunRow | null) ?? null,
+    researchRun: (researchRun.data as unknown as ResearchRunRow | null) ?? null,
     orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
   };
 }

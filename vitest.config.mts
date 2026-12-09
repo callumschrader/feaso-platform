@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    setupFiles: ["./tests/no-paid-api.ts"],
     include: ["src/**/*.test.ts", "tests/**/*.unit.test.ts"],
   },
 });

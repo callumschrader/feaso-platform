@@ -11,6 +11,10 @@ import { versionToken } from "@/lib/sites/edit";
 import { stillToResolve } from "@/lib/sites/flags";
 import { readPlanningRun } from "@/lib/sites/planning-view";
 import { readResearch } from "@/lib/sites/research";
+import { readResearchRun } from "@/lib/sites/research-run-view";
+import { claudeConfigured } from "@/lib/research/client.server";
+import { SpendNotice } from "@/components/spend-notice";
+import { ResearchRunPanel } from "./research-panel";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
 import { canEdit } from "@/lib/sites/save";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
@@ -23,6 +27,9 @@ import { TabBar } from "./tab-bar";
 import { SiteWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Site · Initial Feaso" };
+
+// Claude research carries on after its server action returns (after()), for up to 5 minutes.
+export const maxDuration = 300;
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -94,8 +101,31 @@ async function SiteContent({ params, searchParams }: Props) {
   const s = bundle.site;
   const editable = canEdit({ userId: user.id, orgId: user.membership.orgId, role }, s);
   const tab = readTab(sp.tab);
-  const research = <ResearchPanel research={readResearch(bundle.research)} canReadResearch={author} researchStatus={s.research_status} />;
   const token = versionToken(bundle);
+  const legacy = <ResearchPanel research={readResearch(bundle.research)} canReadResearch={author} title="Earlier research (imported)" />;
+  const lookupAt = bundle.planning && ["ok", "partial"].includes(bundle.planning.status) ? bundle.planning.started_at : null;
+  // Viewers can't read research runs (RLS): they get a note only.
+  const research = author ? (
+    <ResearchRunPanel
+      siteId={s.id}
+      token={token}
+      view={readResearchRun(bundle.researchRun)}
+      editable={editable}
+      hasAddress={!!s.address?.trim()}
+      available={claudeConfigured()}
+      lookupAgeDays={lookupAt ? daysSince(lookupAt) : null}
+      notice={
+        editable ? (
+          <Suspense fallback={null}>
+            <SpendNotice orgId={user.membership.orgId} isAdmin={role === "admin"} />
+          </Suspense>
+        ) : undefined
+      }
+      legacy={legacy}
+    />
+  ) : (
+    <ResearchPanel research={null} canReadResearch={false} />
+  );
   // Viewers can't read research runs (RLS), so they get no lookup panel.
   const planning = author ? (
     <PlanningPanel siteId={s.id} token={token} view={readPlanningRun(bundle.planning)} editable={editable} hasAddress={!!s.address?.trim()} />
@@ -160,6 +190,11 @@ async function SiteContent({ params, searchParams }: Props) {
       )}
     </article>
   );
+}
+
+/** Whole days since an ISO time (request-time page, so the clock is read per request). */
+function daysSince(iso: string): number {
+  return Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
 }
 
 function readTab(v: string | string[] | undefined): Tab {

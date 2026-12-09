@@ -1,0 +1,383 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { Note, Section } from "@/components/feaso/bits";
+import { buttonClass, Notice } from "@/components/ui";
+import { SourceLink, SourceLinks } from "@/components/source-link";
+import { sourceText } from "@/lib/sites/format";
+import type { Proposal } from "@/lib/sites/proposals";
+import type { ResearchRunView } from "@/lib/sites/research-run-view";
+import type { StepState, Steps } from "@/lib/sites/research-steps";
+import { decidePlanningAction, researchStatusAction, startResearchAction } from "./actions";
+
+/**
+ * Claude research (Phase 5c-2). Editors start a run (up to about A$12 of the
+ * monthly budget); it carries on after the click, and this panel polls its
+ * step states every 3 seconds. What it finds reaches the site under the
+ * lookup's rules: empty fields filled unconfirmed, differences to accept or
+ * reject, sales added unconfirmed and not used in the price. Listing price
+ * guides and results are shown here only. No costs or prompts are shown
+ * (Admins see those on Spend).
+ */
+
+type Props = {
+  siteId: string;
+  token: string;
+  view: ResearchRunView | null;
+  editable: boolean;
+  hasAddress: boolean;
+  /** Claude is configured on this server. */
+  available: boolean;
+  /** Days since the latest planning lookup, if any. */
+  lookupAgeDays: number | null;
+  /** "Near budget" / "budget used" notice (server-rendered), if any. */
+  notice?: ReactNode;
+  /** Research imported from the old tool, shown below. */
+  legacy?: ReactNode;
+};
+
+const STEP_LABEL: [keyof Steps, string][] = [
+  ["planning", "Planning lookup"],
+  ["claude", "Web research (Claude)"],
+  ["sales", "Comparable sales"],
+];
+const STATE_TEXT: Record<StepState, string> = { waiting: "Waiting", running: "Running…", done: "Done", failed: "Failed", skipped: "Skipped" };
+const STATUS_TEXT: Record<ResearchRunView["status"], string> = {
+  running: "Running. This takes a few minutes; you can leave the page and come back.",
+  ok: "Finished.",
+  partial: "Finished, with some gaps: see below.",
+  failed: "The run failed.",
+};
+
+const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" }) : "";
+
+
+function StepList({ steps }: { steps: Steps }) {
+  return (
+    <ol className="space-y-1 text-sm" data-testid="research-steps">
+      {STEP_LABEL.map(([k, label]) => (
+        <li key={k} className="flex flex-wrap gap-2" data-step={k} data-state={steps[k].status}>
+          <span className="font-medium">{label}:</span>
+          <span>{STATE_TEXT[steps[k].status]}</span>
+          {k === "planning" && steps.planning.reused && <span className="text-olive/70">(reused a lookup from the last 7 days)</span>}
+          {k === "sales" && steps.sales.status === "done" && <span className="text-olive/70">({steps.sales.added ?? 0} added, unconfirmed)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, available, lookupAgeDays, notice, legacy }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ tone: "error" | "info" | "success"; text: string } | null>(null);
+  const [refresh, setRefresh] = useState(false);
+  const [polling, setPolling] = useState<{ runId: string; steps: Steps } | null>(view?.status === "running" ? { runId: view.runId, steps: view.steps } : null);
+  const [busyField, setBusyField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!polling) return;
+    let stop = false;
+    const tick = async () => {
+      const s = await researchStatusAction(siteId, polling.runId).catch(() => null);
+      if (stop) return;
+      if (!s) return;
+      if (s.finished) {
+        setPolling(null);
+        setMessage(s.status === "failed" ? { tone: "error", text: s.error ?? "The run failed." } : { tone: "success", text: "Research finished. Review what it found below." });
+        router.refresh();
+      } else setPolling({ runId: polling.runId, steps: s.steps });
+    };
+    const id = setInterval(tick, 3000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [polling, siteId, router]);
+
+  const run = () => {
+    setMessage(null);
+    startTransition(async () => {
+      const r = await startResearchAction(siteId, refresh);
+      if (!r.ok) setMessage({ tone: "error", text: r.error });
+      else {
+        setPolling({ runId: r.runId, steps: { planning: { status: "waiting" }, claude: { status: "waiting" }, sales: { status: "waiting" } } });
+        router.refresh();
+      }
+    });
+  };
+
+  const decide = (p: Proposal, decision: "accept" | "reject") => {
+    if (!view) return;
+    setMessage(null);
+    setBusyField(p.field);
+    startTransition(async () => {
+      const r = await decidePlanningAction(siteId, token, view.runId, p.field, decision);
+      setBusyField(null);
+      if (!r.ok) setMessage({ tone: "error", text: r.error });
+      router.refresh();
+    });
+  };
+
+  const running = !!polling;
+  const v = view && !running ? view : null;
+
+  return (
+    <Section
+      title="Research"
+      intro="Claude searches the web for the listing, the LEP and DCP controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
+    >
+      <div data-testid="research-panel" className="space-y-4">
+        {notice}
+        {editable && (
+          <div className="space-y-2">
+            {lookupAgeDays !== null && lookupAgeDays < 7 && (
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" className="size-5 accent-olive" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} disabled={running} />
+                Refresh the planning lookup first (the last one was {lookupAgeDays === 0 ? "today" : `${lookupAgeDays} day${lookupAgeDays === 1 ? "" : "s"} ago`})
+              </label>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" className={buttonClass.secondary} onClick={run} disabled={pending || running || !hasAddress || !available} data-testid="run-research">
+                {running ? "Researching…" : view ? "Run research again" : "Run research"}
+              </button>
+              <Note>Uses up to about A$12 of this month&apos;s research budget; takes a few minutes.</Note>
+            </div>
+            {!hasAddress && <Note>Add the site&apos;s address on Site &amp; planning first.</Note>}
+            {!available && <Note>Claude research isn&apos;t set up on this server.</Note>}
+          </div>
+        )}
+        {message && <Notice tone={message.tone}>{message.text}</Notice>}
+        {running && polling && (
+          <div className="space-y-2" role="status">
+            <p className="text-sm">{STATUS_TEXT.running}</p>
+            <StepList steps={polling.steps} />
+          </div>
+        )}
+
+        {!view && !running && <Note>No Claude research on this site yet.</Note>}
+
+        {v && (
+          <div className="space-y-5" data-testid="research-run" data-status={v.status}>
+            <p className="text-sm">
+              Researched {when(v.finishedAt ?? v.startedAt)}. {STATUS_TEXT[v.status]}
+            </p>
+            {v.error && <Notice tone="error">{v.error}</Notice>}
+            <StepList steps={v.steps} />
+            {v.fallbackModel && <Note>Part of this answer came from the fallback model ({v.fallbackModel}) after the main model declined.</Note>}
+
+            {v.summary && (
+              <div className="space-y-1">
+                <h3 className="font-semibold">Summary</h3>
+                <p className="whitespace-pre-line text-sm leading-relaxed">{v.summary}</p>
+              </div>
+            )}
+
+            {v.pending.length > 0 && (
+              <div className="space-y-2" data-testid="research-differences">
+                <h3 className="font-semibold">Differences to review</h3>
+                <ul className="space-y-2">
+                  {v.pending.map((p) => (
+                    <li key={p.field} className="space-y-2 rounded-lg border-2 border-tan/40 bg-white/60 p-3 text-sm" data-field={p.field}>
+                      <p className="font-medium">{p.label}</p>
+                      <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[8rem_1fr]">
+                        <dt className="text-olive/70">On the site</dt>
+                        <dd>{p.current || "—"}</dd>
+                        <dt className="text-olive/70">Research found</dt>
+                        <dd className="font-medium">{p.display}</dd>
+                        <dt className="text-olive/70">Source</dt>
+                        <dd>
+                          {sourceText(p.source, p.sourceUrl)} <SourceLink url={p.sourceUrl} />
+                        </dd>
+                      </dl>
+                      {p.note && <p className="font-medium text-[#8f3a25]">{p.note}</p>}
+                      {editable && (
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className={buttonClass.secondary} disabled={pending} onClick={() => decide(p, "accept")}>
+                            {busyField === p.field ? "Saving…" : p.field.startsWith("sale:") ? "Accept" : "Accept (unconfirmed)"}
+                          </button>
+                          <button type="button" className={buttonClass.quiet} disabled={pending} onClick={() => decide(p, "reject")}>
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {v.filled.length > 0 && (
+              <div className="space-y-1 text-sm" data-testid="research-filled">
+                <h3 className="font-semibold">Filled in (unconfirmed)</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.filled.map((p) => (
+                    <li key={p.field}>
+                      {p.label}: {p.display} — {sourceText(p.source, p.sourceUrl)} <SourceLink url={p.sourceUrl} />
+                    </li>
+                  ))}
+                </ul>
+                <Note>Tick Confirmed on Site &amp; planning once you&apos;ve checked each one.</Note>
+              </div>
+            )}
+
+            {(v.salesAdded > 0 || v.salesSkipped > 0) && (
+              <p className="text-sm" data-testid="research-sales">
+                {v.salesAdded} comparable sale{v.salesAdded === 1 ? "" : "s"} added to Sales, unconfirmed and not used in the price
+                {v.salesSkipped > 0 && ` (${v.salesSkipped} already on file or repeated, not added)`}. Confirm each against its source before using it.
+                {v.salesMerged > 0 && ` Links added to ${v.salesMerged} sale${v.salesMerged === 1 ? "" : "s"} already on file.`}
+              </p>
+            )}
+
+            {v.listing && (
+              <div className="space-y-1 text-sm" data-testid="research-listing">
+                <h3 className="font-semibold">The site&apos;s listing</h3>
+                <p>
+                  {v.listing.status && <span className="capitalize">{v.listing.status}</span>}
+                  {v.listing.priceGuide && <> · Price guide {v.listing.priceGuide}</>}
+                  {v.listing.salePrice !== null && <> · Sold for ${v.listing.salePrice.toLocaleString("en-AU")}</>}
+                  {v.listing.saleDate && <> on {v.listing.saleDate}</>}
+                </p>
+                {v.listing.description && <p className="text-olive/80">{v.listing.description}</p>}
+                <p className="text-xs text-olive/70">
+                  For context only: never used as the purchase price.
+                </p>
+                <SourceLinks urls={v.listing.links} />
+              </div>
+            )}
+
+            {v.values.length > 0 && (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-semibold">Planning values found</h3>
+                <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
+                  {v.values.map((x) => (
+                    <li key={x.label} className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+                      <span className="font-medium">{x.label}</span>
+                      <span>
+                        {x.value}
+                        {x.clause && <span className="text-olive/70"> · {x.clause}</span>}
+                        {x.matchesPortal ? (
+                          <span className="ml-2 rounded bg-olive/10 px-1.5 py-0.5 text-xs" data-testid="matches-portal">
+                            Matches Portal
+                          </span>
+                        ) : (
+                          x.url && <> <SourceLink url={x.url} /></>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Note>The Planning Portal lookup is the authority for zoning, FSR, height and subdivision lot size; differences are flagged above.</Note>
+              </div>
+            )}
+
+            {v.context.length > 0 && (
+              <div className="space-y-1 text-sm" data-testid="research-context">
+                <h3 className="font-semibold">Other sales, for context only</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.context.map((c, i) => (
+                    <li key={i}>
+                      {c.address}: ${c.price.toLocaleString("en-AU")}
+                      {c.date && <>, {c.date}</>}
+                      {c.buildYear !== null && <>, built {c.buildYear}</>}
+                      {c.why && <span className="text-olive/70"> ({c.why})</span>}
+                      {c.url && <> <SourceLink url={c.url} /></>}
+                    </li>
+                  ))}
+                </ul>
+                <Note>Established or older stock: not comparables, not added to Sales, never used in the price.</Note>
+              </div>
+            )}
+
+            {v.lmr && (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-semibold">Low and mid-rise housing</h3>
+                <p>{v.lmr}</p>
+              </div>
+            )}
+
+            {v.dcp.length > 0 && (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-semibold">DCP controls</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.dcp.map((d, i) => (
+                    <li key={i}>
+                      {d.control}: {d.value} <SourceLink url={d.url} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {v.constraints.length > 0 && (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-semibold">Constraints</h3>
+                <ul className="space-y-1">
+                  {v.constraints.map((c) => (
+                    <li key={c.item}>
+                      <span className="font-medium">{c.item}:</span>{" "}
+                      {c.status === "found" ? "Found — needs review" : c.status === "not found" ? "Not found by web research (confirm via s10.7)" : "Not checked"}
+                      {c.note && <span className="text-olive/80"> · {c.note}</span>} <SourceLink url={c.url} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {v.gaps.length > 0 && (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-semibold">Not confirmed, so check these yourself</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.gaps.map((g, i) => (
+                    <li key={i}>{g}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {v.issues.length > 0 && (
+              <details className="text-sm">
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">Left out by the checks ({v.issues.length})</summary>
+                <ul className="list-disc space-y-1 pb-2 pl-5">
+                  {v.issues.map((g, i) => (
+                    <li key={i}>{g}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {v.decided.length > 0 && (
+              <details className="text-sm">
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">Decided differences ({v.decided.length})</summary>
+                <ul className="space-y-1 pb-2">
+                  {v.decided.map((p) => (
+                    <li key={p.field}>
+                      {p.label}: {p.display} — {p.outcome === "accepted" ? "accepted" : "rejected"}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {v.sources.length > 0 && (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-semibold">Sources</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.sources.map((s) => (
+                    <li key={s.url}>
+                      {s.title && !/^https?:/i.test(s.title) && <span>{s.title} </span>}
+                      <SourceLink url={s.url} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+        {legacy}
+      </div>
+    </Section>
+  );
+}

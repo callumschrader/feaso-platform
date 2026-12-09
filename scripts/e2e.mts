@@ -32,7 +32,9 @@ if (!ref || ref !== staging || ref === production) {
 const args = process.argv.slice(2);
 const noBuild = args.includes("--no-build");
 const vitestArgs = args.filter((a) => a !== "--no-build");
-const appEnv = { ...process.env, ...env, NODE_ENV: "production" } as NodeJS.ProcessEnv;
+// No Anthropic key in the app under test: the page tests never start a paid
+// Claude call (research runs are seeded with a replayed Claude instead).
+const appEnv = { ...process.env, ...env, NODE_ENV: "production", ANTHROPIC_API_KEY: "" } as NodeJS.ProcessEnv;
 const next = "node_modules/next/dist/bin/next";
 
 async function up(): Promise<boolean> {

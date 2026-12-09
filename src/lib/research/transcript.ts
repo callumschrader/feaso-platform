@@ -1,0 +1,144 @@
+/**
+ * Reading Claude's responses (Phase 5c-2): the usage to price, the pages it
+ * searched up or opened, and the JSON answer. Works on a plain subset of the
+ * Messages API response, so the recorded fixtures and the SDK's objects both
+ * fit. Pure, tested.
+ */
+import { addUsage, NO_USAGE, type CallUsage, type ModelUsage } from "../spend/pricing.ts";
+
+type Obj = Record<string, unknown>;
+
+/** The parts of a Messages API response this code reads. */
+export type ClaudeMessage = {
+  id?: string;
+  model: string;
+  stop_reason: string | null;
+  content: Obj[];
+  usage: Obj;
+  container?: { id?: string } | null;
+};
+
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+
+function tokensOf(u: Obj, model: string): ModelUsage {
+  const cc = isObj(u.cache_creation) ? u.cache_creation : null;
+  const w5 = cc ? n(cc.ephemeral_5m_input_tokens) : n(u.cache_creation_input_tokens);
+  const w1 = cc ? n(cc.ephemeral_1h_input_tokens) : 0;
+  return {
+    model,
+    inputTokens: n(u.input_tokens),
+    outputTokens: n(u.output_tokens),
+    cacheReadTokens: n(u.cache_read_input_tokens),
+    cacheWriteTokens: w5,
+    ...(w1 ? { cacheWrite1hTokens: w1 } : {}),
+  };
+}
+
+/**
+ * The usage of one response, model by model. `usage.iterations` is the
+ * billing source of truth when it lists sampling attempts (it names the
+ * fallback model when one served part of the call); otherwise the top-level
+ * counts are used, under the response's model.
+ */
+export function usageOf(msg: ClaudeMessage): CallUsage {
+  const u = isObj(msg.usage) ? msg.usage : {};
+  const stu = isObj(u.server_tool_use) ? u.server_tool_use : {};
+  const tools = { searches: n(stu.web_search_requests), fetches: n(stu.web_fetch_requests) };
+  const its = Array.isArray(u.iterations) ? u.iterations.filter(isObj) : [];
+  const sampled = its.filter((i) => i.type === "message" || i.type === "fallback_message");
+  if (!sampled.length) return addUsage(NO_USAGE, { byModel: [tokensOf(u, msg.model)], ...tools });
+  let total: CallUsage = { byModel: [], ...tools };
+  for (const i of its) {
+    const model = typeof i.model === "string" && i.model ? i.model : msg.model;
+    total = addUsage(total, { byModel: [tokensOf(i, model)], searches: 0, fetches: 0 });
+  }
+  return total;
+}
+
+/** True when the refusal fallback served any part of the response. */
+export function usedFallback(msg: ClaudeMessage): string | null {
+  const its = isObj(msg.usage) && Array.isArray(msg.usage.iterations) ? msg.usage.iterations.filter(isObj) : [];
+  const f = its.find((i) => i.type === "fallback_message");
+  return f ? (typeof f.model === "string" ? f.model : msg.model) : null;
+}
+
+/** "https://Example.com/a/b/#x" → "https://example.com/a/b": the form source URLs are compared in. */
+export function urlKey(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) if (/^utm_/i.test(k)) u.searchParams.delete(k);
+    const path = u.pathname.replace(/\/+$/, "");
+    return `${u.protocol}//${u.host.toLowerCase().replace(/^www\./, "")}${path}${u.search}`;
+  } catch {
+    return null;
+  }
+}
+
+export type SeenSource = { url: string; title: string; how: "opened" | "search" };
+
+/**
+ * Every page the run searched up or opened: search results and successful
+ * web fetches. Only these may be cited.
+ */
+export function seenSources(messages: ClaudeMessage[]): { opened: Set<string>; searched: Set<string>; list: SeenSource[] } {
+  const opened = new Set<string>();
+  const searched = new Set<string>();
+  const list: SeenSource[] = [];
+  const add = (url: unknown, title: unknown, how: "opened" | "search") => {
+    if (typeof url !== "string") return;
+    const k = urlKey(url);
+    if (!k) return;
+    const set = how === "opened" ? opened : searched;
+    if (set.has(k)) return;
+    set.add(k);
+    list.push({ url, title: typeof title === "string" ? title.slice(0, 200) : "", how });
+  };
+  for (const m of messages) {
+    for (const b of m.content) {
+      if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+        for (const r of b.content) if (isObj(r) && r.type === "web_search_result") add(r.url, r.title, "search");
+      }
+      if (b.type === "web_fetch_tool_result" && isObj(b.content) && b.content.type === "web_fetch_result") {
+        const doc = isObj(b.content.content) ? b.content.content : {};
+        add(b.content.url, doc.title, "opened");
+      }
+    }
+  }
+  return { opened, searched, list };
+}
+
+/** The final answer's text: the text blocks after the last tool result. */
+export function answerText(msg: ClaudeMessage): string {
+  let start = 0;
+  msg.content.forEach((b, i) => {
+    if (b.type !== "text") start = i + 1;
+  });
+  return msg.content
+    .slice(start)
+    .filter((b) => b.type === "text" && typeof b.text === "string")
+    .map((b) => b.text as string)
+    .join("");
+}
+
+/** The JSON object in an answer: the whole text, a ```json fence, or the outermost braces. */
+export function extractJson(text: string): unknown {
+  const t = text.trim();
+  const tries = [t];
+  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(t);
+  if (fence) tries.push(fence[1].trim());
+  const a = t.indexOf("{");
+  const b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) tries.push(t.slice(a, b + 1));
+  for (const s of tries) {
+    try {
+      const v = JSON.parse(s);
+      if (isObj(v)) return v;
+    } catch {
+      // try the next form
+    }
+  }
+  return null;
+}

@@ -78,3 +78,61 @@ export function safeUrl(u: unknown): string | null {
     return null;
   }
 }
+
+/** Readable names for sites research and sales often come from. */
+const SITE_NAMES: Record<string, string> = {
+  "domain.com.au": "Domain",
+  "realestate.com.au": "realestate.com.au",
+  "allhomes.com.au": "Allhomes",
+  "homely.com.au": "Homely",
+  "onthehouse.com.au": "OnTheHouse",
+  "property.com.au": "property.com.au",
+  "propertyvalue.com.au": "PropertyValue",
+  "raineandhorne.com.au": "Raine & Horne",
+  "mcgrath.com.au": "McGrath",
+  "raywhite.com": "Ray White",
+  "ljhooker.com.au": "LJ Hooker",
+  "legislation.nsw.gov.au": "NSW Legislation",
+  "planningportal.nsw.gov.au": "NSW Planning Portal",
+  "planning.nsw.gov.au": "NSW Planning",
+  "austlii.edu.au": "AustLII",
+  "cbcity.nsw.gov.au": "Canterbury-Bankstown Council",
+  "innerwest.nsw.gov.au": "Inner West Council",
+  "spatial.nsw.gov.au": "NSW Spatial Services",
+};
+
+/**
+ * A short label for a link: the website's name ("Domain", "NSW Legislation"),
+ * else its host without "www." (e.g. "example.com.au"). Null if not http(s).
+ */
+export function sourceLabel(u: unknown): string | null {
+  const url = safeUrl(u);
+  if (!url) return null;
+  const host = new URL(url).hostname.toLowerCase().replace(/^www\d?\./, "");
+  for (const [h, name] of Object.entries(SITE_NAMES)) if (host === h || host.endsWith(`.${h}`)) return name;
+  return host;
+}
+
+/**
+ * A source description for display beside its link chip: any URL, and the
+ * link's own host, are taken out ("cl 4.3, legislation.nsw.gov.au (Claude
+ * web research), 9 Dec 2026" → "cl 4.3, Claude web research, 9 Dec 2026"),
+ * so no raw address shows as text. Stored descriptions are unchanged.
+ */
+export function sourceText(source: string | null | undefined, url?: unknown): string {
+  let s = (source ?? "").replace(/https?:\/\/\S+/gi, " ");
+  const href = safeUrl(url);
+  if (href) {
+    const host = new URL(href).hostname.toLowerCase();
+    for (const h of new Set([host, host.replace(/^www\d?\./, "")])) s = s.split(h).join(" ");
+  }
+  return s
+    .replace(/\(\s*,\s*/g, "(")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/(^\s*|,\s*)\(([^()]*)\)/g, "$1$2")
+    .replace(/\s+,/g, ",")
+    .replace(/,(\s*,)+/g, ",")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s,;·:-]+|[\s,;·:-]+$/g, "")
+    .trim();
+}

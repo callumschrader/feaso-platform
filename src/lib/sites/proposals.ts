@@ -21,7 +21,7 @@ export type ProposalValue = number | string | { s: string; n: string } | { lat: 
 export type Outcome = "filled" | "same" | "pending" | "accepted" | "rejected";
 
 export type Proposal = {
-  /** "siteArea" | "zone" | "council" | "lotDp" | "location" | a control key | "check:<item>" */
+  /** "siteArea" | "frontage" | "zone" | "permissibility" | "council" | "lotDp" | "location" | a control key | "check:<item>" */
   field: string;
   label: string;
   value: ProposalValue;
@@ -33,6 +33,8 @@ export type Proposal = {
   /** The site's value when the run compared them (pending ones only). */
   current?: string;
   outcome: Outcome;
+  /** Never filled, even into an empty field: waits for a decision (research that differs from the Planning Portal, 5c-2). */
+  hold?: boolean;
   decidedBy?: string;
   decidedAt?: string;
 };
@@ -109,14 +111,22 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     const v = site.site_area_m2;
     return { empty: v === null, same: v !== null && Math.round(v) === p.value, display: v === null ? "" : `${v.toLocaleString("en-AU")} m²` };
   }
+  if (p.field === "frontage") {
+    const v = site.frontage_m;
+    return { empty: v === null, same: v !== null && Math.abs(v - (p.value as number)) < 0.05, display: v === null ? "" : `${v.toLocaleString("en-AU")} m` };
+  }
   if (p.field === "location") {
     if (site.lat === null || site.lng === null) return { empty: true, same: false, display: "" };
     const q = p.value as { lat: number; lng: number };
     const close = Math.abs(site.lat - q.lat) < 0.0002 && Math.abs(site.lng - q.lng) < 0.0002;
     return { empty: false, same: close, display: `${site.lat.toFixed(6)}, ${site.lng.toFixed(6)}` };
   }
-  if (p.field === "zone" || p.field === "council" || p.field === "lotDp") {
-    const v = (p.field === "lotDp" ? site.lot_dp : site[p.field])?.trim() ?? "";
+  if (p.field === "zone" || p.field === "council" || p.field === "lotDp" || p.field === "permissibility") {
+    let v = (p.field === "lotDp" ? site.lot_dp : site[p.field])?.trim() ?? "";
+    // "Check" is New site's default for permissibility: nothing known yet.
+    const shown = v;
+    if (p.field === "permissibility" && v === "Check") v = "";
+    if (!v) return { empty: true, same: false, display: shown };
     return { empty: !v, same: !!v && v.toLowerCase() === String(p.value).toLowerCase(), display: v };
   }
   if (p.field.startsWith("check:")) {
@@ -142,12 +152,16 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     set("site_area_m2", p.value);
     set("site_area_source", p.source);
     set("site_area_accepted", false);
+  } else if (p.field === "frontage") {
+    set("frontage_m", p.value);
+    set("frontage_source", p.source);
+    set("frontage_accepted", false);
   } else if (p.field === "location") {
     const q = p.value as { lat: number; lng: number };
     set("lat", q.lat);
     set("lng", q.lng);
     meta.fields.location = m;
-  } else if (p.field === "zone" || p.field === "council" || p.field === "lotDp") {
+  } else if (p.field === "zone" || p.field === "council" || p.field === "lotDp" || p.field === "permissibility") {
     set(p.field === "lotDp" ? "lot_dp" : p.field, p.value);
     meta.fields[p.field] = m;
   } else if (p.field.startsWith("check:")) {
@@ -173,6 +187,7 @@ export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at
   let s = site;
   const out = proposals.map((p): Proposal => {
     const c = currentOf(s, p);
+    if (p.hold) return { ...p, outcome: "pending", current: c.display };
     if (c.empty) {
       s = write(s, meta, patch, p, runId, at);
       return { ...p, outcome: "filled" };

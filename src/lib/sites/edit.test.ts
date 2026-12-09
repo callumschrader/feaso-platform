@@ -126,6 +126,15 @@ describe("parseEdit: what each tab may change", () => {
     expect(errs(parseEdit("sales", { sales: [{ ...sale, id: "x" }] }))).toEqual(["Sale 1: unknown sale"]);
     expect(errs(parseEdit("sales", { sales: [sale, { ...sale, address: "3 NEW ST" }] }))).toEqual(["Sales: two sales have the same address and date"]);
   });
+
+  it("sales: a research sale's Confirmed box (5c-2): absent means unchanged; unconfirmed can't be used in the price", () => {
+    const sale = { address: "3 New St", sold_date: "2026-04-01", price: 2900000, land_m2: null, gfa_m2: 190, beds: 4, baths: 3, cars: 1, adjustment_pct: 2, source_url: null, licensed: true, included: false };
+    expect(ok(parseEdit("sales", { sales: [sale] })).sales![0]).not.toHaveProperty("accepted");
+    expect(ok(parseEdit("sales", { sales: [{ ...sale, accepted: false }] })).sales![0].accepted).toBe(false);
+    expect(ok(parseEdit("sales", { sales: [{ ...sale, accepted: true, included: true }] })).sales![0]).toMatchObject({ accepted: true, included: true });
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, accepted: false, included: true }] }))).toEqual(["Sale 1: tick Confirmed before using it in the price"]);
+    expect(errs(parseEdit("sales", { sales: [{ ...sale, accepted: "yes" }] }))).toEqual(["Sale 1: confirmed must be yes or no"]);
+  });
 });
 
 describe("applyEdit", () => {

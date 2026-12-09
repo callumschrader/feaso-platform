@@ -4,7 +4,9 @@ import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/f
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
-import { money, monthYear, pct, pctValue, quantity } from "@/lib/sites/format";
+import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
+import { SourceLink, SourceLinks } from "@/components/source-link";
+import { possibleDuplicates } from "@/lib/research/dedupe";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
 import type { ResearchView } from "@/lib/sites/research";
 import type { StoredResults } from "@/lib/sites/results";
@@ -39,7 +41,8 @@ function product(bundle: SiteBundle): Record<string, string> {
 
 /* ---------------- Research ---------------- */
 
-export function ResearchPanel({ research, canReadResearch, researchStatus }: { research: ResearchView | null; canReadResearch: boolean; researchStatus: string }) {
+/** Viewers' note, and research imported from the old tool (Analysts and Admins; Claude research has its own panel, 5c-2). */
+export function ResearchPanel({ research, canReadResearch, title = "Research" }: { research: ResearchView | null; canReadResearch: boolean; title?: string }) {
   if (!canReadResearch) {
     return (
       <Section title="Research">
@@ -47,16 +50,7 @@ export function ResearchPanel({ research, canReadResearch, researchStatus }: { r
       </Section>
     );
   }
-  if (!research) {
-    return (
-      <Section title="Research">
-        <Note>
-          No research on this site yet{researchStatus === "requested" || researchStatus === "running" ? " (research has been requested)" : ""}. Running
-          research from here comes in a later release.
-        </Note>
-      </Section>
-    );
-  }
+  if (!research) return null;
   const block = (title: string, body: string) =>
     body ? (
       <div className="space-y-1">
@@ -65,7 +59,7 @@ export function ResearchPanel({ research, canReadResearch, researchStatus }: { r
       </div>
     ) : null;
   return (
-    <Section title="Research" intro={research.date ? `Researched ${research.date}.` : undefined}>
+    <Section title={title} intro={research.date ? `Researched ${research.date}.` : undefined}>
       {block("Findings", research.summary)}
       {block("Planning notes", research.planning)}
       {block("Sales notes", research.sales)}
@@ -76,13 +70,8 @@ export function ResearchPanel({ research, canReadResearch, researchStatus }: { r
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {research.sources.map((s, i) => (
               <li key={i}>
-                {s.url ? (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                    {s.title}
-                  </a>
-                ) : (
-                  s.title
-                )}
+                {s.title && !/^https?:/i.test(s.title) && <span>{s.title} </span>}
+                <SourceLink url={s.url} />
               </li>
             ))}
           </ul>
@@ -114,12 +103,23 @@ const withHint = (label: string, hint?: string): ReactNode =>
     label
   );
 
+/** A value's source: its description (no raw URL) and, when it has a link, one source chip. */
+function FieldSource({ source, url, className = "" }: { source: string; url?: string | null; className?: string }) {
+  const text = sourceText(source, url);
+  return (
+    <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-olive/60 ${className}`}>
+      {text && <span>Source: {text}</span>}
+      <SourceLink url={url} />
+    </span>
+  );
+}
+
 /** A site value with its source (when it has one) and an Unconfirmed pill until someone confirms it (5a). */
 function sourced(label: string, value: ReactNode, e: MetaEntry | undefined): [ReactNode, ReactNode, ReactNode?] {
   return [
     <>
       {label}
-      {e?.source && <span className="block text-xs text-olive/60">Source: {e.source}</span>}
+      {e?.source && <FieldSource source={e.source} url={e.sourceUrl} />}
     </>,
     value,
     e?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
@@ -163,7 +163,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
               return [
                 <>
                   {label}
-                  {c?.source && <span className="block text-xs text-olive/60">Source: {c.source}</span>}
+                  {c?.source && <FieldSource source={c.source} />}
                 </>,
                 unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
                 c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
@@ -255,7 +255,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                       {c?.s || "Not checked"}
                     </span>
                     {c?.n && <span className="text-olive/75 sm:col-span-2">{c.n}</span>}
-                    {m?.source && <span className="text-xs text-olive/60 sm:col-span-2">Source: {m.source}</span>}
+                    {m?.source && <FieldSource source={m.source} url={m.sourceUrl} className="sm:col-span-2" />}
                   </li>
                 );
               })}
@@ -311,6 +311,7 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
 /* ---------------- Sales ---------------- */
 
 export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelProps & { canSeeLicensed: boolean }) {
+  const dups = possibleDuplicates(bundle.sales);
   const cfg = configFor(devTypeOf(bundle));
   const beds = Number(product(bundle).beds) || null;
   const stats = results?.analysis?.comps ?? null;
@@ -336,6 +337,8 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                       {c.address}
                       {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs font-normal">Licensed</span>}
                     </p>
+                    <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
+                    {dups.has(c.id) && <p className="text-xs font-medium text-[#8f3a25]">Possible duplicate of {dups.get(c.id)!.join(" and ")}</p>}
                     <p className="text-olive/80">
                       {monthYear(c.sold_date)} · <strong className="text-olive tabular-nums">{money(c.price)}</strong>
                       {match && " · same bedrooms"}
@@ -362,7 +365,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
               })}
             </ul>
           <div className="hidden overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50 sm:block">
-            <table className="w-full min-w-[44rem] text-left text-sm">
+            <table className="w-full min-w-[50rem] text-left text-sm">
               <caption className="sr-only">Comparable sales. Rows with the same bedroom count as the product are marked.</caption>
               <thead className="border-b-2 border-olive/10 text-olive/80">
                 <tr>
@@ -375,6 +378,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                   <th scope="col" className="px-3 py-2 text-right font-medium">Adj %</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Adj. $/m²</th>
                   <th scope="col" className="px-3 py-2 font-medium">Used</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Source</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-olive/10">
@@ -387,6 +391,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                         {match && <span className="sr-only">Same bedrooms: </span>}
                         {c.address}
                         {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">Licensed</span>}
+                        {dups.has(c.id) && <span className="block text-xs font-medium text-[#8f3a25]" data-testid="possible-duplicate">Possible duplicate of {dups.get(c.id)!.join(" and ")}</span>}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">{monthYear(c.sold_date)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(c.price)}</td>
@@ -396,6 +401,9 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                       <td className="px-3 py-2 text-right tabular-nums">{quantity(c.adjustment_pct)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"}</td>
                       <td className="px-3 py-2">{c.included ? "Yes" : "No"}</td>
+                      <td className="px-3 py-2">
+                        <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} fallback="—" />
+                      </td>
                     </tr>
                   );
                 })}
@@ -599,7 +607,7 @@ function siteMeasureRows(s: SiteBundle["site"]): [ReactNode, ReactNode, ReactNod
   ).map(([label, value, unit, source, accepted]) => [
     <>
       {label}
-      {source && <span className="block text-xs text-olive/60">Source: {source}</span>}
+      {source && <FieldSource source={source} />}
     </>,
     quantity(value, unit),
     accepted === false ? <UnconfirmedPill key="u" /> : undefined,

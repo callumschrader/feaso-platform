@@ -1,5 +1,7 @@
 "use client";
 
+import { SourceLink } from "@/components/source-link";
+import { sourceText } from "@/lib/sites/format";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Note, Section } from "@/components/feaso/bits";
@@ -68,11 +70,7 @@ function FindingsTable({ title, rows }: { title: string; rows: FindingRow[] }) {
               </span>
               {f.detail && <span className="block text-olive/80">{f.detail}</span>}
               <span className="block text-xs text-olive/70">
-                {f.url && (
-                  <a href={f.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                    Map layer
-                  </a>
-                )}
+                {f.url && <SourceLink url={f.url} label="Map layer" />}
                 {f.url && f.onSite && " · "}
                 {f.onSite && ON_SITE_TEXT[f.onSite]}
               </span>
@@ -89,13 +87,12 @@ function dateText(iso: string | null): string {
   return new Date(iso).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
 }
 
-function SourceLink({ p }: { p: Pick<Proposal, "source" | "sourceUrl"> }) {
-  return p.sourceUrl ? (
-    <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-      {p.source}
-    </a>
-  ) : (
-    <>{p.source}</>
+/** A proposal's source: its description, then a link named after the website. */
+function ProposalSource({ p }: { p: Pick<Proposal, "source" | "sourceUrl"> }) {
+  return (
+    <>
+      {sourceText(p.source, p.sourceUrl)} <SourceLink url={p.sourceUrl} />
+    </>
   );
 }
 
@@ -175,7 +172,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
                         <dd className="font-medium">{p.display}</dd>
                         <dt className="text-olive/70">Source</dt>
                         <dd>
-                          <SourceLink p={p} />
+                          <ProposalSource p={p} />
                         </dd>
                       </dl>
                       {p.note && <p className="text-olive/80">{p.note}</p>}

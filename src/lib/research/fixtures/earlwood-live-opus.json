@@ -1,0 +1,2522 @@
+{
+  "synthetic": false,
+  "recordedAt": "2026-12-09T08:22:30.330Z",
+  "address": "43 Prince Edward Ave, Earlwood",
+  "devType": "duplex",
+  "today": "2026-12-09",
+  "model": "claude-opus-5-5",
+  "responses": [
+    {
+      "model": "claude-opus-5-5",
+      "id": "msg_011Chqpj1PCy3UUWNoQz4QHw",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "import json, asyncio, re\nqs=[\"43 Prince Edward Ave Earlwood\",\"43 Prince Edward Avenue Earlwood NSW 2206 sold\",\"Canterbury-Bankstown Local Environmental Plan 2023 legislation\",\"Earlwood new duplex sold 2026\",\"Earlwood brand new duplex sold\",\"Canterbury-Bankstown DCP 2023 dual occupancies chapter\"]\nrs=await asyncio.gather(*[web_search({\"query\":q}) for q in qs])\nfor q,r in zip(qs,rs):\n    print(\"##\",q)\n    for x in r[:8]:\n        print(x.get('title'),'|',x.get('url'),'|',x.get('page_age'),'|',(x.get('content') or '')[:300].replace('\\n',' '))"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01SuREht582ShoPzyoxcdqmd",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury-Bankstown DCP 2023 dual occupancies chapter"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01SuREht582ShoPzyoxcdqmd",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "City of Canterbury-Bankstown Local ...",
+              "url": "https://apps.planningportal.nsw.gov.au/prweb/PRRestService/DocMgmt/v1/PublicDocuments/DATA-WORKATTACH-FILE%20PEC-DPE-EP-WORK%20PAN-387639!20231107T003647.803%20GMT",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "CANTERBURY-BANKSTOWN LOCAL ENVIRONMENTAL PLAN 2023 - REG 4.1A Minimum ...",
+              "url": "https://classic.austlii.edu.au/au/legis/nsw/consol_reg/clep2023453/s4.1a.html",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "CANTERBURY-BANKSTOWN LOCAL ENVIRONMENTAL PLAN 2023 - REG 4.1A Minimum ...",
+              "url": "https://www6.austlii.edu.au/cgi-bin/viewdoc/au/legis/nsw/consol_reg/clep2023453/s4.1a.html",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "New South Wales Canterbury-Bankstown Local Environmental Plan 2023 ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023",
+              "url": "https://legislation.nsw.gov.au/view/whole/html/inforce/2023-06-23/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 Chapter 5 ...",
+              "url": "https://www.datocms-assets.com/94948/1757894891-file-aq41vjbcskkcxqc-e7nh9w.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 Chapter 3",
+              "url": "https://www.datocms-assets.com/94948/1774249761-file-vy_ac_2atmm3tflbj_kkaq.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 Chapter 5 ...",
+              "url": "https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Duplex Frontage and DCP Mistakes",
+              "url": "https://www.buildana.com.au/insights/canterbury-bankstown-duplex-mistakes-killing-feasibility",
+              "encrypted_content": "x",
+              "page_age": "27 days ago"
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01QJ5ZUzTLr4JmHESRKKeuDm",
+          "name": "web_search",
+          "input": {
+            "query": "43 Prince Edward Ave Earlwood"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01QJ5ZUzTLr4JmHESRKKeuDm",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood NSW 2206, Earlwood, New South ...",
+              "url": "https://www.aussie.com.au/property/nsw/earlwood-2206/43-prince-edward-avenue/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood NSW 2206 - House For Sale",
+              "url": "https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643",
+              "encrypted_content": "x",
+              "page_age": "25 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood",
+              "url": "https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Properties on Prince Edward Avenue, Earlwood NSW 2206",
+              "url": "https://www.allhomes.com.au/research/prince-edward-avenue-earlwood-nsw-2206/properties",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Prince Edward Avenue, Earlwood, Street Information & Data",
+              "url": "https://zango.com.au/research/street/prince-edward-avenue-earlwood-nsw-2206/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Street Report for Prince Edward Av, Earlwood NSW 2206",
+              "url": "https://www.domain.com.au/street-profile/prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Ave, Earlwood NSW 2206 - $2.1M-$2.2M Search Band ...",
+              "url": "https://www.quietlistings.com.au/property/849309",
+              "encrypted_content": "x",
+              "page_age": "26 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Earlwood subdivision plans",
+              "url": "https://content-lists.sl.nsw.gov.au/tabular-list/earlwood-subdivision-plans",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood, NSW 2206 - House for Sale",
+              "url": "https://realsearch.com.au/house-43-prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Sydney Buses Network 412 bus - New South Wales",
+              "url": "https://transitapp.com/en/region/new-south-wales/sydney-buses-network/bus-412",
+              "encrypted_content": "x",
+              "page_age": "216 days ago"
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_014cvcKqzkwvvpGYVGMTpL64",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury-Bankstown Local Environmental Plan 2023 legislation"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_014cvcKqzkwvvpGYVGMTpL64",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 [2023-336] New ...",
+              "url": "https://legislation.nsw.gov.au/view/whole/pdf/inforce/2024-11-27/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "742 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023",
+              "url": "https://legislation.nsw.gov.au/view/whole/html/inforce/current/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 ( ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-412",
+              "encrypted_content": "x",
+              "page_age": "1230 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 ( ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2025-397",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 ( ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-208",
+              "encrypted_content": "x",
+              "page_age": "908 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 (Map Amendment ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-305",
+              "encrypted_content": "x",
+              "page_age": "877 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 ( ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2025-174",
+              "encrypted_content": "x",
+              "page_age": "601 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 ( ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-209",
+              "encrypted_content": "x",
+              "page_age": "908 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "New South Wales Canterbury-Bankstown Local Environmental Plan 2023 ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "https://legislation.nsw.gov.au/export/xml/current/epi-2023-0336",
+              "url": "https://legislation.nsw.gov.au/export/xml/current/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01YbFxDqUFnR6LLPwAzQYsuK",
+          "name": "web_search",
+          "input": {
+            "query": "Earlwood brand new duplex sold"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01YbFxDqUFnR6LLPwAzQYsuK",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Sold for $3,065,000 on Jul 21, 2026 - 24a Berith Street, Kingsgrove, ...",
+              "url": "https://www.raineandhorne.com.au/bardwellparkkingsgroveearlwood/properties/24a-berith-street-kingsgrove-2208-new-south-wales",
+              "encrypted_content": "x",
+              "page_age": "141 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "236 Duplexes Sold & Auction Results in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Stunning brand-new duplex in prime location with 235sqm of living area",
+              "url": "https://www.stonerealestate.com.au/property/8123354-52a-stone-street-earlwood-nsw/",
+              "encrypted_content": "x",
+              "page_age": "3297 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "2, 4 Bedroom Duplexes for Sale in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/duplex/4-bedrooms/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "107, 4 Bedroom Duplexes Sold & Auction Results in Earlwood, NSW, ...",
+              "url": "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/4-bedrooms/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "7 Duplexes for Sale in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/duplex/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Adrian William - 37A Earlwood Avenue, Earlwood",
+              "url": "https://adrianwilliam.com.au/3307/37a-earlwood-avenue-earlwood",
+              "encrypted_content": "x",
+              "page_age": "169 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Duplex/Semi-detached Sold - 46A Richmond Street, Earlwood NSW 2206",
+              "url": "https://theagency.com.au/property-duplex-semi-detached-nsw-earlwood-57023",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "4000+ Houses Sold & Auction Results in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/house/",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01EmqpBh5zitQ6mS2iDfHMKq",
+          "name": "web_search",
+          "input": {
+            "query": "Earlwood new duplex sold 2026"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01EmqpBh5zitQ6mS2iDfHMKq",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Sold for $3,065,000 on Jul 21, 2026 - 24a Berith Street, Kingsgrove, ...",
+              "url": "https://www.raineandhorne.com.au/bardwellparkkingsgroveearlwood/properties/24a-berith-street-kingsgrove-2208-new-south-wales",
+              "encrypted_content": "x",
+              "page_age": "141 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "236 Duplexes Sold & Auction Results in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "4000+ Houses Sold & Auction Results in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/house/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Sold Properties with 2+ Bedroom in Earlwood, NSW 2206",
+              "url": "https://view.com.au/sold-properties/nsw/in-earlwood-2206/2-bedrooms/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "1436 Real Estate Properties Sold in Earlwood, NSW 2206",
+              "url": "https://view.com.au/sold-properties/nsw/in-earlwood-2206/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "2, 4 Bedroom Duplexes for Sale in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/duplex/4-bedrooms/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "7 Duplexes for Sale in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/duplex/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "4, 5+ Bedroom Duplexes for Sale in Earlwood, NSW, 2206",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/duplex/5-bedrooms/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "107, 4 Bedroom Duplexes Sold & Auction Results in Earlwood, NSW, ...",
+              "url": "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/4-bedrooms/",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01A2u25HfaYAqqMEhTpqZqsF",
+          "name": "web_search",
+          "input": {
+            "query": "43 Prince Edward Avenue Earlwood NSW 2206 sold"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01A2u25HfaYAqqMEhTpqZqsF",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood NSW 2206 - House For Sale",
+              "url": "https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643",
+              "encrypted_content": "x",
+              "page_age": "25 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood NSW 2206, Earlwood, New South ...",
+              "url": "https://www.aussie.com.au/property/nsw/earlwood-2206/43-prince-edward-avenue/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood",
+              "url": "https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "469 Real Estate Properties for Sale in Earlwood, NSW, 2206 - ...",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/",
+              "encrypted_content": "x",
+              "page_age": "2056 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "47 Prince Edward Avenue, Earlwood NSW 2206",
+              "url": "https://www.allhomes.com.au/47-prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Prince Edward Avenue, Earlwood NSW 2206 Street Information",
+              "url": "https://www.allhomes.com.au/research/prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Street Report for Prince Edward Av, Earlwood NSW 2206",
+              "url": "https://www.domain.com.au/street-profile/prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Prince Edward Avenue, Earlwood, Street Information & Data",
+              "url": "https://zango.com.au/research/street/prince-edward-avenue-earlwood-nsw-2206/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "1436 Real Estate Properties Sold in Earlwood, NSW 2206",
+              "url": "https://view.com.au/sold-properties/nsw/in-earlwood-2206/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Sold Property Prices & Real Estate Sold in Earlwood, NSW 2206",
+              "url": "https://www.homely.com.au/sold-properties/earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01N8M9WSGiVN8A75NnLbNKEv",
+          "content": {
+            "type": "encrypted_code_execution_result",
+            "encrypted_stdout": "x",
+            "stderr": "",
+            "return_code": 1,
+            "content": []
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_019YAL4wLPYvgo3eaKng3nar",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "print(type(rs[0]), str(rs[0])[:500])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_019YAL4wLPYvgo3eaKng3nar",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01Gzyoc9AcG9PsM81MZKgBqr",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "def show(q,r,n=8,c=400):\n    r=json.loads(r) if isinstance(r,str) else r\n    print(\"##\",q)\n    for x in r[:n]:\n        if x.get('type')!='web_search_result': print(x); continue\n        print('-',x.get('title'),'|',x.get('url'),'|',x.get('page_age'),'|',(x.get('content') or '')[:c].replace('\\n',' '))\nfor q,r in zip(qs,rs): show(q,r)"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01Gzyoc9AcG9PsM81MZKgBqr",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "urls={\"homely\":\"https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643\",\n\"lep\":\"https://legislation.nsw.gov.au/view/whole/html/inforce/current/epi-2023-0336\",\n\"dcp52\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\",\n\"domainprof\":\"https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206\",\n\"ql\":\"https://www.quietlistings.com.au/property/849309\"}\nres=await asyncio.gather(*[web_fetch({\"url\":u}) for u in urls.values()])\nF={}\nfor k,r in zip(urls,res):\n    e=json.loads(r)[0]\n    if e.get('error_code'): print(k,'ERR',e['error_code']); continue\n    F[k]=e['content']; print(k,len(e['content']),e.get('media_type'))"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01REoMf7yao2sWJBxr3Tnwar",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01REoMf7yao2sWJBxr3Tnwar",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf",
+            "retrieved_at": "2026-12-08T10:16:21+00:00",
+            "content": {
+              "type": "document",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              },
+              "title": null
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01QwbKb6XYFVFjzBbqGbcX2g",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.quietlistings.com.au/property/849309"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01QwbKb6XYFVFjzBbqGbcX2g",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01MthkxS1YK5hggxj5ng3Ez9",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/whole/html/inforce/current/epi-2023-0336"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01MthkxS1YK5hggxj5ng3Ez9",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01TgNuShN6XGYwyX6CQ7JTjK",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01TgNuShN6XGYwyX6CQ7JTjK",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206",
+            "retrieved_at": "2026-12-09T08:19:09+00:00",
+            "content": {
+              "type": "document",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              },
+              "title": "43 Prince Edward Avenue, Earlwood | Property Value Estimate & History | Domain"
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01GQwyts6AYHwj5oeGRuYxSg",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01GQwyts6AYHwj5oeGRuYxSg",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_015Y8wxtuqa8a1sP43VQ6oRC",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01GU8kBNVFSRQHWFwWYaCwEA",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "c=F['domainprof']\nfor k in ['sold','Sold','listed','Auction','m²','frontage','Frontage']:\n    for m in re.finditer(k,c):\n        print(k,':',c[max(0,m.start()-150):m.start()+200].replace('\\n',' '));print('--')\n        break\ni=c.find('Property history');print(c[i:i+2000])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01GU8kBNVFSRQHWFwWYaCwEA",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01QZoHy3XphXVzFnQgPNNdR7",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "import base64,io\nfrom pypdf import PdfReader\ndef pdftext(b):\n    rd=PdfReader(io.BytesIO(base64.b64decode(b)))\n    return [p.extract_text() or '' for p in rd.pages]\nP52=pdftext(F['dcp52'])\nprint(len(P52)); print(P52[0][:600]); \nfor i,p in enumerate(P52[:6]): print(i,p[:1500])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01QZoHy3XphXVzFnQgPNNdR7",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01FpDgn8Ygq3Hi95WxCoPgwi",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "for i in range(28,47): print('=====',i, P52[i][:3500])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01FpDgn8Ygq3Hi95WxCoPgwi",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01P4PaTXB9fHkjcb4RTNz7wj",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "print(P52[26][-1500:]); print('=====');print(P52[27])\nfor i,p in enumerate(P52):\n    if re.search(r'Prince Edward|landscap\\w* area.*%|deep soil',p,re.I) and i<47: print('hit',i)"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01P4PaTXB9fHkjcb4RTNz7wj",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "cand=[\"https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0336\",\n\"https://legislation.nsw.gov.au/view/whole/html/inforce/2023-06-23/epi-2023-0336\",\n\"https://legislation.nsw.gov.au/view/whole/pdf/inforce/2024-11-27/epi-2023-0336\",\n\"https://classic.austlii.edu.au/au/legis/nsw/consol_reg/clep2023453/s4.1a.html\",\n\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2025-397\"]\nres=await asyncio.gather(*[web_fetch({\"url\":u}) for u in cand])\nfor u,r in zip(cand,res):\n    e=json.loads(r)[0]\n    if e.get('error_code'): print(u,'ERR',e['error_code']); continue\n    F[u]=e['content']; print(u,len(e['content']),e.get('media_type'))"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01PuB2CtceJhzxCrQVed7czQ",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/html/inforce/current/epi-2023-0336"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01PuB2CtceJhzxCrQVed7czQ",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_in_prior_context",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01SsQAHMbJozWQ6cLmvqNGLq",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/whole/html/inforce/2023-06-23/epi-2023-0336"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01SsQAHMbJozWQ6cLmvqNGLq",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_011G9UUqiSjDpLAUFLxroF7n",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2025-397"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_011G9UUqiSjDpLAUFLxroF7n",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_015Bfpp2PthpR7XAcauo89DC",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://classic.austlii.edu.au/au/legis/nsw/consol_reg/clep2023453/s4.1a.html"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_015Bfpp2PthpR7XAcauo89DC",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_018wv1LiUydhEB7bZvhi6Lp2",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/whole/pdf/inforce/2024-11-27/epi-2023-0336"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_018wv1LiUydhEB7bZvhi6Lp2",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01HTR8jAQiqL3tJKbkDjgfpN",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "cand=[\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\",\n\"https://www6.austlii.edu.au/cgi-bin/viewdoc/au/legis/nsw/consol_reg/clep2023453/s4.1a.html\",\n\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-208\",\n\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2025-174\"]\nres=await asyncio.gather(*[web_fetch({\"url\":u}) for u in cand])\nfor u,r in zip(cand,res):\n    e=json.loads(r)[0]\n    if e.get('error_code'): print(u,'ERR',e['error_code']); continue\n    F[u]=e['content']; print(u,len(e['content']),e.get('media_type'))"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01DGwiEq6pJge1PNVwjeq6Qo",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-208"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01DGwiEq6pJge1PNVwjeq6Qo",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-208",
+            "retrieved_at": "2024-11-25T00:00:00+00:00",
+            "content": {
+              "type": "document",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              },
+              "title": null
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01BehSuCcCXNAqersDio9v7v",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01BehSuCcCXNAqersDio9v7v",
+          "content": {
+            "type": "web_fetch_result",
+            "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336",
+            "retrieved_at": "2025-09-21T03:38:30+00:00",
+            "content": {
+              "type": "document",
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              },
+              "title": null
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_017dcKkYAnNiu4NFqMB1M3Z7",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2025-174"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_017dcKkYAnNiu4NFqMB1M3Z7",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01B1kaQP8PKdPXrCTv5APbf1",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://www6.austlii.edu.au/cgi-bin/viewdoc/au/legis/nsw/consol_reg/clep2023453/s4.1a.html"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01B1kaQP8PKdPXrCTv5APbf1",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01Czc9JHPXCcpz1xFCda9jVA",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01BX64YYHHTWWTS1VqU5ejLX",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "L=F[\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\"]\nfor k in ['Zone R2 Low Density Residential','4.1A','Floor space ratio','4.4','Area 1']:\n    for m in list(re.finditer(re.escape(k),L))[:4]:\n        print('>>',k,m.start(),':',L[m.start()-100:m.start()+400].replace('\\n',' '));print()"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01BX64YYHHTWWTS1VqU5ejLX",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01NiZYmDsfFECPvyzn4LNC1G",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "print(L[23892:25600]); print('======'); print(L[61608:64400]); print('====='); print(L[67500:72500])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01NiZYmDsfFECPvyzn4LNC1G",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01XYE7C5Ah3tGxy2xLy6QdSx",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "for m in list(re.finditer(r'Clause Application Map|Area 2 means|Area 1 means|former',L))[:10]:\n    print(m.start(),L[m.start()-300:m.start()+300].replace('\\n',' '));print('--')"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01XYE7C5Ah3tGxy2xLy6QdSx",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01NDJFPGoYiZVKE9evcHKB7Z",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "for m in list(re.finditer(r'“Area 2”|Area 2',L))[:6]:\n    print(m.start(),L[m.start()-300:m.start()+200].replace('\\n',' '));print('--')\nprint(L[-1500:])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01NDJFPGoYiZVKE9evcHKB7Z",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01AmfNWQbCHGiEnfNBmAwAWS",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "for m in list(re.finditer(r'Area 1',L))[:3]:\n    print(m.start(),L[m.start()-400:m.start()+300].replace('\\n',' '));print('--')\nfor m in list(re.finditer(r'Application Map|Special Provisions Map',L))[:5]:\n    print(m.start(),L[m.start()-300:m.start()+200].replace('\\n',' '));print('--')"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01AmfNWQbCHGiEnfNBmAwAWS",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_014uVFXoF38vxP5NU9h5SAbf",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "print(F[\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-208\"][:6800])"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_014uVFXoF38vxP5NU9h5SAbf",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "qs2=[\"Canterbury-Bankstown LEP 2023 \\\"Area 2\\\" former Canterbury dual occupancy 600m2 15m\",\"low and mid-rise housing stations list Dulwich Hill Hurlstone Park Canterbury-Bankstown\",\"Prince Edward Avenue Earlwood distance Dulwich Hill station\",\"43 Prince Edward Avenue Earlwood McGrath auction\",\"Canterbury-Bankstown DCP 2023 Chapter 3.2 parking dual occupancy spaces per dwelling\",\"Canterbury-Bankstown low and mid rise housing exclusion Bankstown line stations deferred\"]\nrs2=await asyncio.gather(*[web_search({\"query\":q}) for q in qs2])\nfor q,r in zip(qs2,rs2): show(q,r,6,350)"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_018EiemPgCAVJn25k3ffNiFL",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury-Bankstown low and mid rise housing exclusion Bankstown line stations deferred"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_018EiemPgCAVJn25k3ffNiFL",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Low and Mid Rise Housing Policy: Supporting new housing, but with ...",
+              "url": "https://www.millsoakley.com.au/insights/low-and-mid-rise-housing-policy-supporting-new-housing-but-with-complex-rules/",
+              "encrypted_content": "x",
+              "page_age": "643 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Low and Mid-Rise Housing Policy exclusions",
+              "url": "https://www.planning.nsw.gov.au/policy-and-legislation/housing/low-and-mid-rise-housing-policy/low-and-mid-rise-housing-policy-exclusions",
+              "encrypted_content": "x",
+              "page_age": "228 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury TOD Program",
+              "url": "https://haveyoursay.cbcity.nsw.gov.au/planning-canterbury-local-centre/canterbury-tod-program",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Site selection",
+              "url": "https://www.planning.nsw.gov.au/policy-and-legislation/housing/low-and-mid-rise-housing-policy/site-selection",
+              "encrypted_content": "x",
+              "page_age": "627 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Planning for Punchbowl and Wiley Park",
+              "url": "https://haveyoursay.cbcity.nsw.gov.au/planning-punchbowl-and-wiley-park-village-centres",
+              "encrypted_content": "x",
+              "page_age": "772 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Site selection - NSW Planning Portal",
+              "url": "https://www.planning.nsw.gov.au/the-planning-system/housing/low-and-mid-rise-housing-policy/site-selection",
+              "encrypted_content": "x",
+              "page_age": "628 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Duplex Development in Canterbury-Bankstown (2026)",
+              "url": "https://www.buildana.com.au/insights/duplex-development-canterbury-bankstown-guide",
+              "encrypted_content": "x",
+              "page_age": "27 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Understanding the Low and Mid-Rise Housing Policy in NSW",
+              "url": "https://www.straightlineplanning.com.au/post/understanding-the-low-and-mid-rise-housing-policy-in-nsw",
+              "encrypted_content": "x",
+              "page_age": "521 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Low to mid rise housing changes",
+              "url": "https://www.cbcity.nsw.gov.au/development/low-to-mid-rise-housing-changes",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "CANTERBURY BANKSTOWN Draft Housing Strategy February 2020",
+              "url": "https://hdp-au-prod-app-cbnks-haveyoursay-files.s3.ap-southeast-2.amazonaws.com/2215/8380/4688/Draft_Canterbury_Bankstown_Housing_Strategy_WEB.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01WrxHLHUSQTgkWMQjSRfHUX",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury-Bankstown LEP 2023 \"Area 2\" former Canterbury dual occupancy 600m2 15m"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01WrxHLHUSQTgkWMQjSRfHUX",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023",
+              "url": "https://legislation.nsw.gov.au/view/whole/html/inforce/2023-06-23/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 [2023-336] New ...",
+              "url": "https://legislation.nsw.gov.au/view/whole/pdf/inforce/2025-04-23/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "595 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 [2023-336] New ...",
+              "url": "https://legislation.nsw.gov.au/view/whole/pdf/inforce/2025-11-20/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "384 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "New South Wales Canterbury-Bankstown Local Environmental Plan 2023 ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "CANTERBURY-BANKSTOWN LOCAL ENVIRONMENTAL PLAN 2023 - REG 4.1A Minimum ...",
+              "url": "https://classic.austlii.edu.au/au/legis/nsw/consol_reg/clep2023453/s4.1a.html",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Local Environmental Plan 2023 [2023-336] New ...",
+              "url": "https://legislation.nsw.gov.au/view/whole/pdf/inforce/2025-08-16/epi-2023-0336",
+              "encrypted_content": "x",
+              "page_age": "488 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Duplex Requirements (2026)",
+              "url": "https://www.buildana.com.au/insights/can-you-build-duplex-bankstown-2026",
+              "encrypted_content": "x",
+              "page_age": "28 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Duplex Development in Canterbury-Bankstown (2026)",
+              "url": "https://www.buildana.com.au/insights/duplex-development-canterbury-bankstown-guide",
+              "encrypted_content": "x",
+              "page_age": "27 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Duplex Frontage and DCP Mistakes",
+              "url": "https://www.buildana.com.au/insights/canterbury-bankstown-duplex-mistakes-killing-feasibility",
+              "encrypted_content": "x",
+              "page_age": "27 days ago"
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_017YxvdFyuFFt9Z9mxpskfbf",
+          "name": "web_search",
+          "input": {
+            "query": "low and mid-rise housing stations list Dulwich Hill Hurlstone Park Canterbury-Bankstown"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_017YxvdFyuFFt9Z9mxpskfbf",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Site selection",
+              "url": "https://planning.nsw.gov.au/policy-and-legislation/housing/low-and-mid-rise-housing-policy/site-selection",
+              "encrypted_content": "x",
+              "page_age": "627 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Low and Mid Rise Housing Policy: Supporting new housing, but with ...",
+              "url": "https://www.millsoakley.com.au/insights/low-and-mid-rise-housing-policy-supporting-new-housing-but-with-complex-rules/",
+              "encrypted_content": "x",
+              "page_age": "643 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Corridor Strategy",
+              "url": "https://www.planning.nsw.gov.au/sites/default/files/2023-04/corridor-strategy-hurlstone-park-fine-grain-public-domain-and-station-integration-study.pdf",
+              "encrypted_content": "x",
+              "page_age": "3694 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Understanding the Low and Mid-Rise Housing Policy in NSW",
+              "url": "https://www.straightlineplanning.com.au/post/understanding-the-low-and-mid-rise-housing-policy-in-nsw",
+              "encrypted_content": "x",
+              "page_age": "521 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Dulwich Hill railway station",
+              "url": "https://en.wikipedia.org/wiki/Dulwich_Hill_railway_station",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Hurlstone Park",
+              "url": "https://en.wikipedia.org/wiki/Hurlstone_Park",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Understanding the Low and Mid-Rise Housing Policy in NSW",
+              "url": "https://www.townplanningsydney.com.au/post/understanding-the-low-and-mid-rise-housing-policy-in-nsw",
+              "encrypted_content": "x",
+              "page_age": "521 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "NSW Department of Planning & Environment Revised draft",
+              "url": "https://www.planning.nsw.gov.au/sites/default/files/2023-04/sydenham-to-bankstown-social-infrastructure-study.pdf",
+              "encrypted_content": "x",
+              "page_age": "1348 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Upzone the Metro — Sydney YIMBY",
+              "url": "https://www.sydney.yimby.au/blog/upzone-the-metro",
+              "encrypted_content": "x",
+              "page_age": "1147 days ago"
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_0126hTipqA52mBU5zicpGJBi",
+          "name": "web_search",
+          "input": {
+            "query": "43 Prince Edward Avenue Earlwood McGrath auction"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_0126hTipqA52mBU5zicpGJBi",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "22 Despointes Street, Marrickville, NSW 2204",
+              "url": "https://www.mcgrath.com.au/property/22-despointes-street-marrickville-nsw-2204-1P75016",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood",
+              "url": "https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "469 Real Estate Properties for Sale in Earlwood, NSW, 2206 - ...",
+              "url": "https://www.domain.com.au/sale/earlwood-nsw-2206/",
+              "encrypted_content": "x",
+              "page_age": "2056 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood NSW 2206 - House For Sale",
+              "url": "https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643",
+              "encrypted_content": "x",
+              "page_age": "25 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood NSW 2206, Earlwood, New South ...",
+              "url": "https://www.aussie.com.au/property/nsw/earlwood-2206/43-prince-edward-avenue/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "128 Houses for Sale in Tempe, NSW, 2044",
+              "url": "https://www.domain.com.au/sale/tempe-nsw-2044/house/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "132B Prince Edward Avenue, Earlwood",
+              "url": "https://www.domain.com.au/property-profile/132b-prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Prince Edward Avenue, Earlwood NSW 2206 Street Information",
+              "url": "https://www.allhomes.com.au/research/prince-edward-avenue-earlwood-nsw-2206",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "43 Prince Edward Avenue, Earlwood Guide",
+              "url": "https://www.quietlistings.com.au/property/849309",
+              "encrypted_content": "x",
+              "page_age": "26 days ago"
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01XtJ1MsPUSvGKW4joyYRjVY",
+          "name": "web_search",
+          "input": {
+            "query": "Canterbury-Bankstown DCP 2023 Chapter 3.2 parking dual occupancy spaces per dwelling"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01XtJ1MsPUSvGKW4joyYRjVY",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "New South Wales Canterbury-Bankstown Local Environmental Plan 2023 ...",
+              "url": "https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336",
+              "encrypted_content": "x",
+              "page_age": "1265 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 Chapter 3",
+              "url": "https://www.datocms-assets.com/94948/1774249761-file-vy_ac_2atmm3tflbj_kkaq.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 Assessment",
+              "url": "https://majorprojects.planningportal.nsw.gov.au/prweb/PRRestService/mp/01/getContent?AttachRef=SSD-71052213%2120250120T005413.122+GMT",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan",
+              "url": "https://www.cbcity.nsw.gov.au/planning-and-building/planning-city/planning-controls-and-policies/canterbury-bankstown-development-control-plan",
+              "encrypted_content": "x",
+              "page_age": "39 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023",
+              "url": "https://apps.planningportal.nsw.gov.au/prweb/PRRestService/DocMgmt/v1/PublicDocuments/DATA-WORKATTACH-FILE%20PEC-DPE-EP-WORK%20PAN-604010!20260107T043831.796%20GMT",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 (File 6 HTML) ...",
+              "url": "https://app.propcode.com.au/library/document/nsw/canterbury-bankstown-dcp-2023/file/6/html",
+              "encrypted_content": "x",
+              "page_age": "464 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 (File 47 HTML) ...",
+              "url": "https://app.propcode.com.au/library/document/nsw/canterbury-bankstown-dcp-2023/file/47/html",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 (File 25 HTML) ...",
+              "url": "https://app.propcode.com.au/library/document/nsw/canterbury-bankstown-dcp-2023/file/25/html",
+              "encrypted_content": "x",
+              "page_age": "464 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 ...",
+              "url": "https://hdp-au-prod-app-cbnks-haveyoursay-files.s3.ap-southeast-2.amazonaws.com/4917/1686/7454/Attachment_C_-_Issues_Paper.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Canterbury-Bankstown Development Control Plan 2023 ...",
+              "url": "https://hdp-au-prod-app-cbnks-haveyoursay-files.s3.ap-southeast-2.amazonaws.com/5617/4778/4937/Proposed_Changes_-_Canterbury-Bankstown_DCP_2023_-_Issues_Paper.pdf",
+              "encrypted_content": "x",
+              "page_age": null
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01QbrnA9XTMjeuSfHu5MyJqU",
+          "name": "web_search",
+          "input": {
+            "query": "Prince Edward Avenue Earlwood distance Dulwich Hill station"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "web_search_tool_result",
+          "tool_use_id": "srvtoolu_01QbrnA9XTMjeuSfHu5MyJqU",
+          "content": [
+            {
+              "type": "web_search_result",
+              "title": "Dulwich Hill to Earlwood - 4 ways to travel via line 412 bus, taxi, ...",
+              "url": "https://www.rome2rio.com/s/Dulwich-Hill/Earlwood",
+              "encrypted_content": "x",
+              "page_age": "1589 days ago"
+            },
+            {
+              "type": "web_search_result",
+              "title": "94 Prince Edward Avenue, Earlwood, NSW 2206",
+              "url": "https://www.mcgrath.com.au/property/22p1208427",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Glebe to Earlwood - by tram, bus, taxi or car",
+              "url": "https://www.rome2rio.com/s/Glebe/Earlwood",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Rome2rio",
+              "url": "https://www.rome2rio.com/s/Earlwood/Darling-Harbour",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Earlwood to Glebe - 5 ways to travel via tram, line 412 bus, ...",
+              "url": "https://www.rome2rio.com/s/Earlwood/Glebe",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "95 Prince Edward Avenue, Earlwood, NSW 2206, Earlwood, New South ...",
+              "url": "https://www.aussie.com.au/property/nsw/earlwood-2206/95-prince-edward-avenue/",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Earlwood to Summer Hill (Station) - 7 ways to travel via , and ...",
+              "url": "https://www.rome2rio.com/s/Earlwood/Summer-Hill-Station",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "91 Prince Edward Avenue, Earlwood NSW 2206 - House Leased",
+              "url": "https://www.century21.com.au/property/residential/rent/nsw/2206/earlwood/559988",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Earlwood to Leichhardt - 4 ways to travel via tram, line 412 bus, taxi",
+              "url": "https://www.rome2rio.com/s/Earlwood/Leichhardt",
+              "encrypted_content": "x",
+              "page_age": null
+            },
+            {
+              "type": "web_search_result",
+              "title": "Prince Edward Ave opp Earlwood Ave stop - Routes, Schedules, and Fares",
+              "url": "https://moovitapp.com/index/en-gb/public_transportation-Prince_Edward_Ave_opp_Earlwood_Ave-Sydney-stop_9624622-442",
+              "encrypted_content": "x",
+              "page_age": "521 days ago"
+            }
+          ],
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_014rLs1g2cCHR6JFHTBR127w",
+          "content": {
+            "type": "encrypted_code_execution_result",
+            "encrypted_stdout": "x",
+            "stderr": "",
+            "return_code": 0,
+            "content": []
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01VkR8t9bshd6KFvDEikpucy",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "cand=[\"https://legislation.nsw.gov.au/view/whole/pdf/inforce/2025-11-20/epi-2023-0336\",\n\"https://planning.nsw.gov.au/policy-and-legislation/housing/low-and-mid-rise-housing-policy/site-selection\",\n\"https://haveyoursay.cbcity.nsw.gov.au/planning-punchbowl-and-wiley-park-village-centres\",\n\"https://www.cbcity.nsw.gov.au/planning-and-building/planning-city/planning-controls-and-policies/canterbury-bankstown-development-control-plan\",\n\"https://www.datocms-assets.com/94948/1774249761-file-vy_ac_2atmm3tflbj_kkaq.pdf\",\n\"https://www.aussie.com.au/property/nsw/earlwood-2206/43-prince-edward-avenue/\"]\nres=await asyncio.gather(*[web_fetch({\"url\":u}) for u in cand])\nfor u,r in zip(cand,res):\n    e=json.loads(r)[0]\n    if e.get('error_code'): print(u,'ERR',e['error_code']); continue\n    F[u]=e['content']; print(u,len(e['content']),e.get('media_type'))"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01VkR8t9bshd6KFvDEikpucy",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 1,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01CoabTak1nLwGhnCDYsVaAU",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "print(list(F.keys()))"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01CoabTak1nLwGhnCDYsVaAU",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_016Q4EANLwLQ1yAXzTBVEMQj",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "r=await web_fetch({\"url\":\"https://legislation.nsw.gov.au/view/whole/pdf/inforce/2025-11-20/epi-2023-0336\"})\ne=json.loads(r)[0]; print(e.get('error_code'), len(e.get('content','')))"
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01MxUx28dCsFG1emaKXSmcdv",
+          "name": "web_fetch",
+          "input": {
+            "url": "https://legislation.nsw.gov.au/view/whole/pdf/inforce/2025-11-20/epi-2023-0336"
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_016Q4EANLwLQ1yAXzTBVEMQj"
+          }
+        },
+        {
+          "type": "web_fetch_tool_result",
+          "tool_use_id": "srvtoolu_01MxUx28dCsFG1emaKXSmcdv",
+          "content": {
+            "type": "web_fetch_tool_result_error",
+            "error_code": "url_not_accessible",
+            "content": {
+              "source": {
+                "type": "text",
+                "media_type": "text/plain",
+                "data": "(page text omitted from the fixture)"
+              }
+            }
+          },
+          "caller": {
+            "type": "code_execution_20260120",
+            "tool_id": "srvtoolu_016Q4EANLwLQ1yAXzTBVEMQj"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_016Q4EANLwLQ1yAXzTBVEMQj",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01AkYuwsF34NDnXYvf5uGfHA",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "cand=[\"https://planning.nsw.gov.au/policy-and-legislation/housing/low-and-mid-rise-housing-policy/site-selection\",\n\"https://haveyoursay.cbcity.nsw.gov.au/planning-punchbowl-and-wiley-park-village-centres\",\n\"https://www.datocms-assets.com/94948/1774249761-file-vy_ac_2atmm3tflbj_kkaq.pdf\"]\nfor u in cand:\n    r=await web_fetch({\"url\":u}); e=json.loads(r)[0]\n    if e.get('error_code'): print(u,'ERR',e['error_code']); continue\n    F[u]=e['content']; print(u,len(e['content']),e.get('media_type'))"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01AkYuwsF34NDnXYvf5uGfHA",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 1,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_0149LHT89xh33v8CUfy5k9zo",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "print(list(F.keys())[-3:])\nr=await web_fetch({\"url\":\"https://haveyoursay.cbcity.nsw.gov.au/planning-punchbowl-and-wiley-park-village-centres\"}); e=json.loads(r)[0]; print(e.get('error_code'))\nif not e.get('error_code'): F['pwp']=e['content']"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_0149LHT89xh33v8CUfy5k9zo",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 1,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01RpGT1aKgDhqarH8ZtULQAX",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "allr=[]\nfor r in rs+rs2: allr+=json.loads(r)\nfor x in allr:\n    u=x.get('url','')\n    if any(k in u for k in ['sold-listings/earlwood-nsw-2206/duplex','raineandhorne','adrianwilliam','sold-listings/earlwood-nsw-2206/house','sale/earlwood-nsw-2206/duplex']):\n        print('#####',u); print(x['content'][:3000]); print()"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01RpGT1aKgDhqarH8ZtULQAX",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "server_tool_use",
+          "id": "srvtoolu_01JPRVeKuTgYsvaGek1THaXL",
+          "name": "code_execution",
+          "caller": {
+            "type": "direct"
+          },
+          "input": {
+            "code": "for i,p in enumerate(P52):\n    if 'Prince Edward' in p: print('PE',i)\nprint(P52[4][-1500:])\nfor i,p in enumerate(P52[:28]):\n    for m in re.finditer(r'(?i)parking spaces?|car spaces?|stormwater|landscap',p):\n        print(i,p[max(0,m.start()-150):m.start()+150].replace('\\n',' '));print('-')"
+          }
+        },
+        {
+          "type": "code_execution_tool_result",
+          "tool_use_id": "srvtoolu_01JPRVeKuTgYsvaGek1THaXL",
+          "content": {
+            "type": "code_execution_result",
+            "stdout": "",
+            "stderr": "",
+            "return_code": 0,
+            "content": [],
+            "abort_reason": null
+          }
+        },
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "redacted"
+        },
+        {
+          "type": "text",
+          "text": "{\"listing\":{\"status\":\"sold\",\"priceGuide\":\"Auction Guide | $2,100,000\",\"salePrice\":null,\"saleDate\":\"2026-12\",\"landArea\":619,\"frontage\":null,\"lotDp\":\"Lot 15 DP 13843\",\"description\":\"A full-brick, single-level three-bedroom, two-bathroom house built around 1950, with two parking spaces and about 159 m² of floor area on a block of roughly 619 m². McGrath Ryde took it to auction, and Domain records it as sold in December 2026 after 22 days on the market, with the price withheld. It last sold in March 2021 for about $2.17m and was rented out in 2023 and 2024.\",\"sourceUrls\":[\"https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206\",\"https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643\",\"https://www.mcgrath.com.au/property/22-despointes-street-marrickville-nsw-2204-1P75016\"]},\"controls\":{\"zone\":{\"value\":\"R2 Low Density Residential\",\"clause\":\"\",\"sourceUrl\":\"\",\"placeholder\":false},\"permissibility\":{\"value\":\"Permitted\",\"clause\":\"Land Use Table, Zone R2, item 3 (Dual occupancies permitted with consent)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\",\"placeholder\":false},\"minLot\":{\"value\":600,\"clause\":\"cl 4.1A(4)(a) (Area 2)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\",\"placeholder\":false},\"minFront\":{\"value\":15,\"clause\":\"cl 4.1A(4)(b) (lot width at front building line, Area 2)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\",\"placeholder\":false},\"sitePerDwelling\":null,\"maxFSR\":{\"value\":0.5,\"clause\":\"cl 4.4(2B)(c) (dual occupancies in Zone R2 in Area 2)\",\"sourceUrl\":\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\",\"placeholder\":false},\"maxHt\":{\"value\":8.5,\"clause\":\"cl 4.3(2)\",\"sourceUrl\":\"\",\"placeholder\":false},\"minSub\":{\"value\":460,\"clause\":\"cl 4.1\",\"sourceUrl\":\"\",\"placeholder\":false}},\"lmr\":{\"likelyInside\":false,\"confidence\":\"medium\",\"note\":\"The Planning Portal lookup says the site is not within 800 m of a mapped Housing SEPP town centre and is outside the exclusion map. Areas within 800 m of stations are not mapped. A search snippet put 95 Prince Edward Ave (same street) about 1.0 km from Hurlstone Park station, but the distance from No. 43 to Hurlstone Park and Dulwich Hill stations was not measured. Dulwich Hill station is listed as a low and mid-rise area in the Inner West LGA, and a council search snippet says Canterbury-Bankstown's low and mid-rise areas include parts of Earlwood. I did not open either page. If the site were inside an area, dual occupancy could use 450 m², 12 m, 0.65:1 FSR and 9.5 m height. Otherwise the LEP's 600 m² / 15 m / 0.5:1 rules apply. Inner West's Our Fairer Future does not apply because the site is in Canterbury-Bankstown.\"},\"dcp\":[{\"control\":\"Applicable chapter\",\"value\":\"Canterbury-Bankstown DCP 2023 Chapter 5.2 (Former Canterbury LGA, amended March 2026), Section 3 Dual occupancies and semi-detached dwellings\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Frontage (s3.1)\",\"value\":\"Must have a street frontage; site at least 15 m wide measured at the street boundary; each dwelling at least 7.5 m frontage; detached dual occupancy only if each dwelling faces the street (e.g. a corner site)\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Setbacks (s3.5, Table 8, dual occupancy 12.5 m or wider)\",\"value\":\"Front at least 6 m (9 m on a major road; Prince Edward Ave is not on the major road list); side at least 1.2 m; rear at least 6 m; front and rear setbacks to be deep soil\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Height/storeys (s3.4)\",\"value\":\"Two storeys maximum; external wall height up to 7 m where the LEP height is 8.5 m; finished ground floor no more than 1 m above natural ground; no roof terraces\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Building depth and separation (s3.6, s3.7)\",\"value\":\"Building depth no more than 25 m; detached dual occupancy needs 2.4 m separation between dwellings\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Private open space (s3.2)\",\"value\":\"At least 50 m² per dwelling where frontage is 7.5 m or more; one area at least 4 m wide in every direction plus a 2.5 m x 2.5 m outdoor dining area; at ground level behind the dwelling; maximum gradient 1:50\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Landscaping/driveways (s3.18)\",\"value\":\"Driveway no wider than 3.5 m or 40% of lot width at the front building line, whichever is less. No percentage landscaped-area control was found in Section 3 (deep soil required in front and rear setbacks)\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Basements (s3.16)\",\"value\":\"Allowed only where each dwelling has at least 7.5 m lot width and LEP cl 6.2 is met; geotechnical report needed; parking basement capped at 25 m² or 50 m² with tandem parking\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"control\":\"Parking rate\",\"value\":\"Not confirmed. DCP Chapter 3.2 (Parking) was not opened\",\"sourceUrl\":\"\"},{\"control\":\"Stormwater/OSD\",\"value\":\"Not confirmed. DCP Chapter 3.1 (Development Engineering Standards) was not opened\",\"sourceUrl\":\"\"}],\"constraints\":[{\"item\":\"heritage\",\"status\":\"not checked\",\"note\":\"Schedule 5 and the heritage map were not checked\",\"sourceUrl\":\"\"},{\"item\":\"flood\",\"status\":\"not checked\",\"note\":\"Not in the Planning Portal hazard list supplied, but council flood planning maps were not checked\",\"sourceUrl\":\"\"},{\"item\":\"bushfire\",\"status\":\"not checked\",\"note\":\"Not listed in the Portal hazards supplied\",\"sourceUrl\":\"\"},{\"item\":\"aircraftNoise\",\"status\":\"not checked\",\"note\":\"ANEF contours not checked\",\"sourceUrl\":\"\"},{\"item\":\"acidSulfate\",\"status\":\"found\",\"note\":\"The Planning Portal lookup shows acid sulfate soils mapped. The class was not confirmed\",\"sourceUrl\":\"\"},{\"item\":\"easements\",\"status\":\"not checked\",\"note\":\"Title and DP 13843 not searched\",\"sourceUrl\":\"\"},{\"item\":\"contamination\",\"status\":\"not checked\",\"note\":\"\",\"sourceUrl\":\"\"},{\"item\":\"trees\",\"status\":\"not checked\",\"note\":\"\",\"sourceUrl\":\"\"},{\"item\":\"slope\",\"status\":\"not checked\",\"note\":\"North Earlwood can be sloping toward the Cooks River. No survey seen\",\"sourceUrl\":\"\"},{\"item\":\"roads\",\"status\":\"not found\",\"note\":\"Prince Edward Avenue is not on the DCP Chapter 5.2 major road list (the list includes Wardell Rd and Bayview Ave)\",\"sourceUrl\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"}],\"sales\":[{\"address\":\"24a Berith Street, Kingsgrove\",\"date\":\"2026-07-21\",\"price\":3065000,\"land\":null,\"gfa\":null,\"beds\":5,\"baths\":null,\"cars\":null,\"newBuild\":true,\"description\":\"Brand-new Torrens title duplex half, double brick, five bedrooms with two ensuited master suites, lock-up garage, about 700 m from Kingsgrove station.\",\"suggestedAdjPct\":-5,\"adjReason\":\"Outside the 1.5 km radius (Kingsgrove) and a high-spec finish; recent date\",\"url\":\"https://www.raineandhorne.com.au/bardwellparkkingsgroveearlwood/properties/24a-berith-street-kingsgrove-2208-new-south-wales\"},{\"address\":\"44 Bayview Avenue, Earlwood\",\"date\":\"2025-03-27\",\"price\":2975000,\"land\":397,\"gfa\":null,\"beds\":4,\"baths\":2,\"cars\":2,\"newBuild\":null,\"description\":\"Four-bedroom duplex on about 397 m², sold at auction. Age and condition not confirmed.\",\"suggestedAdjPct\":5,\"adjReason\":\"About 21 months old (market movement); Bayview Ave is a DCP major road; age unknown\",\"url\":\"https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/\"},{\"address\":\"12 Elsie Street, Earlwood\",\"date\":\"2025-03-25\",\"price\":1580000,\"land\":null,\"gfa\":null,\"beds\":3,\"baths\":2,\"cars\":2,\"newBuild\":null,\"description\":\"Three-bedroom duplex sold by private treaty. Land size and build age not published in the source.\",\"suggestedAdjPct\":20,\"adjReason\":\"Smaller 3-bed product, likely older stock, about 21 months old\",\"url\":\"https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/\"}],\"summary\":\"43 Prince Edward Ave is a 1950s full-brick three-bedroom house on Lot 15 DP 13843 in north Earlwood. The Portal cadastre gives 624 m² and the listing about 619 m². McGrath Ryde took it to auction with a $2.1m guide, and Domain records it as sold in December 2026 with the price withheld. It last sold in 2021 for about $2.17m.\\n\\nThe zone is R2 under the Canterbury-Bankstown LEP 2023, where dual occupancies are permitted with consent. The key issue is the former-Canterbury (Area 2) standards in the as-made LEP: at least 600 m² lot, 15 m width at the front building line, 0.5:1 FSR for dual occupancies, 300 m² per lot on subdivision, and 8.5 m height. The site area clears 600 m² by only a small margin, and the frontage is unknown, so the 15 m width test is the deciding factor. The DCP also requires 7.5 m frontage per dwelling, 6 m front and rear setbacks, 1.2 m side setbacks and 50 m² of private open space per dwelling. The site looks to be outside the low and mid-rise areas (medium confidence), so the state's 450 m² / 12 m / 0.65:1 rules probably don't apply. Acid sulfate soils are mapped.\\n\\nI found only a few recent duplex sales with prices. A brand-new Kingsgrove duplex sold for $3.065m in July 2026, and Earlwood duplexes sold in March 2025 for $2.975m (44 Bayview Ave, 4-bed) and $1.58m (12 Elsie St, 3-bed). 37B Earlwood Ave, a new 5-bed duplex, sold in September 2026 with the price withheld, and its pair, 37A, was listed at $2.95m. These suggest new, well-finished duplex halves nearby sell for roughly $2.9m–$3.1m. An agent appraisal is needed to confirm this.\",\"gaps\":[\"The current consolidated LEP could not be opened (only the 2023 as-made version). Confirm cl 4.1A, 4.4(2B)(c) and the land use table as currently in force on legislation.nsw.gov.au.\",\"Confirm the site is in 'Area 2' on the LEP Clause Application Map (former Canterbury). This is assumed because the site is in Earlwood and DCP Chapter 5.2 applies.\",\"Frontage is unknown. A survey is needed to confirm at least 15 m at the front building line (LEP cl 4.1A(4)(b)) and 7.5 m per dwelling (DCP s3.1).\",\"Site area differs between the cadastre (624 m²) and the listing (619 m²). Both exceed 600 m², but a survey should confirm.\",\"Sale price of the subject (December 2026) was withheld. Confirm through the agent or NSW Valuer General sales data.\",\"Site area per dwelling: the LEP sets no separate control for dual occupancies. Cl 4.1A(5) requires each subdivided lot to be at least 300 m² in Area 2.\",\"Height (8.5 m), minimum subdivision lot size (460 m²) and zone are taken from the user-supplied Planning Portal lookup. The map sheets were not opened.\",\"Low and mid-rise status: check the station-based 800 m catchments (Hurlstone Park, Dulwich Hill) against the official low and mid-rise housing map and the s10.7 certificate.\",\"DCP parking rates (Chapter 3.2) and stormwater/OSD requirements (Chapter 3.1) were not opened. Obtain them from council.\",\"Heritage, flood, bushfire, ANEF, easements, contamination, trees and slope were not checked. Obtain a s10.7 certificate, title and DP search, and survey.\",\"Acid sulfate soils class not confirmed. Check the LEP acid sulfate soils map and cl 6.1.\",\"Too few verified new-duplex sales within 1.5 km and 24 months. Obtain RP Data/Pricefinder sales and an agent appraisal. 37B Earlwood Ave (sold September 2026, price withheld) and the Narani Cres pair (dates unknown) are worth following up.\"],\"sources\":[{\"title\":\"Domain property profile – 43 Prince Edward Avenue, Earlwood\",\"url\":\"https://www.domain.com.au/property-profile/43-prince-edward-avenue-earlwood-nsw-2206\"},{\"title\":\"Homely listing – 43 Prince Edward Avenue, Earlwood\",\"url\":\"https://www.homely.com.au/homes/43-prince-edward-avenue-earlwood-nsw-2206/13695643\"},{\"title\":\"McGrath page showing 43 Prince Edward Ave auction guide\",\"url\":\"https://www.mcgrath.com.au/property/22-despointes-street-marrickville-nsw-2204-1P75016\"},{\"title\":\"Canterbury-Bankstown LEP 2023 (as made)\",\"url\":\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2023-336\"},{\"title\":\"Canterbury-Bankstown LEP 2023 (Amendment No 3)\",\"url\":\"https://legislation.nsw.gov.au/view/pdf/asmade/epi-2024-208\"},{\"title\":\"Canterbury-Bankstown DCP 2023 Chapter 5.2 Former Canterbury LGA (amended March 2026)\",\"url\":\"https://www.datocms-assets.com/94948/1774249773-file-kbzt6pgtqhyghkantxhnwq.pdf\"},{\"title\":\"NSW Planning – Low and mid-rise housing site selection\",\"url\":\"https://planning.nsw.gov.au/policy-and-legislation/housing/low-and-mid-rise-housing-policy/site-selection\"},{\"title\":\"Canterbury-Bankstown – Planning for Punchbowl and Wiley Park (LMR note)\",\"url\":\"https://haveyoursay.cbcity.nsw.gov.au/planning-punchbowl-and-wiley-park-village-centres\"},{\"title\":\"Aussie – 95 Prince Edward Avenue, Earlwood (station distance)\",\"url\":\"https://www.aussie.com.au/property/nsw/earlwood-2206/95-prince-edward-avenue/\"},{\"title\":\"Raine & Horne – 24a Berith Street, Kingsgrove (sold)\",\"url\":\"https://www.raineandhorne.com.au/bardwellparkkingsgroveearlwood/properties/24a-berith-street-kingsgrove-2208-new-south-wales\"},{\"title\":\"Domain – Duplexes sold in Earlwood\",\"url\":\"https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/\"},{\"title\":\"Domain – Houses sold in Earlwood (37B Earlwood Ave)\",\"url\":\"https://www.domain.com.au/sold-listings/earlwood-nsw-2206/house/\"},{\"title\":\"Adrian William – 37A Earlwood Avenue, Earlwood (for sale)\",\"url\":\"https://adrianwilliam.com.au/3307/37a-earlwood-avenue-earlwood\"}]}"
+        }
+      ],
+      "container": {
+        "id": "container_01Y9VxUCjsLSa3SSSQCaJrs4",
+        "expires_at": "2026-12-09T09:21:28.629084Z"
+      },
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 845,
+        "cache_creation_input_tokens": 82605,
+        "cache_read_input_tokens": 1122055,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 8734,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "output_tokens": 16294,
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard",
+        "server_tool_use": {
+          "web_search_requests": 12,
+          "web_fetch_requests": 15
+        },
+        "iterations": [
+          {
+            "input_tokens": 797,
+            "output_tokens": 598,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 8734,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 8734,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 68,
+            "cache_read_input_tokens": 8734,
+            "cache_creation_input_tokens": 1815,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1815,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 209,
+            "cache_read_input_tokens": 10549,
+            "cache_creation_input_tokens": 335,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 335,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 553,
+            "cache_read_input_tokens": 10884,
+            "cache_creation_input_tokens": 13269,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 13269,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 170,
+            "cache_read_input_tokens": 24153,
+            "cache_creation_input_tokens": 635,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 635,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 326,
+            "cache_read_input_tokens": 24788,
+            "cache_creation_input_tokens": 2087,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 2087,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 72,
+            "cache_read_input_tokens": 26875,
+            "cache_creation_input_tokens": 2947,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 2947,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 218,
+            "cache_read_input_tokens": 29822,
+            "cache_creation_input_tokens": 12874,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 12874,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 467,
+            "cache_read_input_tokens": 42696,
+            "cache_creation_input_tokens": 1054,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1054,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 335,
+            "cache_read_input_tokens": 43750,
+            "cache_creation_input_tokens": 735,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 735,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 259,
+            "cache_read_input_tokens": 44485,
+            "cache_creation_input_tokens": 542,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 542,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 89,
+            "cache_read_input_tokens": 45027,
+            "cache_creation_input_tokens": 3134,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 3134,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 254,
+            "cache_read_input_tokens": 48161,
+            "cache_creation_input_tokens": 3552,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 3552,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 127,
+            "cache_read_input_tokens": 51713,
+            "cache_creation_input_tokens": 277,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 277,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 290,
+            "cache_read_input_tokens": 51990,
+            "cache_creation_input_tokens": 1817,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1817,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 539,
+            "cache_read_input_tokens": 53807,
+            "cache_creation_input_tokens": 1516,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1516,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 999,
+            "cache_read_input_tokens": 55323,
+            "cache_creation_input_tokens": 3249,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 3249,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 759,
+            "cache_read_input_tokens": 58572,
+            "cache_creation_input_tokens": 9332,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 9332,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 57,
+            "cache_read_input_tokens": 67904,
+            "cache_creation_input_tokens": 800,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 800,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 165,
+            "cache_read_input_tokens": 68704,
+            "cache_creation_input_tokens": 156,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 156,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 294,
+            "cache_read_input_tokens": 68860,
+            "cache_creation_input_tokens": 190,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 190,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 195,
+            "cache_read_input_tokens": 69050,
+            "cache_creation_input_tokens": 335,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 335,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 296,
+            "cache_read_input_tokens": 69385,
+            "cache_creation_input_tokens": 236,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 236,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 2121,
+            "cache_read_input_tokens": 69621,
+            "cache_creation_input_tokens": 7581,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 7581,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          },
+          {
+            "input_tokens": 2,
+            "output_tokens": 6834,
+            "cache_read_input_tokens": 77202,
+            "cache_creation_input_tokens": 5403,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 5403,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          }
+        ],
+        "output_tokens_details": {
+          "thinking_tokens": 5187
+        }
+      },
+      "diagnostics": null,
+      "parsed_output": null
+    }
+  ]
+}
