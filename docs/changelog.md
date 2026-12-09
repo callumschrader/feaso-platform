@@ -6,7 +6,7 @@
 - **Source chips (preview feedback):** each source is now a single chip: the website's name and a new-tab icon, with the full URL only as the tooltip. A sale's several sources form a row of chips. Chips are 44 px tall on a phone and keyboard-focusable with the focus ring. No raw URL is shown anywhere. In the Sales editor, the URL is edited only under "Edit link" / "Add a link". Source descriptions are shown without the host (`sourceText`).
 - **Clickable sources:** one `SourceLink` everywhere a source is shown: the Research panel, the planning lookup, field sources, earlier research and the Sales tab (read-only table and editor). Links are http/https only, open in a new tab with `noopener noreferrer`, and are labelled with the website's name.
 - **Duplicate sales:** the same property appeared 3 times (a hand-entered row with a description in its address, and two research rows). New matching rules are in research-brief "As built". Possible duplicates are flagged on the Sales tab, and merged rows keep every link.
-- **Migration** `20261209091436_sales_evidence_source_urls.sql` (`source_urls text[]`, at most 20). Applied to staging (9 Dec 2026); production comes before merge, with approval.
+- **Migration** `20261209091436_sales_evidence_source_urls.sql` (`source_urls text[]`, at most 20). Applied to staging and production (9 Dec 2026).
 - **Staging clean-up:** `scripts/merge-duplicate-sales.mts` (staging only, dry run unless `--apply`) merged the research copy of 44A Bayview into the hand-entered row that's used in the price. That row only gained the link. 44 Bayview is kept and flagged.
 - **Tests:**
   - Unit: link labels; matching, including 12A/12B, units and 44/44A; merging; the clean-up plan.
@@ -29,7 +29,7 @@
   - Values that match the Portal show as "Matches Portal".
   - Tighter comparables, prompt version 5c-2.3: see research-brief "As built".
 
-Built and tested on recorded fixtures only (no paid call has been made yet). Migration M5c-2 is applied to staging (9 Dec 2026); production comes before the merge, with the owner's approval. No recalculation is needed: no request hash reads the new columns, and existing sales count as confirmed.
+Migrations M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging and production (9 Dec 2026, production with the owner's approval, after the preview check). Production's generated types are identical to staging's. No recalculation is needed: no request hash reads the new columns, and existing sales count as confirmed.
 - **Migration** `20261209073321_claude_research.sql`:
   - `research_runs.kind` (backfilled) and a unique key (id, site_id)
   - `sales_evidence`: accepted, new_build, description, adj_reason, distance_m, sold_date_precision, address_key, seen_in and run_id (FK to a run of the same site)

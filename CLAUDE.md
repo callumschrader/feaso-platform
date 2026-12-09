@@ -241,7 +241,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
 - **5c-2 deploy:**
-  - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging (9 Dec 2026). Both go to production before merge, with the owner's approval.
+  - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging and to production (9 Dec 2026, production with the owner's approval). Production's generated types are identical to staging's.
   - The paid live check is done (US$1.51, matching the Console). No recalculation needed.
   - `scripts/merge-duplicate-sales.mts` is staging only: it refuses production.
 - **Source links:** show any external link with `SourceLink` / `SourceLinks` (`src/components/source-link.tsx`), never a raw `<a>` and never the URL as text. Each source is one chip: the website's name and a new-tab icon, 44 px tall on a phone, with the URL only as the tooltip. Descriptions beside a chip go through `sourceText` (host and URLs removed). In the Sales editor, the URL is editable only under "Edit link".
