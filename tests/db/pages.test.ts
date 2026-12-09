@@ -722,8 +722,10 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain("from research");
       expect(page.body).toContain("Confirmed (checked against the source)");
       expect(page.body).toContain("Seen in search only (page not opened)");
-      expect(page.body).toContain("Sold more than 24 months ago");
       expect(page.body).toContain('data-testid="sale-research-info"');
+      // 5c-2.3: product, title and build year lead the description; established stock never reaches Sales.
+      expect(page.body).toContain("Duplex half, Torrens title, built 2025.");
+      expect(page.body.match(/data-testid="sale-research-info"/g)).toHaveLength(2); // the two Banks St halves only
     });
 
     it("another Analyst sees the run read-only; a Viewer sees no run and no research sales", async () => {
