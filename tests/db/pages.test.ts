@@ -688,6 +688,14 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       if (!r.ok) throw new Error(`create research site: ${r.error}`);
       rs = r.siteId;
       ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "cap");
+      // 44 and 44A Bayview: possibly the two halves of one duplex, so kept apart and flagged (owner, 9 Dec 2026).
+      ok(
+        await w.admin.from("sales_evidence").insert([
+          { org_id: w.orgA, site_id: rs, address: "44A Bayview Ave, Earlwood – luxury duplex", sold_date: "2025-04-01", price: 3000000, source: "manual", included: false, source_url: "https://www.domain.com.au/44a-bayview", source_urls: ["https://www.raineandhorne.com.au/44a-bayview"] },
+          { org_id: w.orgA, site_id: rs, address: "44 Bayview Avenue, Earlwood", sold_date: "2025-03-27", price: 2975000, source: "manual", included: false, source_urls: [] },
+        ]),
+        "bayview",
+      );
       // Replayed Claude and NSW responses: the page tests never call a paid API or the real services.
       const s = await startResearch(w.users.aAnalyst1.client, w.admin, a, rs);
       if (!s.ok) throw new Error(`start research: ${s.error}`);
@@ -726,6 +734,23 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // 5c-2.3: product, title and build year lead the description; established stock never reaches Sales.
       expect(page.body).toContain("Duplex half, Torrens title, built 2025.");
       expect(page.body.match(/data-testid="sale-research-info"/g)).toHaveLength(2); // the two Banks St halves only
+    });
+
+    it("sources are links named after the website (new tab, noopener noreferrer); 44 and 44A are flagged, not merged", async () => {
+      const page = await get(site(rs, "sales"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toMatch(/<a href="https:\/\/www\.domain\.com\.au\/44a-bayview" target="_blank" rel="noopener noreferrer"[^>]*data-testid="source-link">Domain</);
+      expect(page.body).toContain('data-testid="sale-more-links"');
+      expect(page.body).toContain("Raine &amp; Horne");
+      expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44 Bayview Avenue, Earlwood/);
+      expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44A Bayview Ave, Earlwood/);
+      // Read-only Sales table: the same links and flag.
+      const viewer = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain('data-testid="possible-duplicate"');
+      expect(viewer.body).toMatch(/data-testid="source-link">Raine &amp; Horne</);
+      // Research panel sources are links too, never raw URLs as text.
+      const research = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain('rel="noopener noreferrer" title="https://legislation.nsw.gov.au');
+      expect(research.body).not.toMatch(/>https?:\/\//);
     });
 
     it("another Analyst sees the run read-only; a Viewer sees no run and no research sales", async () => {

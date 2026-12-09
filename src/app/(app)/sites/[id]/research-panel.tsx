@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
+import { SourceLink } from "@/components/source-link";
+import { sourceLabel } from "@/lib/sites/format";
 import type { Proposal } from "@/lib/sites/proposals";
 import type { ResearchRunView } from "@/lib/sites/research-run-view";
 import type { StepState, Steps } from "@/lib/sites/research-steps";
@@ -51,15 +53,6 @@ const STATUS_TEXT: Record<ResearchRunView["status"], string> = {
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" }) : "";
 
-function Link({ url, children }: { url: string | null; children: ReactNode }) {
-  return url ? (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-      {children}
-    </a>
-  ) : (
-    <>{children}</>
-  );
-}
 
 function StepList({ steps }: { steps: Steps }) {
   return (
@@ -196,7 +189,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                         <dd className="font-medium">{p.display}</dd>
                         <dt className="text-olive/70">Source</dt>
                         <dd>
-                          <Link url={p.sourceUrl}>{p.source}</Link>
+                          {p.source}{sourceLabel(p.sourceUrl) && <> · <SourceLink url={p.sourceUrl} /></>}
                         </dd>
                       </dl>
                       {p.note && <p className="font-medium text-[#8f3a25]">{p.note}</p>}
@@ -222,7 +215,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                 <ul className="list-disc space-y-1 pl-5">
                   {v.filled.map((p) => (
                     <li key={p.field}>
-                      {p.label}: {p.display} — <Link url={p.sourceUrl}>{p.source}</Link>
+                      {p.label}: {p.display} — {p.source}{sourceLabel(p.sourceUrl) && <> · <SourceLink url={p.sourceUrl} /></>}
                     </li>
                   ))}
                 </ul>
@@ -234,6 +227,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
               <p className="text-sm" data-testid="research-sales">
                 {v.salesAdded} comparable sale{v.salesAdded === 1 ? "" : "s"} added to Sales, unconfirmed and not used in the price
                 {v.salesSkipped > 0 && ` (${v.salesSkipped} already on file or repeated, not added)`}. Confirm each against its source before using it.
+                {v.salesMerged > 0 && ` Links added to ${v.salesMerged} sale${v.salesMerged === 1 ? "" : "s"} already on file.`}
               </p>
             )}
 
@@ -252,7 +246,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                   {v.listing.links.map((u, i) => (
                     <span key={u}>
                       {i > 0 && " · "}
-                      <Link url={u}>Listing</Link>
+                      <SourceLink url={u} />
                     </span>
                   ))}
                 </p>
@@ -274,7 +268,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                             Matches Portal
                           </span>
                         ) : (
-                          <> · <Link url={x.url}>source</Link></>
+                          x.url && <> · <SourceLink url={x.url} /></>
                         )}
                       </span>
                     </li>
@@ -290,10 +284,11 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                 <ul className="list-disc space-y-1 pl-5">
                   {v.context.map((c, i) => (
                     <li key={i}>
-                      <Link url={c.url}>{c.address}</Link>: ${c.price.toLocaleString("en-AU")}
+                      {c.address}: ${c.price.toLocaleString("en-AU")}
                       {c.date && <>, {c.date}</>}
                       {c.buildYear !== null && <>, built {c.buildYear}</>}
                       {c.why && <span className="text-olive/70"> ({c.why})</span>}
+                      {c.url && <> · <SourceLink url={c.url} /></>}
                     </li>
                   ))}
                 </ul>
@@ -314,7 +309,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                 <ul className="list-disc space-y-1 pl-5">
                   {v.dcp.map((d, i) => (
                     <li key={i}>
-                      {d.control}: {d.value} <Link url={d.url}>(source)</Link>
+                      {d.control}: {d.value}{d.url && <> · <SourceLink url={d.url} /></>}
                     </li>
                   ))}
                 </ul>
@@ -329,7 +324,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                     <li key={c.item}>
                       <span className="font-medium">{c.item}:</span>{" "}
                       {c.status === "found" ? "Found — needs review" : c.status === "not found" ? "Not found by web research (confirm via s10.7)" : "Not checked"}
-                      {c.note && <span className="text-olive/80"> · {c.note}</span>} {c.url && <Link url={c.url}>(source)</Link>}
+                      {c.note && <span className="text-olive/80"> · {c.note}</span>} {c.url && <> · <SourceLink url={c.url} /></>}
                     </li>
                   ))}
                 </ul>
@@ -377,7 +372,8 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                 <ul className="list-disc space-y-1 pl-5">
                   {v.sources.map((s) => (
                     <li key={s.url}>
-                      <Link url={s.url}>{s.title}</Link>
+                      <SourceLink url={s.url} label={s.title} />
+                      {s.title && !/^https?:/i.test(s.title) && <span className="text-olive/70"> ({sourceLabel(s.url)})</span>}
                     </li>
                   ))}
                 </ul>

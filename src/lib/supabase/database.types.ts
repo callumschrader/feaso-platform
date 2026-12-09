@@ -461,6 +461,7 @@ export type Database = {
           sold_date_precision: string
           source: string
           source_url: string | null
+          source_urls: string[]
           updated_at: string
         }
         ComputedFields: never
@@ -491,6 +492,7 @@ export type Database = {
           sold_date_precision?: string
           source?: string
           source_url?: string | null
+          source_urls?: string[]
           updated_at?: string
         }
         Update: {
@@ -520,6 +522,7 @@ export type Database = {
           sold_date_precision?: string
           source?: string
           source_url?: string | null
+          source_urls?: string[]
           updated_at?: string
         }
         Relationships: [

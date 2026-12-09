@@ -26,6 +26,9 @@ import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { costUsd, NO_USAGE, RESERVE_AUD, type CallUsage } from "../spend/pricing.ts";
 import { CallError, researchRequest, runCall, RESEARCH_MODEL, type CallSettings, type ClaudeFn } from "../research/call.ts";
 import { distanceM, planSales, saleRow, type ExistingSale } from "../research/comps.ts";
+import { cleanAddress } from "../research/dedupe.ts";
+
+const EXISTING_COLUMNS = "id, address, address_key, sold_date, sold_date_precision, price, included, source, source_url, source_urls, seen_in, land_m2, gfa_m2, beds, baths, cars, new_build, description, adj_reason, updated_at";
 import { PROMPT_VERSION, type DevTypeName } from "../research/prompt.ts";
 import { seenSources } from "../research/transcript.ts";
 import { validateOutput, type ResearchOutput, type ResearchSale } from "../research/validate.ts";
@@ -143,12 +146,14 @@ async function planningStep(db: SupabaseClient, actor: Actor, siteId: string, fe
   return { runId: run.runId, reused: false, step: (row.data?.step_planning as PlanningStep["step"]) ?? null };
 }
 
-async function locateSale(fetchFn: FetchFn, address: string): Promise<{ lat: number; lng: number } | null> {
+/** A sale's point and official address on the NSW address register (null when not found). */
+async function locateSale(fetchFn: FetchFn, address: string): Promise<{ point: { lat: number; lng: number }; official: string } | null> {
   try {
-    const matches = await searchAddresses(fetchFn, address, 3, { attempts: 1, timeoutMs: 8000 });
-    const text = searchText(address);
+    const clean = cleanAddress(address);
+    const matches = await searchAddresses(fetchFn, clean, 3, { attempts: 1, timeoutMs: 8000 });
+    const text = searchText(clean);
     const pick = matches.find((m) => m.address === text) ?? (matches.length === 1 ? matches[0] : null);
-    return pick?.point ?? null;
+    return pick ? { point: pick.point, official: pick.address } : null;
   } catch {
     return null;
   }
@@ -247,14 +252,31 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const out: ResearchOutput = checked.output;
     const fresh = await loadSiteBundle(db, siteId, { includeResearch: false });
     const site = fresh?.site ?? bundle.site;
-    const existing = await db.from("sales_evidence").select("id, address, sold_date, price, updated_at").eq("site_id", siteId);
-    const points = new Map<ResearchSale, { lat: number; lng: number } | null>();
-    await Promise.all(out.sales.map(async (s) => points.set(s, await locateSale(deps.fetchFn, s.address))));
+    const existing = await db.from("sales_evidence").select(EXISTING_COLUMNS).eq("site_id", siteId);
+    const onFile = (existing.data ?? []) as unknown as ExistingSale[];
+    // The register's official address for each sale found and each row on file without a key (dedupe.ts).
+    const points = new Map<ResearchSale, Awaited<ReturnType<typeof locateSale>>>();
+    const rowOfficial = new Map<string, string | null>();
+    await Promise.all([
+      ...out.sales.map(async (s) => points.set(s, await locateSale(deps.fetchFn, s.address))),
+      ...onFile.filter((e) => !e.address_key).map(async (e) => rowOfficial.set(e.id, (await locateSale(deps.fetchFn, e.address))?.official ?? null)),
+    ]);
     const origin = site.lat !== null && site.lng !== null ? { lat: site.lat, lng: site.lng } : null;
-    const plan = planSales(out.sales, (existing.data ?? []) as ExistingSale[], (s) => {
-      const p = points.get(s);
-      return p && origin ? distanceM(origin, p) : null;
-    });
+    const plan = planSales(
+      out.sales,
+      onFile,
+      (s) => {
+        const p = points.get(s)?.point;
+        return p && origin ? distanceM(origin, p) : null;
+      },
+      { sale: (s) => points.get(s)?.official ?? null, row: (e) => rowOfficial.get(e.id) ?? null },
+    );
+    // Links (and gaps, on rows not used in the price) added to sales on file; guarded by updated_at.
+    let merged = 0;
+    for (const u of plan.update) {
+      const res = await db.from("sales_evidence").update(u.patch).eq("id", u.saleId).eq("site_id", siteId).eq("updated_at", u.updatedAt).select("id");
+      if (!res.error && res.data?.length) merged++;
+    }
     let added = 0;
     if (plan.insert.length) {
       const rows = plan.insert.map((s) => saleRow(s, { orgId: site.org_id, siteId, runId }));
@@ -267,7 +289,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
         }
       } else added = ins.data?.length ?? 0;
     }
-    steps.sales = { status: added === plan.insert.length ? "done" : "failed", added };
+    steps.sales = { status: added === plan.insert.length ? "done" : "failed", added, ...(merged ? { merged } : {}) };
     result.salesAdded = added;
 
     // 4. Proposals into the site (Portal authority; nothing confirmed).
@@ -287,7 +309,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     if (planned.patch && written) await storeResults(db, siteId);
     const partial = checked.issues.length > 0 || steps.planning.status === "failed" || steps.sales.status === "failed";
     result.status = partial ? "partial" : "ok";
-    return await finish(db, actor, siteId, runId, steps, result, all, bundle.site.research_status, { skipped: plan.skipped });
+    return await finish(db, actor, siteId, runId, steps, result, all, bundle.site.research_status, { skipped: plan.skipped, ...(merged ? { merged } : {}) });
   } catch (e) {
     console.error("research run failed:", e instanceof Error ? e.message : "unknown");
     result.error = "The research run failed.";

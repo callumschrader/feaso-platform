@@ -34,6 +34,8 @@ export type ResearchRunView = {
   sources: { title: string; url: string }[];
   salesAdded: number;
   salesSkipped: number;
+  /** Sales on file that got this run's links (merged duplicates). */
+  salesMerged: number;
   pending: Proposal[];
   decided: Proposal[];
   filled: Proposal[];
@@ -117,6 +119,7 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
     }),
     salesAdded: num(sales.added) ?? 0,
     salesSkipped: list(sales.skipped).length,
+    salesMerged: num(sales.merged) ?? 0,
     pending: proposals.filter((p) => p.outcome === "pending"),
     decided: proposals.filter((p) => p.outcome === "accepted" || p.outcome === "rejected"),
     filled: proposals.filter((p) => p.outcome === "filled"),

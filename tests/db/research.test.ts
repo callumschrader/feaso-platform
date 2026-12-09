@@ -10,6 +10,7 @@
  * budget refusal; a stale run; and the M5c-2 constraints.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildEngineRequest } from "../../src/lib/sites/engine-request.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { replayFetch } from "@/lib/planning/test-fetch";
 import { answerMessage, replayClaude } from "@/lib/research/test-claude";
@@ -179,6 +180,78 @@ describe("confirming research sales", () => {
     const b = (await loadSiteBundle(u.client, siteId, { includeResearch: false }))!;
     expect(await decideProposal(u.client, actor(u, "analyst"), siteId, versionToken(b), runId, `sale:${manual.id}`, "accept")).toEqual({ ok: true });
     expect(must(await w.admin.from("sales_evidence").select("price, sold_date, source").eq("id", manual.id).single(), "m")).toEqual({ price: 1950000, sold_date: "2026-08-14", source: "manual" });
+  });
+
+  // De-duplication (owner decisions after the 5c-2 preview, 9 Dec 2026).
+  const BANKS_URL = "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543";
+  const seedSale = async (u: TestUser, siteId: string, over: Record<string, unknown>) =>
+    must(
+      await u.client
+        .from("sales_evidence")
+        .insert({ org_id: w.orgA, site_id: siteId, address: "2/12 Banks Street, Earlwood – new duplex, same street", sold_date: "2026-08-10", price: 1950000, gfa_m2: 225, source: "manual", ...over })
+        .select("id")
+        .single(),
+      "seed",
+    ) as { id: string };
+
+  it("the same sale on file, used in the price, is kept unchanged but gains the research link (no new row, no difference)", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    const manual = await seedSale(u, siteId, { included: true });
+    const comps = async () => buildEngineRequest((await loadSiteBundle(w.admin, siteId, { includeResearch: false }))!).inputs.comps;
+    const before = await comps();
+    const { runId, result } = await research(u, siteId);
+    expect(result.salesAdded).toBe(1); // only 1/12 Banks St
+    const rows = (await salesOf(siteId)).filter((s) => String(s.address).includes("2/12"));
+    expect(rows).toHaveLength(1);
+    expect(must(await w.admin.from("sales_evidence").select("price, sold_date, gfa_m2, land_m2, beds, included, source_url, source_urls").eq("id", manual.id).single(), "m")).toEqual({
+      price: 1950000,
+      sold_date: "2026-08-10",
+      gfa_m2: 225,
+      land_m2: null,
+      beds: null,
+      included: true,
+      source_url: BANKS_URL,
+      source_urls: [],
+    });
+    expect(readProposals((await runRow(runId)).proposals as never).some((p) => p.field === `sale:${manual.id}`)).toBe(false);
+    expect((await runRow(runId)).step_sales).toMatchObject({ merged: 1 });
+    // The sales used in the price are exactly as before (the run's planning values may change other inputs).
+    expect(await comps()).toEqual(before);
+    expect(before).toEqual([{ p: 1950000, adj: 0, g: 225 }]);
+  });
+
+  it("the same sale on file, not used in the price, gets its gaps filled; existing values and links are kept", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    const manual = await seedSale(u, siteId, { included: false, source_url: "https://www.allhomes.com.au/2-12-banks" });
+    await research(u, siteId);
+    expect(must(await w.admin.from("sales_evidence").select("gfa_m2, land_m2, beds, description, source_url, source_urls").eq("id", manual.id).single(), "m")).toEqual({
+      gfa_m2: 225, // already filled: never overwritten
+      land_m2: 310,
+      beds: 4,
+      description: expect.stringMatching(/^Duplex half, Torrens title, built 2025\. /),
+      source_url: "https://www.allhomes.com.au/2-12-banks",
+      source_urls: [BANKS_URL],
+    });
+  });
+
+  it("different dwellings stay separate: 12A and 12B, unit 1 and unit 2", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    await seedSale(u, siteId, { address: "12A Banks Street, Earlwood", included: false });
+    await seedSale(u, siteId, { address: "12B Banks Street, Earlwood", included: false });
+    await research(u, siteId);
+    expect((await salesOf(siteId)).map((s) => s.address).sort()).toEqual(["1/12 Banks St, Earlwood", "12A Banks Street, Earlwood", "12B Banks Street, Earlwood", "2/12 Banks St, Earlwood"]);
+  });
+
+  it("source_urls holds at most 20 links", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    const res = await u.client
+      .from("sales_evidence")
+      .insert({ org_id: w.orgA, site_id: siteId, address: "3 X St, Earlwood", sold_date: "2026-01-01", price: 1e6, source: "manual", source_urls: Array.from({ length: 21 }, (_, i) => `https://a.com/${i}`) });
+    expect(res.error?.code).toBe("23514");
   });
 });
 

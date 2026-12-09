@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressKey, compFlags, distanceM, monthsBetween, planSales, saleRow } from "./comps.ts";
+import { addressKey, compFlags, distanceM, monthsBetween, planFileMerges, planSales, saleRow } from "./comps.ts";
 import type { ResearchSale } from "./validate.ts";
 
 const sale = (over: Partial<ResearchSale>): ResearchSale => ({
@@ -64,9 +64,73 @@ describe("planSales", () => {
     expect(p.differs[0]).toMatchObject({ saleId: "b", current: { price: 2000000 } });
   });
 
-  it("different months are different sales", () => {
-    const p = planSales([sale({}), sale({ soldDate: "2025-02-01" })], [], () => null);
-    expect(p.insert).toHaveLength(2);
+  it("dates more than 60 days apart at a different price are different sales; at the same price, the same sale", () => {
+    expect(planSales([sale({}), sale({ soldDate: "2025-02-01", price: 1_500_000 })], [], () => null).insert).toHaveLength(2);
+    expect(planSales([sale({}), sale({ soldDate: "2025-02-01" })], [], () => null).insert).toHaveLength(1);
+  });
+
+  it("merges repeats in a run into the most complete record (opened first) and keeps every link", () => {
+    const p = planSales(
+      [
+        sale({ address: "44A Bayview Avenue, Earlwood", soldDate: "2025-04-15", price: 3_000_000, seenIn: "search_only", land: null, url: "https://www.raineandhorne.com.au/44a" }),
+        sale({ address: "44a Bayview Ave Earlwood NSW 2206", soldDate: "2025-04", precision: "month", price: 3_000_000, land: 330, gfa: null, url: "https://www.domain.com.au/44a" }),
+        sale({ address: "44 Bayview Avenue, Earlwood", soldDate: "2025-03-27", price: 2_975_000, url: "https://www.raineandhorne.com.au/44" }),
+      ],
+      [],
+      () => null,
+    );
+    expect(p.insert.map((s) => [s.address, s.urls])).toEqual([
+      ["44a Bayview Ave Earlwood NSW 2206", ["https://www.raineandhorne.com.au/44a"]],
+      ["44 Bayview Avenue, Earlwood", []], // 44 vs 44A: kept apart (flagged on the Sales tab)
+    ]);
+    expect(p.insert[0]).toMatchObject({ url: "https://www.domain.com.au/44a", seenIn: "opened", land: 330, gfa: 230 });
+    expect(p.skipped).toEqual([{ address: "44A Bayview Avenue, Earlwood", why: "repeat" }]);
+  });
+
+  it("matches on the official register address where found", () => {
+    const official = { sale: (s: ResearchSale) => (s.address.startsWith("Lot") ? "2/12 BANKS STREET EARLWOOD" : null) };
+    const p = planSales([sale({}), sale({ address: "Lot 2, 12 Banks Road (the duplex)", url: "https://b.com/x" })], [], () => null, official);
+    expect(p.insert).toHaveLength(1);
+    expect(p.insert[0].addressKey).toBe("2/12 BANKS STREET EARLWOOD");
+  });
+
+  it("never merges 12A and 12B, or unit 1 and unit 2", () => {
+    const p = planSales([sale({ address: "12A Banks St, Earlwood" }), sale({ address: "12B Banks St, Earlwood" }), sale({ address: "1/12 Banks St, Earlwood" })], [], () => null);
+    expect(p.insert).toHaveLength(3);
+  });
+
+  it("a sale on file wins: links added, empty fields filled unless it's used in the price; a different price is a difference", () => {
+    const row = { address: "44A Bayview Ave, Earlwood – luxury duplex", sold_date: "2025-04-01", sold_date_precision: "day", price: 3_000_000, source: "manual", source_url: null, source_urls: [], land_m2: null, beds: 4, updated_at: "t" };
+    const found = sale({ address: "44A Bayview Avenue, Earlwood", soldDate: "2025-04-15", price: 3_000_000, land: 330, url: "https://r.com/44a" });
+    const free = planSales([found], [{ ...row, id: "m", included: false }], () => null);
+    expect(free.insert).toEqual([]);
+    expect(free.update).toEqual([{ saleId: "m", updatedAt: "t", address: row.address, patch: expect.objectContaining({ source_url: "https://r.com/44a", land_m2: 330, gfa_m2: 230 }) }]);
+    expect(free.update[0].patch).not.toHaveProperty("beds");
+    const used = planSales([found], [{ ...row, id: "m", included: true }], () => null);
+    expect(used.update[0].patch).toEqual({ source_url: "https://r.com/44a" });
+    const dearer = planSales([{ ...found, price: 3_100_000, soldDate: "2025-04-20" }], [{ ...row, id: "m", included: true, source_url: "https://r.com/44a" }], () => null);
+    expect(dearer.update).toEqual([]);
+    expect(dearer.differs[0]).toMatchObject({ saleId: "m", current: { price: 3_000_000 } });
+  });
+});
+
+describe("planFileMerges (staging clean-up)", () => {
+  const row = (id: string, over: Record<string, unknown>) => ({ id, address: "", sold_date: null, price: null, updated_at: id, source_urls: [], ...over }) as never;
+  it("merges your preview's 44A rows into the one used in the price, keeping the link; leaves 44 apart", () => {
+    const { merges, kept } = planFileMerges([
+      row("m", { address: "44A Bayview Ave, Earlwood – luxury duplex, Botany Bay views", sold_date: "2025-04-01", price: 3_000_000, beds: 4, included: true, source: "manual" }),
+      row("c1", { address: "44A Bayview Avenue, Earlwood", sold_date: "2025-04-15", price: 3_000_000, beds: 4, source: "claude", seen_in: "search_only", source_url: "https://www.raineandhorne.com.au/44a", address_key: "44A BAYVIEW AVENUE EARLWOOD" }),
+      row("c2", { address: "44 Bayview Avenue, Earlwood", sold_date: "2025-03-27", price: 2_975_000, land_m2: 397, source: "claude", source_url: "https://www.raineandhorne.com.au/44", address_key: "44 BAYVIEW AVENUE EARLWOOD" }),
+    ]);
+    expect(merges).toEqual([{ keep: { saleId: "m", updatedAt: "m", address: expect.stringMatching(/^44A Bayview Ave/), patch: { source_url: "https://www.raineandhorne.com.au/44a" } }, remove: [{ id: "c1", address: "44A Bayview Avenue, Earlwood" }] }]);
+    expect(kept).toEqual([]);
+  });
+  it("keeps the most complete when none is used; never merges two used in the price or different prices", () => {
+    const a = row("a", { address: "5 Hill St, Earlwood", sold_date: "2025-01-10", price: 2_000_000, source: "claude", seen_in: "search_only", source_url: "https://a.com" });
+    const b = row("b", { address: "5 Hill Street Earlwood", sold_date: "2025-02-01", price: 2_000_000, source: "claude", seen_in: "opened", source_url: "https://b.com", land_m2: 300 });
+    expect(planFileMerges([a, b]).merges[0]).toMatchObject({ keep: { saleId: "b", patch: { source_urls: ["https://a.com"] } }, remove: [{ id: "a" }] });
+    expect(planFileMerges([{ ...(a as object), included: true } as never, { ...(b as object), included: true } as never]).kept[0].why).toBe("more than one is used in the price");
+    expect(planFileMerges([a, { ...(b as object), price: 2_050_000 } as never]).kept[0].why).toBe("different prices");
   });
 });
 

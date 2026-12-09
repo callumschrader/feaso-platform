@@ -2,6 +2,16 @@
 
 ## Phase 5c-2: Claude research (9 Dec 2026, branch `phase-5c-research`)
 
+**After the owner's preview run (9 Dec 2026):**
+- **Clickable sources:** one `SourceLink` everywhere a source is shown: the Research panel, the planning lookup, field sources, earlier research and the Sales tab (read-only table and editor). Links are http/https only, open in a new tab with `noopener noreferrer`, and are labelled with the website's name.
+- **Duplicate sales:** the same property appeared 3 times (a hand-entered row with a description in its address, and two research rows). New matching rules are in research-brief "As built". Possible duplicates are flagged on the Sales tab, and merged rows keep every link.
+- **Migration** `20261209091436_sales_evidence_source_urls.sql` (`source_urls text[]`, at most 20). Applied to staging (9 Dec 2026); production comes before merge, with approval.
+- **Staging clean-up:** `scripts/merge-duplicate-sales.mts` (staging only, dry run unless `--apply`) merged the research copy of 44A Bayview into the hand-entered row that's used in the price. That row only gained the link. 44 Bayview is kept and flagged.
+- **Tests:**
+  - Unit: link labels; matching, including 12A/12B, units and 44/44A; merging; the clean-up plan.
+  - Staging: a sale on file that's used in the price is unchanged, gains the link, and leaves the engine's comparables as they were; one not used in the price has its gaps filled; 12A/12B stay separate; the 20-link limit.
+  - Page tests: links and the possible-duplicate flag.
+
 **Live check (9 Dec 2026, staging key, JAC Projects staging ledger):**
 - **First attempt:** both requests were refused (400 "The compiled grammar is too large"), at no cost, and both reservations were released.
 - **Fix, prompt version 5c-2.2:** plain JSON with the format in the cached instructions, one repair attempt, and a retry without an enforced format; the app and the script share this path.

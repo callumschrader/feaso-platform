@@ -10,7 +10,9 @@ import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
-import { money, pct } from "@/lib/sites/format";
+import { money, pct, sourceLabel } from "@/lib/sites/format";
+import { SourceLink, SourceLinks } from "@/components/source-link";
+import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
@@ -290,6 +292,10 @@ type SaleRowState = {
   /** Research details, shown read-only (5c-2). */
   source?: string;
   info?: { description: string | null; reason: string | null; searchOnly: boolean; newBuild: boolean | null; monthOnly: boolean; flags: string[] };
+  /** Further links kept from merged duplicates (read-only). */
+  moreLinks?: string[];
+  /** Other sales on the site that may be the same one (not merged: a person decides). */
+  possibleDuplicateOf?: string[];
 };
 
 /** Research and paste sales start unconfirmed and carry their Confirmed box (5c-2). */
@@ -301,7 +307,10 @@ const TOWNHOUSE_EXIT_KEYS = [...EXIT_KEYS, "keep", "salesTiming"];
 const KEEP_EXIT = "Sell all but N, keep N";
 
 function rowsFrom(bundle: SiteBundle): SaleRowState[] {
+  const dups = possibleDuplicates(bundle.sales);
   return bundle.sales.map((s) => ({
+    moreLinks: s.source_urls ?? [],
+    possibleDuplicateOf: dups.get(s.id) ?? [],
     key: s.id,
     id: s.id,
     address: s.address,
@@ -441,6 +450,20 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   </label>
                 ))}
               </div>
+              {(r.possibleDuplicateOf?.length || r.moreLinks?.length) ? (
+                <div className="space-y-1 text-sm">
+                  {r.possibleDuplicateOf?.length ? (
+                    <p className="font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                      Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Check both; if they&apos;re the same sale, remove one.
+                    </p>
+                  ) : null}
+                  {r.moreLinks?.length ? (
+                    <p className="text-xs" data-testid="sale-more-links">
+                      Also seen on: <SourceLinks urls={r.moreLinks} />
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {r.info && (
                 <div className="space-y-1 text-sm text-olive/80" data-testid="sale-research-info">
                   {r.info.description && <p>{r.info.description}</p>}
@@ -488,6 +511,11 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   <span className="shrink-0">Link</span>
                   <input className={cell} value={r.source_url} placeholder="https://…" onChange={(e) => updateRow(r.key, { source_url: e.target.value })} />
                 </label>
+                {sourceLabel(r.source_url) && (
+                  <span className="text-sm" data-testid="sale-source">
+                    Open: <SourceLink url={r.source_url} />
+                  </span>
+                )}
               </div>
             </li>
           ))}
@@ -775,13 +803,12 @@ function MetaLine({ id, entry, checked, onChange, flush }: { id: string; entry: 
   return (
     <div className={`flex flex-wrap items-center gap-x-4 text-sm ${flush ? "" : "px-3 pb-2"}`}>
       <span className="text-xs text-olive/70">
-        Source:{" "}
-        {entry.sourceUrl ? (
-          <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-            {entry.source}
-          </a>
-        ) : (
-          entry.source
+        Source: {entry.source}
+        {sourceLabel(entry.sourceUrl) && (
+          <>
+            {" · "}
+            <SourceLink url={entry.sourceUrl} />
+          </>
         )}
       </span>
       <label htmlFor={id} className="flex min-h-11 items-center gap-2">

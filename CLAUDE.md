@@ -83,7 +83,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
 │     ├─ research/           Claude research (5c-2). Pure + tested on fixtures/: prompt (system prompt, schema,
 │     │                      PROMPT_VERSION), call (request + pause_turn loop, ClaudeFn), transcript (usage,
-│     │                      sources seen, JSON), validate (the checks), comps (address key, de-dup, distance, flags).
+│     │                      sources seen, JSON), validate (the checks), comps (address key, distance, flags, sale plans), dedupe (same-sale matching, merges).
 │     │                      client.server.ts (server-only: the SDK and ANTHROPIC_API_KEY); test-claude.ts (replay)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
@@ -157,7 +157,11 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Comparables** (prompt 5c-2.3): new or near-new duplex halves, semis and townhouses only. Established or older stock goes to `context` (Research panel only, never Sales); apartments are dropped. Planning values equal to the Portal's show "Matches Portal".
 - A run: `startResearch` (request: canEdit, one run at a time, records the run, **reserves A$12 with the secret key**) then `executeResearch` in `after()` (planning lookup, reused under 7 days; Claude; settle or release; sales; proposals; audit). Pages that start runs set `maxDuration = 300`. Site and run writes use the user's RLS client.
 - Everything Claude returns goes through `validateOutput`: planning values need an opened page, every link must be one the run saw, and anything else is dropped and listed. Results reach the site under the 5a rules (`planFill`). The **Planning Portal is the authority** for zone, FSR, height and minSub: a differing research value is a held proposal (`hold: true`), never filled.
-- Research sales: `source 'claude'`, `accepted false`, `included false`, `licensed true`, de-duplicated by `address_key` + month (the one on file wins). A research or paste sale must be confirmed before "Use in price" (app and database).
+- Research sales: `source 'claude'`, `accepted false`, `included false`, `licensed true`. **De-duplication** (`src/lib/research/dedupe.ts`):
+  - Match on the official register address (else the text address without its description); same price or dates within 60 days is the same sale.
+  - 12A/12B and different units never match. Unsure cases are flagged "Possible duplicate", never merged.
+  - Merges keep every link (`source_urls`, at most 20).
+  - The row on file wins. A row used in the price never changes except gaining links; a different price is offered for Accept or Reject. A research or paste sale must be confirmed before "Use in price" (app and database).
 - Never store costs or tokens in `research_runs` (Analysts can read it): they live in `api_usage`. Listing price guides and results are shown in the Research panel only, never proposed.
 - Bump `PROMPT_VERSION` (`src/lib/research/prompt.ts`) whenever the prompt or schema changes.
 
@@ -236,7 +240,11 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
-- **5c-2 deploy:** M5c-2 (`claude_research`) is applied to staging (9 Dec 2026). Production before merge, with the owner's approval. Then the paid live check (`live:claude`, owner's go-ahead), which may replace the synthetic fixture. No recalculation needed.
+- **5c-2 deploy:**
+  - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging (9 Dec 2026). Both go to production before merge, with the owner's approval.
+  - The paid live check is done (US$1.51, matching the Console). No recalculation needed.
+  - `scripts/merge-duplicate-sales.mts` is staging only: it refuses production.
+- **Source links:** show any external link with `SourceLink` (`src/components/source-link.tsx`), never a raw `<a>`.
 - **5c-1 deploy:** the `spend_cap` migration is applied to staging (8 Dec 2026) and production (9 Dec 2026, with the owner's approval; production types identical to staging's). No recalculation needed (no request hash reads the new columns).
 - **5a deploy:** the `research_provenance` migration is applied to staging and production (7 Dec 2026, production with the owner's approval). No recalculation is needed (`field_meta` defaults to empty = confirmed).
 - **4b-3 deploy:** the `sites_area_frontage_flags` migration is applied to production (6 Dec 2026). No recalculation is needed: existing rows count as confirmed, so request hashes don't change.

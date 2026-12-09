@@ -4,7 +4,9 @@ import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/f
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
-import { money, monthYear, pct, pctValue, quantity } from "@/lib/sites/format";
+import { money, monthYear, pct, pctValue, quantity, sourceLabel } from "@/lib/sites/format";
+import { SourceLink, SourceLinks } from "@/components/source-link";
+import { possibleDuplicates } from "@/lib/research/dedupe";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
 import type { ResearchView } from "@/lib/sites/research";
 import type { StoredResults } from "@/lib/sites/results";
@@ -68,13 +70,7 @@ export function ResearchPanel({ research, canReadResearch, title = "Research" }:
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {research.sources.map((s, i) => (
               <li key={i}>
-                {s.url ? (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                    {s.title}
-                  </a>
-                ) : (
-                  s.title
-                )}
+                <SourceLink url={s.url} label={s.title} fallback={s.title} />
               </li>
             ))}
           </ul>
@@ -303,6 +299,7 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
 /* ---------------- Sales ---------------- */
 
 export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelProps & { canSeeLicensed: boolean }) {
+  const dups = possibleDuplicates(bundle.sales);
   const cfg = configFor(devTypeOf(bundle));
   const beds = Number(product(bundle).beds) || null;
   const stats = results?.analysis?.comps ?? null;
@@ -328,6 +325,12 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                       {c.address}
                       {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs font-normal">Licensed</span>}
                     </p>
+                    {[c.source_url, ...(c.source_urls ?? [])].some((u) => sourceLabel(u)) && (
+                      <p className="text-xs">
+                        Source: <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
+                      </p>
+                    )}
+                    {dups.has(c.id) && <p className="text-xs font-medium text-[#8f3a25]">Possible duplicate of {dups.get(c.id)!.join(" and ")}</p>}
                     <p className="text-olive/80">
                       {monthYear(c.sold_date)} · <strong className="text-olive tabular-nums">{money(c.price)}</strong>
                       {match && " · same bedrooms"}
@@ -354,7 +357,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
               })}
             </ul>
           <div className="hidden overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50 sm:block">
-            <table className="w-full min-w-[44rem] text-left text-sm">
+            <table className="w-full min-w-[50rem] text-left text-sm">
               <caption className="sr-only">Comparable sales. Rows with the same bedroom count as the product are marked.</caption>
               <thead className="border-b-2 border-olive/10 text-olive/80">
                 <tr>
@@ -367,6 +370,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                   <th scope="col" className="px-3 py-2 text-right font-medium">Adj %</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Adj. $/m²</th>
                   <th scope="col" className="px-3 py-2 font-medium">Used</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Source</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-olive/10">
@@ -379,6 +383,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                         {match && <span className="sr-only">Same bedrooms: </span>}
                         {c.address}
                         {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">Licensed</span>}
+                        {dups.has(c.id) && <span className="block text-xs font-medium text-[#8f3a25]" data-testid="possible-duplicate">Possible duplicate of {dups.get(c.id)!.join(" and ")}</span>}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">{monthYear(c.sold_date)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(c.price)}</td>
@@ -388,6 +393,9 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                       <td className="px-3 py-2 text-right tabular-nums">{quantity(c.adjustment_pct)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"}</td>
                       <td className="px-3 py-2">{c.included ? "Yes" : "No"}</td>
+                      <td className="px-3 py-2">
+                        {[c.source_url, ...(c.source_urls ?? [])].some((u) => sourceLabel(u)) ? <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} /> : "—"}
+                      </td>
                     </tr>
                   );
                 })}

@@ -79,6 +79,10 @@ export type SaleRow = {
   adjustment_pct: number;
   source: string;
   source_url: string | null;
+  /** Further links for the same sale (merged duplicates). */
+  source_urls?: string[];
+  /** Property key (official register address where found). */
+  address_key?: string | null;
   licensed: boolean;
   included: boolean;
   /** false = not yet confirmed (research and paste sales, 5c-2); a sale must be confirmed before it's used in the price. Optional so older fixtures still type-check. */
@@ -97,7 +101,7 @@ export type SaleRow = {
 };
 
 export const SALE_COLUMNS =
-  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, accepted, new_build, description, adj_reason, distance_m, sold_date_precision, seen_in, run_id, updated_at";
+  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, accepted, new_build, description, adj_reason, distance_m, sold_date_precision, seen_in, run_id, source_urls, address_key, updated_at";
 
 /** One entry of sites.variations. */
 export type VariationEntry = { clause: string; note: string; setBy: string | null; setAt: string | null };
