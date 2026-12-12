@@ -145,9 +145,19 @@ describe("reserve, settle, release", () => {
     ) as { id: string };
     const r = (await reserve({ siteId: site.id, amountAud: 1, kind: "paste_sales" })) as { ok: true; usageId: string };
     expect(r.ok).toBe(true);
-    ok(await w.admin.from("sites").delete().eq("id", site.id), "delete site");
-    const row = must(await w.admin.from("api_usage").select("site_id, status").eq("id", r.usageId).single(), "row");
-    expect(row).toEqual({ site_id: null, status: "reserved" });
+    expect(must(await w.admin.from("api_usage").select("site_name").eq("id", r.usageId).single(), "named")).toEqual({ site_name: `${w.runId} doomed` });
+    // Deleted by an Admin with 2FA through RLS, as Admin → Sites does (A1).
+    expect(must(await w.users.aAdmin.client.from("sites").delete().eq("id", site.id).select("id"), "delete site")).toHaveLength(1);
+    const row = must(await w.admin.from("api_usage").select("site_id, site_name, status").eq("id", r.usageId).single(), "row");
+    expect(row).toEqual({ site_id: null, site_name: `${w.runId} doomed`, status: "reserved" });
+    await releaseSpend(w.admin, r.usageId);
+    // The name is locked once recorded.
+    expect((await w.admin.from("api_usage").update({ site_name: "renamed" }).eq("id", r.usageId)).error).not.toBeNull();
+  });
+
+  it("a reservation with no site has no site name", async () => {
+    const r = (await reserve({ siteId: null, amountAud: 1, kind: "paste_sales" })) as { ok: true; usageId: string };
+    expect(must(await w.admin.from("api_usage").select("site_name").eq("id", r.usageId).single(), "row")).toEqual({ site_name: null });
     await releaseSpend(w.admin, r.usageId);
   });
 });

@@ -1,0 +1,282 @@
+/**
+ * The site page's "To resolve" box (Package A1), built only from data the app
+ * already has. Pure, tested. The same function gives the Sites list its count
+ * (A3), so the two always agree.
+ *
+ * Groups, in the order shown:
+ *   differences  research or lookup values waiting for Accept or Reject
+ *   unconfirmed  values entered or found but not yet ticked Confirmed
+ *   flags        failed standards, variations sought, checklist issues, the
+ *                existing "still to resolve" flags
+ *   gaps         missing values, values the map didn't give, layers that
+ *                couldn't be read, inputs the engine refused
+ *   duplicates   sales that may be the same sale
+ *
+ * Viewers can't read research runs or licensed sales (RLS), so their bundle
+ * has none and they simply get fewer items.
+ */
+import { possibleDuplicates } from "../research/dedupe.ts";
+import { configFor, devTypeOf } from "./dev-types.ts";
+import { controlKeysFor, readControls } from "./engine-request.ts";
+import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
+import { stillToResolve } from "./flags.ts";
+import { money } from "./format.ts";
+import { readPlanningRun } from "./planning-view.ts";
+import { readResearchRun } from "./research-run-view.ts";
+import type { StoredResults } from "./results.ts";
+import { fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
+import type { SiteBundle } from "./types.ts";
+
+export type GroupKey = "differences" | "unconfirmed" | "flags" | "gaps" | "duplicates";
+
+export const GROUP_LABELS: Record<GroupKey, string> = {
+  differences: "Differences",
+  unconfirmed: "Unconfirmed",
+  flags: "Flags",
+  gaps: "Gaps and couldn't check",
+  duplicates: "Possible duplicates",
+};
+
+/** The status word shown beside an item (ux-principles: Differs, Unconfirmed, Flag, Gap, Couldn't check). */
+export type StatusWord = "Differs" | "Unconfirmed" | "Flag" | "Gap" | "Couldn't check" | "Duplicate?";
+
+export type ResolveItem = {
+  /** Stable within a site, e.g. "unconfirmed:frontage". */
+  id: string;
+  group: GroupKey;
+  /** The site field, input or area it concerns (used to place it on a step in A2). */
+  field: string;
+  text: string;
+  status: StatusWord;
+  href: string;
+};
+
+export type ToResolve = {
+  count: number;
+  items: ResolveItem[];
+  groups: { key: GroupKey; label: string; items: ResolveItem[] }[];
+};
+
+const GROUP_ORDER: readonly GroupKey[] = ["differences", "unconfirmed", "flags", "gaps", "duplicates"];
+
+const META_LABELS: Record<FieldMetaKey, string> = {
+  zone: "Zone",
+  permissibility: "Permissibility",
+  council: "Council / LEP",
+  lotDp: "Lot / DP",
+  location: "Location",
+  pathway: "Approval pathway",
+};
+
+const unitOf = (k: string) => (k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" || k === "frontage" ? " m" : " m²");
+const showValue = (k: string, v: number) => (k === "maxFSR" ? `${v}:1` : `${v.toLocaleString("en-AU")}${unitOf(k)}`);
+/** The source's name only ("NSW Planning Portal, Land Zoning (…), 12 Dec 2026" → "NSW Planning Portal"): one line per item; the full source is at the field. */
+export function shortSource(source: string | null | undefined): string {
+  const t = source?.trim();
+  if (!t) return "not yet checked";
+  return t.split(/,\s/)[0].trim() || t;
+}
+const fromSource = shortSource;
+
+export function toResolve(bundle: SiteBundle, results: StoredResults | null): ToResolve {
+  const s = bundle.site;
+  const id = s.id;
+  const mode = bundle.scenario?.mode ?? "quick";
+  const devType = devTypeOf(bundle);
+  const cfg = configFor(devType);
+  const items: ResolveItem[] = [];
+  const add = (i: ResolveItem) => {
+    if (!items.some((x) => x.id === i.id)) items.push(i);
+  };
+
+  // --- Differences: values waiting for Accept or Reject ---------------------
+  const planning = readPlanningRun(bundle.planning ?? null);
+  for (const p of planning?.pending ?? []) {
+    add({
+      id: `differences:planning:${p.field}`,
+      group: "differences",
+      field: p.field,
+      text: `${p.label}: the lookup found ${p.display}${p.current ? `, the site has ${p.current}` : ""}`,
+      status: "Differs",
+      href: researchHref(id, "planning-differences"),
+    });
+  }
+  const research = readResearchRun(bundle.researchRun ?? null);
+  for (const p of research?.pending ?? []) {
+    add({
+      id: `differences:research:${p.field}`,
+      group: "differences",
+      field: p.field,
+      text: `${p.label}: research found ${p.display}${p.current ? `, the site has ${p.current}` : ""}`,
+      status: "Differs",
+      href: researchHref(id, "differences"),
+    });
+  }
+
+  // --- Site area, frontage and controls: unconfirmed, or a gap --------------
+  const confirmable: { key: string; label: string; value: number | null; source: string | null; accepted: boolean }[] = [
+    { key: "siteArea", label: "Site area", value: s.site_area_m2, source: s.site_area_source, accepted: s.site_area_accepted !== false },
+    { key: "frontage", label: "Frontage", value: s.frontage_m, source: s.frontage_source, accepted: s.frontage_accepted !== false },
+  ];
+  const controls = readControls(s.controls);
+  for (const k of controlKeysFor(bundle)) {
+    const c = controls[k];
+    confirmable.push({
+      key: k,
+      label: cfg.controlLabels[k] ?? k,
+      value: typeof c?.value === "number" ? c.value : null,
+      source: c?.source ?? null,
+      accepted: c?.accepted !== false,
+    });
+  }
+  for (const c of confirmable) {
+    if (c.value === null) {
+      // Controls a site doesn't have (e.g. no minimum lot size) can be confirmed empty: only unconfirmed blanks are gaps.
+      if (c.accepted && c.key !== "siteArea" && c.key !== "frontage") continue;
+      add({ id: `gaps:${c.key}`, group: "gaps", field: c.key, text: `${c.label}: not entered`, status: "Gap", href: fieldHref(id, mode, c.key) });
+    } else if (!c.accepted) {
+      add({
+        id: `unconfirmed:${c.key}`,
+        group: "unconfirmed",
+        field: c.key,
+        text: `${c.label} ${showValue(c.key, c.value)}: ${fromSource(c.source)}`,
+        status: "Unconfirmed",
+        href: fieldHref(id, mode, c.key),
+      });
+    }
+  }
+
+  // Researched values without their own column (field_meta; no entry = confirmed).
+  const meta = readFieldMeta(s.field_meta);
+  for (const k of FIELD_META_KEYS) {
+    const e = meta.fields[k];
+    if (e && e.accepted === false) {
+      const value = k === "lotDp" ? s.lot_dp : k === "location" ? null : (s[k as "zone" | "permissibility" | "council" | "pathway"] ?? null);
+      add({
+        id: `unconfirmed:${k}`,
+        group: "unconfirmed",
+        field: k,
+        text: `${META_LABELS[k]}${value ? ` ${value}` : ""}: ${fromSource(e.source)}`,
+        status: "Unconfirmed",
+        href: fieldHref(id, mode, k),
+      });
+    }
+  }
+  for (const [item, e] of Object.entries(meta.checks)) {
+    if (e.accepted === false) {
+      add({
+        id: `unconfirmed:check:${item}`,
+        group: "unconfirmed",
+        field: `check:${item}`,
+        text: `${item}: ${fromSource(e.source)}`,
+        status: "Unconfirmed",
+        href: fieldHref(id, mode, `check:${item}`),
+      });
+    }
+  }
+
+  // Sales found by research or pasted, not yet confirmed.
+  for (const sale of bundle.sales) {
+    if (sale.accepted === false) {
+      add({
+        id: `unconfirmed:sale:${sale.id}`,
+        group: "unconfirmed",
+        field: "sales",
+        text: `Sale ${sale.address}${sale.price ? ` ${money(sale.price)}` : ""}: from research, not yet confirmed`,
+        status: "Unconfirmed",
+        href: fullHref(id, "sales", "sales"),
+      });
+    }
+  }
+
+  // --- Flags ---------------------------------------------------------------
+  const variations = (s.variations && typeof s.variations === "object" && !Array.isArray(s.variations) ? s.variations : {}) as Record<string, { clause?: unknown }>;
+  for (const t of results?.standards ?? []) {
+    if (t.variation === "sought") {
+      const clause = typeof variations[t.id]?.clause === "string" ? ` (${variations[t.id].clause as string})` : "";
+      add({ id: `flags:variation:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails, variation sought${clause}`, status: "Flag", href: fullHref(id, "site", "standards") });
+    } else if (t.status === "fail") {
+      add({ id: `flags:fail:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails (${t.detail})`, status: "Flag", href: fullHref(id, "site", "standards") });
+    }
+  }
+  const checks = (s.checks && typeof s.checks === "object" && !Array.isArray(s.checks) ? s.checks : {}) as Record<string, { s?: unknown; n?: unknown }>;
+  for (const [item, c] of Object.entries(checks)) {
+    if (c?.s === "Issue") {
+      const note = typeof c.n === "string" && c.n.trim() ? `: ${c.n.trim()}` : "";
+      add({ id: `flags:check:${item}`, group: "flags", field: `check:${item}`, text: `${item}: issue${note}`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) });
+    }
+  }
+  if (s.permissibility === "Prohibited") {
+    add({ id: "flags:permissibility", group: "flags", field: "permissibility", text: `${cfg.useName}: prohibited in this zone`, status: "Flag", href: fieldHref(id, mode, "permissibility") });
+  }
+  const inputs = (bundle.scenario?.inputs && typeof bundle.scenario.inputs === "object" && !Array.isArray(bundle.scenario.inputs) ? bundle.scenario.inputs : {}) as Record<string, unknown>;
+  for (const f of stillToResolve(s.research_status, results, inputs)) {
+    const where = f.startsWith("Address not yet researched")
+      ? { field: "research", href: researchHref(id) }
+      : f.startsWith("No sales evidence")
+        ? { field: "sales", href: fullHref(id, "sales", "sales") }
+        : f.startsWith("Purchase price")
+          ? { field: "purchase", href: fieldHref(id, mode, "purchase") }
+          : { field: "sales", href: fullHref(id, "sales") };
+    add({ id: `flags:${f.slice(0, 24)}`, group: "flags", ...where, text: f, status: "Flag" });
+  }
+
+  // --- Gaps and couldn't check ----------------------------------------------
+  if (!s.address?.trim()) add({ id: "gaps:address", group: "gaps", field: "address", text: "Address: not entered", status: "Gap", href: fieldHref(id, mode, "address") });
+  if (!s.zone?.trim()) add({ id: "gaps:zone", group: "gaps", field: "zone", text: "Zone: not entered", status: "Gap", href: fieldHref(id, mode, "zone") });
+  if (!s.permissibility || s.permissibility === "Check") {
+    add({ id: "gaps:permissibility", group: "gaps", field: "permissibility", text: `${cfg.useName} permitted: not yet checked`, status: "Gap", href: fieldHref(id, mode, "permissibility") });
+  }
+  if (bundle.scenario && !(typeof inputs.purchase === "number" && inputs.purchase > 0)) {
+    add({ id: "gaps:purchase", group: "gaps", field: "purchase", text: "Purchase price: not entered", status: "Gap", href: fieldHref(id, mode, "purchase") });
+  }
+  // A control with a confirmed value is settled: the map's "not on the map" or "couldn't check" no longer
+  // needs action (the Research page's planning table still shows what the map said). Hazards always stay.
+  const confirmedValue = (field: string): boolean => {
+    const c = confirmable.find((x) => x.key === field);
+    if (c) return c.value !== null && c.accepted;
+    if (field === "zone" || field === "council" || field === "lotDp") {
+      const value = field === "lotDp" ? s.lot_dp : s[field];
+      return typeof value === "string" && value.trim() !== "" && meta.fields[field]?.accepted !== false;
+    }
+    return false;
+  };
+  for (const f of planning?.findings ?? []) {
+    if ((f.state === "unmapped" || f.state === "unread") && f.group === "controls" && confirmedValue(f.field)) continue;
+    if (f.state === "unread") {
+      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, status: "Couldn't check", href: researchHref(id, "planning-findings") });
+    } else if (f.state === "unmapped") {
+      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: not on the map, check the LEP/DCP or council`, status: "Gap", href: researchHref(id, "planning-findings") });
+    }
+  }
+  // The engine's reasons usually repeat the gaps above: list them only when nothing else explains them.
+  if (results?.status === "incomplete" && !items.some((i) => i.group === "gaps")) {
+    for (const issue of results.issues) {
+      add({ id: `gaps:engine:${issue}`, group: "gaps", field: "inputs", text: `Can't calculate: ${issue}`, status: "Gap", href: mode === "full" ? fullHref(id) : quickHref(id) });
+    }
+  }
+
+  // --- Possible duplicates ----------------------------------------------------
+  const dups = possibleDuplicates(bundle.sales);
+  for (const sale of bundle.sales) {
+    const others = dups.get(sale.id);
+    if (others?.length) {
+      add({
+        id: `duplicates:${sale.id}`,
+        group: "duplicates",
+        field: "sales",
+        text: `${sale.address} may be the same sale as ${others.join(" and ")}`,
+        status: "Duplicate?",
+        href: fullHref(id, "sales", "sales"),
+      });
+    }
+  }
+
+  // One item per field: what the map said beats a bare "not entered".
+  const mapped = new Set(items.filter((i) => i.id.startsWith("gaps:map:")).map((i) => i.field));
+  for (let n = items.length - 1; n >= 0; n--) if (items[n].group === "gaps" && !items[n].id.startsWith("gaps:map:") && mapped.has(items[n].field)) items.splice(n, 1);
+
+  const groups = GROUP_ORDER.map((key) => ({ key, label: GROUP_LABELS[key], items: items.filter((i) => i.group === key) })).filter((g) => g.items.length);
+  const ordered = groups.flatMap((g) => g.items);
+  return { count: ordered.length, items: ordered, groups };
+}

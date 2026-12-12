@@ -181,7 +181,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         />
       </Section>
 
-      <Section title="Standards test">
+      <Section title="Standards test" id="standards">
         {results?.standards ? (
           <div className="overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50">
             <table className="w-full text-left text-sm">
@@ -318,7 +318,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
   const gfaEach = n(inputs, "gfaEach");
   const priceOverride = n(inputs, "priceOverride") ?? 0;
   return (
-    <div className="space-y-8">
+    <div id="sales" className="scroll-mt-4 space-y-8">
       <Section
         title="Comparable sales"
         intro={cfg.salesIntro}

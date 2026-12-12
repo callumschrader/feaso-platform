@@ -176,7 +176,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
             )}
 
             {v.pending.length > 0 && (
-              <div className="space-y-2" data-testid="research-differences">
+              <div id="differences" className="scroll-mt-4 space-y-2" data-testid="research-differences">
                 <h3 className="font-semibold">Differences to review</h3>
                 <ul className="space-y-2">
                   {v.pending.map((p) => (

@@ -16,6 +16,7 @@ import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
+import { checkAnchor } from "@/lib/sites/routes";
 
 /**
  * Editing forms, one per tab (Phase 4b-2). Each keeps its own field values
@@ -402,7 +403,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
   const cell = `${inputClass} min-w-0 px-2 text-sm`;
 
   return (
-    <div className="space-y-8">
+    <div id="sales" className="scroll-mt-4 space-y-8">
       <Section
         title="Comparable sales"
         intro={cfg.salesIntro}
@@ -760,7 +761,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
                   build(undefined, undefined, undefined, next, m ? ticks.set(`c.${item}`, "no") : undefined);
                 };
                 return (
-                  <li key={item} className="grid gap-2 px-3 py-2 text-sm sm:grid-cols-[1fr_12rem]">
+                  <li key={item} id={checkAnchor(item)} className="grid scroll-mt-4 gap-2 px-3 py-2 text-sm sm:grid-cols-[1fr_12rem]">
                     <label htmlFor={id} className="self-center">
                       {item}
                     </label>
@@ -827,7 +828,7 @@ function ConfirmableRow({
 }) {
   const confirmed = ctrl.values[`${k}.accepted`] === "yes";
   return (
-    <li className="grid gap-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end" data-confirmable={k}>
+    <li id={`field-${k}`} className="grid scroll-mt-4 gap-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end" data-confirmable={k}>
       <p className="text-sm font-medium sm:self-center">
         {label}
         {ctrl.changed(`${k}.value`) && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs font-medium">changed</span>}

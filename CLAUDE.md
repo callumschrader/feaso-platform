@@ -57,14 +57,15 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
-│  ├─ app/                   App Router routes (admin/: users, settings and spend, with the Users | Settings | Spend menu)
+│  ├─ app/                   App Router routes (admin/: users, sites (delete), settings and spend, with the Users | Sites | Settings | Spend menu)
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
 │  │  ├─ login/              password + sign-in link (public)
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
-│  │  └─ (app)/              signed-in area: header layout, Sites (/), sites/[id] (site page: read-only
-│  │                          panels, or the editing workspace + forms + actions), sites/new, admin/users
+│  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (placeholder),
+│  │                          sites/[id] (overview; quick/, full/ (?tab=), research/; site-data.ts loads every
+│  │                          site page, site-chrome.tsx the header and site menu), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
 │  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
 │  └─ lib/
@@ -92,13 +93,15 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
-│     ├─ sites/              site screens' data. Pure + tested: dev-types (per-type config: exits, controls,
+│     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
+│     │                      to-resolve (the "To resolve" box), risks (top risks, next actions), overview
+│     │                      (section lines, verdict line), dev-types (per-type config: exits, controls,
 │     │                      product, wording), labels, format, programme, research, engine-request (database rows → engine request), settings (target margins per type;
 │     │                      saving recalculates), results (evaluate,
 │     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
 │     │                      token; runs in the browser for the preview and on the server).
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
-│     │                      save.ts (saves, variations, mode, status, New site), recalc.ts (backfill),
+│     │                      save.ts (saves, variations, mode, status, New site), delete.ts (Admin → Sites), recalc.ts (backfill),
 │     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
 │     │                      pure + tested: research-proposals, research-run-view, research-steps
@@ -173,6 +176,13 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Four states only** (`mapFindings`): "Found on map", "Not affected per map (confirm via s10.7)" (only a hazard layer that was read), "Not on the map — check the LEP/DCP or council" (read, but no usable value), "Couldn't check — the map didn't load. Look up again." (query failed or never ran). Never show a missing or unread value in a way that could read as clear.
 - Tests never call the NSW services: they use `replayFetch` with `src/lib/planning/fixtures/`. The only live call is `npm run live:planning`.
 
+## Site pages and deleting sites (Package A1)
+
+- **Routes** (`src/lib/sites/routes.ts`): `/sites/[id]` overview, `/sites/[id]/quick`, `/sites/[id]/full?tab=site|product|sales|costs|finance`, `/sites/[id]/research`. Build links with the helpers; old `/sites/[id]?tab=x` links redirect (`legacyTabHref`). Either working page opens in either mode; the mode buttons follow the saved mode.
+- **"To resolve"** comes only from `toResolve(bundle, results)`, so the overview and (A3) the Sites list count agree. Each item links to the exact field: form rows carry `id="field-<key>"`, checklist rows `checkAnchor(item)`, panels `#sales`, `#standards`, `#differences`, `#planning-differences`, `#planning-findings`. Keep those ids when changing forms.
+- **The pathway** shown in Package A comes from the development type (duplex → "Dual occupancy"). `sites.pathway` is the *approval* pathway (DA/CDC), not this.
+- **Deleting a site:** Admins with 2FA only, from Admin → Sites, permanent, after a dialog that names the site and lists what goes (no typed name; owner's decision). RLS `sites_delete` is Admin-only; never add a delete path for Analysts. Delete with the user's RLS client so the audit trigger records who. Spend keeps `api_usage.site_name`. New site's clean-up uses `removeHalfMadeSite` with the secret key.
+
 ## Editing sites (Phase 4b-2)
 
 - **Who:** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. Enforced three times: the page only renders the editor for editors, `save.ts` checks `canEdit`, and RLS refuses the write anyway (tested with a forged role).
@@ -240,6 +250,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **A1 deploy:** `sites_delete_admin_only` (Admin-only site delete + `api_usage.site_name`) is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed.
 - **5c-2 deploy:**
   - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging and to production (9 Dec 2026, production with the owner's approval). Production's generated types are identical to staging's.
   - The paid live check is done (US$1.51, matching the Console). No recalculation needed.

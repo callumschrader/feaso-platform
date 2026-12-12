@@ -5,7 +5,7 @@ import { AuthShell, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { PasswordForm } from "./password-form";
 
-export const metadata: Metadata = { title: "Set password · Initial Feaso" };
+export const metadata: Metadata = { title: "Set password · JACulator" };
 
 export default function SetPasswordPage() {
   return (

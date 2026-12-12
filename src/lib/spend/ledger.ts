@@ -136,7 +136,7 @@ export async function loadUsageRows(db: SupabaseClient, orgId: string, range: { 
   for (let page = 0; ; page++) {
     const res = await db
       .from("api_usage")
-      .select("id, created_at, kind, status, reserved_aud, cost_aud, cost_usd, usd_aud_rate, model, site_id, created_by, usage, sites(name)")
+      .select("id, created_at, kind, status, reserved_aud, cost_aud, cost_usd, usd_aud_rate, model, site_id, site_name, created_by, usage, sites(name)")
       .eq("org_id", orgId)
       .gte("created_at", range.from)
       .lt("created_at", range.to)
@@ -158,6 +158,7 @@ export async function loadUsageRows(db: SupabaseClient, orgId: string, range: { 
       usd_aud_rate: number | string | null;
       model: string | null;
       site_id: string | null;
+      site_name: string | null;
       created_by: string | null;
       usage: unknown;
       sites: { name: string | null } | null;
@@ -171,7 +172,8 @@ export async function loadUsageRows(db: SupabaseClient, orgId: string, range: { 
         status: r.status,
         notSettled: isStale({ status: r.status, created_at: r.created_at }, now),
         siteId: r.site_id,
-        siteName: r.sites?.name ?? null,
+        // The site's current name; once it's deleted, the name kept when the spend was recorded (A1).
+        siteName: r.sites?.name ?? r.site_name ?? null,
         siteDeleted: r.site_id === null,
         model: r.model,
         ...u,

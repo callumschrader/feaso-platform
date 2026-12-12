@@ -161,6 +161,7 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 | --- | --- | --- |
 | org_id | uuid fk organisations | cascade on org delete |
 | site_id | uuid null fk sites | set null when the site is deleted: spend outlives it |
+| site_name | text null (≤ 500) | Package A1. The site's name when the spend was recorded: set by the `api_usage_site_name` trigger on insert (backfilled for existing rows whose site still existed), locked afterwards, kept after the site is deleted. The Spend page and CSV show "[name] (deleted)"; rows deleted before A1 show "Deleted site" |
 | run_id | uuid null fk research_runs | set null when the run is deleted |
 | created_by | uuid | the user who started the call |
 | kind | text check in ('research','paste_sales') | |
@@ -185,6 +186,7 @@ Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `r
 ## Row-level security (summary)
 - **Read:** a member of `org_id` can read sites where `visibility = 'organisation'` OR `created_by = auth.uid()`. Admins read all sites in the org. The same rule applies to child tables through `site_id`.
 - **Write:** Analysts and Admins write their own sites; Admins write any site in the org. Viewers write nothing.
+- **Deleting sites (Package A1, migration `sites_delete_admin_only`):** Admins only (`private.is_admin`, so 2FA is needed too), from Admin → Sites, permanent. Analysts can no longer delete their own sites; the child tables' delete policies are unchanged (editing removes sales rows). Children cascade; `api_usage` keeps the row and `site_name`. The audit trigger records the delete against the Admin with a trimmed copy of the row (its name included). New site's clean-up of a half-made site uses the secret key (`removeHalfMadeSite`: that site, that creator, no scenario linked yet).
 - **Public links:** served by a server route that checks `public_token` and `public_expires_at` using the service role. Never exposed through RLS.
 - **Viewer detail (approved Phase 3a):** Viewers read sites with `visibility = 'organisation'` and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend. Analysts read no spend either (5c-1): only `spend_band()`.
 - **Lender terms:** organisation-wide rows (`site_id` null) are read by Admins and Analysts and written by Admins only.

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sites pipeline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EDE2}
+a{color:#26301F}a:hover{color:#5E4A2C}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;background:#FBF8F2;border-radius:14px}
+.t th,.t td{padding:14px 16px;border-bottom:1px solid #E2D8C6;text-align:left;vertical-align:middle}
+.t thead th{font-size:13px;color:#5E6656;font-weight:500;background:#F7F2E8}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+</style>
+</helmet>
+<div style="font-family: Jost, system-ui, sans-serif; color: #26301F; min-height: 100vh; background: #F3EDE2">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 32px; background: #26301F; color: #F3EDE2">
+    <div style="font-weight: 700; font-size: 20px; letter-spacing: 0.5px">JACulator</div>
+    <nav style="display: flex; gap: 24px; font-size: 15px">
+      <a href="Pipeline.dc.html" style="color: #F3EDE2; text-decoration: underline">Sites</a>
+      <a href="#" style="color: #F3EDE2; text-decoration: none; opacity: 0.8">Precedents</a>
+      <a href="#" style="color: #F3EDE2; text-decoration: none; opacity: 0.8">Admin</a>
+    </nav>
+  </header>
+
+  <main style="max-width: 1240px; margin: 0 auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+      <h1 style="margin: 0; font-size: 34px; font-weight: 600">Sites</h1>
+      <a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: #26301F; color: #F3EDE2; text-decoration: none; font-size: 15px; font-weight: 500">+ New site</a>
+    </div>
+
+    <div role="tablist" aria-label="Stage" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button role="tab" aria-selected="true" style="font-family: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid #26301F; background: #26301F; color: #F3EDE2; cursor: pointer">All · 6</button>
+      <button role="tab" aria-selected="false" style="font-family: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #B8A98E; background: #FBF8F2; color: #26301F; cursor: pointer">Quick screen · 1</button>
+      <button role="tab" aria-selected="false" style="font-family: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #B8A98E; background: #FBF8F2; color: #26301F; cursor: pointer">Full feasibility · 3</button>
+      <button role="tab" aria-selected="false" style="font-family: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #B8A98E; background: #FBF8F2; color: #26301F; cursor: pointer">Prior to offer · 1</button>
+      <button role="tab" aria-selected="false" style="font-family: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #B8A98E; background: #FBF8F2; color: #26301F; cursor: pointer">Offer · 0</button>
+      <button role="tab" aria-selected="false" style="font-family: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #B8A98E; background: #FBF8F2; color: #26301F; cursor: pointer">Not proceeding · 1</button>
+    </div>
+
+    <div style="overflow-x: auto; border-radius: 14px; box-shadow: 0 1px 0 #E2D8C6">
+      <table class="t" style="min-width: 980px">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 26%">Site</th>
+            <th scope="col" style="width: 16%">Pathway</th>
+            <th scope="col" style="width: 14%">Stage</th>
+            <th scope="col" style="width: 12%">Verdict</th>
+            <th scope="col" style="width: 10%; text-align: right">Margin</th>
+            <th scope="col" style="width: 12%; text-align: right">Max offer</th>
+            <th scope="col" style="width: 10%; text-align: right">To resolve</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="Main.dc.html" style="font-weight: 600">10 Cary Street</a><div style="font-size: 13px; color: #5E6656; font-weight: 400">Marrickville · 646 m²</div></th>
+            <td>Semi-detached</td>
+            <td>Full feasibility</td>
+            <td><span style="padding: 4px 10px; background: #F6E7C8; color: #7A4A0E; border-radius: 999px; font-size: 13px; font-weight: 700">MARGINAL</span></td>
+            <td style="text-align: right">[x]%</td>
+            <td style="text-align: right">$[RLV]</td>
+            <td style="text-align: right"><span style="padding: 4px 10px; background: #26301F; color: #F3EDE2; border-radius: 999px; font-size: 13px; font-weight: 600">10</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#" style="font-weight: 600">43 Prince Edward Avenue</a><div style="font-size: 13px; color: #5E6656; font-weight: 400">Earlwood · 619 m²</div></th>
+            <td>Dual occupancy</td>
+            <td>Full feasibility</td>
+            <td><span style="padding: 4px 10px; background: #F6E7C8; color: #7A4A0E; border-radius: 999px; font-size: 13px; font-weight: 700">MARGINAL</span><div style="font-size: 12px; color: #5E6656; margin-top: 4px">cl 4.6 variation sought</div></td>
+            <td style="text-align: right">21.2%</td>
+            <td style="text-align: right">$[RLV]</td>
+            <td style="text-align: right"><span style="padding: 4px 10px; background: #26301F; color: #F3EDE2; border-radius: 999px; font-size: 13px; font-weight: 600">4</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#" style="font-weight: 600">4 Morrow Street</a><div style="font-size: 13px; color: #5E6656; font-weight: 400">Gerringong · 1,024 m²</div></th>
+            <td>Dual occupancy</td>
+            <td>Full feasibility</td>
+            <td><span style="padding: 4px 10px; background: #F6E7C8; color: #7A4A0E; border-radius: 999px; font-size: 13px; font-weight: 700">MARGINAL</span></td>
+            <td style="text-align: right">21.2%</td>
+            <td style="text-align: right">$[RLV]</td>
+            <td style="text-align: right"><span style="padding: 4px 10px; background: #26301F; color: #F3EDE2; border-radius: 999px; font-size: 13px; font-weight: 600">7</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#" style="font-weight: 600">74 Despointes Street</a><div style="font-size: 13px; color: #5E6656; font-weight: 400">Marrickville</div></th>
+            <td>Semi-detached</td>
+            <td>Prior to offer</td>
+            <td><span style="padding: 4px 10px; background: #E4EBDF; color: #2F5238; border-radius: 999px; font-size: 13px; font-weight: 700">GO</span></td>
+            <td style="text-align: right">[x]%</td>
+            <td style="text-align: right">$[RLV]</td>
+            <td style="text-align: right"><span style="padding: 4px 10px; background: #26301F; color: #F3EDE2; border-radius: 999px; font-size: 13px; font-weight: 600">2</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#" style="font-weight: 600">[Second test address]</a><div style="font-size: 13px; color: #5E6656; font-weight: 400">[Suburb]</div></th>
+            <td>Semi-detached</td>
+            <td>Quick screen</td>
+            <td><span style="padding: 4px 10px; border: 1px solid #B8A98E; color: #5E6656; border-radius: 999px; font-size: 13px; font-weight: 700">NO VERDICT</span></td>
+            <td style="text-align: right">—</td>
+            <td style="text-align: right">—</td>
+            <td style="text-align: right"><span style="padding: 4px 10px; background: #26301F; color: #F3EDE2; border-radius: 999px; font-size: 13px; font-weight: 600">5</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#" style="font-weight: 600; color: #5E6656">Test – delete later</a><div style="font-size: 13px; color: #5E6656; font-weight: 400">Townhouses</div></th>
+            <td style="color: #5E6656">Townhouses</td>
+            <td style="color: #5E6656">Not proceeding</td>
+            <td><br></td>
+            <td style="text-align: right; color: #5E6656">—</td>
+            <td style="text-align: right; color: #5E6656">—</td>
+            <td style="text-align: right; color: #5E6656">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #5E6656">Illustrative figures. Max offer = residual land value at the target margin. "To resolve" counts unconfirmed values, research differences, gaps and flags.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

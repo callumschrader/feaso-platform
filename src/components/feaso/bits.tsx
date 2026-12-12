@@ -41,11 +41,23 @@ export function VerdictBanner({ verdict, view }: { verdict: Verdict | null; view
 }
 
 /** Compact verdict for tables and cards. */
-export function VerdictChip({ verdict, incomplete }: { verdict: string | null | undefined; incomplete?: boolean }) {
+/** Verdict pill. `size="lg"` is the site overview's: uppercase, and "No verdict" in outline when there's none. */
+export function VerdictChip({ verdict, incomplete, size }: { verdict: string | null | undefined; incomplete?: boolean; size?: "lg" }) {
+  const lg = size === "lg";
   if (verdict && verdict in VERDICT_LABEL) {
     return (
-      <span className={`inline-block rounded-full border px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${VERDICT_STYLE[verdict as Verdict]}`}>
+      <span
+        className={`inline-block rounded-full border font-semibold whitespace-nowrap ${lg ? "px-3.5 py-1 text-base tracking-wide uppercase" : "px-2 py-0.5 text-sm"} ${VERDICT_STYLE[verdict as Verdict]}`}
+        data-verdict={verdict}
+      >
         {VERDICT_LABEL[verdict as Verdict]}
+      </span>
+    );
+  }
+  if (lg) {
+    return (
+      <span className="inline-block rounded-full border-2 border-olive/40 px-3.5 py-1 text-base font-semibold tracking-wide whitespace-nowrap text-olive/75 uppercase" data-verdict="none">
+        No verdict
       </span>
     );
   }
@@ -132,9 +144,9 @@ export function Fields({ rows }: { rows: [ReactNode, ReactNode, ReactNode?][] })
   );
 }
 
-export function Section({ title, children, intro }: { title: string; children: ReactNode; intro?: ReactNode }) {
+export function Section({ title, children, intro, id }: { title: string; children: ReactNode; intro?: ReactNode; id?: string }) {
   return (
-    <section className="space-y-3" aria-label={title}>
+    <section id={id} className="scroll-mt-4 space-y-3" aria-label={title}>
       <h2 className="text-xl font-semibold">{title}</h2>
       {intro && <div className="text-sm text-olive/80">{intro}</div>}
       {children}

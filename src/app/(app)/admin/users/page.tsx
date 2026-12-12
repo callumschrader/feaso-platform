@@ -7,7 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
 import { InviteForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
 
-export const metadata: Metadata = { title: "Users · Admin · Initial Feaso" };
+export const metadata: Metadata = { title: "Users · Admin · JACulator" };
 
 export default function AdminUsersPage() {
   return (

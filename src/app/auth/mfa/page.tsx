@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth/session";
 import { signOut } from "../actions";
 import { ChallengeForm, EnrollForm } from "./mfa-forms";
 
-export const metadata: Metadata = { title: "Two-factor authentication · Initial Feaso" };
+export const metadata: Metadata = { title: "Two-factor authentication · JACulator" };
 
 export default function MfaPage({ searchParams }: PageProps<"/auth/mfa">) {
   return (

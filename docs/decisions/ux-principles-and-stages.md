@@ -1,0 +1,56 @@
+# Decision: UX principles and site stages (12 Dec 2026)
+
+Mock-ups: Callum's "JACulator UX mock-ups" design canvas, with 4 screens: site page, Sites pipeline, prior to offer, and the step view.
+
+## UX principles (Callum's preference)
+1. **Easy to step forward and back:** you always know which step you're on, what's done and what's next.
+   - A stage tracker on every site.
+   - A step rail inside each stage.
+   - Back / "Save and next" buttons.
+2. **Clean and concise:** one line per item, showing the value plus a status word (Confirmed, Unconfirmed, Differs, Gap, Couldn't check, Flag). Explanations go in ⓘ tooltips or expanded rows, not paragraphs.
+3. **Expand only when needed:** sources, notes and editing open in the row.
+- **No portfolio dashboards:** the focus is the individual project.
+
+## Site page (overview)
+- **Summary card first:** verdict, profit, margin on cost, max offer (RLV at target), equity IRR.
+- **Pathway switch** (Semi-detached (Torrens) / Dual occupancy), with a side-by-side comparison table (floor area, title outcome, verdict).
+- **Top 3 risks** with severity words (HIGH / MEDIUM / LOW), and the **next 3 actions** as buttons.
+- **Detail sections collapsed** to one-line summaries: Planning and controls, Product, Sales, Costs, Finance and programme, Research.
+- **"To resolve" inbox**, grouped:
+  - differences (research changes to review);
+  - unconfirmed values;
+  - flags;
+  - not on the map / couldn't check;
+  - possible duplicates.
+
+  Each item has a one-line reason and a button to it. It ends with what's needed to unlock the next stage. Its count shows on the Sites list.
+
+## Step view (working a stage)
+- Breadcrumb: Sites › site › stage.
+- A slim summary bar (verdict, profit, margin, max offer) stays visible and updates live as inputs change.
+- A left step rail. Full feasibility = Pathway → Site and planning → Product → Sales → Costs → Finance and review. It shows ticks for done steps and open counts; every step is clickable.
+- Each step lists one row per value: label, value, status word, chevron. Expanding a row shows the source chip(s), the reasoning, edit controls and the Confirmed checkbox.
+- Back / "Save and next" at the bottom. On a phone, the rail collapses to a "Step 2 of 6" selector.
+
+## Stages and gates
+Each stage has a gate: the required items must be done, or waived with a reason, to move on. The user can always go back.
+1. **Quick screen**
+2. **Full feasibility** (the steps above)
+3. **Prior to offer (due diligence):** a checklist with status (Done / To review / Flag / To do / Waived + reason) and "what it gave the feaso":
+   - s10.7 upload, read as the authority;
+   - the vendor's contract (title, DP, 88B instrument, sewer diagram);
+   - contributions (council plan or Inner West defaults);
+   - street lot survey;
+   - precedents in the street;
+   - lender terms;
+   - quotes (demolition with a hazmat allowance, build);
+   - pre-DA notes;
+   - the DA reports likely needed.
+   - **Output: an offer pack** with max offer, walk-away price, recommended conditions and a risk register.
+4. **Offer**, then Acquired / Not proceeding.
+
+## Sites list
+A pipeline: stage filter chips with counts; a table with site (name, suburb, area), pathway, stage, verdict, margin, max offer and To resolve count; "+ New site". Wide table scrolls on a phone.
+
+## Look
+Keep the current JAC colours: cream ground, dark olive header, Jost type. Verdict pills: GO (green), MARGINAL (amber), NO-GO (red), NO VERDICT (outline). Touch targets ≥ 44 px.

@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { isCurrent, readStoredResults } from "@/lib/sites/results";
-import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, saveEdit, setMode, setStatus, setVariation, type Actor } from "@/lib/sites/save";
+import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setMode, setStatus, setVariation, type Actor } from "@/lib/sites/save";
 import { resultsCurrent } from "@/lib/sites/staleness";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
 import { MARRICKVILLE, PRODUCT, seedFeasoSites } from "./feaso-fixtures";
@@ -274,6 +274,40 @@ describe("New site", () => {
     expect(spoof.ok).toBe(false);
     const left = must(await w.admin.from("sites").select("id").in("name", ["Forged viewer", "Spoofed owner"]).eq("org_id", w.orgA), "leftovers");
     expect(left).toEqual([]);
+  });
+});
+
+describe("New site clean-up (A1: Analysts can't delete sites)", () => {
+  /** The Analyst's client, with the scenario insert made to fail. */
+  function failingScenarios(db: SupabaseClient): SupabaseClient {
+    return new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "from") return Reflect.get(target, prop, receiver);
+        return (table: string) =>
+          table === "scenarios"
+            ? { insert: () => ({ select: () => ({ single: async () => ({ data: null, error: { code: "TEST" } }) }) }) }
+            : target.from(table);
+      },
+    }) as SupabaseClient;
+  }
+
+  it("a half-made site is removed with the secret key, scoped to its creator; the Analyst's own delete would leave it", async () => {
+    const me = actor(w.users.aAnalyst2, "analyst");
+    const name = `${w.runId} half-made`;
+    const r = await createSite(failingScenarios(w.users.aAnalyst2.client), me, { name, share: false }, new Date(), (id) => removeHalfMadeSite(w.admin, me, id));
+    expect(r).toEqual({ ok: false, error: "Couldn't create the site. Try again." });
+    expect(must(await w.admin.from("sites").select("id").eq("name", name), "gone")).toEqual([]);
+
+    // With the default clean-up (the Analyst's own login), RLS keeps the site: the reason for the change.
+    const kept = `${w.runId} half-made 2`;
+    await createSite(failingScenarios(w.users.aAnalyst2.client), me, { name: kept, share: false });
+    const left = must(await w.admin.from("sites").select("id").eq("name", kept), "left") as { id: string }[];
+    expect(left).toHaveLength(1);
+    // removeHalfMadeSite won't touch someone else's site, or a site with a scenario linked.
+    expect(await removeHalfMadeSite(w.admin, actor(w.users.aAnalyst1, "analyst"), left[0].id)).toBe(false);
+    const whole = await createSite(w.users.aAnalyst2.client, me, { name: `${w.runId} whole`, share: false });
+    expect(await removeHalfMadeSite(w.admin, me, (whole as { siteId: string }).siteId)).toBe(false);
+    expect(await removeHalfMadeSite(w.admin, me, left[0].id)).toBe(true);
   });
 });
 

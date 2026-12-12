@@ -195,13 +195,16 @@ export function setStatus(db: SupabaseClient, actor: Actor, siteId: string, toke
  * New site: the site (created_by = the user; private unless shared), a quick
  * scenario of the chosen development type (fixed from then on) from the
  * defaults, and its results. Planning controls start empty and unconfirmed;
- * permissibility starts as "Check". If a step fails, the site is deleted again.
+ * permissibility starts as "Check". If a step fails, the site is deleted again
+ * by `cleanup`: only Admins may delete sites through RLS (Package A1), so the
+ * app passes one that uses the secret key (`removeHalfMadeSite`).
  */
 export async function createSite(
   db: SupabaseClient,
   actor: Actor,
   raw: unknown,
   now = new Date(),
+  cleanup: (siteId: string) => Promise<unknown> = async (siteId) => db.from("sites").delete().eq("id", siteId),
 ): Promise<{ ok: true; siteId: string } | { ok: false; error: string; errors?: string[] }> {
   if (!canCreate(actor)) return { ok: false, error: "You can't add sites." };
   const parsed = parseNewSite(raw);
@@ -261,9 +264,30 @@ export async function createSite(
     return { ok: true, siteId };
   } catch (e) {
     console.error("site create failed:", e instanceof SaveError ? `${e.message} ${e.code ?? ""}` : "unknown");
-    await db.from("sites").delete().eq("id", siteId);
+    try {
+      await cleanup(siteId);
+    } catch {
+      console.error("site create clean-up failed");
+    }
     return { ok: false, error: "Couldn't create the site. Try again." };
   }
+}
+
+/**
+ * Deletes a site that createSite left half-made. Pass the SECRET-KEY client
+ * (server code only): it deletes only that site, in that org, created by that
+ * user, and only while it has no active scenario (createSite links it last).
+ */
+export async function removeHalfMadeSite(adminDb: SupabaseClient, actor: Pick<Actor, "userId" | "orgId">, siteId: string): Promise<boolean> {
+  const res = await adminDb
+    .from("sites")
+    .delete()
+    .eq("id", siteId)
+    .eq("org_id", actor.orgId)
+    .eq("created_by", actor.userId)
+    .is("active_scenario_id", null)
+    .select("id");
+  return !res.error && (res.data?.length ?? 0) === 1;
 }
 
 const productFromJsonTyped = (product: Record<string, string>, devType: AppDevType) => productFromJson(product, devType).typed;

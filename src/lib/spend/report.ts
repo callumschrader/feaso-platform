@@ -178,7 +178,7 @@ export function reportCsv(rows: ReportRow[], fy: number, orgName: string, genera
       line([
         sydneyDateTime(r.createdAt),
         KIND_LABEL[r.kind],
-        r.siteName ?? (r.siteDeleted ? "(site deleted)" : ""),
+        siteLabel(r),
         r.model,
         r.inputTokens,
         r.outputTokens,
@@ -204,4 +204,14 @@ export function reportCsv(rows: ReportRow[], fy: number, orgName: string, genera
 
 export function reportFilename(fy: number): string {
   return `usage-report-FY${fyLabel(fy).replace("–", "-")}.csv`;
+}
+
+/**
+ * Which site a spend row was for: its name; "[name] (deleted)" once the site is
+ * deleted (api_usage.site_name keeps it); "Deleted site" for rows deleted
+ * before the name was kept (or never tied to a site).
+ */
+export function siteLabel(r: Pick<ReportRow, "siteName" | "siteDeleted">): string {
+  if (!r.siteDeleted) return r.siteName ?? "";
+  return r.siteName ? `${r.siteName} (deleted)` : "Deleted site";
 }
