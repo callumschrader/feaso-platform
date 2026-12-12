@@ -6,7 +6,7 @@ import { replayFetch, type FixtureName } from "./test-fetch";
 const opts = { now: new Date("2026-12-07T10:00:00Z"), backoffMs: 0, attempts: 1 };
 const run = async (name: FixtureName, address: string) => {
   const r = await lookUpPlanning(replayFetch([name]), address, opts);
-  return interpret(r.layers, "2026-12-07");
+  return interpret(r.layers, "2026-12-07", r.lmr?.screen ?? null);
 };
 
 const layer = (key: LayerResult["key"], features: Record<string, unknown>[], status?: LayerResult["status"]): LayerResult => ({
@@ -27,6 +27,8 @@ describe("interpret: recorded ITP 5 addresses", () => {
     expect(i.minSub?.value).toBe(460);
     expect(i.maxFSR).toBeUndefined();
     expect(i.gaps.map((g) => g.field)).toEqual(["maxFSR"]);
+    expect(i.localProvisions).toMatchObject({ value: "Area 2", source: "NSW Planning Portal, Local Provisions (Clause Application) (Canterbury-Bankstown LEP 2023, Clause 1.3)" });
+    expect(i.lmr).toMatchObject({ state: "outside", nearTownCentre: false, excluded: false });
     const acid = i.checklist.find((c) => c.item === "Acid sulfate soils")!;
     expect(acid.status).toBe("Needs review");
     expect(i.checklist.find((c) => c.item === "Flood planning area")).toMatchObject({ status: "", note: expect.stringContaining("Not affected per map (confirm via s10.7): nothing mapped") });
@@ -44,6 +46,12 @@ describe("interpret: recorded ITP 5 addresses", () => {
     expect(i.council?.value).toBe("Kiama LEP 2011");
     expect(i.notes).toContain("In the Coastal Use Area (Resilience and Hazards SEPP).");
     expect(i.lmr.nearTownCentre).toBe(false);
+    expect(i.gaps.map((g) => g.field)).toContain("localProvisions");
+  });
+
+  it("without a screen (a lookup from before P1) LMR is unread", async () => {
+    const r = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", opts);
+    expect(interpret(r.layers, "2026-12-07").lmr).toMatchObject({ state: "unread", nearTownCentre: null, note: expect.stringMatching(/Look up again/) });
   });
 });
 

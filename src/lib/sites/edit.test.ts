@@ -15,7 +15,8 @@ import {
 } from "./edit";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS } from "./test-bundle";
-import type { SaleRow } from "./types";
+import type { Json, SaleRow } from "./types";
+import { columnAuthority, readFacts } from "./facts";
 
 const ok = <T,>(r: { ok: true; value: T } | { ok: false; errors: string[] }): T => {
   if (!r.ok) throw new Error(r.errors.join("; "));
@@ -292,5 +293,47 @@ describe("Confirmed ticks on researched fields (5a)", () => {
     expect(parseEdit("site", { fieldMeta: { fields: { frontage: true } } })).toMatchObject({ ok: false });
     expect(parseEdit("site", { fieldMeta: { checks: { "Not an item": true } } })).toMatchObject({ ok: false });
     expect(parseEdit("site", { fieldMeta: { fields: { zone: "yes" } } })).toMatchObject({ ok: false });
+  });
+});
+
+describe("site facts (pathway engine P1)", () => {
+  const withFacts = () => {
+    const b = benchmarkBundle(0);
+    const e = (value: Json, authority = "cadastre") => ({ value, source: "NSW cadastre", sourceUrl: "https://x", authority, accepted: false, runId: "r", at: "2026-12-12", by: null });
+    return { ...b, site: { ...b.site, facts: { localProvisions: e("Area 2", "map"), siteType: e("mid_block"), frontages: e([]), widthAtBuildingLine: e([]), lmr: e("check", "map") } } };
+  };
+  const ctx = { userId: "user-1", at: "2026-12-12T09:00:00.000Z" };
+
+  it("only Site & planning may change facts, and only known parts", () => {
+    expect(parseEdit("costs", { facts: { confirm: { siteType: true } } }).ok).toBe(false);
+    const bad = parseEdit("site", { facts: { confirm: { frontages: true, siteType: "yes" }, lmr: { value: "maybe" }, authority: { siteArea: "s10.7" }, extra: 1 } });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors).toEqual(expect.arrayContaining([expect.stringMatching(/unknown part "extra"/), expect.stringMatching(/"frontages" can't be confirmed/), expect.stringMatching(/Outside or Inside/), expect.stringMatching(/Site area: choose where it came from/)]));
+    expect(parseEdit("site", { facts: { lmr: { value: "outside", checkedOn: "12/12/2026" } } }).ok).toBe(false);
+  });
+
+  it("confirming the site type also confirms the road frontages and width", () => {
+    const parsed = parseEdit("site", { facts: { confirm: { siteType: true, localProvisions: true } } });
+    expect(parsed.ok).toBe(true);
+    const a = applyEdit(withFacts(), parsed.ok ? parsed.value : {}, ctx);
+    const f = readFacts(a.sitePatch!.facts as never);
+    expect([f.siteType!.accepted, f.frontages!.accepted, f.widthAtBuildingLine!.accepted, f.localProvisions!.accepted]).toEqual([true, true, true, true]);
+    expect(f.lmr!.accepted).toBe(false);
+  });
+
+  it("records the LMR viewer's answer, confirmed, with who and the date checked; never a future date", () => {
+    const parsed = parseEdit("site", { facts: { lmr: { value: "outside", checkedOn: "2026-12-12" } } });
+    const a = applyEdit(withFacts(), parsed.ok ? parsed.value : {}, ctx);
+    expect(readFacts(a.sitePatch!.facts as never).lmr).toMatchObject({ value: "outside", authority: "user", accepted: true, at: "2026-12-12", by: "user-1", source: expect.stringMatching(/viewer: Outside, checked 2026-12-12/) });
+    const future = parseEdit("site", { facts: { lmr: { value: "inside", checkedOn: "2026-12-13" } } });
+    expect(applyEdit(withFacts(), future.ok ? future.value : {}, ctx).issues).toEqual(["Low and mid-rise housing: the date checked can't be in the future"]);
+  });
+
+  it("records a deposited plan as the site area's source, which then outranks the cadastre", () => {
+    const parsed = parseEdit("site", { site: { site_area_m2: 551.3, site_area_source: "DP 83531" }, facts: { authority: { siteArea: "plan" } } });
+    expect(parsed.ok).toBe(true);
+    const a = applyEdit(withFacts(), parsed.ok ? parsed.value : {}, ctx);
+    expect(readFacts(a.sitePatch!.facts as never).siteArea).toMatchObject({ value: 551.3, authority: "plan", source: "DP 83531", by: "user-1" });
+    expect(columnAuthority(a.bundle.site, "siteArea")).toBe("plan");
   });
 });

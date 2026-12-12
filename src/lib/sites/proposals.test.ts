@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
 import { replayFetch } from "../planning/test-fetch";
+import { readFacts } from "./facts";
 import { readFieldMeta } from "./field-meta";
 import { acceptPatch, planFill, planningProposals, readProposals, type Proposal } from "./proposals";
 import { benchmarkBundle } from "./test-bundle";
@@ -11,7 +12,7 @@ const AT = "2026-12-07T10:00:00.000Z";
 
 async function earlwoodProposals(bundle = benchmarkBundle(0)) {
   const lookup = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date(AT), backoffMs: 0, attempts: 1 });
-  return planningProposals(lookup, interpret(lookup.layers, "2026-12-07"), bundle);
+  return planningProposals(lookup, interpret(lookup.layers, "2026-12-07", lookup.lmr?.screen ?? null), bundle);
 }
 
 /** A site as New site leaves it: nothing known but the name and address. */
@@ -72,7 +73,7 @@ describe("planFill", () => {
     };
     const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
     const by = Object.fromEntries(proposals.map((x) => [x.field, x]));
-    expect(by.siteArea).toMatchObject({ outcome: "pending", current: "619 m²" });
+    expect(by.siteArea).toMatchObject({ outcome: "pending", current: "619 m² (Entered by hand)" });
     expect(by.zone.outcome).toBe("same");
     expect(by.maxHt).toMatchObject({ outcome: "pending", current: "9" });
     expect(by["check:Flood planning area"]).toMatchObject({ outcome: "pending", current: "Clear / complies: s10.7 says no" });
@@ -88,6 +89,67 @@ describe("planFill", () => {
     const again = planFill(filled, await earlwoodProposals(), "run-2", AT);
     expect(again.patch).toBeNull();
     expect(again.proposals.every((x) => x.outcome === "same")).toBe(true);
+  });
+});
+
+describe("pathway engine P1: frontage, facts and authority", () => {
+  it("proposes the frontage, road frontages, site type, width, Clause Application area, Lot Size Map and LMR", async () => {
+    const by = Object.fromEntries((await earlwoodProposals()).map((x) => [x.field, x]));
+    expect(by.frontage).toMatchObject({ value: 14.02, authority: "cadastre", note: "To Prince Edward Ave.", source: expect.stringMatching(/cadastre boundary \(not a survey\)/) });
+    expect(by.siteArea).toMatchObject({ value: 624, authority: "cadastre" });
+    expect(by["fact:localProvisions"]).toMatchObject({ value: "Area 2", authority: "map" });
+    expect(by["fact:lotSizeMap"]).toMatchObject({ value: 460, display: "460 m²" });
+    expect(by["fact:siteType"]).toMatchObject({ value: "mid_block", display: "Mid-block (one street frontage)" });
+    expect(by["fact:frontages"].value).toEqual([{ road: "PRINCE EDWARD AVE", lengthM: 14.02, role: "primary", lane: false, majorRoad: false }]);
+    expect(by["fact:widthAtBuildingLine"].display).toBe("14.45 m at 4.5 m, 14.6 m at 6 m");
+    expect(by["fact:lmr"]).toMatchObject({ value: "outside", display: "Outside", confirmed: true });
+  });
+
+  it("fills the facts unconfirmed, with source and authority", async () => {
+    const { patch } = planFill(blankSite(), await earlwoodProposals(), "run-1", AT);
+    const facts = readFacts(patch!.facts as never);
+    expect(facts.localProvisions).toMatchObject({ value: "Area 2", authority: "map", accepted: false, runId: "run-1", at: AT });
+    expect(facts.siteArea).toMatchObject({ value: 624, authority: "cadastre" });
+    expect(facts.frontage).toMatchObject({ value: 14.02, authority: "cadastre" });
+    expect(patch).toMatchObject({ frontage_m: 14.02, frontage_accepted: false });
+  });
+
+  it("the LMR screen's Outside arrives confirmed (it can be relied on); Couldn't check doesn't", async () => {
+    const { patch } = planFill(blankSite(), await earlwoodProposals(), "run-1", AT);
+    expect(readFacts(patch!.facts as never).lmr).toMatchObject({ value: "outside", accepted: true });
+    const p = (await earlwoodProposals()).map((x) => (x.field === "fact:lmr" ? { ...x, value: "check", confirmed: undefined } : x));
+    expect(readFacts(planFill(blankSite(), p, "run-1", AT).patch!.facts as never).lmr).toMatchObject({ value: "check", accepted: false });
+  });
+
+  it("a deposited plan settles a cadastre difference (outranked); a hand entry still waits as a difference", async () => {
+    const plan: SiteRow = { ...blankSite(), site_area_m2: 619, site_area_source: "Deposited plan", facts: { siteArea: { value: 619, authority: "plan", accepted: true } } };
+    const byPlan = Object.fromEntries(planFill(plan, await earlwoodProposals(), "run-1", AT).proposals.map((x) => [x.field, x]));
+    expect(byPlan.siteArea).toMatchObject({ outcome: "outranked", current: "619 m² (Deposited plan or survey)" });
+    const hand: SiteRow = { ...blankSite(), site_area_m2: 619, site_area_source: "Entered by hand" };
+    const byHand = Object.fromEntries(planFill(hand, await earlwoodProposals(), "run-1", AT).proposals.map((x) => [x.field, x]));
+    expect(byHand.siteArea.outcome).toBe("pending");
+  });
+
+  it("59 Neville: the deposited plan's 551.3 m² outranks the cadastre's 540 m² and stays on the site", async () => {
+    const lookup = await lookUpPlanning(replayFetch(["neville"]), "59 Neville St, Marrickville", { now: new Date(AT), backoffMs: 0, attempts: 1 });
+    const props = planningProposals(lookup, interpret(lookup.layers, "2026-12-07", lookup.lmr?.screen ?? null), benchmarkBundle(0));
+    expect(props.find((x) => x.field === "siteArea")).toMatchObject({ value: 540, authority: "cadastre" });
+    const site: SiteRow = { ...blankSite(), site_area_m2: 551.3, site_area_source: "DP plan", facts: { siteArea: { value: 551.3, authority: "plan", accepted: true } } };
+    const { patch, proposals } = planFill(site, props, "run-1", AT);
+    expect(proposals.find((x) => x.field === "siteArea")).toMatchObject({ outcome: "outranked", current: "551.3 m² (Deposited plan or survey)" });
+    expect(patch?.site_area_m2).toBeUndefined();
+  });
+
+  it("the user's confirmed LMR viewer answer outranks the screen", async () => {
+    const site: SiteRow = { ...blankSite(), facts: { lmr: { value: "inside", authority: "user", accepted: true, at: "2026-12-12", by: "u" } } };
+    const p = (await earlwoodProposals()).map((x) => (x.field === "fact:lmr" ? { ...x, value: "check", confirmed: undefined } : x));
+    const by = Object.fromEntries(planFill(site, p, "run-1", AT).proposals.map((x) => [x.field, x]));
+    expect(by["fact:lmr"].outcome).toBe("outranked");
+  });
+
+  it("reads the outranked outcome back", () => {
+    const p: Proposal = { field: "siteArea", label: "Site area", value: 1, display: "1", source: "s", sourceUrl: null, outcome: "outranked" };
+    expect(readProposals([p] as never)).toEqual([p]);
   });
 });
 

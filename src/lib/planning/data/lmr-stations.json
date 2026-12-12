@@ -1,0 +1,604 @@
+{
+ "source": "NSW Department of Planning, Housing and Infrastructure, Low and Mid-Rise Housing Policy page, table \"Low and Mid-Rise Housing areas\" (entries whose type includes \"station\"). Copy: docs/research/lmr-nominated-stations-and-centres.md",
+ "sourceUrl": "https://www.planning.nsw.gov.au/the-planning-system/housing/low-and-mid-rise-housing-policy",
+ "retrieved": "2026-12-12",
+ "status": "VERIFY",
+ "statusNote": "Check against Schedule 11 of the current Housing SEPP when the legislation site can be read.",
+ "layer": "NSW_FOI_Transport_Facilities/FeatureServer/1 (generalname, matched 12 Dec 2026)",
+ "stations": [
+  {
+   "name": "Arncliffe station",
+   "type": "station",
+   "lga": "Bayside",
+   "layerName": "ARNCLIFFE RAILWAY STATION"
+  },
+  {
+   "name": "Banksia station",
+   "type": "station",
+   "lga": "Bayside",
+   "layerName": "BANKSIA RAILWAY STATION"
+  },
+  {
+   "name": "Bexley North station",
+   "type": "station",
+   "lga": "Bayside",
+   "layerName": "BEXLEY NORTH RAILWAY STATION"
+  },
+  {
+   "name": "Rockdale station and town centre",
+   "type": "station and town centre",
+   "lga": "Bayside",
+   "layerName": "ROCKDALE RAILWAY STATION"
+  },
+  {
+   "name": "Turrella station",
+   "type": "station",
+   "lga": "Bayside",
+   "layerName": "TURRELLA RAILWAY STATION"
+  },
+  {
+   "name": "Kogarah station and town centre",
+   "type": "station and town centre",
+   "lga": "Bayside; Georges River",
+   "layerName": "KOGARAH RAILWAY STATION"
+  },
+  {
+   "name": "Blacktown station and town centre",
+   "type": "station and town centre",
+   "lga": "Blacktown",
+   "layerName": "BLACKTOWN RAILWAY STATION"
+  },
+  {
+   "name": "Doonside station",
+   "type": "station",
+   "lga": "Blacktown",
+   "layerName": "DOONSIDE RAILWAY STATION"
+  },
+  {
+   "name": "Mount Druitt station and town centre",
+   "type": "station and town centre",
+   "lga": "Blacktown",
+   "layerName": "MOUNT DRUITT RAILWAY STATION"
+  },
+  {
+   "name": "Seven Hills station",
+   "type": "station",
+   "lga": "Blacktown",
+   "layerName": "SEVEN HILLS RAILWAY STATION"
+  },
+  {
+   "name": "Burwood station and town centre",
+   "type": "station and town centre",
+   "lga": "Burwood",
+   "layerName": "BURWOOD RAILWAY STATION"
+  },
+  {
+   "name": "Campbelltown station and town centre",
+   "type": "station and town centre",
+   "lga": "Campbelltown",
+   "layerName": "CAMPBELLTOWN RAILWAY STATION"
+  },
+  {
+   "name": "Glenfield station",
+   "type": "station",
+   "lga": "Campbelltown",
+   "layerName": "GLENFIELD RAILWAY STATION"
+  },
+  {
+   "name": "Ingleburn station and town centre",
+   "type": "station and town centre",
+   "lga": "Campbelltown",
+   "layerName": "INGLEBURN RAILWAY STATION"
+  },
+  {
+   "name": "Macarthur station and town centre",
+   "type": "station and town centre",
+   "lga": "Campbelltown",
+   "layerName": "MACARTHUR RAILWAY STATION"
+  },
+  {
+   "name": "Minto station",
+   "type": "station",
+   "lga": "Campbelltown",
+   "layerName": "MINTO RAILWAY STATION"
+  },
+  {
+   "name": "Concord West station",
+   "type": "station",
+   "lga": "Canada Bay",
+   "layerName": "CONCORD WEST RAILWAY STATION"
+  },
+  {
+   "name": "North Strathfield station",
+   "type": "station",
+   "lga": "Canada Bay",
+   "layerName": "NORTH STRATHFIELD RAILWAY STATION"
+  },
+  {
+   "name": "Bankstown station",
+   "type": "station",
+   "lga": "Canterbury Bankstown",
+   "layerName": "BANKSTOWN RAILWAY STATION"
+  },
+  {
+   "name": "Regents Park station",
+   "type": "station",
+   "lga": "Canterbury Bankstown; Cumberland",
+   "layerName": "REGENTS PARK RAILWAY STATION"
+  },
+  {
+   "name": "Beverly Hills station",
+   "type": "station",
+   "lga": "Canterbury Bankstown; Georges River",
+   "layerName": "BEVERLY HILLS RAILWAY STATION"
+  },
+  {
+   "name": "Gosford station and town centre",
+   "type": "station and town centre",
+   "lga": "Central Coast",
+   "layerName": "GOSFORD RAILWAY STATION"
+  },
+  {
+   "name": "Woy Woy station and town centre",
+   "type": "station and town centre",
+   "lga": "Central Coast",
+   "layerName": "WOY WOY RAILWAY STATION"
+  },
+  {
+   "name": "Wyong station and town centre",
+   "type": "station and town centre",
+   "lga": "Central Coast",
+   "layerName": "WYONG RAILWAY STATION"
+  },
+  {
+   "name": "Auburn station and town centre",
+   "type": "station and town centre",
+   "lga": "Cumberland",
+   "layerName": "AUBURN RAILWAY STATION"
+  },
+  {
+   "name": "Berala station and town centre",
+   "type": "station and town centre",
+   "lga": "Cumberland",
+   "layerName": "BERALA RAILWAY STATION"
+  },
+  {
+   "name": "Granville station",
+   "type": "station",
+   "lga": "Cumberland",
+   "layerName": "GRANVILLE RAILWAY STATION"
+  },
+  {
+   "name": "Lidcombe station",
+   "type": "station",
+   "lga": "Cumberland",
+   "layerName": "LIDCOMBE RAILWAY STATION"
+  },
+  {
+   "name": "Cabramatta station and town centre",
+   "type": "station and town centre",
+   "lga": "Fairfield",
+   "layerName": "CABRAMATTA RAILWAY STATION"
+  },
+  {
+   "name": "Canley Vale station",
+   "type": "station",
+   "lga": "Fairfield",
+   "layerName": "CANLEY VALE RAILWAY STATION"
+  },
+  {
+   "name": "Fairfield station and town centre",
+   "type": "station and town centre",
+   "lga": "Fairfield",
+   "layerName": "FAIRFIELD RAILWAY STATION"
+  },
+  {
+   "name": "Hurstville station and town centre",
+   "type": "station and town centre",
+   "lga": "Georges River",
+   "layerName": "HURSTVILLE RAILWAY STATION"
+  },
+  {
+   "name": "Mortdale station and town centre",
+   "type": "station and town centre",
+   "lga": "Georges River",
+   "layerName": "MORTDALE RAILWAY STATION"
+  },
+  {
+   "name": "Oatley station",
+   "type": "station",
+   "lga": "Georges River",
+   "layerName": "OATLEY RAILWAY STATION"
+  },
+  {
+   "name": "Penshurst station",
+   "type": "station",
+   "lga": "Georges River",
+   "layerName": "PENSHURST RAILWAY STATION"
+  },
+  {
+   "name": "Riverwood station and town centre",
+   "type": "station and town centre",
+   "lga": "Georges River; Canterbury Bankstown",
+   "layerName": "RIVERWOOD RAILWAY STATION"
+  },
+  {
+   "name": "Hornsby station",
+   "type": "station",
+   "lga": "Hornsby",
+   "layerName": "HORNSBY RAILWAY STATION"
+  },
+  {
+   "name": "Waitara station",
+   "type": "station",
+   "lga": "Hornsby",
+   "layerName": "WAITARA RAILWAY STATION"
+  },
+  {
+   "name": "Ashfield station",
+   "type": "station",
+   "lga": "Inner West",
+   "layerName": "ASHFIELD RAILWAY STATION"
+  },
+  {
+   "name": "Dulwich Hill station",
+   "type": "station",
+   "lga": "Inner West",
+   "layerName": "DULWICH HILL RAILWAY STATION"
+  },
+  {
+   "name": "Lilyfield light rail station",
+   "type": "light rail station",
+   "lga": "Inner West",
+   "layerName": "LILYFIELD SLR STOP"
+  },
+  {
+   "name": "Marrickville station",
+   "type": "station",
+   "lga": "Inner West",
+   "layerName": "MARRICKVILLE RAILWAY STATION"
+  },
+  {
+   "name": "Petersham station",
+   "type": "station",
+   "lga": "Inner West",
+   "layerName": "PETERSHAM RAILWAY STATION"
+  },
+  {
+   "name": "St Peters station",
+   "type": "station",
+   "lga": "Inner West",
+   "layerName": "ST PETERS RAILWAY STATION"
+  },
+  {
+   "name": "Stanmore station",
+   "type": "station",
+   "lga": "Inner West",
+   "layerName": "STANMORE RAILWAY STATION"
+  },
+  {
+   "name": "Croydon station",
+   "type": "station",
+   "lga": "Inner West; Burwood",
+   "layerName": "CROYDON RAILWAY STATION"
+  },
+  {
+   "name": "Gordon station and town centre",
+   "type": "station and town centre",
+   "lga": "Ku-ring-gai",
+   "layerName": "GORDON RAILWAY STATION"
+  },
+  {
+   "name": "Killara station",
+   "type": "station",
+   "lga": "Ku-ring-gai",
+   "layerName": "KILLARA RAILWAY STATION"
+  },
+  {
+   "name": "Lindfield station and town centre",
+   "type": "station and town centre",
+   "lga": "Ku-ring-gai",
+   "layerName": "LINDFIELD RAILWAY STATION"
+  },
+  {
+   "name": "Pymble station",
+   "type": "station",
+   "lga": "Ku-ring-gai",
+   "layerName": "PYMBLE RAILWAY STATION"
+  },
+  {
+   "name": "Roseville station",
+   "type": "station",
+   "lga": "Ku-ring-gai",
+   "layerName": "ROSEVILLE RAILWAY STATION"
+  },
+  {
+   "name": "Turramurra station and town centre",
+   "type": "station and town centre",
+   "lga": "Ku-ring-gai",
+   "layerName": "TURRAMURRA RAILWAY STATION"
+  },
+  {
+   "name": "Wahroonga station",
+   "type": "station",
+   "lga": "Ku-ring-gai",
+   "layerName": "WAHROONGA RAILWAY STATION"
+  },
+  {
+   "name": "Cardiff station",
+   "type": "station",
+   "lga": "Lake Macquarie",
+   "layerName": "CARDIFF RAILWAY STATION"
+  },
+  {
+   "name": "Morisset station and town centre",
+   "type": "station and town centre",
+   "lga": "Lake Macquarie",
+   "layerName": "MORISSET RAILWAY STATION"
+  },
+  {
+   "name": "Liverpool station",
+   "type": "station",
+   "lga": "Liverpool",
+   "layerName": "LIVERPOOL RAILWAY STATION"
+  },
+  {
+   "name": "Adamstown station",
+   "type": "station",
+   "lga": "Newcastle",
+   "layerName": "ADAMSTOWN RAILWAY STATION"
+  },
+  {
+   "name": "Hamilton station",
+   "type": "station",
+   "lga": "Newcastle",
+   "layerName": "HAMILTON RAILWAY STATION"
+  },
+  {
+   "name": "Kotara station",
+   "type": "station",
+   "lga": "Newcastle",
+   "layerName": "KOTARA RAILWAY STATION"
+  },
+  {
+   "name": "Crows Nest station",
+   "type": "station",
+   "lga": "North Sydney",
+   "layerName": "CROWS NEST RAILWAY STATION"
+  },
+  {
+   "name": "Milsons Point station",
+   "type": "station",
+   "lga": "North Sydney",
+   "layerName": "MILSONS POINT RAILWAY STATION"
+  },
+  {
+   "name": "Victoria Cross station",
+   "type": "station",
+   "lga": "North Sydney",
+   "layerName": "VICTORIA CROSS RAILWAY STATION"
+  },
+  {
+   "name": "Waverton station",
+   "type": "station",
+   "lga": "North Sydney",
+   "layerName": "WAVERTON RAILWAY STATION"
+  },
+  {
+   "name": "Wollstonecraft station",
+   "type": "station",
+   "lga": "North Sydney",
+   "layerName": "WOLLSTONECRAFT RAILWAY STATION"
+  },
+  {
+   "name": "St Leonards station",
+   "type": "station",
+   "lga": "North Sydney; Lane Cove; Willoughby",
+   "layerName": "ST LEONARDS RAILWAY STATION"
+  },
+  {
+   "name": "Epping station and town centre",
+   "type": "station and town centre",
+   "lga": "Parramatta",
+   "layerName": "EPPING RAILWAY STATION"
+  },
+  {
+   "name": "Westmead station",
+   "type": "station",
+   "lga": "Parramatta; Cumberland",
+   "layerName": "WESTMEAD RAILWAY STATION"
+  },
+  {
+   "name": "Penrith station and town centre",
+   "type": "station and town centre",
+   "lga": "Penrith",
+   "layerName": "PENRITH RAILWAY STATION"
+  },
+  {
+   "name": "Kensington light rail station",
+   "type": "light rail station",
+   "lga": "Randwick",
+   "layerName": "KENSINGTON LIGHT RAIL STOP"
+  },
+  {
+   "name": "Kingsford Juniors light rail station",
+   "type": "light rail station",
+   "lga": "Randwick",
+   "layerName": "JUNIORS KINGSFORD LIGHT RAIL STOP"
+  },
+  {
+   "name": "Randwick town centre and light rail station",
+   "type": "town centre and light rail station",
+   "lga": "Randwick",
+   "layerName": "RANDWICK LIGHT RAIL STOP"
+  },
+  {
+   "name": "UNSW Anzac Parade light rail station",
+   "type": "light rail station",
+   "lga": "Randwick",
+   "layerName": "UNSW ANZAC PARADE LIGHT RAIL STOP"
+  },
+  {
+   "name": "Eastwood station and town centre",
+   "type": "station and town centre",
+   "lga": "Ryde",
+   "layerName": "EASTWOOD RAILWAY STATION"
+  },
+  {
+   "name": "Macquarie Park station",
+   "type": "station",
+   "lga": "Ryde",
+   "layerName": "MACQUARIE PARK RAILWAY STATION"
+  },
+  {
+   "name": "Meadowbank station",
+   "type": "station",
+   "lga": "Ryde",
+   "layerName": "MEADOWBANK RAILWAY STATION"
+  },
+  {
+   "name": "North Ryde station",
+   "type": "station",
+   "lga": "Ryde",
+   "layerName": "NORTH RYDE RAILWAY STATION"
+  },
+  {
+   "name": "West Ryde station and town centre",
+   "type": "station and town centre",
+   "lga": "Ryde",
+   "layerName": "WEST RYDE RAILWAY STATION"
+  },
+  {
+   "name": "Flemington station",
+   "type": "station",
+   "lga": "Strathfield",
+   "layerName": "FLEMINGTON RAILWAY STATION"
+  },
+  {
+   "name": "Homebush station",
+   "type": "station",
+   "lga": "Strathfield",
+   "layerName": "HOMEBUSH RAILWAY STATION"
+  },
+  {
+   "name": "Caringbah station and town centre",
+   "type": "station and town centre",
+   "lga": "Sutherland Shire",
+   "layerName": "CARINGBAH RAILWAY STATION"
+  },
+  {
+   "name": "Cronulla station and town centre",
+   "type": "station and town centre",
+   "lga": "Sutherland Shire",
+   "layerName": "CRONULLA RAILWAY STATION"
+  },
+  {
+   "name": "Gymea station",
+   "type": "station",
+   "lga": "Sutherland Shire",
+   "layerName": "GYMEA RAILWAY STATION"
+  },
+  {
+   "name": "Kirrawee station and town centre",
+   "type": "station and town centre",
+   "lga": "Sutherland Shire",
+   "layerName": "KIRRAWEE RAILWAY STATION"
+  },
+  {
+   "name": "Miranda station and town centre",
+   "type": "station and town centre",
+   "lga": "Sutherland Shire",
+   "layerName": "MIRANDA RAILWAY STATION"
+  },
+  {
+   "name": "Sutherland station and town centre",
+   "type": "station and town centre",
+   "lga": "Sutherland Shire",
+   "layerName": "SUTHERLAND RAILWAY STATION"
+  },
+  {
+   "name": "Woolooware station",
+   "type": "station",
+   "lga": "Sutherland Shire",
+   "layerName": "WOOLOOWARE RAILWAY STATION"
+  },
+  {
+   "name": "Erskineville station and town centre (Erskineville Road)",
+   "type": "station and town centre",
+   "lga": "Sydney",
+   "layerName": "ERSKINEVILLE RAILWAY STATION"
+  },
+  {
+   "name": "Kings Cross station and town centre",
+   "type": "station and town centre",
+   "lga": "Sydney",
+   "layerName": "KINGS CROSS RAILWAY STATION"
+  },
+  {
+   "name": "Redfern station",
+   "type": "station",
+   "lga": "Sydney",
+   "layerName": "REDFERN RAILWAY STATION"
+  },
+  {
+   "name": "Newtown station and town centre (King Street & Enmore Road)",
+   "type": "station and town centre",
+   "lga": "Sydney; Inner West",
+   "layerName": "NEWTOWN RAILWAY STATION"
+  },
+  {
+   "name": "Bella Vista station",
+   "type": "station",
+   "lga": "The Hills",
+   "layerName": "BELLA VISTA RAILWAY STATION"
+  },
+  {
+   "name": "Castle Hill station and town centre",
+   "type": "station and town centre",
+   "lga": "The Hills",
+   "layerName": "CASTLE HILL RAILWAY STATION"
+  },
+  {
+   "name": "Hills Showground station",
+   "type": "station",
+   "lga": "The Hills",
+   "layerName": "HILLS SHOWGROUND RAILWAY STATION"
+  },
+  {
+   "name": "Kellyville station",
+   "type": "station",
+   "lga": "The Hills",
+   "layerName": "KELLYVILLE RAILWAY STATION"
+  },
+  {
+   "name": "Norwest station and town centre",
+   "type": "station and town centre",
+   "lga": "The Hills",
+   "layerName": "NORWEST RAILWAY STATION"
+  },
+  {
+   "name": "Bondi Junction station and town centre",
+   "type": "station and town centre",
+   "lga": "Waverley",
+   "layerName": "BONDI JUNCTION RAILWAY STATION"
+  },
+  {
+   "name": "Artarmon station",
+   "type": "station",
+   "lga": "Willoughby",
+   "layerName": "ARTARMON RAILWAY STATION"
+  },
+  {
+   "name": "Chatswood station and town centre",
+   "type": "station and town centre",
+   "lga": "Willoughby",
+   "layerName": "CHATSWOOD RAILWAY STATION"
+  },
+  {
+   "name": "Edgecliff station and town centre",
+   "type": "station and town centre",
+   "lga": "Woollahra",
+   "layerName": "EDGECLIFF RAILWAY STATION"
+  }
+ ]
+}

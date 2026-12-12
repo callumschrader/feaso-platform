@@ -3,12 +3,15 @@
  * by `npm run live:planning -- --record`. Unknown URLs answer 404, so a test
  * never reaches the network.
  */
+import bayview from "./fixtures/bayview.json" with { type: "json" };
 import earlwood from "./fixtures/earlwood.json" with { type: "json" };
 import gerringong from "./fixtures/gerringong.json" with { type: "json" };
 import marrickville from "./fixtures/marrickville.json" with { type: "json" };
+import minnamorra from "./fixtures/minnamorra.json" with { type: "json" };
+import neville from "./fixtures/neville.json" with { type: "json" };
 import type { FetchFn } from "./arcgis.ts";
 
-export const FIXTURES = { earlwood, marrickville, gerringong } as const;
+export const FIXTURES = { earlwood, marrickville, gerringong, minnamorra, bayview, neville } as const;
 export type FixtureName = keyof typeof FIXTURES;
 
 /** Replays one or more recorded lookups; `override` replaces answers for URLs containing a key. */

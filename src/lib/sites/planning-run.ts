@@ -74,7 +74,7 @@ export async function runPlanningLookup(
 
   try {
     const lookup = await lookUpPlanning(fetchFn, address, opts);
-    const found = interpret(lookup.layers, lookup.checkedAt.slice(0, 10));
+    const found = interpret(lookup.layers, lookup.checkedAt.slice(0, 10), lookup.lmr?.screen ?? null);
     const proposals = planningProposals(lookup, found, bundle);
     const at = new Date().toISOString();
 

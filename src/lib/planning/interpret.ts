@@ -8,6 +8,7 @@
  * is set by a clause) no value is proposed and a note says what to check.
  */
 import { CHECKLIST_FOR, type LayerKey } from "./layers.ts";
+import type { LmrScreen, LmrState } from "./lmr.ts";
 
 export type LayerStatus = "found" | "not found" | "failed";
 
@@ -34,15 +35,20 @@ export type ChecklistFinding = { item: string; status: "" | "Needs review"; note
 
 export type Interpreted = {
   zone?: Sourced<string>;
+  /** The LEP's Clause Application Map class (e.g. "Area 2"), which picks a council's sub-area rules (pathway engine P1). */
+  localProvisions?: Sourced<string>;
   council?: Sourced<string>;
   maxFSR?: Sourced<number>;
   maxHt?: Sourced<number>;
   minSub?: Sourced<number>;
   /** Values the map couldn't give, with why (e.g. FSR set by clause). */
-  gaps: { field: "zone" | "council" | "maxFSR" | "maxHt" | "minSub"; note: string; sourceUrl: string }[];
+  gaps: { field: "zone" | "council" | "maxFSR" | "maxHt" | "minSub" | "localProvisions"; note: string; sourceUrl: string }[];
   checklist: ChecklistFinding[];
-  /** Low and mid-rise housing: indicative only, never written to a field. */
-  lmr: { nearTownCentre: boolean | null; excluded: boolean | null; note: string };
+  /**
+   * Low and mid-rise housing. From the straight-line screen (pathway engine P1): "outside" can be relied on,
+   * "check" needs walking distance (the user records the LMR viewer's answer). Runs before P1 have no screen ("unread").
+   */
+  lmr: { state: LmrState; nearTownCentre: boolean | null; excluded: boolean | null; note: string };
   /** Other mapped areas worth knowing (e.g. coastal use area). */
   notes: string[];
 };
@@ -105,9 +111,9 @@ function numeric(
   return undefined;
 }
 
-export function interpret(layers: readonly LayerResult[], checkedOn: string): Interpreted {
+export function interpret(layers: readonly LayerResult[], checkedOn: string, lmr: LmrScreen | null = null): Interpreted {
   const by = new Map(layers.map((l) => [l.key, l]));
-  const out: Interpreted = { gaps: [], checklist: [], lmr: { nearTownCentre: null, excluded: null, note: "" }, notes: [] };
+  const out: Interpreted = { gaps: [], checklist: [], lmr: { state: "unread", nearTownCentre: null, excluded: null, note: "" }, notes: [] };
 
   // Zone and the LEP that applies.
   const zoning = by.get("zoning");
@@ -119,6 +125,22 @@ export function interpret(layers: readonly LayerResult[], checkedOn: string): In
     if (lep) out.council = { value: shortInstrument(str(lep.EPI_NAME)), source: describe(zoning, lep), sourceUrl: zoning.url };
   } else if (zoning?.status === "not found") {
     out.gaps.push({ field: "zone", note: "No zone is mapped at this address. Check the address point and the LEP map.", sourceUrl: zoning.url });
+  }
+
+  // Clause Application Map (Local Provisions): one class, e.g. "Area 2".
+  const lp = by.get("localProvisions");
+  if (lp?.status === "found") {
+    const cap = lp.features.filter((f) => /clause application/i.test(str(f.LAY_NAME)) || str(f.MAP_TYPE) === "CAP");
+    const classes = [...new Map(cap.map((f) => [str(f.LAY_CLASS) || str(f.LABEL), f])).entries()].filter(([c]) => c);
+    if (classes.length === 1) out.localProvisions = { value: classes[0][0], source: describe(lp, classes[0][1]), sourceUrl: lp.url };
+    else
+      out.gaps.push({
+        field: "localProvisions",
+        note: classes.length ? `More than one Clause Application area is mapped here (${classes.map(([c]) => c).join(", ")}). Check which applies.` : "No Clause Application area is mapped here. The LEP may not use one.",
+        sourceUrl: lp.url,
+      });
+  } else if (lp?.status === "not found") {
+    out.gaps.push({ field: "localProvisions", note: "No Clause Application area is mapped here. The LEP may not use one.", sourceUrl: lp.url });
   }
 
   out.maxFSR = numeric(by.get("fsr"), "maxFSR", (f) => num(f.FSR), "floor space ratio", out);
@@ -168,16 +190,15 @@ export function interpret(layers: readonly LayerResult[], checkedOn: string): In
     if (layer?.status === "found") out.notes.push(`In the ${layer.label} (Resilience and Hazards SEPP).`);
   }
 
-  // Low and mid-rise housing: indicative only.
-  const tc = by.get("townCentres");
+  // Low and mid-rise housing: the straight-line screen (P1). Older runs have none.
   const ex = by.get("lmrExclusion");
-  out.lmr.nearTownCentre = tc && tc.status !== "failed" ? tc.status === "found" : null;
-  out.lmr.excluded = ex && ex.status !== "failed" ? ex.status === "found" : null;
-  const parts: string[] = [];
-  if (out.lmr.nearTownCentre !== null) parts.push(out.lmr.nearTownCentre ? "within 800 m of a Housing SEPP town centre" : "not within 800 m of a mapped Housing SEPP town centre");
-  if (out.lmr.excluded !== null) parts.push(out.lmr.excluded ? "inside the low and mid-rise housing exclusion map" : "outside the exclusion map");
-  out.lmr.note =
-    (parts.length ? `The site is ${parts.join(", and ")}. ` : "") +
-    "Areas within 800 m of listed stations aren't published as a map layer, so this is indicative only. Confirm against the low and mid-rise housing map and the s10.7 certificate.";
+  out.lmr.excluded = lmr?.excluded ?? (ex && ex.status !== "failed" ? ex.status === "found" : null);
+  if (lmr) {
+    out.lmr.state = lmr.state;
+    out.lmr.nearTownCentre = lmr.townCentre ? lmr.townCentre.distanceM <= 800 : lmr.state === "unread" ? null : false;
+    out.lmr.note = lmr.note;
+  } else {
+    out.lmr.note = "The low and mid-rise housing screen hasn't run for this lookup. Look up again.";
+  }
   return out;
 }

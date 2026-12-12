@@ -1,5 +1,21 @@
 # Changelog
 
+## Pathway engine P1: site facts from the lookup (12 Dec 2026, branch `pathway-1-lookup`)
+
+First of P1 → P2 → P3 → A2 → P4 → A3 (decisions in `docs/pathway-engine-and-council-rule-packs.md` and the owner's approvals of 12 Dec 2026). No engine change: no `ENGINE_VERSION` bump, request hashes unchanged.
+
+- **Migration** `20261212110901_sites_facts.sql`: `sites.facts` (jsonb, checked keys). Applied to **staging** 12 Dec 2026; production waits for the owner's dry-run approval.
+- **Lot geometry in MGA zone 56** (`src/lib/planning/plane.ts`): area from the property polygon on the plane (43 Prince Edward Ave 624 m²; the layer's Web Mercator `Shape__Area` is ~45% high and is never used). `geometry.ts` (WGS84 area) removed.
+- **Boundaries** (`boundaries.ts`): each boundary segment is classified by a point 1.5 m outside it: neighbour lot, named road corridor, or other. Frontages ≥ 3 m get a role (primary from the address; a second road is corner or rear by angle; lanes from the road hierarchy or name). Site type: mid-block, corner, street plus rear lane, street plus rear road, no road. Width at 3, 4.5, 5.5, 6, 7.5 and 9 m back from the primary frontage. Cadastre values are indicative: a deposited plan or survey outranks them.
+- **LMR screen** (`lmr.ts`, `data/lmr-stations.json`): straight-line distance to the 99 LMR stations on the department's list (retrieved 12 Dec 2026, status VERIFY against Schedule 11) and to the Town Centres Map layer. No station within 1,100 m (800 m walk plus a 300 m entrance allowance) and no centre within 800 m → "Outside" (arrives confirmed: a straight line can't be longer than the walk). Otherwise "Couldn't check: walking distance needed", resolved by recording the department's viewer answer and date on Site & planning.
+- **New lookup layers:** Clause Application map (local provisions, e.g. CB "Area 2"), lots, road corridors, road lines, railway stations, Town Centres. Fixed a 5a bug: the property layer can return the same property twice, which made some addresses "not found".
+- **Findings:** Clause Application area, street frontage, site type, width at the building line, low and mid-rise housing.
+- **Proposals:** frontage (from the cadastre) and `fact:*` proposals; new outcome `outranked`. Lot Size Map stays a fact (`lotSizeMap`) alongside `minSub`.
+- **Site & planning:** a Site facts section (Confirmed ticks; the LMR viewer's answer and date), and "Measured from" for site area and frontage (Entered by hand / Deposited plan or survey).
+- **To resolve:** unconfirmed facts; the LMR "walking distance needed" item until the viewer answer is recorded. A missing Clause Application map isn't an item (most LEPs have none).
+- **Fixtures:** re-recorded Earlwood, Marrickville, Gerringong; new Minnamorra, Bayview, 59 Neville (cadastre 540 m²; the DP's 551.3 m² outranks it in the tests).
+- **Docs:** `docs/research/lmr-nominated-stations-and-centres.md` committed as received.
+
 ## Package A1: App shell, site overview, deleting sites (12 Dec 2026, branch `package-a1-layout`)
 
 Plan approved 12 Dec 2026 (Package A in three parts: A1 shell + overview + delete, A2 stages + step view, A3 pipeline). Decisions: `docs/decisions/ux-principles-and-stages.md`. No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison and the pinned duplex hashes pass, and no stored result changes.

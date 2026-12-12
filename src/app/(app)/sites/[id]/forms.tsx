@@ -10,6 +10,8 @@ import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
+import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
+import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
 import { money, pct, sourceLabel, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
@@ -619,6 +621,19 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const scen = useFields({ proposedHeight: str(inputs.proposedHeight ?? (bundle.scenario?.inputs as Record<string, unknown> | null)?.proposedHeight ?? 8.5), gfaEach: str(inputs.gfaEach) });
   const startChecks = readChecks(s.checks);
   const [checks, setChecks] = useState(startChecks);
+  // Site facts (pathway engine P1): Confirmed ticks, the LMR viewer's answer, where site area and frontage came from.
+  const facts = readFacts(s.facts);
+  const lmr = lmrOf(s);
+  const authorityOf = (k: "siteArea" | "frontage") => columnAuthority(s, k) ?? "user";
+  const fx = useFields({
+    "c.localProvisions": facts.localProvisions?.accepted ? "yes" : "no",
+    "c.lotSizeMap": facts.lotSizeMap?.accepted ? "yes" : "no",
+    "c.siteType": facts.siteType?.accepted ? "yes" : "no",
+    "lmr.value": "",
+    "lmr.checkedOn": new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }),
+    "a.siteArea": authorityOf("siteArea"),
+    "a.frontage": authorityOf("frontage"),
+  });
 
   // Changing a researched value unticks its Confirmed box (as for the controls, Q2 4b-3).
   const setSiteText = (k: string, v: string) => {
@@ -627,8 +642,9 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     build(site.set(k, v), undefined, undefined, undefined, tk);
   };
   const tick = (k: string, on: boolean) => build(undefined, undefined, undefined, undefined, ticks.set(k, on ? "yes" : "no"));
+  const setFx = (k: string, v: string) => build(undefined, undefined, undefined, undefined, undefined, fx.set(k, v));
 
-  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks, tk = ticks.values) => {
+  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks, tk = ticks.values, fv = fx.values) => {
     const sitePatch: NonNullable<SiteEdit["site"]> = {};
     for (const [k] of SITE_TEXT) if (sv[k] !== site.initial[k]) sitePatch[k as "name"] = sv[k];
     for (const [k, col] of [
@@ -663,7 +679,19 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       Object.keys(fieldTicks).length || Object.keys(checkTicks).length
         ? { ...(Object.keys(fieldTicks).length ? { fields: fieldTicks } : {}), ...(Object.keys(checkTicks).length ? { checks: checkTicks } : {}) }
         : undefined;
+    const factsEdit: NonNullable<SiteEdit["facts"]> = {};
+    for (const k of ["localProvisions", "lotSizeMap", "siteType"] as const) {
+      if (facts[k] && fv[`c.${k}`] !== fx.initial[`c.${k}`]) factsEdit.confirm = { ...factsEdit.confirm, [k]: fv[`c.${k}`] === "yes" };
+    }
+    if (fv["lmr.value"] === "outside" || fv["lmr.value"] === "inside") factsEdit.lmr = { value: fv["lmr.value"], checkedOn: fv["lmr.checkedOn"] };
+    for (const k of ["siteArea", "frontage"] as const) {
+      const a = fv[`a.${k}`];
+      const valueChanged = cv[`${k}.value`] !== ctrlInitial[`${k}.value`];
+      // A new value, or a changed choice, records where the value came from.
+      if ((a === "user" || a === "plan") && (a !== fx.initial[`a.${k}`] || (valueChanged && a === "plan"))) factsEdit.authority = { ...factsEdit.authority, [k]: a };
+    }
     const edit: SiteEdit = {
+      facts: Object.keys(factsEdit).length ? factsEdit : undefined,
       fieldMeta,
       site: Object.keys(sitePatch).length ? sitePatch : undefined,
       controls: Object.keys(controls).length ? controls : undefined,
@@ -709,10 +737,94 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
               ["frontage", "Frontage", "m"],
             ] as const
           ).map(([k, label, unit]) => (
-            <ConfirmableRow key={k} k={k} label={label} unit={unit} ctrl={ctrl} setValue={setValue} build={(cv) => build(undefined, cv)} />
+            <ConfirmableRow
+              key={k}
+              k={k}
+              label={label}
+              unit={unit}
+              ctrl={ctrl}
+              setValue={setValue}
+              build={(cv) => build(undefined, cv)}
+              extra={
+                <label className="space-y-1 text-sm sm:col-span-4">
+                  <span>Measured from</span>
+                  <select
+                    id={`site-${k}-authority`}
+                    className={inputClass}
+                    value={fx.values[`a.${k}`]}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      const next = fx.set(`a.${k}`, v);
+                      // Picking the deposited plan also names it as the source, unless a source was typed.
+                      if (v === "plan" && !ctrl.changed(`${k}.source`)) build(undefined, ctrl.set(`${k}.source`, AUTHORITY_TEXT.plan), undefined, undefined, undefined, next);
+                      else build(undefined, undefined, undefined, undefined, undefined, next);
+                    }}
+                  >
+                    {fx.initial[`a.${k}`] === "cadastre" && <option value="cadastre">{AUTHORITY_TEXT.cadastre}</option>}
+                    {fx.initial[`a.${k}`] === "s10.7" && <option value="s10.7">{AUTHORITY_TEXT["s10.7"]}</option>}
+                    <option value="user">{AUTHORITY_TEXT.user}</option>
+                    <option value="plan">{AUTHORITY_TEXT.plan}</option>
+                  </select>
+                </label>
+              }
+            />
           ))}
         </ul>
       </Section>
+
+      {(facts.localProvisions || facts.lotSizeMap || facts.siteType || facts.lmr) && (
+        <Section title="Site facts" intro="From the planning lookup. Tick Confirmed once you've checked them. Cadastre values are indicative: a deposited plan or survey outranks them.">
+          <ul className="space-y-3">
+            {facts.localProvisions && (
+              <FactRow id="localProvisions" label="Clause Application area" value={String(facts.localProvisions.value)} entry={facts.localProvisions} checked={fx.values["c.localProvisions"] === "yes"} onChange={(on) => setFx("c.localProvisions", on ? "yes" : "no")} />
+            )}
+            {facts.lotSizeMap && (
+              <FactRow id="lotSizeMap" label="Lot Size Map" value={`${Number(facts.lotSizeMap.value).toLocaleString("en-AU")} m²`} entry={facts.lotSizeMap} checked={fx.values["c.lotSizeMap"] === "yes"} onChange={(on) => setFx("c.lotSizeMap", on ? "yes" : "no")} />
+            )}
+            {facts.siteType && (
+              <FactRow
+                id="siteType"
+                label="Site type"
+                value={SITE_TYPE_TEXT[facts.siteType.value as SiteType] ?? String(facts.siteType.value)}
+                detail={factDetail(facts.frontages, facts.widthAtBuildingLine)}
+                entry={facts.siteType}
+                checked={fx.values["c.siteType"] === "yes"}
+                confirmLabel="Confirmed (I've checked which side is the street)"
+                onChange={(on) => setFx("c.siteType", on ? "yes" : "no")}
+              />
+            )}
+            {facts.lmr && (
+              <li id="field-lmr" className="scroll-mt-4 space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 text-sm" data-fact="lmr">
+                <p className="font-medium">
+                  Low and mid-rise housing area: <span className="font-semibold">{lmr ? LMR_TEXT[lmr.value] : String(facts.lmr.value)}</span>
+                </p>
+                <p className="text-xs text-olive/70">
+                  Source: {sourceText(facts.lmr.source, facts.lmr.sourceUrl)} <SourceLink url={facts.lmr.sourceUrl} />
+                  {facts.lmr.authority === "user" ? "" : facts.lmr.accepted ? " · Confirmed (a straight line can't be shorter than the walk)" : ""}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <SelectInput
+                    id="site-lmr"
+                    label="Record the LMR viewer's answer"
+                    value={fx.values["lmr.value"]}
+                    changed={fx.changed("lmr.value")}
+                    options={[
+                      ["", "No change"],
+                      ["outside", "Outside"],
+                      ["inside", "Inside"],
+                    ]}
+                    onChange={(v) => setFx("lmr.value", v)}
+                  />
+                  <label className="space-y-1 text-sm">
+                    <span>Date checked</span>
+                    <input id="site-lmr-date" type="date" className={inputClass} value={fx.values["lmr.checkedOn"]} onChange={(e) => setFx("lmr.checkedOn", e.target.value)} />
+                  </label>
+                </div>
+              </li>
+            )}
+          </ul>
+        </Section>
+      )}
 
       <Section
         title="Development standards"
@@ -810,6 +922,37 @@ function MetaLine({ id, entry, checked, onChange, flush }: { id: string; entry: 
   );
 }
 
+/** Road frontages and the width at the building line, in one line. */
+function factDetail(frontages: FactEntry | undefined, widths: FactEntry | undefined): string | undefined {
+  const fs = Array.isArray(frontages?.value) ? (frontages!.value as { road?: unknown; lengthM?: unknown; role?: unknown }[]) : [];
+  const ws = Array.isArray(widths?.value) ? (widths!.value as { setbackM?: unknown; widthM?: unknown }[]) : [];
+  const title = (t: string) => t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const roads = fs.filter((f) => f.role !== "minor" && typeof f.road === "string" && typeof f.lengthM === "number").map((f) => `${title(f.road as string)} ${f.lengthM} m`);
+  const width = ws.filter((w) => w.setbackM === 4.5 || w.setbackM === 6).filter((w) => typeof w.widthM === "number").map((w) => `${w.widthM} m at ${w.setbackM} m`);
+  return [roads.length ? `Frontages: ${roads.join("; ")}.` : "", width.length ? `Width at the building line: ${width.join(", ")}.` : ""].filter(Boolean).join(" ") || undefined;
+}
+
+/** A site fact: value, source and its Confirmed box. */
+function FactRow({ id, label, value, detail, entry, checked, onChange, confirmLabel }: { id: string; label: string; value: string; detail?: string; entry: FactEntry; checked: boolean; onChange: (on: boolean) => void; confirmLabel?: string }) {
+  return (
+    <li id={`field-${id}`} className="scroll-mt-4 space-y-1 rounded-lg border-2 border-olive/10 bg-white/50 p-3 text-sm" data-fact={id}>
+      <p className="font-medium">
+        {label}: <span className="font-semibold">{value}</span>
+      </p>
+      {detail && <p className="text-olive/80">{detail}</p>}
+      <div className="flex flex-wrap items-center gap-x-4">
+        <span className="text-xs text-olive/70">
+          Source: {sourceText(entry.source, entry.sourceUrl)} <SourceLink url={entry.sourceUrl} />
+        </span>
+        <label htmlFor={`fact-${id}-ok`} className="flex min-h-11 items-center gap-2">
+          <input id={`fact-${id}-ok`} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+          {confirmLabel ?? "Confirmed"}
+        </label>
+      </div>
+    </li>
+  );
+}
+
 /** One value with its source and an explicit Confirmed checkbox. */
 function ConfirmableRow({
   k,
@@ -818,6 +961,7 @@ function ConfirmableRow({
   ctrl,
   setValue,
   build,
+  extra,
 }: {
   k: string;
   label: string;
@@ -825,6 +969,7 @@ function ConfirmableRow({
   ctrl: ReturnType<typeof useFields>;
   setValue: (k: string, v: string) => void;
   build: (cv: Record<string, string>) => void;
+  extra?: React.ReactNode;
 }) {
   const confirmed = ctrl.values[`${k}.accepted`] === "yes";
   return (
@@ -845,6 +990,7 @@ function ConfirmableRow({
         <input type="checkbox" className="size-5 accent-olive" checked={confirmed} onChange={(e) => build(ctrl.set(`${k}.accepted`, e.target.checked ? "yes" : "no"))} />
         Confirmed
       </label>
+      {extra}
     </li>
   );
 }

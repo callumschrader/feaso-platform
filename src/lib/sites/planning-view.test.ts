@@ -11,7 +11,7 @@ const AT = "2026-12-07T10:00:00.000Z";
 
 async function storedRun(): Promise<PlanningRunRow> {
   const lookup = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date(AT), backoffMs: 0, attempts: 1 });
-  const found = interpret(lookup.layers, "2026-12-07");
+  const found = interpret(lookup.layers, "2026-12-07", lookup.lmr?.screen ?? null);
   const { proposals } = planFill(benchmarkBundle(0).site, planningProposals(lookup, found, benchmarkBundle(0)), "run-1", AT);
   // As stored: through JSON.
   return JSON.parse(JSON.stringify({ id: "run-1", status: "ok", started_at: AT, finished_at: AT, step_planning: { lookup, found }, proposals, updated_at: AT }));
@@ -24,14 +24,16 @@ describe("readPlanningRun", () => {
     expect(v.matchedAddress).toBe("43 PRINCE EDWARD AVENUE EARLWOOD");
     // The benchmark site already has zone, area and controls, so most proposals wait as differences.
     expect(v.pending.map((p) => p.field)).toEqual(expect.arrayContaining(["siteArea", "zone", "maxHt", "minSub"]));
-    expect(v.findings).toHaveLength(15);
+    expect(v.findings).toHaveLength(20);
     const row = (field: string) => v.findings.find((f) => f.field === field)!;
     expect(row("maxFSR")).toMatchObject({ state: "unmapped", onSite: null, detail: expect.stringMatching(/No floor space ratio is mapped/), url: expect.stringMatching(/^https:/) });
     expect(row("council")).toMatchObject({ state: "found", value: "Canterbury-Bankstown LEP 2023", onSite: "filled" });
     expect(row("zone")).toMatchObject({ state: "found", onSite: "pending" });
     expect(row("check:Flood planning area")).toMatchObject({ state: "clear" });
     expect(row("check:Acid sulfate soils")).toMatchObject({ state: "found" });
-    expect(v.lmr).toMatch(/indicative only/);
+    expect(v.lmr).toMatch(/^Outside any low and mid-rise housing area/);
+    expect(row("frontage")).toMatchObject({ state: "found", value: "14.02 m" });
+    expect(row("lmr")).toMatchObject({ state: "found", value: "Outside" });
     expect(v.attribution).toHaveLength(2);
   });
 

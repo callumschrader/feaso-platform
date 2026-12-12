@@ -5,7 +5,7 @@ import { replayFetch } from "../planning/test-fetch";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS, townhouseBundle } from "./test-bundle";
 import { shortSource, toResolve } from "./to-resolve";
-import type { PlanningRunRow, ResearchRunRow, SaleRow, SiteBundle } from "./types";
+import type { Json, PlanningRunRow, ResearchRunRow, SaleRow, SiteBundle } from "./types";
 
 const AT = "2026-12-07T10:00:00.000Z";
 const NOW = new Date("2026-12-12T00:00:00Z");
@@ -203,6 +203,28 @@ describe("toResolve", () => {
     const confirmed = mapItems({ value: 8.5, source: "Entered by hand", accepted: true });
     expect(confirmed).not.toContain("maxHt");
     expect(confirmed.some((f) => f.startsWith("check:"))).toBe(true);
+  });
+
+  it("site facts (P1): unconfirmed facts listed; LMR 'walking distance needed' until the viewer's answer is recorded", async () => {
+    const lookup = await lookUpPlanning(replayFetch(["neville"]), "59 Neville St, Marrickville", { now: new Date(AT), backoffMs: 0, attempts: 1 });
+    const step = JSON.parse(JSON.stringify({ lookup, found: interpret(lookup.layers, "2026-12-07", lookup.lmr?.screen ?? null) }));
+    const e = (value: Json, accepted = false, authority = "cadastre") => ({ value, source: "NSW cadastre", sourceUrl: null, authority, accepted, runId: "run-p", at: AT, by: null });
+    const facts = { siteType: e("rear_road"), frontages: e([]), widthAtBuildingLine: e([]), lotSizeMap: e(460, false, "map"), lmr: e("check", false, "map") };
+    const b: SiteBundle = { ...benchmarkBundle(1, { site: { facts } }), planning: planningRow({ step_planning: step }) };
+    const items = toResolve(b, evaluateSite(b, NOW)).items;
+    expect(items.filter((i) => i.id.startsWith("unconfirmed:fact:")).map((i) => [i.text, i.href])).toEqual([
+      ["Lot Size Map 460 m²: NSW cadastre", `/sites/${ID}/full?tab=site#field-lotSizeMap`],
+      ["Site type (which side is the street): NSW cadastre", `/sites/${ID}/full?tab=site#field-siteType`],
+    ]);
+    const lmr = items.find((i) => i.field === "lmr")!;
+    expect([lmr.status, lmr.href]).toEqual(["Couldn't check", `/sites/${ID}/full?tab=site#field-lmr`]);
+    // No Clause Application map in this LEP: not an item.
+    expect(items.some((i) => i.field === "localProvisions")).toBe(false);
+
+    const answered = { ...facts, lmr: e("outside", true, "user"), siteType: e("rear_road", true) };
+    const b2: SiteBundle = { ...b, site: { ...b.site, facts: answered } };
+    const items2 = toResolve(b2, evaluateSite(b2, NOW)).items;
+    expect(items2.some((i) => i.field === "lmr" || i.field === "siteType")).toBe(false);
   });
 
   it("groups come in order and the count is the number of items", () => {

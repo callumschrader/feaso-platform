@@ -1,0 +1,1085 @@
+{
+ "address": "44 Bayview Ave, Earlwood",
+ "recordedAt": "2026-12-12T11:06:02.186Z",
+ "responses": {
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/FeatureServer/1/query?where=address+LIKE+%2744+BAYVIEW+AVENUE+EARLWOOD%25%27&outFields=address&returnGeometry=true&outSR=4326&resultRecordCount=10&orderByFields=address&f=json": {
+   "objectIdFieldName": "rid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPoint",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "hasZ": false,
+   "features": [
+    {
+     "attributes": {
+      "address": "44 BAYVIEW AVENUE EARLWOOD"
+     },
+     "geometry": {
+      "x": 151.14614459426429,
+      "y": -33.92578418143438
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/1/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CFSR&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/2/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Canterbury-Bankstown Local Environmental Plan 2023",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "CANTERBURY-BANKSTOWN",
+      "COMMENCED_DATE": 1687478400000,
+      "AMENDMENT": null,
+      "LAY_CLASS": "Low Density Residential",
+      "SYM_CODE": "R2",
+      "LEGIS_REF_CLAUSE": null,
+      "LEGIS_REF_AREA": null
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/5/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CMAX_B_H_M%2CMAX_B_H%2CUNITS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Canterbury-Bankstown Local Environmental Plan 2023",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "CANTERBURY-BANKSTOWN",
+      "COMMENCED_DATE": 1687478400000,
+      "AMENDMENT": null,
+      "LAY_CLASS": "9-9.9",
+      "SYM_CODE": 46,
+      "LEGIS_REF_CLAUSE": "Clause 4.3",
+      "LEGIS_REF_AREA": null,
+      "MAX_B_H_M": 9.5,
+      "MAX_B_H": 9.5,
+      "UNITS": "m"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/4/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CLOT_SIZE%2CUNITS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Canterbury-Bankstown Local Environmental Plan 2023",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "CANTERBURY-BANKSTOWN",
+      "COMMENCED_DATE": 1687478400000,
+      "AMENDMENT": null,
+      "LAY_CLASS": "450-474",
+      "SYM_CODE": "G2",
+      "LEGIS_REF_CLAUSE": "Clause 4.1",
+      "LEGIS_REF_AREA": null,
+      "LOT_SIZE": 460,
+      "UNITS": "m²"
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/8/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=lotnumber%2Csectionnumber%2Cplanlabel&returnGeometry=false&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "features": [
+    {
+     "attributes": {
+      "lotnumber": "62",
+      "sectionnumber": null,
+      "planlabel": "DP1310567"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/0/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CH_ID%2CH_NAME%2CSIG%2CLEGIS_REF_CLAUSE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Hazard/MapServer/1/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_Hazard/MapServer/229/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=d_Category%2CCategory&returnGeometry=false&f=json": {
+   "displayFieldName": "StartDate",
+   "features": [
+    {
+     "attributes": {
+      "d_Category": "Vegetation Buffer",
+      "Category": 0
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Hazard/MapServer/2/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Protection/MapServer/1/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Canterbury-Bankstown Local Environmental Plan 2023",
+      "LAY_CLASS": "Class 5"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Protection/MapServer/2/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_NAME%2CANEF_CODE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/6/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/7/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_SEPP/MapServer/776/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Development_Control/MapServer/3/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CMAP_TYPE%2CLAY_NAME%2CLAY_CLASS%2CLABEL%2CLEGIS_REF_CLAUSE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Canterbury-Bankstown Local Environmental Plan 2023",
+      "EPI_TYPE": "LEP",
+      "MAP_TYPE": "CAP",
+      "LAY_NAME": "Clause Application",
+      "LAY_CLASS": "Area 2",
+      "LABEL": "Area 2",
+      "LEGIS_REF_CLAUSE": "Clause 1.3"
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/12/query?geometry=%7B%22x%22%3A151.14614459426429%2C%22y%22%3A-33.92578418143438%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=28356&outFields=propid%2Cvalnetlotcount&returnGeometry=true&f=json": {
+   "objectIdFieldName": "RID",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": [
+    {
+     "attributes": {
+      "propid": 6006837,
+      "valnetlotcount": 1
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328640.80759035784,
+         6244501.905018813
+        ],
+        [
+         328632.4014477527,
+         6244497.254346872
+        ],
+        [
+         328640.61588552024,
+         6244552.209115847
+        ],
+        [
+         328647.98524231825,
+         6244549.925837958
+        ],
+        [
+         328640.80759035784,
+         6244501.905018813
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Housing_2021/MapServer/6/query?geometry=%7B%22xmin%22%3A327832.4%2C%22ymin%22%3A6243697.25%2C%22xmax%22%3A329447.99%2C%22ymax%22%3A6245352.21%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=LABEL&returnGeometry=true&maxAllowableOffset=1&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": []
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Transport_Theme/FeatureServer/5/query?geometry=%7B%22xmin%22%3A328592.4%2C%22ymin%22%3A6244457.25%2C%22xmax%22%3A328687.99%2C%22ymax%22%3A6244592.21%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=roadnamebase%2Croadnametype%2Cfunctionhierarchy&returnGeometry=true&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolyline",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "hasZ": false,
+   "features": [
+    {
+     "attributes": {
+      "roadnamebase": "BAYVIEW",
+      "roadnametype": "AVENUE",
+      "functionhierarchy": 3
+     },
+     "geometry": {
+      "paths": [
+       [
+        [
+         328291.9895157821,
+         6244611.868800428
+        ],
+        [
+         328377.45080326044,
+         6244617.248874517
+        ],
+        [
+         328545.04635110084,
+         6244593.731486652
+        ],
+        [
+         328666.2142092533,
+         6244555.698567872
+        ],
+        [
+         328744.83974671573,
+         6244543.836924996
+        ],
+        [
+         328755.8540710374,
+         6244541.224571029
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/5/query?geometry=%7B%22xmin%22%3A328629.4%2C%22ymin%22%3A6244494.25%2C%22xmax%22%3A328650.99%2C%22ymax%22%3A6244555.21%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=roadnamelabel&returnGeometry=true&f=json": {
+   "objectIdFieldName": "rid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": [
+    {
+     "attributes": {
+      "roadnamelabel": "BAYVIEW AVE"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328494.9620343661,
+         6244608.767688592
+        ],
+        [
+         328507.1073337642,
+         6244607.200326055
+        ],
+        [
+         328519.2052702289,
+         6244605.639017681
+        ],
+        [
+         328521.0358032479,
+         6244605.403571596
+        ],
+        [
+         328522.2297716072,
+         6244605.249127872
+        ],
+        [
+         328531.3041193101,
+         6244604.078641233
+        ],
+        [
+         328543.40213570534,
+         6244602.512343204
+        ],
+        [
+         328546.32771032746,
+         6244602.137609443
+        ],
+        [
+         328548.2421074038,
+         6244601.892820988
+        ],
+        [
+         328552.3685520085,
+         6244600.6139699295
+        ],
+        [
+         328565.6424487088,
+         6244596.503331931
+        ],
+        [
+         328567.0888680943,
+         6244596.055140559
+        ],
+        [
+         328581.93742035795,
+         6244591.455713449
+        ],
+        [
+         328585.4703723153,
+         6244590.36210081
+        ],
+        [
+         328596.5285237095,
+         6244586.937198779
+        ],
+        [
+         328607.7141686699,
+         6244583.472934159
+        ],
+        [
+         328611.2486899718,
+         6244582.378308028
+        ],
+        [
+         328614.74081410014,
+         6244581.296765343
+        ],
+        [
+         328625.96811610507,
+         6244577.819280988
+        ],
+        [
+         328629.4601309204,
+         6244576.73783505
+        ],
+        [
+         328629.6193903555,
+         6244576.687997345
+        ],
+        [
+         328640.6882516947,
+         6244573.260350569
+        ],
+        [
+         328653.0809275451,
+         6244569.421966616
+        ],
+        [
+         328655.4084776159,
+         6244568.701298863
+        ],
+        [
+         328668.3455053947,
+         6244564.694740541
+        ],
+        [
+         328670.17895027203,
+         6244564.429551881
+        ],
+        [
+         328683.57703229215,
+         6244562.480871741
+        ],
+        [
+         328683.96100694174,
+         6244562.425168825
+        ],
+        [
+         328685.2592307675,
+         6244562.235791833
+        ],
+        [
+         328688.7226361454,
+         6244561.731501421
+        ],
+        [
+         328700.329643042,
+         6244560.041727325
+        ],
+        [
+         328715.4099423235,
+         6244557.8459579535
+        ],
+        [
+         328730.490235136,
+         6244555.650062209
+        ],
+        [
+         328745.6719157183,
+         6244553.440056216
+        ],
+        [
+         328748.8861598815,
+         6244552.684728112
+        ],
+        [
+         328745.08799206396,
+         6244543.496322526
+        ],
+        [
+         328741.0872736544,
+         6244533.817019025
+        ],
+        [
+         328723.44360982545,
+         6244536.391250611
+        ],
+        [
+         328705.4276248112,
+         6244539.019297645
+        ],
+        [
+         328686.89550780423,
+         6244541.7235745005
+        ],
+        [
+         328668.73404616653,
+         6244544.372907688
+        ],
+        [
+         328663.93245998,
+         6244544.985219169
+        ],
+        [
+         328658.3638380156,
+         6244546.710423259
+        ],
+        [
+         328647.98524231825,
+         6244549.925837958
+        ],
+        [
+         328640.61588552024,
+         6244552.209115847
+        ],
+        [
+         328633.2466454889,
+         6244554.491460683
+        ],
+        [
+         328625.8757238847,
+         6244556.774700503
+        ],
+        [
+         328619.98285907554,
+         6244558.599456924
+        ],
+        [
+         328618.50230517,
+         6244559.057993664
+        ],
+        [
+         328606.71989066876,
+         6244562.707452064
+        ],
+        [
+         328592.0003701371,
+         6244567.272330977
+        ],
+        [
+         328565.01063579536,
+         6244575.64192877
+        ],
+        [
+         328550.4188050183,
+         6244580.160376409
+        ],
+        [
+         328543.73225965817,
+         6244582.231220838
+        ],
+        [
+         328535.47053738066,
+         6244583.301981264
+        ],
+        [
+         328520.35630354204,
+         6244585.255305369
+        ],
+        [
+         328505.2421845992,
+         6244587.207574767
+        ],
+        [
+         328490.1271051058,
+         6244589.160837252
+        ],
+        [
+         328475.0323267215,
+         6244591.145245733
+        ],
+        [
+         328467.4864482073,
+         6244592.280574296
+        ],
+        [
+         328459.961294555,
+         6244593.412447497
+        ],
+        [
+         328452.415409879,
+         6244594.547867886
+        ],
+        [
+         328444.8711840021,
+         6244595.683312558
+        ],
+        [
+         328441.85714149586,
+         6244596.137864886
+        ],
+        [
+         328429.79848786717,
+         6244597.955399977
+        ],
+        [
+         328414.7755643497,
+         6244600.219475674
+        ],
+        [
+         328402.7210712938,
+         6244602.035916235
+        ],
+        [
+         328399.70453072246,
+         6244602.49051398
+        ],
+        [
+         328384.6294072104,
+         6244604.75752769
+        ],
+        [
+         328375.38366451405,
+         6244606.147522001
+        ],
+        [
+         328371.0200057912,
+         6244605.911461119
+        ],
+        [
+         328357.3248622407,
+         6244605.169491326
+        ],
+        [
+         328342.1025446318,
+         6244604.345084135
+        ],
+        [
+         328326.8802263879,
+         6244603.520755783
+        ],
+        [
+         328319.301750585,
+         6244603.11010419
+        ],
+        [
+         328311.6230502523,
+         6244602.694635035
+        ],
+        [
+         328304.2433451095,
+         6244602.294597583
+        ],
+        [
+         328296.4057172638,
+         6244601.870347837
+        ],
+        [
+         328295.7714975113,
+         6244611.901514228
+        ],
+        [
+         328295.13658590463,
+         6244621.930714743
+        ],
+        [
+         328302.7242896302,
+         6244622.331526144
+        ],
+        [
+         328310.36261492374,
+         6244622.735314915
+        ],
+        [
+         328325.5886264136,
+         6244623.540923882
+        ],
+        [
+         328335.9424405756,
+         6244624.088205308
+        ],
+        [
+         328345.9923956356,
+         6244624.619123878
+        ],
+        [
+         328356.04152073286,
+         6244625.150016742
+        ],
+        [
+         328367.46120066254,
+         6244625.753450146
+        ],
+        [
+         328376.2929045105,
+         6244626.219502356
+        ],
+        [
+         328378.8556346375,
+         6244625.835256046
+        ],
+        [
+         328390.1651580043,
+         6244624.14149094
+        ],
+        [
+         328401.4747803743,
+         6244622.4477147665
+        ],
+        [
+         328403.88693148526,
+         6244622.0866822675
+        ],
+        [
+         328416.55391589494,
+         6244620.189733474
+        ],
+        [
+         328430.12449704064,
+         6244618.156961024
+        ],
+        [
+         328431.6331653707,
+         6244617.9306977615
+        ],
+        [
+         328443.74483569805,
+         6244616.117110984
+        ],
+        [
+         328446.7131161549,
+         6244615.672582154
+        ],
+        [
+         328458.776589171,
+         6244613.865134129
+        ],
+        [
+         328461.7922447487,
+         6244613.413498564
+        ],
+        [
+         328473.7052404101,
+         6244611.6291520875
+        ],
+        [
+         328476.87136479816,
+         6244611.154391967
+        ],
+        [
+         328479.4032495441,
+         6244610.775557082
+        ],
+        [
+         328479.8884999122,
+         6244610.712700504
+        ],
+        [
+         328491.985701979,
+         6244609.152445881
+        ],
+        [
+         328494.9620343661,
+         6244608.767688592
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/8/query?geometry=%7B%22xmin%22%3A328629.4%2C%22ymin%22%3A6244494.25%2C%22xmax%22%3A328650.99%2C%22ymax%22%3A6244555.21%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=lotidstring&returnGeometry=true&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": [
+    {
+     "attributes": {
+      "lotidstring": "1//DP124902"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328653.3248886373,
+         6244442.293958737
+        ],
+        [
+         328649.1255271742,
+         6244414.474825107
+        ],
+        [
+         328649.0616463474,
+         6244414.481629902
+        ],
+        [
+         328638.6291289727,
+         6244414.6770469155
+        ],
+        [
+         328642.96957784344,
+         6244443.714881806
+        ],
+        [
+         328658.3638380156,
+         6244546.710423259
+        ],
+        [
+         328663.93245998,
+         6244544.985219169
+        ],
+        [
+         328668.73404616653,
+         6244544.372907688
+        ],
+        [
+         328657.76327639545,
+         6244471.696536569
+        ],
+        [
+         328653.3248886373,
+         6244442.293958737
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "1//DP953975"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328627.59188210615,
+         6244412.600099385
+        ],
+        [
+         328627.56522262114,
+         6244412.466385871
+        ],
+        [
+         328627.4334568938,
+         6244412.465969132
+        ],
+        [
+         328627.7493100356,
+         6244414.576925226
+        ],
+        [
+         328632.32601424435,
+         6244445.175341738
+        ],
+        [
+         328635.926464492,
+         6244469.248589052
+        ],
+        [
+         328640.80759035784,
+         6244501.905018813
+        ],
+        [
+         328647.98524231825,
+         6244549.925837958
+        ],
+        [
+         328658.3638380156,
+         6244546.710423259
+        ],
+        [
+         328642.96957784344,
+         6244443.714881806
+        ],
+        [
+         328638.6291289727,
+         6244414.6770469155
+        ],
+        [
+         328636.4411151906,
+         6244414.193998242
+        ],
+        [
+         328633.1026165136,
+         6244413.845308542
+        ],
+        [
+         328631.9185825655,
+         6244413.721487036
+        ],
+        [
+         328629.7292622634,
+         6244413.356761159
+        ],
+        [
+         328627.7235582343,
+         6244412.605475806
+        ],
+        [
+         328627.59188210615,
+         6244412.600099385
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "2//DP1259407"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328640.80759035784,
+         6244501.905018813
+        ],
+        [
+         328635.926464492,
+         6244469.248589052
+        ],
+        [
+         328620.4594264488,
+         6244468.952307313
+        ],
+        [
+         328606.54188101273,
+         6244468.6858582795
+        ],
+        [
+         328592.6244371082,
+         6244468.419494001
+        ],
+        [
+         328594.1808371831,
+         6244478.807523493
+        ],
+        [
+         328581.66123533115,
+         6244480.681487048
+        ],
+        [
+         328579.9780247817,
+         6244482.954065017
+        ],
+        [
+         328554.7485140966,
+         6244486.727443439
+        ],
+        [
+         328554.6014753783,
+         6244485.739234049
+        ],
+        [
+         328551.639921351,
+         6244486.181944782
+        ],
+        [
+         328551.7869429672,
+         6244487.171084229
+        ],
+        [
+         328552.08123126964,
+         6244489.147300621
+        ],
+        [
+         328606.3529492995,
+         6244481.027197567
+        ],
+        [
+         328606.64876837085,
+         6244483.005505037
+        ],
+        [
+         328623.9731054053,
+         6244492.591381474
+        ],
+        [
+         328632.4014477527,
+         6244497.254346872
+        ],
+        [
+         328640.80759035784,
+         6244501.905018813
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "61//DP1310567"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328632.4014477527,
+         6244497.254346872
+        ],
+        [
+         328623.9731054053,
+         6244492.591381474
+        ],
+        [
+         328625.70287945087,
+         6244504.167912383
+        ],
+        [
+         328633.2466454889,
+         6244554.491460683
+        ],
+        [
+         328640.61588552024,
+         6244552.209115847
+        ],
+        [
+         328632.4014477527,
+         6244497.254346872
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "62//DP1310567"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328640.80759035784,
+         6244501.905018813
+        ],
+        [
+         328632.4014477527,
+         6244497.254346872
+        ],
+        [
+         328640.61588552024,
+         6244552.209115847
+        ],
+        [
+         328647.98524231825,
+         6244549.925837958
+        ],
+        [
+         328640.80759035784,
+         6244501.905018813
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "1//DP1310573"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         328633.2466454889,
+         6244554.491460683
+        ],
+        [
+         328625.70287945087,
+         6244504.167912383
+        ],
+        [
+         328618.1780519405,
+         6244505.292871011
+        ],
+        [
+         328620.4050335747,
+         6244520.184738415
+        ],
+        [
+         328624.56295834493,
+         6244547.905665003
+        ],
+        [
+         328625.8757238847,
+         6244556.774700503
+        ],
+        [
+         328633.2466454889,
+         6244554.491460683
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_FOI_Transport_Facilities/FeatureServer/1/query?geometry=%7B%22xmin%22%3A327532.4%2C%22ymin%22%3A6243397.25%2C%22xmax%22%3A329747.99%2C%22ymax%22%3A6245652.21%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=generalname&returnGeometry=true&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPoint",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "hasZ": false,
+   "features": [
+    {
+     "attributes": {
+      "generalname": "TURRELLA RAILWAY STATION"
+     },
+     "geometry": {
+      "x": 328073.71537384496,
+      "y": 6244060.915493719
+     }
+    },
+    {
+     "attributes": {
+      "generalname": "WOLLI CREEK INTERCHANGE STATION"
+     },
+     "geometry": {
+      "x": 329377.35235369636,
+      "y": 6244234.996810319
+     }
+    },
+    {
+     "attributes": {
+      "generalname": "TEMPE RAILWAY STATION"
+     },
+     "geometry": {
+      "x": 329588.00422527146,
+      "y": 6244713.360414349
+     }
+    }
+   ]
+  }
+ }
+}

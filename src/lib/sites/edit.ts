@@ -16,6 +16,7 @@ import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
 import { MAX_TOWNHOUSES, MIN_TOWNHOUSES } from "../engine/townhouses/product.ts";
 import { APP_DEV_TYPES, configFor, devTypeOf, duplexRatesFrom, productFromJson, productIssues, type AppDevType } from "./dev-types.ts";
 import { readChecks, readControls } from "./engine-request.ts";
+import { AUTHORITY_TEXT, CONFIRMABLE_FACTS, LMR_TEXT, readFacts, USER_AUTHORITIES, writeFacts } from "./facts.ts";
 import { FIELD_META_KEYS, META_COLUMN, readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { hash53 } from "./results.ts";
 import { type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
@@ -82,7 +83,20 @@ export type SiteEdit = {
   sales?: SaleDraft[];
   /** Confirmed ticks for fields and checklist items that carry a source in sites.field_meta (5a). */
   fieldMeta?: { fields?: Partial<Record<FieldMetaKey, boolean>>; checks?: Record<string, boolean> };
+  /** Site facts (pathway engine P1): Confirmed ticks, the LMR viewer's answer, and where site area and frontage came from. */
+  facts?: FactsEdit;
 };
+
+export type ConfirmableFact = (typeof CONFIRMABLE_FACTS)[number];
+export type FactsEdit = {
+  confirm?: Partial<Record<ConfirmableFact, boolean>>;
+  /** The answer from the department's LMR viewer and the day it was checked (YYYY-MM-DD). */
+  lmr?: { value: "outside" | "inside"; checkedOn: string };
+  authority?: Partial<Record<"siteArea" | "frontage", (typeof USER_AUTHORITIES)[number]>>;
+};
+
+/** Who saves and when: stamped on facts the user records (set on the server; absent in the browser preview). */
+export type EditContext = { userId: string | null; at: string | null };
 
 /** Source recorded when someone changes a researched value by hand. */
 export const BY_HAND = "Entered by hand";
@@ -156,13 +170,13 @@ const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
   quick: ["site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS, "permissibility"],
 };
 
-const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean; fieldMeta: boolean }> = {
-  site: { controls: true, checks: true, product: false, sales: false, fieldMeta: true },
-  product: { controls: false, checks: false, product: true, sales: false, fieldMeta: false },
-  sales: { controls: false, checks: false, product: false, sales: true, fieldMeta: false },
-  costs: { controls: false, checks: false, product: false, sales: false, fieldMeta: false },
-  finance: { controls: false, checks: false, product: false, sales: false, fieldMeta: false },
-  quick: { controls: false, checks: false, product: true, sales: false, fieldMeta: false },
+const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean; fieldMeta: boolean; facts: boolean }> = {
+  site: { controls: true, checks: true, product: false, sales: false, fieldMeta: true, facts: true },
+  product: { controls: false, checks: false, product: true, sales: false, fieldMeta: false, facts: false },
+  sales: { controls: false, checks: false, product: false, sales: true, fieldMeta: false, facts: false },
+  costs: { controls: false, checks: false, product: false, sales: false, fieldMeta: false, facts: false },
+  finance: { controls: false, checks: false, product: false, sales: false, fieldMeta: false, facts: false },
+  quick: { controls: false, checks: false, product: true, sales: false, fieldMeta: false, facts: false },
 };
 
 const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
@@ -311,7 +325,8 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
       (k === "checks" && parts.checks) ||
       (k === "product" && parts.product) ||
       (k === "sales" && parts.sales) ||
-      (k === "fieldMeta" && parts.fieldMeta);
+      (k === "fieldMeta" && parts.fieldMeta) ||
+      (k === "facts" && parts.facts);
     if (!allowed) errors.push(`This tab can't change "${k}"`);
   }
 
@@ -382,6 +397,7 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
   }
 
   if (raw.fieldMeta !== undefined) out.fieldMeta = parseTicks(raw.fieldMeta, errors);
+  if (raw.facts !== undefined && parts.facts) out.facts = parseFacts(raw.facts, errors);
 
   if (raw.inputs !== undefined) {
     if (!isObj(raw.inputs)) errors.push("Inputs: not valid");
@@ -419,6 +435,43 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
+}
+
+/** Site facts (pathway engine P1). */
+function parseFacts(raw: unknown, errors: string[]): FactsEdit {
+  const out: FactsEdit = {};
+  if (!isObj(raw)) {
+    errors.push("Site facts: not valid");
+    return out;
+  }
+  for (const k of Object.keys(raw)) if (!["confirm", "lmr", "authority"].includes(k)) errors.push(`Site facts: unknown part "${k}"`);
+  if (raw.confirm !== undefined) {
+    out.confirm = {};
+    if (!isObj(raw.confirm)) errors.push("Site facts: not valid");
+    else
+      for (const [k, v] of Object.entries(raw.confirm)) {
+        if (!(CONFIRMABLE_FACTS as readonly string[]).includes(k)) errors.push(`Site facts: "${k}" can't be confirmed`);
+        else if (typeof v !== "boolean") errors.push(`Site facts: "${k}" must be yes or no`);
+        else out.confirm[k as ConfirmableFact] = v;
+      }
+  }
+  if (raw.lmr !== undefined) {
+    const v = raw.lmr;
+    if (!isObj(v) || (v.value !== "outside" && v.value !== "inside")) errors.push("Low and mid-rise housing: choose Outside or Inside");
+    else if (typeof v.checkedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.checkedOn) || Number.isNaN(Date.parse(v.checkedOn))) errors.push("Low and mid-rise housing: enter the date you checked the viewer");
+    else out.lmr = { value: v.value, checkedOn: v.checkedOn };
+  }
+  if (raw.authority !== undefined) {
+    out.authority = {};
+    if (!isObj(raw.authority)) errors.push("Site facts: not valid");
+    else
+      for (const [k, v] of Object.entries(raw.authority)) {
+        if (k !== "siteArea" && k !== "frontage") errors.push(`Site facts: unknown value "${k}"`);
+        else if (!(USER_AUTHORITIES as readonly unknown[]).includes(v)) errors.push(`${k === "siteArea" ? "Site area" : "Frontage"}: choose where it came from`);
+        else out.authority[k] = v as (typeof USER_AUTHORITIES)[number];
+      }
+  }
+  return out;
 }
 
 /** Confirmed ticks for researched fields and checklist items (5a). */
@@ -499,7 +552,7 @@ export type AppliedEdit = {
 
 const SALE_FIELDS = ["address", "sold_date", "price", "land_m2", "gfa_m2", "beds", "baths", "cars", "adjustment_pct", "source_url", "licensed", "included", "accepted"] as const;
 
-export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
+export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext = { userId: null, at: null }): AppliedEdit {
   const issues: string[] = [];
   let site = bundle.site;
   let sitePatch: Record<string, unknown> | null = null;
@@ -518,6 +571,10 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
   if (edit.checks) patchSite("checks", edit.checks);
   const meta = metaAfterEdit(bundle.site, site, edit);
   if (meta) patchSite("field_meta", meta);
+  if (edit.facts) {
+    const facts = factsAfterEdit(site, edit.facts, ctx, issues);
+    if (facts) patchSite("facts", facts);
+  }
 
   let scenario = bundle.scenario;
   let scenarioPatch: AppliedEdit["scenarioPatch"] = null;
@@ -578,6 +635,45 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit): AppliedEdit {
  * explicit ticks apply to fields and checklist items that carry a source.
  * Null when nothing changes.
  */
+/** Applies the facts part of an edit to the (already edited) site. */
+function factsAfterEdit(site: SiteBundle["site"], fe: FactsEdit, ctx: EditContext, issues: string[]): Json | null {
+  const facts = readFacts(site.facts);
+  let changed = false;
+  for (const [k, on] of Object.entries(fe.confirm ?? {}) as [ConfirmableFact, boolean][]) {
+    // Site type, road frontages and width come from the same boundary: confirming one confirms them all.
+    const keys = k === "siteType" ? (["siteType", "frontages", "widthAtBuildingLine"] as const) : ([k] as const);
+    for (const key of keys) {
+      const e = facts[key];
+      if (e && e.accepted !== on) {
+        facts[key] = { ...e, accepted: on };
+        changed = true;
+      }
+    }
+  }
+  if (fe.lmr) {
+    if (ctx.at && fe.lmr.checkedOn > ctx.at.slice(0, 10)) issues.push("Low and mid-rise housing: the date checked can't be in the future");
+    facts.lmr = {
+      value: fe.lmr.value,
+      source: `Department's low and mid-rise housing viewer: ${LMR_TEXT[fe.lmr.value]}, checked ${fe.lmr.checkedOn}`,
+      sourceUrl: null,
+      authority: "user",
+      accepted: true,
+      runId: null,
+      at: fe.lmr.checkedOn,
+      by: ctx.userId,
+    };
+    changed = true;
+  }
+  for (const [k, authority] of Object.entries(fe.authority ?? {}) as ["siteArea" | "frontage", "user" | "plan"][]) {
+    const value = k === "siteArea" ? site.site_area_m2 : site.frontage_m;
+    if (value === null) continue;
+    const source = k === "siteArea" ? site.site_area_source : site.frontage_source;
+    facts[k] = { value, source: source ?? AUTHORITY_TEXT[authority], sourceUrl: null, authority, accepted: k === "siteArea" ? site.site_area_accepted : site.frontage_accepted, runId: null, at: ctx.at, by: ctx.userId };
+    changed = true;
+  }
+  return changed ? writeFacts(facts) : null;
+}
+
 function metaAfterEdit(before: SiteBundle["site"], after: SiteBundle["site"], edit: SiteEdit): Json | null {
   const meta = readFieldMeta(before.field_meta);
   let changed = false;

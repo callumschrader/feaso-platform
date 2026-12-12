@@ -89,12 +89,13 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
-│     │                      (queries + retries), address, geometry (lot area), lookup, interpret; server-fetch.ts
+│     │                      (queries + retries), address, plane (MGA 56 geometry: area, distances, widths), boundaries
+│     │                      (frontages, site type), lmr (LMR screen; data/lmr-stations.json), lookup, interpret; server-fetch.ts
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
-│     │                      to-resolve (the "To resolve" box), risks (top risks, next actions), overview
+│     │                      to-resolve (the "To resolve" box), facts (sites.facts, authority order), risks (top risks, next actions), overview
 │     │                      (section lines, verdict line), dev-types (per-type config: exits, controls,
 │     │                      product, wording), labels, format, programme, research, engine-request (database rows → engine request), settings (target margins per type;
 │     │                      saving recalculates), results (evaluate,
@@ -176,6 +177,13 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Four states only** (`mapFindings`): "Found on map", "Not affected per map (confirm via s10.7)" (only a hazard layer that was read), "Not on the map — check the LEP/DCP or council" (read, but no usable value), "Couldn't check — the map didn't load. Look up again." (query failed or never ran). Never show a missing or unread value in a way that could read as clear.
 - Tests never call the NSW services: they use `replayFetch` with `src/lib/planning/fixtures/`. The only live call is `npm run live:planning`.
 
+## Pathway engine P1: site facts (branch `pathway-1-lookup`)
+
+- `sites.facts` holds what the pathway evaluator needs beyond the columns (`src/lib/sites/facts.ts`). Each entry carries an **authority**: map / cadastre < user < plan (deposited plan or survey) < s10.7. A lookup never replaces a plan or s10.7 value, or a confirmed user answer that outranks it: the proposal is `outranked`. A hand entry against the cadastre still shows as "Differs".
+- **Lot geometry is in MGA zone 56** (`plane.ts`). Never use an ArcGIS layer's `Shape__Area` (Web Mercator, about 45% high in Sydney).
+- **LMR:** only the 99 stations in `src/lib/planning/data/lmr-stations.json` count (status VERIFY against Schedule 11; update the file and its date when the list changes). A straight-line "Outside" is confirmed; anything nearer is "Couldn't check: walking distance needed" until the user records the viewer's answer.
+- Council numbers (e.g. CB cl 4.1A(5) minSub 300) belong in the P2 rule packs, not code.
+
 ## Site pages and deleting sites (Package A1)
 
 - **Routes** (`src/lib/sites/routes.ts`): `/sites/[id]` overview, `/sites/[id]/quick`, `/sites/[id]/full?tab=site|product|sales|costs|finance`, `/sites/[id]/research`. Build links with the helpers; old `/sites/[id]?tab=x` links redirect (`legacyTabHref`). Either working page opens in either mode; the mode buttons follow the saved mode.
@@ -250,6 +258,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Pathway P1 deploy:** `sites_facts` is applied to staging (12 Dec 2026). Production dry run waits for the owner's approval, before merge. No recalculation needed (request hashes don't read `facts`).
 - **A1 deploy:** `sites_delete_admin_only` (Admin-only site delete + `api_usage.site_name`) is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed.
 - **5c-2 deploy:**
   - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging and to production (9 Dec 2026, production with the owner's approval). Production's generated types are identical to staging's.

@@ -14,8 +14,10 @@
  * Only a hazard layer that was actually read can be "clear". A missing or
  * unread value is never shown as clear. Pure, tested.
  */
+import { SITE_TYPE_TEXT, type BoundaryAnalysis } from "./boundaries.ts";
 import type { Interpreted, LayerResult } from "./interpret.ts";
 import { CHECKLIST_FOR, type LayerKey } from "./layers.ts";
+import type { LmrScreen } from "./lmr.ts";
 
 export type FindingState = "found" | "clear" | "unmapped" | "unread";
 
@@ -36,13 +38,27 @@ export type Finding = {
   value: string | null;
   detail: string | null;
   url: string | null;
+  /**
+   * Replaces the state's usual wording for this row only, never with anything that reads as clear
+   * (the low and mid-rise housing screen: "Couldn't check: walking distance needed").
+   */
+  stateText?: string;
 };
 
 export type FindingsInput = {
   layers: readonly LayerResult[];
   lot: { status: string; lotDp: string | null; url: string } | null;
   property: { status: string; areaM2: number | null; url: string } | null;
+  /** Boundaries and road frontages (pathway engine P1); absent on older runs. */
+  site?: { status: string; url: string; analysis: BoundaryAnalysis | null } | null;
+  /** The low and mid-rise housing screen (P1); absent on older runs. */
+  lmr?: { status: string; url: string; screen: LmrScreen | null } | null;
 };
+
+/** Setbacks shown for the width at the building line: the CDC's usual front setback and the Canterbury DCP's. */
+export const WIDTH_SHOWN_AT_M = [4.5, 6] as const;
+
+const title = (s: string) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
 
 const HAZARDS: { key: LayerKey; label: string; field: string | null }[] = [
@@ -58,7 +74,7 @@ export function mapFindings(input: FindingsInput, found: Interpreted): Finding[]
   const gap = (field: string) => found.gaps.find((g) => g.field === field)?.note ?? null;
   const out: Finding[] = [];
 
-  const control = (field: "zone" | "council" | "maxFSR" | "maxHt" | "minSub", label: string, layerKey: LayerKey, unit = "") => {
+  const control = (field: "zone" | "council" | "maxFSR" | "maxHt" | "minSub" | "localProvisions", label: string, layerKey: LayerKey, unit = "") => {
     const layer = by.get(layerKey);
     const v = found[field];
     if (v) {
@@ -95,6 +111,81 @@ export function mapFindings(input: FindingsInput, found: Interpreted): Finding[]
         ? { field: "siteArea", group: "controls", label: "Site area", state: "unread", value: null, detail: null, url: prop?.url ?? null }
         : { field: "siteArea", group: "controls", label: "Site area", state: "unmapped", value: null, detail: "No property boundary was found at the address point.", url: prop.url },
   );
+
+  // Pathway engine P1: Clause Application area, road frontages, width, low and mid-rise housing.
+  control("localProvisions", "Clause Application area", "localProvisions");
+  const site = input.site;
+  const a = site?.analysis ?? null;
+  const unreadSite = !site || site.status === "failed" || !a;
+  const primary = a?.frontages.find((f) => f.role === "primary") ?? null;
+  const siteUrl = site?.url || null;
+  if (unreadSite) {
+    for (const [field, label] of [["frontage", "Street frontage"], ["siteType", "Site type"], ["widthAtBuildingLine", "Width at the building line"]] as const) {
+      out.push({ field, group: "controls", label, state: "unread", value: null, detail: site?.status === "failed" ? null : "Needs the property boundary.", url: siteUrl });
+    }
+  } else if (!primary) {
+    out.push({ field: "frontage", group: "controls", label: "Street frontage", state: "unmapped", value: null, detail: "No boundary adjoins a road on the cadastre (a battle-axe or landlocked lot?). Check the deposited plan.", url: siteUrl });
+    out.push({ field: "siteType", group: "controls", label: "Site type", state: "found", value: SITE_TYPE_TEXT.no_road, detail: a.notes.join(" ") || null, url: siteUrl });
+    out.push({ field: "widthAtBuildingLine", group: "controls", label: "Width at the building line", state: "unmapped", value: null, detail: "Needs a street frontage.", url: siteUrl });
+  } else {
+    const others = a.frontages.filter((f) => f !== primary && f.role !== "minor");
+    out.push({
+      field: "frontage",
+      group: "controls",
+      label: "Street frontage",
+      state: "found",
+      value: fmt(primary.lengthM, " m"),
+      detail: `To ${title(primary.road)}${primary.majorRoad ? " (a major road)" : ""}, measured along the boundary on the cadastre, not a survey.`,
+      url: siteUrl,
+    });
+    out.push({
+      field: "siteType",
+      group: "controls",
+      label: "Site type",
+      state: "found",
+      value: SITE_TYPE_TEXT[a.siteType],
+      detail:
+        [
+          ...others.map((f) => `${title(f.road)}: ${f.lengthM} m${f.role === "corner" ? " (side street)" : f.lane ? " (rear lane)" : " (at the rear)"}${f.majorRoad ? ", a major road" : ""}.`),
+          ...a.notes,
+          "Confirm which side is the street.",
+        ].join(" ") || null,
+      url: siteUrl,
+    });
+    const ws = WIDTH_SHOWN_AT_M.map((sb) => ({ sb, w: a.widths.find((x) => x.setbackM === sb)?.widthM ?? null }));
+    const shown = ws.filter((x) => x.w !== null);
+    out.push(
+      shown.length
+        ? {
+            field: "widthAtBuildingLine",
+            group: "controls",
+            label: "Width at the building line",
+            state: "found",
+            value: shown.map((x) => `${fmt(x.w!, " m")} at ${x.sb} m`).join(", "),
+            detail: "Parallel to the street frontage, the given distance in from it (cadastre, not a survey).",
+            url: siteUrl,
+          }
+        : { field: "widthAtBuildingLine", group: "controls", label: "Width at the building line", state: "unmapped", value: null, detail: "The lot's shape didn't allow a width to be measured. Check the deposited plan.", url: siteUrl },
+    );
+  }
+  const lmr = input.lmr;
+  const screen = lmr?.screen ?? null;
+  if (!lmr || !screen || screen.state === "unread") {
+    out.push({ field: "lmr", group: "controls", label: "Low and mid-rise housing area", state: "unread", value: null, detail: screen?.note ?? null, url: lmr?.url || null });
+  } else if (screen.state === "outside") {
+    out.push({ field: "lmr", group: "controls", label: "Low and mid-rise housing area", state: "found", value: "Outside", detail: screen.note, url: lmr.url || null });
+  } else {
+    out.push({
+      field: "lmr",
+      group: "controls",
+      label: "Low and mid-rise housing area",
+      state: "unmapped",
+      stateText: "Couldn't check: walking distance needed",
+      value: null,
+      detail: screen.note,
+      url: lmr.url || null,
+    });
+  }
 
   for (const h of HAZARDS) {
     const layer = by.get(h.key);

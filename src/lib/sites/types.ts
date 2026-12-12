@@ -42,6 +42,8 @@ export type SiteRow = {
   lng: number | null;
   /** Source and Confirmed flag of fields without their own (5a); see field-meta.ts. */
   field_meta: Json;
+  /** Site facts with source, authority and Confirmed flag (pathway engine P1); see facts.ts. */
+  facts: Json;
   status: string;
   research_status: string;
   visibility: string;
@@ -50,7 +52,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, status, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;
