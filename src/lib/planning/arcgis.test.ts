@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pointQueryUrl, queryFeatures, ServiceError, whereQueryUrl, type FetchFn } from "./arcgis";
+import { envelopeQueryUrl, pointQueryUrl, queryFeatures, ServiceError, whereQueryUrl, type FetchFn } from "./arcgis";
 
 const seq = (answers: ({ status: number; body: string } | Error)[]): FetchFn & { n: number } => {
   const fn = (async () => {
@@ -20,6 +20,20 @@ describe("query URLs", () => {
     expect(u.searchParams.get("distance")).toBe("800");
     expect(u.searchParams.get("outFields")).toBe("A,B");
     expect(u.searchParams.get("returnGeometry")).toBe("false");
+  });
+  it("can ask for MGA output", () => {
+    const u = new URL(pointQueryUrl("https://x/FeatureServer/12", { lng: 151.1, lat: -33.9 }, "A", { returnGeometry: true, outSR: 28356 }));
+    expect(u.searchParams.get("outSR")).toBe("28356");
+    expect(u.searchParams.get("inSR")).toBe("4326");
+  });
+  it("builds an MGA envelope query rounded to the centimetre", () => {
+    const u = new URL(envelopeQueryUrl("https://x/FeatureServer/8", { xmin: 1.234, ymin: 2.345, xmax: 3.456, ymax: 4.567 }, "A", { maxAllowableOffset: 1 }));
+    expect(JSON.parse(u.searchParams.get("geometry")!)).toEqual({ xmin: 1.23, ymin: 2.35, xmax: 3.46, ymax: 4.57, spatialReference: { wkid: 28356 } });
+    expect(u.searchParams.get("geometryType")).toBe("esriGeometryEnvelope");
+    expect(u.searchParams.get("inSR")).toBe("28356");
+    expect(u.searchParams.get("outSR")).toBe("28356");
+    expect(u.searchParams.get("returnGeometry")).toBe("true");
+    expect(u.searchParams.get("maxAllowableOffset")).toBe("1");
   });
   it("builds an attribute query", () => {
     const u = new URL(whereQueryUrl("https://x/FeatureServer/1", "address LIKE 'A%'", "address", { limit: 8, returnGeometry: true }));

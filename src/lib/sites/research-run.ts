@@ -138,7 +138,9 @@ async function planningStep(db: SupabaseClient, actor: Actor, siteId: string, fe
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (prev.data) return { runId: prev.data.id as string, reused: true, step: prev.data.step_planning as PlanningStep["step"] };
+    // Only a lookup with the current shape (pathway engine P1: boundaries, frontages, LMR screen) is reused.
+    const step = prev.data?.step_planning as PlanningStep["step"] | undefined;
+    if (prev.data && step?.lookup?.schema === 2) return { runId: prev.data.id as string, reused: true, step };
   }
   const run = await runPlanningLookup(db, actor, siteId, fetchFn);
   if (!run.ok) return { runId: null, reused: false, step: null };

@@ -627,6 +627,22 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain("CC BY 4.0");
     });
 
+    it("Site & planning (P1): Site facts with Confirmed ticks, the LMR answer, and Measured from", async () => {
+      const page = await get(site(pl, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain("Site facts");
+      expect(page.body).toContain('data-fact="localProvisions"');
+      expect(page.body).toContain("Area 2");
+      expect(page.body).toContain('data-fact="siteType"');
+      expect(page.body).toContain("Mid-block (one street frontage)");
+      expect(page.body).toContain('id="fact-siteType-ok"');
+      expect(page.body).toContain('data-fact="lmr"');
+      expect(page.body).toContain('id="site-siteArea-authority"');
+      expect(page.body).toContain("Deposited plan or survey");
+      const research = await get(site(pl, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain('data-finding="frontage"');
+      expect(research.body).toContain('data-finding="lmr"');
+    });
+
     it("a layer that didn't load shows Couldn't check, never clear", async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
       const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood", share: true });

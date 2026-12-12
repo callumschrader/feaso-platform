@@ -10,15 +10,22 @@
  *   ("pending"). Accepting writes the researched value, still unconfirmed.
  * - Nothing is ever confirmed automatically.
  */
+import { SITE_TYPE_TEXT } from "../planning/boundaries.ts";
+import { WIDTH_SHOWN_AT_M } from "../planning/findings.ts";
 import type { Interpreted } from "../planning/interpret.ts";
 import type { PlanningLookup } from "../planning/lookup.ts";
 import { configFor, devTypeOf } from "./dev-types.ts";
 import { readChecks, readControls } from "./engine-request.ts";
+import { AUTHORITY_RANK, AUTHORITY_TEXT, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
 import type { ControlKey, Json, SiteBundle, SiteRow } from "./types.ts";
 
-export type ProposalValue = number | string | { s: string; n: string } | { lat: number; lng: number };
-export type Outcome = "filled" | "same" | "pending" | "accepted" | "rejected";
+export type ProposalValue = number | string | { s: string; n: string } | { lat: number; lng: number } | Json;
+/** "outranked": differs, but the site's value comes from a stronger source (deposited plan, survey, s10.7, or a confirmed answer), so nothing is offered. */
+export type Outcome = "filled" | "same" | "pending" | "accepted" | "rejected" | "outranked";
+
+/** Proposals for site facts use the field "fact:<key>". */
+export const FACT_FIELD = "fact:";
 
 export type Proposal = {
   /** "siteArea" | "frontage" | "zone" | "permissibility" | "council" | "lotDp" | "location" | a control key | "check:<item>" */
@@ -35,6 +42,10 @@ export type Proposal = {
   outcome: Outcome;
   /** Never filled, even into an empty field: waits for a decision (research that differs from the Planning Portal, 5c-2). */
   hold?: boolean;
+  /** How much weight the source carries (pathway engine P1); absent = as before (map or cadastre). */
+  authority?: Authority;
+  /** Filled already confirmed (only the low and mid-rise screen's "Outside", which can be relied on). */
+  confirmed?: boolean;
   decidedBy?: string;
   decidedAt?: string;
 };
@@ -73,6 +84,56 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
       source: `Calculated from the NSW cadastre property boundary (not a survey), ${on}`,
       sourceUrl: prop.url,
       note: prop.lotCount && prop.lotCount > 1 ? `The property spans ${prop.lotCount} lots; the area covers all of them.` : undefined,
+      authority: "cadastre",
+    });
+  }
+  const analysis = lookup.site?.status !== "failed" ? (lookup.site?.analysis ?? null) : null;
+  const primary = analysis?.frontages.find((f) => f.role === "primary") ?? null;
+  const title = (t: string) => t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  if (analysis && primary) {
+    const cadastre = `Measured on the NSW cadastre boundary (not a survey), ${on}`;
+    add({ field: "frontage", label: "Frontage", value: primary.lengthM, display: `${primary.lengthM.toLocaleString("en-AU")} m`, source: cadastre, sourceUrl: lookup.site!.url, note: `To ${title(primary.road)}.`, authority: "cadastre" });
+    add({
+      field: `${FACT_FIELD}frontages`,
+      label: "Road frontages",
+      value: analysis.frontages.map((f) => ({ road: f.road, lengthM: f.lengthM, role: f.role, lane: f.lane, majorRoad: f.majorRoad })),
+      display: analysis.frontages.map((f) => `${title(f.road)} ${f.lengthM} m`).join("; "),
+      source: cadastre,
+      sourceUrl: lookup.site!.url,
+      authority: "cadastre",
+    });
+    add({ field: `${FACT_FIELD}siteType`, label: "Site type", value: analysis.siteType, display: SITE_TYPE_TEXT[analysis.siteType], source: cadastre, sourceUrl: lookup.site!.url, authority: "cadastre", note: analysis.notes.join(" ") || undefined });
+    const widths = analysis.widths.filter((w) => w.widthM !== null);
+    if (widths.length) {
+      add({
+        field: `${FACT_FIELD}widthAtBuildingLine`,
+        label: "Width at the building line",
+        value: widths,
+        display: widths.filter((w) => (WIDTH_SHOWN_AT_M as readonly number[]).includes(w.setbackM)).map((w) => `${w.widthM} m at ${w.setbackM} m`).join(", ") || `${widths[0].widthM} m at ${widths[0].setbackM} m`,
+        source: cadastre,
+        sourceUrl: lookup.site!.url,
+        authority: "cadastre",
+      });
+    }
+  }
+  if (found.localProvisions) {
+    add({ field: `${FACT_FIELD}localProvisions`, label: "Clause Application area", value: found.localProvisions.value, display: found.localProvisions.value, source: `${found.localProvisions.source}, ${on}`, sourceUrl: found.localProvisions.sourceUrl, authority: "map" });
+  }
+  if (found.minSub) {
+    add({ field: `${FACT_FIELD}lotSizeMap`, label: "Lot Size Map", value: found.minSub.value, display: `${found.minSub.value.toLocaleString("en-AU")} m²`, source: `${found.minSub.source}, ${on}`, sourceUrl: found.minSub.sourceUrl, authority: "map", note: found.minSub.note });
+  }
+  const screen = lookup.lmr?.screen;
+  if (screen && screen.state !== "unread") {
+    add({
+      field: `${FACT_FIELD}lmr`,
+      label: "Low and mid-rise housing area",
+      value: screen.state,
+      display: LMR_TEXT[screen.state],
+      source: `Straight-line screen: NSW stations and the Housing SEPP Town Centres Map, ${on}`,
+      sourceUrl: lookup.lmr!.url,
+      note: screen.note,
+      authority: "map",
+      ...(screen.state === "outside" ? { confirmed: true } : {}),
     });
   }
   if (found.council) add({ field: "council", label: "Council / LEP", value: found.council.value, display: found.council.value, source: `${found.council.source}, ${on}`, sourceUrl: found.council.sourceUrl });
@@ -104,9 +165,24 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
   return out;
 }
 
-type Current = { empty: boolean; same: boolean; display: string };
+type Current = { empty: boolean; same: boolean; display: string; settled?: boolean };
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function currentOf(site: SiteRow, p: Proposal): Current {
+  if (p.field.startsWith(FACT_FIELD)) {
+    const e = readFacts(site.facts)[p.field.slice(FACT_FIELD.length) as FactKey];
+    if (!e) return { empty: true, same: false, display: "" };
+    const incoming = p.authority ?? "map";
+    // A confirmed answer from the user (e.g. the LMR viewer) outranks a map or cadastre value.
+    const userConfirmed = e.accepted && AUTHORITY_RANK[e.authority] > AUTHORITY_RANK[incoming];
+    return { empty: false, same: sameJson(e.value, p.value), display: `${typeof e.value === "string" || typeof e.value === "number" ? String(e.value) : "set"} (${AUTHORITY_TEXT[e.authority]})`, settled: userConfirmed || settled(e.authority, incoming) };
+  }
+  if ((p.field === "siteArea" || p.field === "frontage") && p.authority) {
+    const c = currentOf(site, { ...p, authority: undefined });
+    const auth = columnAuthority(site, p.field);
+    return { ...c, settled: settled(auth, p.authority), display: c.display && auth ? `${c.display} (${AUTHORITY_TEXT[auth]})` : c.display };
+  }
   if (p.field === "siteArea") {
     const v = site.site_area_m2;
     return { empty: v === null, same: v !== null && Math.round(v) === p.value, display: v === null ? "" : `${v.toLocaleString("en-AU")} m²` };
@@ -148,14 +224,23 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     patch[k] = v;
     site = { ...site, [k]: v };
   };
-  if (p.field === "siteArea") {
+  const setFact = (key: FactKey, accepted: boolean) => {
+    const facts: Facts = readFacts(site.facts);
+    facts[key] = { value: p.value as Json, source: p.source, sourceUrl: p.sourceUrl, authority: p.authority ?? "map", accepted, runId, at, by: null };
+    set("facts", writeFacts(facts));
+  };
+  if (p.field.startsWith(FACT_FIELD)) {
+    setFact(p.field.slice(FACT_FIELD.length) as FactKey, p.confirmed === true);
+  } else if (p.field === "siteArea") {
     set("site_area_m2", p.value);
     set("site_area_source", p.source);
     set("site_area_accepted", false);
+    if (p.authority) setFact("siteArea", false);
   } else if (p.field === "frontage") {
     set("frontage_m", p.value);
     set("frontage_source", p.source);
     set("frontage_accepted", false);
+    if (p.authority) setFact("frontage", false);
   } else if (p.field === "location") {
     const q = p.value as { lat: number; lng: number };
     set("lat", q.lat);
@@ -193,6 +278,7 @@ export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at
       return { ...p, outcome: "filled" };
     }
     if (c.same) return { ...p, outcome: "same" };
+    if (c.settled) return { ...p, outcome: "outranked", current: c.display };
     return { ...p, outcome: "pending", current: c.display };
   });
   if (Object.keys(patch).length) patch.field_meta = writeFieldMeta(meta);
@@ -215,7 +301,7 @@ export function readProposals(json: Json | undefined): Proposal[] {
     if (!v || typeof v !== "object" || Array.isArray(v)) return [];
     const p = v as Record<string, Json>;
     if (typeof p.field !== "string" || typeof p.label !== "string" || typeof p.source !== "string" || typeof p.display !== "string") return [];
-    if (!["filled", "same", "pending", "accepted", "rejected"].includes(String(p.outcome))) return [];
+    if (!["filled", "same", "pending", "accepted", "rejected", "outranked"].includes(String(p.outcome))) return [];
     return [p as unknown as Proposal];
   });
 }

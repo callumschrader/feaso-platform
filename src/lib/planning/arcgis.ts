@@ -11,12 +11,15 @@ export type FetchFn = (url: string, init?: { signal?: AbortSignal }) => Promise<
 
 export type Point = { lng: number; lat: number };
 
-export type Feature = { attributes: Record<string, unknown>; geometry?: { x?: number; y?: number; rings?: number[][][] } };
+export type Feature = { attributes: Record<string, unknown>; geometry?: { x?: number; y?: number; rings?: number[][][]; paths?: number[][][] } };
+
+/** MGA zone 56 (GDA94), metres: lot geometry is read in this so lengths and areas can be measured directly. */
+export const MGA56 = 28356;
 
 export class ServiceError extends Error {}
 
-/** A point-in-polygon query on one layer (WGS84 in and out). */
-export function pointQueryUrl(layerUrl: string, p: Point, outFields: string, opts: { returnGeometry?: boolean; distanceM?: number } = {}): string {
+/** A point-in-polygon query on one layer (WGS84 in; WGS84 out unless `outSR` is given). */
+export function pointQueryUrl(layerUrl: string, p: Point, outFields: string, opts: { returnGeometry?: boolean; distanceM?: number; outSR?: number } = {}): string {
   const returnGeometry = opts.returnGeometry ?? false;
   const u = new URL(`${layerUrl}/query`);
   u.searchParams.set("geometry", JSON.stringify({ x: p.lng, y: p.lat, spatialReference: { wkid: 4326 } }));
@@ -27,9 +30,32 @@ export function pointQueryUrl(layerUrl: string, p: Point, outFields: string, opt
     u.searchParams.set("units", "esriSRUnit_Meter");
   }
   u.searchParams.set("inSR", "4326");
-  u.searchParams.set("outSR", "4326");
+  u.searchParams.set("outSR", String(opts.outSR ?? 4326));
   u.searchParams.set("outFields", outFields);
   u.searchParams.set("returnGeometry", String(returnGeometry));
+  u.searchParams.set("f", "json");
+  return u.toString();
+}
+
+export type Envelope = { xmin: number; ymin: number; xmax: number; ymax: number };
+
+/**
+ * Everything on a layer that touches a box in MGA metres, with geometry in
+ * MGA. Used around a lot (neighbours, roads, stations, Town Centres): the
+ * exact tests are then made locally. Coordinates are rounded to the
+ * centimetre so the same lot always gives the same URL (recorded fixtures).
+ */
+export function envelopeQueryUrl(layerUrl: string, box: Envelope, outFields: string, opts: { maxAllowableOffset?: number } = {}): string {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const u = new URL(`${layerUrl}/query`);
+  u.searchParams.set("geometry", JSON.stringify({ xmin: r(box.xmin), ymin: r(box.ymin), xmax: r(box.xmax), ymax: r(box.ymax), spatialReference: { wkid: MGA56 } }));
+  u.searchParams.set("geometryType", "esriGeometryEnvelope");
+  u.searchParams.set("spatialRel", "esriSpatialRelIntersects");
+  u.searchParams.set("inSR", String(MGA56));
+  u.searchParams.set("outSR", String(MGA56));
+  u.searchParams.set("outFields", outFields);
+  u.searchParams.set("returnGeometry", "true");
+  if (opts.maxAllowableOffset) u.searchParams.set("maxAllowableOffset", String(opts.maxAllowableOffset));
   u.searchParams.set("f", "json");
   return u.toString();
 }

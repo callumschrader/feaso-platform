@@ -78,6 +78,7 @@ export function benchmarkBundle(index: 0 | 1, overrides: { site?: Partial<SiteBu
       lat: null,
       lng: null,
       field_meta: {},
+      facts: {},
       status: "full",
       research_status: "done",
       visibility: "organisation",

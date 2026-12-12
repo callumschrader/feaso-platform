@@ -19,12 +19,36 @@ import { lookUpPlanning } from "../src/lib/planning/lookup.ts";
 
 const { values } = parseArgs({ options: { record: { type: "boolean", default: false } } });
 
-type Expect = { zone?: string; council?: string; maxHt?: number; maxFSR?: number | null; lotDp?: string; areaNear?: number };
+type Expect = {
+  zone?: string;
+  council?: string;
+  maxHt?: number;
+  maxFSR?: number | null;
+  lotDp?: string;
+  areaNear?: number;
+  /** Local Provisions (Clause Application Map) class, e.g. "Area 2". */
+  localProvisions?: string;
+  /** Primary street frontage (m, ±0.3). */
+  frontageNear?: number;
+  siteType?: string;
+  lmr?: "outside" | "check";
+};
 const ADDRESSES: { slug: string; address: string; expect: Expect }[] = [
   // FSR: the CB LEP 2023 sets 0.5:1 for R2 by clause, so no FSR is mapped (the lookup reports a gap).
-  { slug: "earlwood", address: "43 Prince Edward Ave, Earlwood", expect: { zone: "R2 Low Density Residential", council: "Canterbury-Bankstown LEP 2023", maxHt: 8.5, maxFSR: null, lotDp: "Lot 15 DP 13843", areaNear: 619 } },
+  // LMR: outside (Hurlstone Park station is ~787 m away but isn't an LMR station; the owner's LMR viewer check agrees, 12 Dec 2026).
+  {
+    slug: "earlwood",
+    address: "43 Prince Edward Ave, Earlwood",
+    expect: { zone: "R2 Low Density Residential", council: "Canterbury-Bankstown LEP 2023", maxHt: 8.5, maxFSR: null, lotDp: "Lot 15 DP 13843", areaNear: 624, localProvisions: "Area 2", frontageNear: 14.0, siteType: "mid_block", lmr: "outside" },
+  },
   { slug: "marrickville", address: "10 Cary St, Marrickville", expect: { zone: "R2 Low Density Residential", council: "Inner West LEP 2022", areaNear: 646 } },
-  { slug: "gerringong", address: "4 Morrow St, Gerringong", expect: { zone: "R2 Low Density Residential", council: "Kiama LEP 2011", lotDp: "Lot 2 DP 610559", areaNear: 1024 } },
+  { slug: "gerringong", address: "4 Morrow St, Gerringong", expect: { zone: "R2 Low Density Residential", council: "Kiama LEP 2011", lotDp: "Lot 2 DP 610559", areaNear: 1014, lmr: "outside" } },
+  // Pathway engine acceptance sites (docs/pathway-engine-and-council-rule-packs.md §7).
+  { slug: "minnamorra", address: "76 Minnamorra Ave, Earlwood", expect: { council: "Canterbury-Bankstown LEP 2023", areaNear: 677, localProvisions: "Area 2", frontageNear: 17.4, siteType: "mid_block" } },
+  // Since subdivided (CD-730/2025): the address point is now on the ~397 m² lot.
+  { slug: "bayview", address: "44 Bayview Ave, Earlwood", expect: { council: "Canterbury-Bankstown LEP 2023", areaNear: 397, localProvisions: "Area 2", lmr: "check" } },
+  // Cadastre ~540 m² vs 551.3 m² on the deposited plan; Essex St at the rear.
+  { slug: "neville", address: "59 Neville St, Marrickville", expect: { council: "Inner West LEP 2022", areaNear: 540, frontageNear: 11.4, siteType: "rear_road", lmr: "check" } },
 ];
 
 let failures = 0;
@@ -55,7 +79,7 @@ for (const { slug, address, expect } of ADDRESSES) {
 
   console.log(`\n${address}`);
   const r = await lookUpPlanning(fetchFn, address);
-  const i = interpret(r.layers, r.checkedAt.slice(0, 10));
+  const i = interpret(r.layers, r.checkedAt.slice(0, 10), r.lmr?.screen ?? null);
   check(r.address.status === "found", `address found (${r.address.matched ?? r.address.error})`);
   for (const l of r.layers) console.log(`    ${l.status.padEnd(9)} ${l.label}${l.error ? ` (${l.error})` : ""}`);
   if (expect.zone) check(i.zone?.value === expect.zone, `zone ${i.zone?.value ?? "none"}`);
@@ -67,12 +91,23 @@ for (const { slug, address, expect } of ADDRESSES) {
     const a = r.property?.areaM2 ?? null;
     check(a !== null && Math.abs(a - expect.areaNear) / expect.areaNear < 0.05, `area ${a ?? "none"} m² (expected about ${expect.areaNear} m²)`);
   }
+  const a = r.site?.analysis;
+  const primary = a?.frontages.find((f) => f.role === "primary");
+  if (expect.localProvisions) check(i.localProvisions?.value === expect.localProvisions, `local provisions ${i.localProvisions?.value ?? "none"}`);
+  if (expect.frontageNear) check(!!primary && Math.abs(primary.lengthM - expect.frontageNear) <= 0.3, `frontage ${primary ? `${primary.lengthM} m to ${primary.road}` : "none"}`);
+  if (expect.siteType) check(a?.siteType === expect.siteType, `site type ${a?.siteType ?? "none"}`);
+  if (expect.lmr) check(r.lmr?.screen?.state === expect.lmr, `LMR ${r.lmr?.screen?.state ?? "not run"}`);
+  if (a) {
+    for (const b of a.boundaries) console.log(`    boundary ${String(b.lengthM).padStart(6)} m  ${b.kind === "road" ? `road: ${b.road}` : b.kind === "lot" ? `neighbour: ${b.neighbour}` : "other"}`);
+    console.log(`    widths: ${a.widths.map((w) => `${w.setbackM} m → ${w.widthM ?? "?"}`).join(", ")}`);
+    for (const n of a.notes) console.log(`    note: ${n}`);
+  }
   for (const g of i.gaps) console.log(`    gap: ${g.field}: ${g.note}`);
-  console.log(`    LMR: ${i.lmr.note}`);
+  console.log(`    LMR: ${r.lmr?.screen?.note ?? "not run"}`);
 
   if (values.record) {
     const failed = r.layers.filter((l) => l.status === "failed").map((l) => l.label);
-    if (failed.length || r.address.status === "failed" || r.lot?.status === "failed" || r.property?.status === "failed") {
+    if (failed.length || r.address.status === "failed" || r.lot?.status === "failed" || r.property?.status === "failed" || r.site?.status === "failed" || r.lmr?.status === "failed") {
       console.log(`    not recorded: some requests failed (${failed.join(", ") || "address/cadastre"}). Run again.`);
       failures++;
     } else {

@@ -88,7 +88,7 @@ const live: FetchFn = async (url, init) => {
   return { ok: res.ok, status: res.status, text: async () => text };
 };
 const lookup = await lookUpPlanning(live, ADDRESS);
-const found = interpret(lookup.layers, lookup.checkedAt.slice(0, 10));
+const found = interpret(lookup.layers, lookup.checkedAt.slice(0, 10), lookup.lmr?.screen ?? null);
 console.log(`Planning lookup: ${lookup.address.status}; zone ${found.zone?.value ?? "—"}, height ${found.maxHt?.value ?? "—"}, FSR ${found.maxFSR?.value ?? "not mapped"}.`);
 const today = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
 const input = { address: ADDRESS, devType: "duplex" as const, today, planning: planningForPrompt({ lookup, found }) };

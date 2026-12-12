@@ -42,7 +42,7 @@ const STATE_STYLE: Record<FindingState, string> = {
   unread: "border-[#8f3a25] bg-[#8f3a25] text-cream",
 };
 
-function StateLabel({ state }: { state: FindingState }) {
+function StateLabel({ state, text }: { state: FindingState; text?: string }) {
   return (
     <span className={`inline-block rounded-md border-2 px-2 py-0.5 text-sm font-semibold ${STATE_STYLE[state]}`} data-state={state}>
       {state === "unread" && (
@@ -50,7 +50,7 @@ function StateLabel({ state }: { state: FindingState }) {
           ⚠
         </span>
       )}
-      {FINDING_STATE_TEXT[state]}
+      {text ?? FINDING_STATE_TEXT[state]}
     </span>
   );
 }
@@ -65,7 +65,7 @@ function FindingsTable({ title, rows }: { title: string; rows: FindingRow[] }) {
             <span className="font-medium">{f.label}</span>
             <span className="space-y-1">
               <span className="flex flex-wrap items-center gap-2">
-                <StateLabel state={f.state} />
+                <StateLabel state={f.state} text={f.stateText} />
                 {f.value && <span className="font-semibold">{f.value}</span>}
               </span>
               {f.detail && <span className="block text-olive/80">{f.detail}</span>}
@@ -199,15 +199,9 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
                 <FindingsTable title="Hazards and constraints" rows={view.findings.filter((f) => f.group === "hazards")} />
                 <Note>
                   &quot;Not affected per map&quot; means the layer was read and nothing is mapped at the site. It isn&apos;t a clearance: confirm it on the
-                  s10.7 planning certificate. &quot;Couldn&apos;t check&quot; means the map didn&apos;t load, so nothing is known about that item.
+                  s10.7 planning certificate. &quot;Couldn&apos;t check&quot; means nothing is known about that item yet. Frontage, width and site area come
+                  from the cadastre, not a survey: a deposited plan or survey value outranks them.
                 </Note>
-              </div>
-            )}
-
-            {view.lmr && (
-              <div className="space-y-1 text-sm">
-                <h3 className="font-semibold">Low and mid-rise housing (indicative)</h3>
-                <p>{view.lmr}</p>
               </div>
             )}
 

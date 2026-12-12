@@ -18,6 +18,7 @@
 import { possibleDuplicates } from "../research/dedupe.ts";
 import { configFor, devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readControls } from "./engine-request.ts";
+import { readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { money } from "./format.ts";
@@ -175,6 +176,15 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null): To
     }
   }
 
+  // Site facts from the lookup (pathway engine P1) not yet confirmed.
+  const facts = readFacts(s.facts);
+  const FACT_LABELS = { localProvisions: "Clause Application area", lotSizeMap: "Lot Size Map", siteType: "Site type (which side is the street)" } as const;
+  for (const k of unconfirmedFacts(s)) {
+    const e = facts[k]!;
+    const v = k === "lotSizeMap" && typeof e.value === "number" ? ` ${e.value.toLocaleString("en-AU")} m²` : k === "localProvisions" && typeof e.value === "string" ? ` ${e.value}` : "";
+    add({ id: `unconfirmed:fact:${k}`, group: "unconfirmed", field: k, text: `${FACT_LABELS[k]}${v}: ${fromSource(e.source)}`, status: "Unconfirmed", href: fieldHref(id, mode, k) });
+  }
+
   // Sales found by research or pasted, not yet confirmed.
   for (const sale of bundle.sales) {
     if (sale.accepted === false) {
@@ -235,6 +245,9 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null): To
   const confirmedValue = (field: string): boolean => {
     const c = confirmable.find((x) => x.key === field);
     if (c) return c.value !== null && c.accepted;
+    if (field === "localProvisions") return facts.localProvisions?.accepted === true;
+    if (field === "siteType" || field === "widthAtBuildingLine") return facts.siteType?.accepted === true;
+    if (field === "lmr") return facts.lmr?.authority === "user";
     if (field === "zone" || field === "council" || field === "lotDp") {
       const value = field === "lotDp" ? s.lot_dp : s[field];
       return typeof value === "string" && value.trim() !== "" && meta.fields[field]?.accepted !== false;
@@ -243,6 +256,12 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null): To
   };
   for (const f of planning?.findings ?? []) {
     if ((f.state === "unmapped" || f.state === "unread") && f.group === "controls" && confirmedValue(f.field)) continue;
+    // Most LEPs have no Clause Application map: nothing to do unless it couldn't be read.
+    if (f.field === "localProvisions" && f.state === "unmapped") continue;
+    if (f.field === "lmr" && f.state === "unmapped") {
+      add({ id: "gaps:map:lmr", group: "gaps", field: "lmr", text: "Low and mid-rise housing area: walking distance needed, check the LMR viewer and record the answer", status: "Couldn't check", href: fieldHref(id, mode, "lmr") });
+      continue;
+    }
     if (f.state === "unread") {
       add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, status: "Couldn't check", href: researchHref(id, "planning-findings") });
     } else if (f.state === "unmapped") {

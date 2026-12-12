@@ -100,7 +100,7 @@ export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token
     // What a tab may change depends on the development type, so parse once the site is loaded.
     const parsed = parseEdit(tab, raw, devTypeOf(bundle) ?? "duplex");
     if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
-    const applied = applyEdit(bundle, parsed.value);
+    const applied = applyEdit(bundle, parsed.value, { userId: actor.userId, at: now.toISOString() });
     if (applied.issues.length) return { ok: false, error: CONFLICT, errors: applied.issues };
 
     if (applied.scenarioPatch && bundle.scenario) {

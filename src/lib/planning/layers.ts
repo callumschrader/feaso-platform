@@ -15,6 +15,14 @@ export const ADDRESS_LAYER = `${SPATIAL_BASE}/NSW_Geocoded_Addressing_Theme/Feat
 /** Cadastre: lots (lot/DP) and properties (whole property boundary, Valuer General property id). */
 export const LOT_LAYER = `${SPATIAL_BASE}/NSW_Land_Parcel_Property_Theme/FeatureServer/8`;
 export const PROPERTY_LAYER = `${SPATIAL_BASE}/NSW_Land_Parcel_Property_Theme/FeatureServer/12`;
+/** Cadastre road corridors (named): which lot boundaries adjoin a road (pathway engine P1, checked 12 Dec 2026). */
+export const ROAD_CORRIDOR_LAYER = `${SPATIAL_BASE}/NSW_Land_Parcel_Property_Theme/FeatureServer/5`;
+/** Road centrelines with their function class (7 = urban service lane): lanes and major roads. */
+export const ROAD_LINE_LAYER = `${SPATIAL_BASE}/NSW_Transport_Theme/FeatureServer/5`;
+/** Train, metro and light rail stations (one point each): the low and mid-rise housing screen. */
+export const STATION_LAYER = `${SPATIAL_BASE}/NSW_FOI_Transport_Facilities/FeatureServer/1`;
+/** Housing SEPP Town Centres Map (commenced 28 Feb 2025): the low and mid-rise housing screen. */
+export const TOWN_CENTRES_LAYER = `${PLANNING_BASE}/Planning/SEPP_Housing_2021/MapServer/6`;
 
 export const ATTRIBUTION = [
   "Planning data © State of New South Wales (Department of Planning, Housing and Infrastructure), CC BY 4.0.",
@@ -35,7 +43,8 @@ export type LayerKey =
   | "coastalEnvironment"
   | "coastalUse"
   | "townCentres"
-  | "lmrExclusion";
+  | "lmrExclusion"
+  | "localProvisions";
 
 export type LayerDef = {
   key: LayerKey;
@@ -70,17 +79,17 @@ export const LAYERS: readonly LayerDef[] = [
   },
   { key: "coastalUse", label: "Coastal Use Area", url: `${PLANNING_BASE}/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/7`, outFields: "EPI_NAME,LABEL" },
   {
-    key: "townCentres",
-    label: "Housing SEPP Town Centres (within 800 m)",
-    url: `${PLANNING_BASE}/ePlanning/Planning_Portal_SEPP/MapServer/766`,
-    outFields: "EPI_NAME,LAY_CLASS,LABEL,PRECINCT",
-    distanceM: 800,
-  },
-  {
     key: "lmrExclusion",
     label: "Low and Mid Rise Housing Exclusion",
     url: `${PLANNING_BASE}/ePlanning/Planning_Portal_SEPP/MapServer/776`,
     outFields: "EPI_NAME,LAY_CLASS,LABEL",
+  },
+  // The LEP's Clause Application Map (e.g. Canterbury-Bankstown "Area 1" / "Area 2"), pathway engine P1.
+  {
+    key: "localProvisions",
+    label: "Local Provisions (Clause Application)",
+    url: `${PLANNING_BASE}/Planning/Development_Control/MapServer/3`,
+    outFields: "EPI_NAME,EPI_TYPE,MAP_TYPE,LAY_NAME,LAY_CLASS,LABEL,LEGIS_REF_CLAUSE",
   },
 ];
 

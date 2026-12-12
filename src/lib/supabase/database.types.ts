@@ -615,6 +615,7 @@ export type Database = {
           council: string | null
           created_at: string
           created_by: string | null
+          facts: NonNullable<Json>
           field_meta: NonNullable<Json>
           frontage_accepted: boolean
           frontage_m: number | null
@@ -646,6 +647,7 @@ export type Database = {
           council?: string | null
           created_at?: string
           created_by?: string | null
+          facts?: NonNullable<Json>
           field_meta?: NonNullable<Json>
           frontage_accepted?: boolean
           frontage_m?: number | null
@@ -676,6 +678,7 @@ export type Database = {
           council?: string | null
           created_at?: string
           created_by?: string | null
+          facts?: NonNullable<Json>
           field_meta?: NonNullable<Json>
           frontage_accepted?: boolean
           frontage_m?: number | null

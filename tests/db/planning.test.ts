@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { replayFetch } from "@/lib/planning/test-fetch";
 import { BY_HAND, versionToken } from "@/lib/sites/edit";
+import { readFacts } from "@/lib/sites/facts";
 import { readFieldMeta } from "@/lib/sites/field-meta";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { decideProposal, NO_ADDRESS, runPlanningLookup } from "@/lib/sites/planning-run";
@@ -83,7 +84,7 @@ describe("running the lookup", () => {
     const s = await siteRow(siteId);
     expect(s).toMatchObject({ site_area_m2: 619, site_area_source: "Entered on New site", frontage_m: 14.02 });
     const run = await runRow((r as { runId: string }).runId);
-    expect(readProposals(run.proposals as never).find((p) => p.field === "siteArea")).toMatchObject({ outcome: "pending", current: "619 m²" });
+    expect(readProposals(run.proposals as never).find((p) => p.field === "siteArea")).toMatchObject({ outcome: "pending", current: "619 m² (Entered by hand)" });
   });
 
   it("records a partial run when a layer can't be read, and keeps the rest", async () => {
@@ -207,6 +208,65 @@ describe("Confirmed ticks on researched fields", () => {
     const res = await w.admin.from("sites").update({ field_meta: { frontage: { accepted: false } } }).eq("id", siteId).select("id");
     expect(res.error?.code).toBe("23514");
     const res2 = await w.admin.from("sites").update({ field_meta: { checks: [] } }).eq("id", siteId).select("id");
+    expect(res2.error?.code).toBe("23514");
+  });
+});
+
+describe("site facts (pathway engine P1)", () => {
+  it("the lookup fills the facts, unconfirmed except an LMR 'Outside'", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    const r = await runPlanningLookup(u.client, actor(u, "analyst"), siteId, replayFetch(["earlwood"]), fast);
+    const facts = readFacts((await siteRow(siteId)).facts as never);
+    const runId = (r as { runId: string }).runId;
+    expect(facts.localProvisions).toMatchObject({ value: "Area 2", authority: "map", accepted: false, runId });
+    expect(facts.lotSizeMap).toMatchObject({ value: 460, authority: "map", accepted: false });
+    expect(facts.siteType).toMatchObject({ value: "mid_block", authority: "cadastre", accepted: false });
+    expect(facts.siteArea).toMatchObject({ value: 624, authority: "cadastre" });
+    expect(facts.frontage).toMatchObject({ value: 14.02, authority: "cadastre" });
+    expect(facts.lmr).toMatchObject({ value: "outside", accepted: true });
+    expect(await siteRow(siteId)).toMatchObject({ frontage_m: 14.02, frontage_accepted: false });
+  });
+
+  it("confirming facts, the LMR viewer's answer and a deposited plan area save; the plan then outranks the cadastre", async () => {
+    const u = w.users.aAnalyst1;
+    const a = actor(u, "analyst");
+    const siteId = await newSite(u);
+    await runPlanningLookup(u.client, a, siteId, replayFetch(["earlwood"]), fast);
+    const r = await saveEdit(u.client, a, siteId, await token(u.client, siteId), "site", {
+      site: { site_area_m2: 619, site_area_source: "DP 13843" },
+      facts: { confirm: { siteType: true, localProvisions: true }, lmr: { value: "outside", checkedOn: "2026-12-12" }, authority: { siteArea: "plan" } },
+    });
+    expect(r).toEqual({ ok: true });
+    const facts = readFacts((await siteRow(siteId)).facts as never);
+    expect([facts.siteType!.accepted, facts.frontages!.accepted, facts.widthAtBuildingLine!.accepted, facts.localProvisions!.accepted]).toEqual([true, true, true, true]);
+    expect(facts.lmr).toMatchObject({ value: "outside", authority: "user", accepted: true, by: u.id, at: "2026-12-12" });
+    expect(facts.siteArea).toMatchObject({ value: 619, authority: "plan", by: u.id });
+
+    const again = await runPlanningLookup(u.client, a, siteId, replayFetch(["earlwood"]), fast);
+    const run = await runRow((again as { runId: string }).runId);
+    const by = Object.fromEntries(readProposals(run.proposals as never).map((p) => [p.field, p]));
+    expect(by.siteArea.outcome).toBe("outranked");
+    expect(by["fact:lmr"].outcome).not.toBe("filled");
+    expect((await siteRow(siteId)).site_area_m2).toBe(619);
+  });
+
+  it("only Site & planning may change facts, and a Viewer can't", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    const bad = await saveEdit(u.client, actor(u, "analyst"), siteId, await token(u.client, siteId), "costs", { facts: { confirm: { siteType: true } } });
+    expect(bad.ok).toBe(false);
+    const v = w.users.aViewer;
+    const viewer = await saveEdit(v.client, actor(v, "viewer"), siteId, await token(v.client, siteId), "site", { facts: { lmr: { value: "inside", checkedOn: "2026-12-12" } } });
+    expect(viewer.ok).toBe(false);
+    expect(readFacts((await siteRow(siteId)).facts as never).lmr).toBeUndefined();
+  });
+
+  it("the database refuses unknown facts keys and non-objects", async () => {
+    const siteId = await newSite(w.users.aAnalyst1);
+    const res = await w.admin.from("sites").update({ facts: { zone: { value: "R2" } } }).eq("id", siteId).select("id");
+    expect(res.error?.code).toBe("23514");
+    const res2 = await w.admin.from("sites").update({ facts: [] }).eq("id", siteId).select("id");
     expect(res2.error?.code).toBe("23514");
   });
 });
