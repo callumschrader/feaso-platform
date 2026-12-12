@@ -1,11 +1,11 @@
 /**
  * Admin → Sites (Package A1): deleting a site, against STAGING.
- *  - Admin with 2FA only (app check and RLS); the typed name must match
+ *  - Admin with 2FA only (app check and RLS)
  *  - children cascade; spend is kept with the site's name; the audit log
  *    records the delete against the Admin, with the site's name
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DELETE_NAME_MISMATCH, DELETE_NOT_ALLOWED, deleteSite, listSitesForAdmin } from "@/lib/sites/delete";
+import { DELETE_NOT_ALLOWED, deleteSite, listSitesForAdmin } from "@/lib/sites/delete";
 import { createSite, type Actor } from "@/lib/sites/save";
 import { releaseSpend, reserveSpend } from "@/lib/spend/ledger";
 import { createWorld, destroyWorld, must, ok, signInFresh, type TestUser, type World } from "./fixtures";
@@ -45,7 +45,7 @@ describe("Admin → Sites", () => {
     expect(spend.ok).toBe(true);
     const usageId = (spend as { usageId: string }).usageId;
 
-    expect(await deleteSite(w.users.aAdmin.client, actor(w.users.aAdmin, "admin"), id, ` ${name} `)).toEqual({ ok: true });
+    expect(await deleteSite(w.users.aAdmin.client, actor(w.users.aAdmin, "admin"), id)).toEqual({ ok: true });
 
     for (const t of ["sites", "scenarios", "sales_evidence", "research_runs"]) {
       const col = t === "sites" ? "id" : "site_id";
@@ -63,24 +63,16 @@ describe("Admin → Sites", () => {
     expect(audit[0].detail.row.name).toBe(name);
   });
 
-  it("the typed name must match; nothing is deleted otherwise", async () => {
-    const name = `${w.runId} Name Check`;
-    const id = await siteWithChildren(name);
-    const a = actor(w.users.aAdmin, "admin");
-    expect(await deleteSite(w.users.aAdmin.client, a, id, name.toLowerCase())).toEqual({ ok: false, error: DELETE_NAME_MISMATCH });
-    expect(await deleteSite(w.users.aAdmin.client, a, id, "")).toEqual({ ok: false, error: DELETE_NAME_MISMATCH });
-    expect(must(await w.admin.from("sites").select("id").eq("id", id), "kept")).toHaveLength(1);
-  });
 
   it("refused: the Analyst owner, a Viewer, a forged Admin role, an Admin without 2FA, another org's Admin", async () => {
     const name = `${w.runId} protected`;
     const id = await siteWithChildren(name);
-    expect(await deleteSite(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "analyst"), id, name)).toEqual({ ok: false, error: DELETE_NOT_ALLOWED });
-    expect(await deleteSite(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), id, name)).toEqual({ ok: false, error: DELETE_NOT_ALLOWED });
+    expect(await deleteSite(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "analyst"), id)).toEqual({ ok: false, error: DELETE_NOT_ALLOWED });
+    expect(await deleteSite(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), id)).toEqual({ ok: false, error: DELETE_NOT_ALLOWED });
     // Forged role: the app check passes, RLS refuses.
-    expect((await deleteSite(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "admin"), id, name)).ok).toBe(false);
-    expect((await deleteSite(await signInFresh(w.users.aAdmin), actor(w.users.aAdmin, "admin"), id, name)).ok).toBe(false);
-    expect((await deleteSite(w.users.bAdmin.client, { userId: w.users.bAdmin.id, orgId: w.orgB, role: "admin" }, id, name)).ok).toBe(false);
+    expect((await deleteSite(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "admin"), id)).ok).toBe(false);
+    expect((await deleteSite(await signInFresh(w.users.aAdmin), actor(w.users.aAdmin, "admin"), id)).ok).toBe(false);
+    expect((await deleteSite(w.users.bAdmin.client, { userId: w.users.bAdmin.id, orgId: w.orgB, role: "admin" }, id)).ok).toBe(false);
     expect(must(await w.admin.from("sites").select("id").eq("id", id), "kept")).toHaveLength(1);
     expect(must(await w.admin.from("scenarios").select("id").eq("site_id", id), "scenario kept")).toHaveLength(1);
   });

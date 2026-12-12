@@ -55,7 +55,7 @@ async function SitesList() {
                 </p>
                 <p className="text-sm text-olive/75">Holds {describeCounts(s.counts)}.</p>
               </div>
-              <DeleteSite siteId={s.id} name={s.name} holds={describeCounts(s.counts)} />
+              <DeleteSite siteId={s.id} name={s.name} counts={s.counts} />
             </li>
           ))}
         </ul>

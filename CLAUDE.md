@@ -181,7 +181,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Routes** (`src/lib/sites/routes.ts`): `/sites/[id]` overview, `/sites/[id]/quick`, `/sites/[id]/full?tab=site|product|sales|costs|finance`, `/sites/[id]/research`. Build links with the helpers; old `/sites/[id]?tab=x` links redirect (`legacyTabHref`). Either working page opens in either mode; the mode buttons follow the saved mode.
 - **"To resolve"** comes only from `toResolve(bundle, results)`, so the overview and (A3) the Sites list count agree. Each item links to the exact field: form rows carry `id="field-<key>"`, checklist rows `checkAnchor(item)`, panels `#sales`, `#standards`, `#differences`, `#planning-differences`, `#planning-findings`. Keep those ids when changing forms.
 - **The pathway** shown in Package A comes from the development type (duplex → "Dual occupancy"). `sites.pathway` is the *approval* pathway (DA/CDC), not this.
-- **Deleting a site:** Admins with 2FA only, from Admin → Sites, permanent, with the site name typed. RLS `sites_delete` is Admin-only; never add a delete path for Analysts. Delete with the user's RLS client so the audit trigger records who. Spend keeps `api_usage.site_name`. New site's clean-up uses `removeHalfMadeSite` with the secret key.
+- **Deleting a site:** Admins with 2FA only, from Admin → Sites, permanent, after a dialog that names the site and lists what goes (no typed name; owner's decision). RLS `sites_delete` is Admin-only; never add a delete path for Analysts. Delete with the user's RLS client so the audit trigger records who. Spend keeps `api_usage.site_name`. New site's clean-up uses `removeHalfMadeSite` with the secret key.
 
 ## Editing sites (Phase 4b-2)
 

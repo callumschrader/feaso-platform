@@ -175,6 +175,22 @@ describe("toResolve", () => {
     expect(fsr.map((i) => i.id)).toEqual(["gaps:map:maxFSR"]);
   });
 
+  it("a control with a confirmed value drops its 'not on the map' item; unconfirmed or empty keeps it", async () => {
+    const lookup = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date(AT), backoffMs: 0, attempts: 1 });
+    const found = interpret(lookup.layers, "2026-12-07");
+    const run = planningRow({ step_planning: JSON.parse(JSON.stringify({ lookup, found })) });
+    const fsrItems = (maxFSR: { value: number | null; source: string; accepted: boolean }) => {
+      const b: SiteBundle = { ...benchmarkBundle(1, { site: { controls: { ...CONTROLS, maxFSR } } }), planning: run };
+      return toResolve(b, evaluateSite(b, NOW)).items.filter((i) => i.field === "maxFSR").map((i) => i.id);
+    };
+    // The Earlwood map has no FSR value.
+    expect(fsrItems({ value: null, source: "Not yet entered", accepted: false })).toEqual(["gaps:map:maxFSR"]);
+    expect(fsrItems({ value: 0.5, source: "Entered by hand", accepted: false })).toEqual(["unconfirmed:maxFSR", "gaps:map:maxFSR"]);
+    expect(fsrItems({ value: 0.5, source: "Entered by hand", accepted: true })).toEqual([]);
+    // Confirmed empty ("this site has none") is not a value: the map item stays.
+    expect(fsrItems({ value: null, source: "Entered by hand", accepted: true })).toEqual(["gaps:map:maxFSR"]);
+  });
+
   it("groups come in order and the count is the number of items", () => {
     const b: SiteBundle = {
       ...benchmarkBundle(1, { site: { frontage_accepted: false, zone: null } }),

@@ -186,6 +186,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-view="full"');
       expect(page.body).not.toContain('data-view="quick"');
       expect(page.body).toContain("Full analysis sections");
+      expect(page.body).toContain("data-scroll-row");
       expect((await get(site(w.a.sharedSite, "research"), await cookieFor(w.users.aAnalyst1))).body).toContain(FINDINGS);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).toContain("Sensitivity: margin on cost");
@@ -344,6 +345,15 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-testid="delete-site"');
       expect(page.body).toContain("Holds ");
       expect(page.body).toContain('href="/admin/sites"');
+      // The dialog names the site, lists what goes with counts, says it can't be undone; no typed name.
+      expect(page.body).toContain('data-testid="delete-dialog"');
+      expect(page.body).toContain('data-testid="delete-list"');
+      expect(page.body).toMatch(/Delete (<!-- -->)?A shared(<!-- -->)?\?/);
+      expect(page.body).toContain("Research runs");
+      expect(page.body).toContain("can&#x27;t be undone");
+      expect(page.body).toContain("Delete permanently");
+      expect(page.body).toContain(">Cancel<");
+      expect(page.body).not.toContain("delete-confirm-name");
     });
 
     it("Analysts, Viewers and an Admin without 2FA don't get it", async () => {

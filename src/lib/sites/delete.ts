@@ -12,7 +12,6 @@ import type { Actor, SaveResult } from "./save.ts";
 export type SiteCounts = { scenarios: number; sales: number; researchRuns: number; lenderTerms: number; reports: number };
 export type AdminSiteRow = { id: string; name: string; address: string | null; status: string; updatedAt: string; counts: SiteCounts };
 
-export const DELETE_NAME_MISMATCH = "Type the site's name exactly as shown to delete it.";
 export const DELETE_NOT_ALLOWED = "Only Admins can delete sites.";
 export const DELETE_FAILED = "Couldn't delete the site. Reload and try again.";
 
@@ -32,9 +31,15 @@ export function describeCounts(c: SiteCounts): string {
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
-/** The typed name must match the site's name (surrounding spaces ignored; case matters). */
-export function nameMatches(typed: string, name: string): boolean {
-  return typed.trim() === name.trim() && name.trim() !== "";
+/** The dialog's list of what goes: scenarios, sales and research runs always; lender terms and reports when there are any. */
+export function deleteList(c: SiteCounts): { label: string; count: number }[] {
+  return [
+    { label: "Scenarios", count: c.scenarios },
+    { label: "Sales", count: c.sales },
+    { label: "Research runs", count: c.researchRuns },
+    { label: "Lender terms", count: c.lenderTerms },
+    { label: "Reports", count: c.reports },
+  ].filter((r, i) => i < 3 || r.count > 0);
 }
 
 /** Every site in the organisation with what deleting it would remove. For an Admin's client (RLS lets them read everything in the org). */
@@ -76,15 +81,14 @@ export async function listSitesForAdmin(db: SupabaseClient, orgId: string): Prom
 }
 
 /**
- * Deletes a site for good. Checks the role (RLS checks it again, with 2FA),
- * the organisation and the typed name against the stored name.
+ * Deletes a site for good. Checks the role (RLS checks it again, with 2FA)
+ * and the organisation. The dialog in Admin → Sites asks for confirmation.
  */
-export async function deleteSite(db: SupabaseClient, actor: Actor, siteId: string, typedName: string): Promise<SaveResult> {
+export async function deleteSite(db: SupabaseClient, actor: Actor, siteId: string): Promise<SaveResult> {
   if (actor.role !== "admin") return { ok: false, error: DELETE_NOT_ALLOWED };
-  const found = await db.from("sites").select("id, name, org_id").eq("id", siteId).maybeSingle();
+  const found = await db.from("sites").select("id, org_id").eq("id", siteId).maybeSingle();
   if (found.error) return { ok: false, error: DELETE_FAILED };
   if (!found.data || found.data.org_id !== actor.orgId) return { ok: false, error: "Site not found." };
-  if (!nameMatches(typedName, found.data.name as string)) return { ok: false, error: DELETE_NAME_MISMATCH };
   const res = await db.from("sites").delete().eq("id", siteId).eq("org_id", actor.orgId).select("id");
   if (res.error || (res.data?.length ?? 0) !== 1) {
     console.error("site delete failed:", res.error?.code ?? "no row");

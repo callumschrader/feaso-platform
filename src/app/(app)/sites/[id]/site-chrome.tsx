@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ScrollRow } from "@/components/scroll-row";
 import { Notice } from "@/components/ui";
 import { statusLabel } from "@/lib/sites/labels";
 import { pathwayLabel } from "@/lib/sites/overview";
@@ -82,7 +83,7 @@ export function SiteFrame({ data, current, children }: { data: SitePageData; cur
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
-        <nav aria-label="Site" className="-mx-4 overflow-x-auto px-4">
+        <ScrollRow label="Site" watch={current}>
           <ul className="flex gap-1 border-b-2 border-olive/10">
             {links.map(([key, label, href]) => (
               <li key={key}>
@@ -98,7 +99,7 @@ export function SiteFrame({ data, current, children }: { data: SitePageData; cur
               </li>
             ))}
           </ul>
-        </nav>
+        </ScrollRow>
       </div>
       {children}
     </article>
