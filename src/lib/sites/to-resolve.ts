@@ -230,8 +230,8 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null): To
   if (bundle.scenario && !(typeof inputs.purchase === "number" && inputs.purchase > 0)) {
     add({ id: "gaps:purchase", group: "gaps", field: "purchase", text: "Purchase price: not entered", status: "Gap", href: fieldHref(id, mode, "purchase") });
   }
-  // A control with a confirmed value is settled: the map's "not on the map" no longer needs action
-  // (the Research page's planning table still shows what the map said). "Couldn't check" stays.
+  // A control with a confirmed value is settled: the map's "not on the map" or "couldn't check" no longer
+  // needs action (the Research page's planning table still shows what the map said). Hazards always stay.
   const confirmedValue = (field: string): boolean => {
     const c = confirmable.find((x) => x.key === field);
     if (c) return c.value !== null && c.accepted;
@@ -242,7 +242,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null): To
     return false;
   };
   for (const f of planning?.findings ?? []) {
-    if (f.state === "unmapped" && f.group === "controls" && confirmedValue(f.field)) continue;
+    if ((f.state === "unmapped" || f.state === "unread") && f.group === "controls" && confirmedValue(f.field)) continue;
     if (f.state === "unread") {
       add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, status: "Couldn't check", href: researchHref(id, "planning-findings") });
     } else if (f.state === "unmapped") {

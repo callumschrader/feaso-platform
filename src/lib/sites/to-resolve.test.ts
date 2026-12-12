@@ -191,6 +191,20 @@ describe("toResolve", () => {
     expect(fsrItems({ value: null, source: "Entered by hand", accepted: true })).toEqual(["gaps:map:maxFSR"]);
   });
 
+  it("a control with a confirmed value drops its 'couldn't check' item too; hazards that couldn't be read stay", async () => {
+    const lookup = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date(AT), backoffMs: 0, attempts: 1 });
+    const layers = lookup.layers.map((l) => (l.key === "height" || l.key === "flood" ? { ...l, status: "failed" as const, features: [] } : l));
+    const run = planningRow({ step_planning: JSON.parse(JSON.stringify({ lookup: { ...lookup, layers }, found: interpret(layers, "2026-12-07") })) });
+    const mapItems = (maxHt: { value: number | null; source: string; accepted: boolean }) => {
+      const b: SiteBundle = { ...benchmarkBundle(1, { site: { controls: { ...CONTROLS, maxHt } } }), planning: run };
+      return toResolve(b, evaluateSite(b, NOW)).items.filter((i) => i.status === "Couldn't check").map((i) => i.field);
+    };
+    expect(mapItems({ value: 8.5, source: "Entered by hand", accepted: false })).toContain("maxHt");
+    const confirmed = mapItems({ value: 8.5, source: "Entered by hand", accepted: true });
+    expect(confirmed).not.toContain("maxHt");
+    expect(confirmed.some((f) => f.startsWith("check:"))).toBe(true);
+  });
+
   it("groups come in order and the count is the number of items", () => {
     const b: SiteBundle = {
       ...benchmarkBundle(1, { site: { frontage_accepted: false, zone: null } }),
