@@ -258,7 +258,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
-- **Pathway P1 deploy:** `sites_facts` is applied to staging (12 Dec 2026). Production dry run waits for the owner's approval, before merge. No recalculation needed (request hashes don't read `facts`).
+- **Pathway P1 deploy:** `sites_facts` is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't read `facts`).
 - **A1 deploy:** `sites_delete_admin_only` (Admin-only site delete + `api_usage.site_name`) is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed.
 - **5c-2 deploy:**
   - M5c-2 (`claude_research`) and `sales_evidence_source_urls` are applied to staging and to production (9 Dec 2026, production with the owner's approval). Production's generated types are identical to staging's.
