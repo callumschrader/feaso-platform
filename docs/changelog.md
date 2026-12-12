@@ -4,8 +4,8 @@
 
 Plan approved 12 Dec 2026 (Package A in three parts: A1 shell + overview + delete, A2 stages + step view, A3 pipeline). Decisions: `docs/decisions/ux-principles-and-stages.md`. No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison and the pinned duplex hashes pass, and no stored result changes.
 
-- **Docs committed as received:** `docs/HANDOVER.md`, `decisions/`, `research/`, `design/mockups/`.
-- **Migration** `20261212064007_sites_delete_admin_only.sql` (staging 12 Dec 2026; production pending the owner's approval):
+- **Docs committed as received:** `docs/HANDOVER.md`, `decisions/`, `research/`, `design/mockups/`. Reference material for Package B, also as received: `council-canterbury-bankstown.md`, `handover-pathway-engine-build.md`, `pathway-engine-and-council-rule-packs.md`, `precedents/earlwood-cb-area2.md`, `state-rules-cdc-and-lmr.md`.
+- **Migration** `20261212064007_sites_delete_admin_only.sql` (staging and production 12 Dec 2026, production with the owner's approval; production types identical to staging's):
   - `sites_delete`: Admins only (with 2FA, through `private.is_admin`). Analysts could delete their own sites before. Child delete policies unchanged.
   - `api_usage.site_name`: the site's name, set on insert by a trigger, backfilled, locked; kept after the site is deleted.
 - **App shell:** olive header, "JACulator" (organisation "JAC Projects" beneath), nav Sites · Precedents · Admin (Admins only). On a phone, name, Password and Sign out fold into an Account menu. Page titles say JACulator (the authenticator app label is unchanged, so existing 2FA entries still match). Content width up to 72 rem.
