@@ -159,7 +159,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
             )}
 
             {view.pending.length > 0 && (
-              <div className="space-y-2" data-testid="planning-differences">
+              <div id="planning-differences" className="scroll-mt-4 space-y-2" data-testid="planning-differences">
                 <h3 className="font-semibold">Differences to review</h3>
                 <ul className="space-y-2">
                   {view.pending.map((p) => (
@@ -193,7 +193,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
             )}
 
             {view.findings.length > 0 && (
-              <div className="space-y-4" data-testid="planning-findings">
+              <div id="planning-findings" className="scroll-mt-4 space-y-4" data-testid="planning-findings">
                 <h3 className="font-semibold">What the map says</h3>
                 <FindingsTable title="Planning controls and the lot" rows={view.findings.filter((f) => f.group === "controls")} />
                 <FindingsTable title="Hazards and constraints" rows={view.findings.filter((f) => f.group === "hazards")} />

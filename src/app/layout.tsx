@@ -10,7 +10,7 @@ const jost = Jost({
 });
 
 export const metadata: Metadata = {
-  title: "Initial Feaso",
+  title: "JACulator",
   description: "Development feasibility platform for NSW — JAC Projects",
 };
 

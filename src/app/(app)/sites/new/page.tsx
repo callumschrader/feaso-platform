@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { claudeConfigured } from "@/lib/research/client.server";
 import { NewSiteForm } from "./new-site-form";
 
-export const metadata: Metadata = { title: "New site · Initial Feaso" };
+export const metadata: Metadata = { title: "New site · JACulator" };
 
 // "Run research now" carries on after the site is created (after()), for up to 5 minutes.
 export const maxDuration = 300;

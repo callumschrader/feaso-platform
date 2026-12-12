@@ -5,11 +5,11 @@ import { SubmitButton } from "@/components/submit-button";
 import { AuthShell, Notice, buttonClass } from "@/components/ui";
 import { confirmLink } from "../actions";
 
-export const metadata: Metadata = { title: "Continue · Initial Feaso" };
+export const metadata: Metadata = { title: "Continue · JACulator" };
 
 export default function ConfirmPage({ searchParams }: PageProps<"/auth/confirm">) {
   return (
-    <AuthShell title="Continue to Initial Feaso">
+    <AuthShell title="Continue to JACulator">
       <Suspense fallback={<p className="text-olive/70">Loading…</p>}>
         <ConfirmForm searchParams={searchParams} />
       </Suspense>

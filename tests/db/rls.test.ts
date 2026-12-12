@@ -4,7 +4,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { anonClient, createWorld, destroyWorld, must, ok, type World } from "./fixtures";
+import { anonClient, createWorld, destroyWorld, must, ok, signInFresh, type World } from "./fixtures";
 
 let w: World;
 
@@ -292,7 +292,7 @@ describe("roles within an organisation", () => {
     expect(must(await c.from("memberships").update({ role: "analyst" }).eq("id", m.id).select("id"), "restore")).toHaveLength(1);
   });
 
-  it("deleting a site removes its scenarios, including the active one", async () => {
+  it("deleting a site (Admin with 2FA) removes its scenarios, including the active one", async () => {
     const c = w.users.aAnalyst1.client;
     const site = must(await c.from("sites").insert({ org_id: w.orgA, name: "to delete" }).select("id").single(), "site");
     const sc = must(
@@ -300,8 +300,28 @@ describe("roles within an organisation", () => {
       "scenario",
     );
     ok(await c.from("sites").update({ active_scenario_id: sc.id }).eq("id", site.id), "set active");
-    expect(must(await c.from("sites").delete().eq("id", site.id).select("id"), "delete")).toHaveLength(1);
+    expect(must(await w.users.aAdmin.client.from("sites").delete().eq("id", site.id).select("id"), "delete")).toHaveLength(1);
     expect(must(await w.admin.from("scenarios").select("id").eq("id", sc.id), "reload")).toHaveLength(0);
+  });
+
+  it("only an Admin with 2FA can delete a site (A1): not its Analyst owner, a Viewer, an Admin without 2FA or another org's Admin", async () => {
+    const site = must(
+      await w.users.aAnalyst1.client.from("sites").insert({ org_id: w.orgA, name: "keep me", visibility: "organisation" }).select("id").single(),
+      "site",
+    ) as { id: string };
+    const aal1Admin = await signInFresh(w.users.aAdmin);
+    for (const c of [w.users.aAnalyst1.client, w.users.aViewer.client, aal1Admin, w.users.bAdmin.client]) {
+      const res = await c.from("sites").delete().eq("id", site.id).select("id");
+      expect(res.error !== null || !res.data?.length).toBe(true);
+    }
+    expect(must(await w.admin.from("sites").select("id").eq("id", site.id), "still there")).toHaveLength(1);
+    // Analysts still remove their own sales rows when editing.
+    const sale = must(
+      await w.users.aAnalyst1.client.from("sales_evidence").insert({ org_id: w.orgA, site_id: site.id, address: "1 Sale St", sold_date: "2026-08-01", price: 1500000, source: "manual" }).select("id").single(),
+      "sale",
+    ) as { id: string };
+    expect(must(await w.users.aAnalyst1.client.from("sales_evidence").delete().eq("id", sale.id).select("id"), "sale delete")).toHaveLength(1);
+    expect(must(await w.users.aAdmin.client.from("sites").delete().eq("id", site.id).select("id"), "admin delete")).toHaveLength(1);
   });
 
   it("the active scenario must belong to the same site", async () => {

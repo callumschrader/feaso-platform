@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CSV_HEADER, csvField, fyLabel, fyOf, fyOptions, fyRange, parseFy, REPORT_LABEL, reportCsv, reportFilename, statusLabel, sydneyDateTime, yearTotals, type ReportRow } from "./report";
+import { CSV_HEADER, csvField, fyLabel, fyOf, fyOptions, fyRange, parseFy, REPORT_LABEL, reportCsv, reportFilename, siteLabel, statusLabel, sydneyDateTime, yearTotals, type ReportRow } from "./report";
 
 const row = (o: Partial<ReportRow> = {}): ReportRow => ({
   id: "u1",
@@ -130,7 +130,7 @@ describe("CSV", () => {
     expect(lines[3]).toBe(CSV_HEADER.join(","));
     expect(lines[4]).toBe("2026-12-08 21:30,Research,Earlwood,claude-opus-5-5,200000,15000,50000,0,18,9,1.29,1.55,1.9995,Settled,Callum");
     expect(lines[5]).toBe("2026-12-08 21:30,Research,Earlwood,claude-opus-5-5,200000,15000,50000,0,18,9,,,,Not settled,Callum");
-    expect(lines[6]).toBe("2026-12-20 12:00,Paste extraction,(site deleted),claude-sonnet-5-5,200000,15000,50000,0,18,9,1.29,1.55,1.9995,Settled,");
+    expect(lines[6]).toBe("2026-12-20 12:00,Paste extraction,Deleted site,claude-sonnet-5-5,200000,15000,50000,0,18,9,1.29,1.55,1.9995,Settled,");
     expect(lines[8]).toBe("Monthly summary");
     expect(lines[9]).toBe("Month,Paid calls,US$ cost (settled),A$ cost (settled),\"A$ reserved, not settled\"");
     expect(lines[10]).toBe("Jul 2026,0,0,0,0");
@@ -142,5 +142,19 @@ describe("CSV", () => {
 
   it("filename", () => {
     expect(reportFilename(2026)).toBe("usage-report-FY2026-27.csv");
+  });
+});
+
+describe("siteLabel (A1: the site's name is kept after it's deleted)", () => {
+  it("shows the name, '[name] (deleted)', or 'Deleted site' when no name was kept", () => {
+    expect(siteLabel({ siteName: "10 Cary St", siteDeleted: false })).toBe("10 Cary St");
+    expect(siteLabel({ siteName: "10 Cary St", siteDeleted: true })).toBe("10 Cary St (deleted)");
+    expect(siteLabel({ siteName: null, siteDeleted: true })).toBe("Deleted site");
+    expect(siteLabel({ siteName: null, siteDeleted: false })).toBe("");
+  });
+
+  it("goes into the CSV", () => {
+    const csv = reportCsv([row({ id: "d", siteName: "Old site", siteDeleted: true })], 2026, "JAC Projects", new Date("2026-12-12T00:00:00Z"));
+    expect(csv).toContain(",Old site (deleted),");
   });
 });

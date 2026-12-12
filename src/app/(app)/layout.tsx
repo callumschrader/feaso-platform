@@ -5,25 +5,26 @@ import { requireUser } from "@/lib/auth/session";
 import { signOut } from "../auth/actions";
 
 /**
- * Signed-in area. The header reads the session, so it streams in behind a
- * Suspense boundary; each page also calls requireUser()/requireAdmin() itself
- * (layouts don't re-run on every navigation).
+ * Signed-in area: the olive JACulator header (Package A1). The nav reads the
+ * session, so it streams in behind a Suspense boundary; each page also calls
+ * requireUser()/requireAdmin() itself (layouts don't re-run on every
+ * navigation).
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <header className="border-b-2 border-olive/10 bg-cream">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+      <header className="bg-olive text-cream">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-2">
           <Link href="/" className="flex min-h-11 flex-col justify-center leading-tight">
-            <span className="text-xs font-medium uppercase tracking-widest text-tan">JAC Projects</span>
-            <span className="text-lg font-semibold">Initial Feaso</span>
+            <span className="text-xl font-bold tracking-wide">JACulator</span>
+            <span className="text-xs font-medium tracking-widest text-cream/75 uppercase">JAC Projects</span>
           </Link>
           <Suspense fallback={<div className="min-h-11 flex-1" />}>
             <HeaderNav />
           </Suspense>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8">{children}</main>
     </>
   );
 }
@@ -32,29 +33,55 @@ async function HeaderNav() {
   const user = await requireUser();
   const name = user.membership.displayName ?? user.email ?? "Account";
   return (
-    <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4">
+    <div className="flex flex-1 flex-wrap items-center justify-end gap-x-2 sm:justify-between">
       <nav aria-label="Main" className="flex items-center gap-1">
         <NavLink href="/">Sites</NavLink>
+        <NavLink href="/precedents">Precedents</NavLink>
         {user.membership.role === "admin" && <NavLink href="/admin/users">Admin</NavLink>}
       </nav>
-      <div className="flex items-center gap-1 text-sm">
-        <span className="hidden text-olive/80 sm:inline">
+      {/* Wide screens: name, Password and Sign out in the bar. Phones: an Account menu (no JavaScript needed). */}
+      <div className="hidden items-center gap-1 text-sm sm:flex">
+        <span className="text-cream/80">
           {name} · <span className="capitalize">{user.membership.role}</span>
         </span>
         <NavLink href="/auth/set-password">Password</NavLink>
-        <form action={signOut}>
-          <SubmitButton variant="quiet" pendingLabel="Signing out…">
-            Sign out
-          </SubmitButton>
-        </form>
+        <SignOut />
       </div>
+      <details className="relative sm:hidden">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md px-3 font-medium hover:bg-cream/10 [&::-webkit-details-marker]:hidden">
+          Account
+        </summary>
+        <div className="absolute right-0 z-20 mt-1 w-60 space-y-1 rounded-lg bg-cream p-3 text-olive shadow-lg">
+          <p className="text-sm break-words text-olive/80">
+            {name} · <span className="capitalize">{user.membership.role}</span>
+          </p>
+          <Link href="/auth/set-password" className="flex min-h-11 items-center rounded-md px-2 font-medium hover:bg-olive/5">
+            Password
+          </Link>
+          <form action={signOut}>
+            <SubmitButton variant="quiet" pendingLabel="Signing out…">
+              Sign out
+            </SubmitButton>
+          </form>
+        </div>
+      </details>
     </div>
+  );
+}
+
+function SignOut() {
+  return (
+    <form action={signOut}>
+      <SubmitButton variant="quiet" pendingLabel="Signing out…" className="text-cream! hover:bg-cream/10">
+        Sign out
+      </SubmitButton>
+    </form>
   );
 }
 
 function NavLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center rounded-md px-3 font-medium hover:bg-olive/5">
+    <Link href={href} className="inline-flex min-h-11 items-center rounded-md px-3 font-medium hover:bg-cream/10">
       {children}
     </Link>
   );

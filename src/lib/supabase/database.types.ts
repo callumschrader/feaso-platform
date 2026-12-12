@@ -28,6 +28,7 @@ export type Database = {
           run_id: string | null
           settled_at: string | null
           site_id: string | null
+          site_name: string | null
           status: string
           updated_at: string
           usage: NonNullable<Json>
@@ -47,6 +48,7 @@ export type Database = {
           run_id?: string | null
           settled_at?: string | null
           site_id?: string | null
+          site_name?: string | null
           status?: string
           updated_at?: string
           usage?: NonNullable<Json>
@@ -65,6 +67,7 @@ export type Database = {
           run_id?: string | null
           settled_at?: string | null
           site_id?: string | null
+          site_name?: string | null
           status?: string
           updated_at?: string
           usage?: NonNullable<Json>

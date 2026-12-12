@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/session";
 import { signOut } from "../auth/actions";
 
-export const metadata: Metadata = { title: "No access · Initial Feaso" };
+export const metadata: Metadata = { title: "No access · JACulator" };
 
 export default function NoAccessPage() {
   return (

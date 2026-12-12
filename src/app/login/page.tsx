@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/ui";
 import { LoginForms } from "./login-forms";
 
-export const metadata: Metadata = { title: "Sign in · Initial Feaso" };
+export const metadata: Metadata = { title: "Sign in · JACulator" };
 
 export default function LoginPage() {
   return (

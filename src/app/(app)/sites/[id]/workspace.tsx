@@ -11,6 +11,7 @@ import { buildEngineRequest, readVariations } from "@/lib/sites/engine-request";
 import { stillToResolve } from "@/lib/sites/flags";
 import { statusLabel } from "@/lib/sites/labels";
 import { evaluateSite, type StoredResults } from "@/lib/sites/results";
+import { fullHref, quickHref } from "@/lib/sites/routes";
 import type { SiteBundle } from "@/lib/sites/types";
 import { saveTabAction, setModeAction, setStatusAction, setVariationAction } from "./actions";
 import { TabBar } from "./tab-bar";
@@ -34,15 +35,13 @@ type Props = {
   results: StoredResults | null;
   source: ResultsSource;
   stale: boolean;
-  /** Read-only research panel, rendered on the server. */
-  research: ReactNode;
-  /** Planning lookup panel (5a): on the Research tab, and above the quick screen. */
+  /** Planning lookup panel (5a), above the quick screen. Research has its own page (A1). */
   planning: ReactNode;
 };
 
 type Problem = { error: string; errors?: string[] };
 
-const FORMS: Record<Exclude<Tab, "research">, (p: FormProps) => ReactNode> = {
+const FORMS: Record<Tab, (p: FormProps) => ReactNode> = {
   site: SiteForm,
   product: ProductForm,
   sales: SalesForm,
@@ -50,7 +49,7 @@ const FORMS: Record<Exclude<Tab, "research">, (p: FormProps) => ReactNode> = {
   finance: FinanceForm,
 };
 
-export function SiteWorkspace({ bundle, token, view, tab, results, source, stale, research, planning }: Props) {
+export function SiteWorkspace({ bundle, token, view, tab, results, source, stale, planning }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<SiteEdit | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -102,7 +101,7 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
     }
   };
   const save = () => {
-    if (!draft || editTab === "research") return;
+    if (!draft) return;
     setSaved(false);
     startTransition(async () => after(await saveTabAction(bundle.site.id, token, editTab, draft)));
   };
@@ -110,7 +109,7 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
     if (dirty && !window.confirm("You have unsaved changes. Leave without saving them?")) e.preventDefault();
   };
 
-  const Form = editTab === "research" ? null : editTab === "quick" ? QuickForm : FORMS[editTab];
+  const Form = editTab === "quick" ? QuickForm : FORMS[editTab];
   const resultsPanel =
     view === "quick" ? (
       <QuickResults results={shown} source={shownSource} exit={exit} flags={flags} stale={!preview && stale} />
@@ -120,7 +119,15 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
 
   return (
     <div className="space-y-6">
-      <HeaderActions bundle={bundle} token={token} view={view} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
+      <HeaderActions
+        bundle={bundle}
+        token={token}
+        dirty={dirty}
+        pending={pending}
+        startTransition={startTransition}
+        after={after}
+        onModeChanged={(mode) => router.push(mode === "full" ? fullHref(bundle.site.id) : quickHref(bundle.site.id))}
+      />
 
       <PhoneSummary results={shown} view={view} stale={!preview && stale} preview={!!preview} />
 
@@ -128,21 +135,12 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
         <div className="min-w-0 space-y-6">
           {view === "full" && <TabBar siteId={bundle.site.id} tab={tab} onNavigate={guard} />}
 
-          {editTab === "research" ? (
-            <>
-              {planning}
-              {research}
-            </>
-          ) : (
-            <>
-              {editTab === "quick" && planning}
-              {Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />}
-              {editTab === "site" && (
-                <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
-              )}
-              <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} />
-            </>
+          {editTab === "quick" && planning}
+          <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />
+          {editTab === "site" && (
+            <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
           )}
+          <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} />
         </div>
         <aside id="results" aria-label={view === "quick" ? "Quick screen result" : "Results"} className="scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
           {resultsPanel}
@@ -208,9 +206,19 @@ type ActionProps = {
   after: (r: { ok: true } | ({ ok: false } & Problem)) => void;
 };
 
-/** Status and quick ↔ full. Disabled while there are unsaved changes, so they can't be lost or conflict. */
-function HeaderActions({ bundle, token, view, dirty, pending, startTransition, after }: ActionProps & { view: "quick" | "full" }) {
+/**
+ * Status and quick ↔ full. The button follows the saved mode (either page can
+ * be open for either mode) and then goes to the matching page. Disabled while
+ * there are unsaved changes, so they can't be lost or conflict.
+ */
+function HeaderActions({ bundle, token, dirty, pending, startTransition, after, onModeChanged }: ActionProps & { onModeChanged: (mode: "quick" | "full") => void }) {
   const id = bundle.site.id;
+  const setMode = (mode: "quick" | "full") =>
+    startTransition(async () => {
+      const r = await setModeAction(id, token, mode);
+      after(r);
+      if (r.ok) onModeChanged(mode);
+    });
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
@@ -234,22 +242,12 @@ function HeaderActions({ bundle, token, view, dirty, pending, startTransition, a
           ))}
         </select>
       </div>
-      {view === "quick" ? (
-        <button
-          type="button"
-          className={buttonClass.primary}
-          disabled={dirty || pending || !bundle.scenario}
-          onClick={() => startTransition(async () => after(await setModeAction(id, token, "full")))}
-        >
+      {bundle.scenario?.mode !== "full" ? (
+        <button type="button" className={buttonClass.primary} disabled={dirty || pending || !bundle.scenario} onClick={() => setMode("full")}>
           Move to full analysis
         </button>
       ) : (
-        <button
-          type="button"
-          className={buttonClass.secondary}
-          disabled={dirty || pending || !bundle.scenario}
-          onClick={() => startTransition(async () => after(await setModeAction(id, token, "quick")))}
-        >
+        <button type="button" className={buttonClass.secondary} disabled={dirty || pending || !bundle.scenario} onClick={() => setMode("quick")}>
           Back to quick screen
         </button>
       )}
@@ -268,14 +266,14 @@ function Standards({ bundle, token, results, dirty, pending, startTransition, af
   const id = bundle.site.id;
   if (!results?.standards) {
     return (
-      <Section title="Standards test">
+      <Section title="Standards test" id="standards">
         <Note>The standards can&apos;t be tested until the missing site values are filled in.</Note>
       </Section>
     );
   }
   const variable = (t: string) => configFor(devType).variableTests.includes(t);
   return (
-    <Section title="Standards test" intro={dirty ? "Shows the saved site. Save your changes to update it." : undefined}>
+    <Section title="Standards test" id="standards" intro={dirty ? "Shows the saved site. Save your changes to update it." : undefined}>
       <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
         {results.standards.map((t) => (
           <li key={t.id} className="space-y-2 px-3 py-2 text-sm">

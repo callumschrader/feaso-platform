@@ -1,0 +1,106 @@
+/**
+ * One-line summaries for the site overview's collapsed sections, and the
+ * summary card's "why" line (Package A1). Pure, tested.
+ */
+import { configFor, devTypeOf } from "./dev-types.ts";
+import { controlKeysFor, readControls } from "./engine-request.ts";
+import { formatUpdated } from "./labels.ts";
+import { money } from "./format.ts";
+import type { StoredResults } from "./results.ts";
+import type { SiteBundle } from "./types.ts";
+
+export type SectionKey = "planning" | "product" | "sales" | "costs" | "finance" | "research";
+export type SectionSummary = { key: SectionKey; title: string; line: string };
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const join = (parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(" · ");
+
+/** "Dual occupancy" / "Townhouses" (Package A: the pathway shown for each type; Semi-detached arrives in Package B). */
+export function pathwayLabel(devType: string | null | undefined): string {
+  if (devType === "townhouses") return "Townhouses";
+  if (devType === "duplex") return "Dual occupancy";
+  return "—";
+}
+
+export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unknown>, opts: { canReadResearch: boolean }): SectionSummary[] {
+  const s = bundle.site;
+  const devType = devTypeOf(bundle);
+  const cfg = configFor(devType);
+  const c = readControls(s.controls);
+  const ctl = (k: string, show: (v: number) => string) => {
+    const e = c[k];
+    if (typeof e?.value !== "number") return null;
+    return `${show(e.value)}${e.accepted === false ? " (unconfirmed)" : ""}`;
+  };
+  const keys = controlKeysFor(bundle);
+  const planning = join([
+    s.zone?.trim() || "Zone not entered",
+    keys.includes("maxHt") && ctl("maxHt", (v) => `height ${v} m`),
+    keys.includes("maxFSR") && ctl("maxFSR", (v) => `FSR ${v}:1`),
+    keys.includes("minLot") && ctl("minLot", (v) => `min lot ${v.toLocaleString("en-AU")} m²`),
+  ]);
+
+  const p = (bundle.scenario?.product && typeof bundle.scenario.product === "object" && !Array.isArray(bundle.scenario.product) ? bundle.scenario.product : {}) as Record<string, unknown>;
+  const str = (k: string) => (typeof p[k] === "string" && (p[k] as string).trim() ? (p[k] as string) : null);
+  const product =
+    devType === "townhouses"
+      ? join([str("dwellings") && `${str("dwellings")} × ${str("beds") ?? "?"} bed`, str("layout"), str("title"), str("quality")])
+      : join([str("beds") && `2 × ${str("beds")} bed`, str("type"), str("title"), str("quality")]);
+
+  const included = bundle.sales.filter((x) => x.included).length;
+  const override = num(inputs.priceOverride);
+  const sales = join([
+    `${bundle.sales.length} ${bundle.sales.length === 1 ? "comparable" : "comparables"}`,
+    `${included} used in price`,
+    override ? `price set at ${money(override)} each` : null,
+  ]);
+
+  const purchase = num(inputs.purchase);
+  const buildRate = num(inputs.buildRate);
+  const costs = join([purchase ? `Purchase ${money(purchase)}` : "Purchase price not entered", buildRate ? `build ${money(buildRate)}/m²` : null]);
+
+  const months = [num(inputs.mApprove), num(inputs.mBuild), num(inputs.mSell)];
+  const finance = join([
+    num(inputs.lvr) !== null && `LVR ${num(inputs.lvr)}%`,
+    num(inputs.rate) !== null && `${num(inputs.rate)}%`,
+    months.every((m) => m !== null) && `${months.join(" + ")} months`,
+  ]);
+
+  let research: string;
+  if (!opts.canReadResearch) research = s.research_status === "done" ? "Researched" : "Not researched yet";
+  else {
+    const run = bundle.researchRun;
+    const lookup = bundle.planning;
+    const runPart = run ? (run.status === "running" ? "Research running" : `Research ${run.status === "failed" ? "failed" : "run"} ${formatUpdated(run.finished_at ?? run.started_at).split(",")[0]}`) : bundle.research ? "Earlier research (imported)" : "Not researched yet";
+    const lookupPart = lookup ? `planning lookup ${formatUpdated(lookup.finished_at ?? lookup.started_at).split(",")[0]}` : null;
+    research = join([runPart, lookupPart]);
+  }
+
+  return [
+    { key: "planning", title: "Planning and controls", line: planning },
+    { key: "product", title: "Product", line: product || cfg.scenarioName },
+    { key: "sales", title: "Sales", line: sales },
+    { key: "costs", title: "Costs", line: costs },
+    { key: "finance", title: "Finance and programme", line: finance || "Defaults" },
+    { key: "research", title: "Research", line: research },
+  ];
+}
+
+/**
+ * Why the verdict is what it is, in one line: "Held at Marginal by 2
+ * unconfirmed values", "Purchase price is above the residual land value", or
+ * the verdict's first reason.
+ */
+export function verdictWhy(results: StoredResults | null, mode: string): string | null {
+  if (!results) return null;
+  if (results.status === "incomplete") return "Can't calculate yet: values are missing";
+  const v = mode === "full" ? results.full : results.quick;
+  if (!v) return null;
+  const unconfirmed = new Set((results.standards ?? []).filter((t) => t.status !== "fail").flatMap((t) => t.unconfirmed ?? [])).size;
+  const sought = (results.standards ?? []).filter((t) => t.variation === "sought").length;
+  if (mode === "full" && v.verdict === "marginal" && (unconfirmed || sought)) {
+    const parts = [unconfirmed && `${unconfirmed} unconfirmed ${unconfirmed === 1 ? "value" : "values"}`, sought && `${sought} ${sought === 1 ? "variation" : "variations"} sought`].filter(Boolean);
+    return `Held at Marginal by ${parts.join(" and ")}`;
+  }
+  return v.reasons[0] ?? null;
+}

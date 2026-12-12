@@ -11,7 +11,7 @@ import { claudeConfigured, serverClaude } from "@/lib/research/client.server";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { executeResearch, startResearch } from "@/lib/sites/research-run";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { canCreate, createSite } from "@/lib/sites/save";
+import { canCreate, createSite, removeHalfMadeSite } from "@/lib/sites/save";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type NewSiteState = { error?: string; errors?: string[]; values?: Record<string, string> };
@@ -47,6 +47,9 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
       // Only townhouses take a dwelling count; the field is ignored for a duplex.
       dwellings: values.devType === "townhouses" ? numberFromField(values.dwellings) : undefined,
     },
+    new Date(),
+    // Only Admins may delete sites through RLS, so a half-made site is removed with the secret key.
+    (siteId) => removeHalfMadeSite(createSupabaseAdminClient(), { userId: user.id, orgId: user.membership.orgId }, siteId),
   );
   if (!res.ok) return { error: res.error, errors: res.errors, values };
   // Planning lookup (5a): free; whatever it finds arrives unconfirmed. The site

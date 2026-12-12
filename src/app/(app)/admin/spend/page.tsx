@@ -5,12 +5,12 @@ import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/session";
 import { STALE_RESERVATION_MINUTES } from "@/lib/spend/budget";
 import { loadSpendOverview } from "@/lib/spend/ledger";
-import { KIND_LABEL, REPORT_LABEL, fyLabel, fyOptions, parseFy, statusLabel, yearTotals, type ReportRow } from "@/lib/spend/report";
+import { KIND_LABEL, REPORT_LABEL, fyLabel, fyOptions, parseFy, siteLabel, statusLabel, yearTotals, type ReportRow } from "@/lib/spend/report";
 import { loadUsageReport } from "@/lib/spend/report.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
 
-export const metadata: Metadata = { title: "Spend · Admin · Initial Feaso" };
+export const metadata: Metadata = { title: "Spend · Admin · JACulator" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -206,7 +206,7 @@ function RunLog({ rows }: { rows: ReportRow[] }) {
                     {e.siteName ?? "Site"}
                   </Link>
                 ) : (
-                  "Site deleted"
+                  siteLabel(e)
                 )}
               </p>
               <p className="text-olive/70">

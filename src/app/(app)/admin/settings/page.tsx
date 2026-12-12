@@ -10,7 +10,7 @@ import { AdminNav } from "../admin-nav";
 import { BudgetForm } from "./budget-form";
 import { SettingsForm } from "./settings-form";
 
-export const metadata: Metadata = { title: "Settings · Admin · Initial Feaso" };
+export const metadata: Metadata = { title: "Settings · Admin · JACulator" };
 
 export default function AdminSettingsPage() {
   return (

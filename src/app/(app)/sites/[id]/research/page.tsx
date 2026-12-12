@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { SpendNotice } from "@/components/spend-notice";
+import { claudeConfigured } from "@/lib/research/client.server";
+import { readPlanningRun } from "@/lib/sites/planning-view";
+import { readResearch } from "@/lib/sites/research";
+import { readResearchRun } from "@/lib/sites/research-run-view";
+import { ResearchPanel } from "../panels";
+import { PlanningPanel } from "../planning-panel";
+import { ResearchRunPanel } from "../research-panel";
+import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
+import { loadSitePage } from "../site-data";
+
+export const metadata: Metadata = { title: "Research · JACulator" };
+
+// Claude research carries on after its server action returns (after()), for up to 5 minutes.
+export const maxDuration = 300;
+
+type Props = { params: Promise<{ id: string }> };
+
+/**
+ * Research (Package A1): the planning lookup, Claude research, the
+ * differences to Accept or Reject, and earlier (imported) research. Viewers
+ * can't read research runs (RLS), so they get a note only.
+ */
+export default function ResearchPage({ params }: Props) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ResearchContent params={params} />
+    </Suspense>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="space-y-2">
+      <SitesCrumb />
+      <p className="text-olive/70">Loading site…</p>
+    </div>
+  );
+}
+
+async function ResearchContent({ params }: Props) {
+  const { id } = await params;
+  const load = await loadSitePage(id);
+  if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
+  const d = load.data;
+  const s = d.bundle.site;
+  if (!d.author) {
+    return (
+      <SiteFrame data={d} current="research">
+        <ResearchPanel research={null} canReadResearch={false} />
+      </SiteFrame>
+    );
+  }
+  const lookupAt = d.bundle.planning && ["ok", "partial"].includes(d.bundle.planning.status) ? d.bundle.planning.started_at : null;
+  return (
+    <SiteFrame data={d} current="research">
+      <div className="max-w-3xl space-y-8" data-testid="research-page">
+        <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning)} editable={d.editable} hasAddress={!!s.address?.trim()} />
+        <ResearchRunPanel
+          siteId={s.id}
+          token={d.token}
+          view={readResearchRun(d.bundle.researchRun)}
+          editable={d.editable}
+          hasAddress={!!s.address?.trim()}
+          available={claudeConfigured()}
+          lookupAgeDays={lookupAt ? daysSince(lookupAt) : null}
+          notice={
+            d.editable ? (
+              <Suspense fallback={null}>
+                <SpendNotice orgId={d.user.membership.orgId} isAdmin={d.role === "admin"} />
+              </Suspense>
+            ) : undefined
+          }
+          legacy={<ResearchPanel research={readResearch(d.bundle.research)} canReadResearch title="Earlier research (imported)" />}
+        />
+      </div>
+    </SiteFrame>
+  );
+}
+
+/** Whole days since an ISO time (request-time page, so the clock is read per request). */
+function daysSince(iso: string): number {
+  return Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+}

@@ -30,11 +30,14 @@ describe("audit log", () => {
     const site = must(await c.from("sites").insert({ org_id: w.orgA, name: "Audited" }).select("id").single(), "insert");
     ok(await c.from("sites").update({ name: "Audited 2", frontage_m: 15.24 }).eq("id", site.id), "update");
     ok(await c.from("sites").update({ name: "Audited 2" }).eq("id", site.id), "no-op update");
-    ok(await c.from("sites").delete().eq("id", site.id), "delete");
+    // Only Admins delete sites (A1); the delete is recorded against them, with the site's name.
+    ok(await w.users.aAdmin.client.from("sites").delete().eq("id", site.id), "delete");
 
     const rows = await auditFor(site.id);
     expect(rows.map((r) => r.action)).toEqual(["create", "update", "delete"]);
-    expect(rows.every((r) => r.user_id === uid && r.entity === "sites" && r.org_id === w.orgA)).toBe(true);
+    expect(rows.slice(0, 2).every((r) => r.user_id === uid)).toBe(true);
+    expect(rows[2].user_id).toBe(w.users.aAdmin.id);
+    expect(rows.every((r) => r.entity === "sites" && r.org_id === w.orgA)).toBe(true);
     expect(rows[1].detail.changed).toEqual(["frontage_m", "name"]);
     expect((rows[2].detail.row as { name: string }).name).toBe("Audited 2");
   });

@@ -11,7 +11,7 @@ import { listSummary, type ListSummary } from "@/lib/sites/list";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Sites · Initial Feaso" };
+export const metadata: Metadata = { title: "Sites · JACulator" };
 
 export default function SitesPage() {
   return (

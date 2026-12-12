@@ -1,5 +1,30 @@
 # Changelog
 
+## Package A1: App shell, site overview, deleting sites (12 Dec 2026, branch `package-a1-layout`)
+
+Plan approved 12 Dec 2026 (Package A in three parts: A1 shell + overview + delete, A2 stages + step view, A3 pipeline). Decisions: `docs/decisions/ux-principles-and-stages.md`. No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison and the pinned duplex hashes pass, and no stored result changes.
+
+- **Docs committed as received:** `docs/HANDOVER.md`, `decisions/`, `research/`, `design/mockups/`.
+- **Migration** `20261212064007_sites_delete_admin_only.sql` (staging 12 Dec 2026; production pending the owner's approval):
+  - `sites_delete`: Admins only (with 2FA, through `private.is_admin`). Analysts could delete their own sites before. Child delete policies unchanged.
+  - `api_usage.site_name`: the site's name, set on insert by a trigger, backfilled, locked; kept after the site is deleted.
+- **App shell:** olive header, "JACulator" (organisation "JAC Projects" beneath), nav Sites · Precedents · Admin (Admins only). On a phone, name, Password and Sign out fold into an Account menu. Page titles say JACulator (the authenticator app label is unchanged, so existing 2FA entries still match). Content width up to 72 rem.
+- **Precedents:** a placeholder page until Package B.
+- **Site pages:** `/sites/[id]` is now the overview; the editor moved to `/sites/[id]/quick` and `/sites/[id]/full?tab=…`; Research has its own page, `/sites/[id]/research` (planning lookup, Claude research, differences, earlier research; Viewers get a note). A site menu (Overview · Quick screen · Full analysis · Research) sits under the site header. Old `/sites/[id]?tab=x` links redirect. "Move to full analysis" / "Back to quick screen" follow the saved mode and go to the matching page.
+- **Overview** (Main mock-up):
+  - summary card: verdict pill (uppercase; "No verdict" in outline), why it's held ("Held at Marginal by 1 unconfirmed value"), profit, margin on cost, max offer at the target (residual land value), equity IRR, out-of-date marker;
+  - pathway: Dual occupancy for two-dwelling sites, "Semi-detached (Torrens) · coming soon" disabled; Townhouses for townhouse sites. "Duplex" no longer shows on site pages (the Sites list follows in A3);
+  - top 3 risks (HIGH / MEDIUM / LOW) and next 3 actions as buttons;
+  - detail sections collapsed to one line each (Planning and controls, Product, Sales, Costs, Finance and programme, Research), each opening to the read-only panel and an Edit/Open link;
+  - **To resolve** box (`src/lib/sites/to-resolve.ts`): differences (lookup and research, waiting for Accept or Reject), unconfirmed values (site area, frontage, controls, researched fields and checklist items, research sales), flags (failed standards, variations sought, checklist issues, prohibited, the existing "still to resolve" flags), gaps and couldn't check (missing values, the map's "not on the map" / "couldn't check", engine reasons not already explained), possible duplicate sales. One line each, linking to the exact field (`#field-…`, `?tab=`), the Research page or Sales. Sources show their name only. Viewers get only what they can read.
+- **Admin → Sites** (`/admin/sites`, Admins with 2FA): every site with what it holds; "Delete…" opens a dialog listing what goes and what's kept, and deletes only once the site's name is typed. The server action checks the role, org and name again (`src/lib/sites/delete.ts`), RLS checks a final time, and the audit trigger records the delete against the Admin with the site's name. Permanent (owner's decision; no bin).
+- **Spend:** a deleted site's spend shows "[name] (deleted)" on the Spend page and in the CSV (`siteLabel`).
+- **Tests:**
+  - unit: to-resolve, risks and next actions, section summaries, the verdict line, routes and old links, delete helpers, spend site labels (1,478 unit tests in all);
+  - staging: only an Admin with 2FA can delete (not the Analyst owner, a Viewer, a forged role, an Admin without 2FA, another org's Admin); cascade; spend kept with its name and locked; the audit entry names the Admin and the site; the typed name; Analysts still remove sales; New site's clean-up with the secret key (and that the Analyst's own login can't);
+  - page tests: overview per role, To resolve links, old links, Research page, app shell, Precedents, Admin → Sites per role. `test:e2e`: 254 passed, 0 skipped.
+- **Phone check (375 px):** screenshots of the Sites list, overview (with and without data, a section open), quick screen, full analysis, Research, the Viewer's overview, the Account menu, Precedents, Admin → Sites and the delete dialog. Fixes made from them: shorter source text in To resolve, one item per field.
+
 ## Phase 5c-2: Claude research (9 Dec 2026, branch `phase-5c-research`)
 
 **After the owner's preview run (9 Dec 2026):**

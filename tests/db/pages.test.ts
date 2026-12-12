@@ -27,6 +27,10 @@ if (process.env.E2E_REQUIRED && !BASE) {
 }
 let w: World;
 
+/** Site pages since Package A1: the overview, the quick screen, the full analysis tabs and Research. */
+const quick = (id: string) => `/sites/${id}/quick`;
+const full = (id: string, tab = "site") => `/sites/${id}/full?tab=${tab}`;
+
 /**
  * One sign-in per user (and 2FA state) per run: Supabase Auth rate-limits
  * sign-ins per IP, and the sessions last an hour.
@@ -163,7 +167,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Site page", () => {
-    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
     // Match the rendered HTML attribute: the words alone could come from an RSC payload.
     const NOT_FOUND = 'data-testid="site-not-found"';
 
@@ -177,12 +181,12 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(home.body).toContain("Not calculated"); // private: nothing saved yet
     });
 
-    it("Analyst (owner), full view: tabs, research and saved results; no quick view", async () => {
-      const page = await get(site(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+    it("Analyst (owner), full view: tabs and saved results; research on its own page", async () => {
+      const page = await get(full(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-view="full"');
       expect(page.body).not.toContain('data-view="quick"');
       expect(page.body).toContain("Full analysis sections");
-      expect(page.body).toContain(FINDINGS);
+      expect((await get(site(w.a.sharedSite, "research"), await cookieFor(w.users.aAnalyst1))).body).toContain(FINDINGS);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).toContain("Sensitivity: margin on cost");
       expect(page.body).toContain('data-verdict="marginal"');
@@ -209,15 +213,17 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("Viewer: saved results, but no research", async () => {
       const cookie = await cookieFor(w.users.aViewer);
-      const page = await get(site(w.a.sharedSite), cookie);
+      const page = await get(full(w.a.sharedSite), cookie);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).toContain("$1,151,913");
-      expect(page.body).toContain("Research is visible to Analysts and Admins.");
       expect(page.body).not.toContain(FINDINGS);
+      const research = await get(site(w.a.sharedSite, "research"), cookie);
+      expect(research.body).toContain("Research is visible to Analysts and Admins.");
+      expect(research.body).not.toContain(FINDINGS);
     });
 
     it("quick view: only the quick screen, calculated live when nothing is saved", async () => {
-      const page = await get(site(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
+      const page = await get(quick(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-view="quick"');
       expect(page.body).not.toContain('data-view="full"');
       expect(page.body).not.toContain("Full analysis sections");
@@ -232,7 +238,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(priv.body).not.toContain("A private");
       const shared = await get(site(w.a.sharedSite), analyst2);
       expect(shared.body).not.toContain(NOT_FOUND);
-      expect(shared.body).toContain('data-view="full"');
+      expect(shared.body).toContain('data-testid="site-overview"');
 
       const other = await get(site(w.a.sharedSite), await cookieFor(w.users.bAnalyst));
       expect(other.body).toContain(NOT_FOUND);
@@ -245,9 +251,9 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
 
     it("Admin with 2FA: sees a private site; without 2FA is sent to /auth/mfa", async () => {
-      const page = await get(site(w.a.privateSite), await cookieFor(w.users.aAdmin, { mfa: true }));
+      const page = await get(quick(w.a.privateSite), await cookieFor(w.users.aAdmin, { mfa: true }));
       expect(page.body).toContain('data-view="quick"');
-      const pending = await get(site(w.a.privateSite), await cookieFor(w.users.aAdmin));
+      const pending = await get(quick(w.a.privateSite), await cookieFor(w.users.aAdmin));
       expect(pending.body).toContain("/auth/mfa");
       expect(pending.body).not.toContain('data-view="quick"');
     });
@@ -257,10 +263,103 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(res.status).toBe(307);
       expect(new URL(res.location!, BASE).pathname).toBe("/login");
     });
+
+    it("overview (A1): summary card, pathway, risks, actions, collapsed sections and To resolve", async () => {
+      const page = await get(site(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+      for (const id of ["site-overview", "summary-card", "pathway", "top-risks", "next-actions", "detail-sections", "to-resolve"]) {
+        expect(page.body, id).toContain(`data-testid="${id}"`);
+      }
+      expect(page.body).toContain('data-verdict="marginal"');
+      expect(page.body).toContain("Held at Marginal by 1 unconfirmed value");
+      expect(page.body).toContain("$1,151,913");
+      expect(page.body).toContain("Max offer at 20%");
+      expect(page.body).toContain("Dual occupancy");
+      expect(page.body).toContain("Semi-detached (Torrens) · coming soon");
+      expect(page.body).not.toContain(">Duplex<");
+      // The unconfirmed minimum frontage is in To resolve, linking to its field.
+      const box = page.body.slice(page.body.indexOf('data-testid="to-resolve"'));
+      expect(box).toContain('data-group="unconfirmed"');
+      expect(box).toContain(`href="/sites/${w.a.sharedSite}/full?tab=site#field-minFront"`);
+      for (const title of ["Planning and controls", "Product", "Sales", "Costs", "Finance and programme", "Research"]) expect(page.body).toContain(`>${title}<`);
+      expect(page.body).toMatch(/<details[^>]*data-section="planning"/);
+      expect(page.body).not.toMatch(/<details[^>]*open/);
+      // Site menu: Research for Analysts.
+      expect(page.body).toContain(`href="/sites/${w.a.sharedSite}/research"`);
+    });
+
+    it("overview (A1): the Viewer gets the overview without research items, links or the Research menu", async () => {
+      const page = await get(site(w.a.sharedSite), await cookieFor(w.users.aViewer));
+      expect(page.body).toContain('data-testid="site-overview"');
+      expect(page.body).not.toContain('data-group="differences"');
+      expect(page.body).not.toContain(`href="/sites/${w.a.sharedSite}/research"`);
+      expect(page.body).toContain("Research details are available to Analysts and Admins.");
+      expect(page.body).not.toContain("2 Licensed St");
+    });
+
+    it("old ?tab= links (before A1) go to their new page", async () => {
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const sales = await get(`/sites/${w.a.sharedSite}?tab=sales`, cookie);
+      expect(sales.body).toContain(`/sites/${w.a.sharedSite}/full?tab=sales`);
+      const research = await get(`/sites/${w.a.sharedSite}?tab=research`, cookie);
+      expect(research.body).toContain(`/sites/${w.a.sharedSite}/research`);
+    });
+
+    it("Research page (A1): Analysts get the lookup and research panels; a bad id is not found", async () => {
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const page = await get(site(w.a.sharedSite, "research"), cookie);
+      expect(page.body).toContain('data-testid="research-page"');
+      expect(page.body).toContain('data-testid="planning-panel"');
+      expect(page.body).toContain('data-testid="research-panel"');
+      expect((await get("/sites/not-a-uuid/research", cookie)).body).toContain(NOT_FOUND);
+      expect((await get(`/sites/${w.a.privateSite}/research`, await cookieFor(w.users.aAnalyst2))).body).toContain(NOT_FOUND);
+    });
+  });
+
+  describe("App shell (A1)", () => {
+    it("JACulator header with Sites and Precedents; Admin only for Admins; a phone Account menu", async () => {
+      const analyst = await get("/", await cookieFor(w.users.aAnalyst1));
+      expect(analyst.body).toContain(">JACulator<");
+      expect(analyst.body).toContain(">JAC Projects<");
+      expect(analyst.body).toContain('href="/precedents"');
+      expect(analyst.body).not.toContain('href="/admin/users"');
+      expect(analyst.body).toContain(">Account<");
+      expect((await get("/", await cookieFor(w.users.aAdmin, { mfa: true }))).body).toContain('href="/admin/users"');
+    });
+
+    it("Precedents is a placeholder for signed-in members; signed out goes to sign in", async () => {
+      const page = await get("/precedents", await cookieFor(w.users.aViewer));
+      expect(page.body).toContain('data-testid="precedents-placeholder"');
+      const out = await get("/precedents");
+      expect(out.status).toBe(307);
+      expect(new URL(out.location!, BASE).pathname).toBe("/login");
+    });
+  });
+
+  describe("Admin → Sites (A1)", () => {
+    it("Admin with 2FA: every org site with what it holds, and a Delete button", async () => {
+      const page = await get("/admin/sites", await cookieFor(w.users.aAdmin, { mfa: true }));
+      expect(page.body).toContain('data-testid="admin-sites"');
+      for (const name of ["A private", "A shared", "A admin private"]) expect(page.body).toContain(`>${name}<`);
+      expect(page.body).not.toContain(">B site<");
+      expect(page.body).toContain('data-testid="delete-site"');
+      expect(page.body).toContain("Holds ");
+      expect(page.body).toContain('href="/admin/sites"');
+    });
+
+    it("Analysts, Viewers and an Admin without 2FA don't get it", async () => {
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer)]) {
+        const page = await get("/admin/sites", cookie);
+        expect(page.body).not.toContain('data-testid="admin-sites"');
+        expect(page.body).not.toContain('data-testid="delete-site"');
+      }
+      const pending = await get("/admin/sites", await cookieFor(w.users.aAdmin));
+      expect(pending.body).toContain("/auth/mfa");
+      expect(pending.body).not.toContain('data-testid="admin-sites"');
+    });
   });
 
   describe("Editing (4b-2)", () => {
-    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
     const EDITOR = 'data-testid="save-bar"';
     const STATUS_SELECT = 'id="site-status"';
 
@@ -284,7 +383,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
 
     it("quick screen editor offers Move to full analysis", async () => {
-      const page = await get(site(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
+      const page = await get(quick(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-view="quick"');
       expect(page.body).toContain("Move to full analysis");
       expect(page.body).toContain('id="q-purchase"');
@@ -330,7 +429,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     it("Results out of date: shown to the Viewer on the page and the list; licensed sales stay hidden", async () => {
       const viewer = await cookieFor(w.users.aViewer);
       const OUT = 'data-testid="results-out-of-date"';
-      expect((await get(site(w.a.sharedSite), viewer)).body).not.toContain(OUT);
+      expect((await get(full(w.a.sharedSite), viewer)).body).not.toContain(OUT);
 
       const inputs = must(await w.admin.from("scenarios").select("inputs").eq("id", w.a.scenarioShared).single(), "inputs").inputs as Record<string, unknown>;
       ok(await w.admin.from("scenarios").update({ inputs: { ...inputs, demo: 61000 } }).eq("id", w.a.scenarioShared), "change inputs");
@@ -342,14 +441,14 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect((await get("/", viewer)).body).toContain(OUT);
 
       // The owner sees a fresh calculation, also marked.
-      const owner = await get(site(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+      const owner = await get(full(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
       expect(owner.body).toContain(OUT);
       expect(owner.body).toContain('data-results-source="live"');
     });
   });
 
   describe("Settings, flags and phone layout (4b-3)", () => {
-    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
     const FORM = 'id="target-margin"';
 
     it("Settings: only an Admin with 2FA gets the form; Analysts, Viewers and an Admin without 2FA don't", async () => {
@@ -403,7 +502,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Townhouses (4c)", () => {
-    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
     let th: string;
 
     beforeAll(async () => {
@@ -431,7 +530,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
 
     it("Viewer, quick screen: the townhouse wording and dwellings, no editor", async () => {
-      const page = await get(site(th), await cookieFor(w.users.aViewer));
+      const page = await get(quick(th), await cookieFor(w.users.aViewer));
       expect(page.body).toContain('data-view="quick"');
       expect(page.body).toContain('data-testid="site-type"');
       expect(page.body).toContain("Multi dwelling housing permitted in the zone?");
@@ -440,7 +539,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
 
     it("owner Analyst, quick screen editor: dwellings select and the townhouse permissibility question", async () => {
-      const page = await get(site(th), await cookieFor(w.users.aAnalyst1));
+      const page = await get(quick(th), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('id="q-dwellings"');
       expect(page.body).toContain("Multi dwelling housing permitted in the zone?");
     });
@@ -481,7 +580,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Planning lookup (5a)", () => {
-    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
     let pl: string;
 
     beforeAll(async () => {
@@ -502,7 +601,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
 
     it("owner Analyst, quick screen: the lookup panel with the button, the filled values and the site area difference", async () => {
-      const page = await get(site(pl), await cookieFor(w.users.aAnalyst1));
+      const page = await get(quick(pl), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-testid="planning-panel"');
       expect(page.body).toContain("Look up planning again");
       expect(page.body).toContain('data-testid="planning-differences"');
@@ -525,7 +624,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const fail = () => ({ status: 502, body: "<html>" });
       const run = await runPlanningLookup(w.users.aAnalyst1.client, a, r.siteId, replayFetch(["earlwood"], { "Planning/Hazard/MapServer/1/": fail }), { backoffMs: 0, attempts: 1 });
       expect(run).toMatchObject({ ok: true, status: "partial" });
-      const page = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
+      const page = await get(quick(r.siteId), await cookieFor(w.users.aAnalyst1));
       const flood = page.body.slice(page.body.indexOf('data-finding="check:Flood planning area"'));
       expect(flood.slice(0, 800)).toContain('data-state="unread"');
       expect(flood.slice(0, 800)).not.toContain('data-state="clear"');
@@ -679,7 +778,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Claude research (5c-2)", () => {
-    const site = (id: string, tab?: string) => `/sites/${id}${tab ? `?tab=${tab}` : ""}`;
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
     let rs: string;
 
     beforeAll(async () => {

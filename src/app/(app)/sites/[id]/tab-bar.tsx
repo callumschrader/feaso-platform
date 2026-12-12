@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { fullHref } from "@/lib/sites/routes";
 import { TABS, type Tab } from "./tabs";
 
 /**
@@ -33,7 +34,7 @@ export function TabBar({ siteId, tab, onNavigate }: { siteId: string; tab: Tab; 
           {TABS.map(([key, label]) => (
             <li key={key}>
               <Link
-                href={`/sites/${siteId}?tab=${key}`}
+                href={fullHref(siteId, key)}
                 onClick={onNavigate}
                 aria-current={key === tab ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center px-3 font-medium whitespace-nowrap ${
