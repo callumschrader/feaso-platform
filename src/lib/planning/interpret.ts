@@ -9,6 +9,7 @@
  */
 import { CHECKLIST_FOR, type LayerKey } from "./layers.ts";
 import type { LmrScreen, LmrState } from "./lmr.ts";
+import type { MapArea } from "../rules/resolve.ts";
 
 export type LayerStatus = "found" | "not found" | "failed";
 
@@ -41,6 +42,11 @@ export type Interpreted = {
   maxFSR?: Sourced<number>;
   maxHt?: Sourced<number>;
   minSub?: Sourced<number>;
+  /**
+   * Areas on the FSR and Lot Size maps ("Area 7"), which pick a council's rules (rule packs, P2).
+   * Null when the map wasn't read. Some carry no label, only the clause that uses them.
+   */
+  areas: { fsr: MapArea[] | null; lotSize: MapArea[] | null };
   /** Values the map couldn't give, with why (e.g. FSR set by clause). */
   gaps: { field: "zone" | "council" | "maxFSR" | "maxHt" | "minSub" | "localProvisions"; note: string; sourceUrl: string }[];
   checklist: ChecklistFinding[];
@@ -73,6 +79,13 @@ function describe(layer: LayerResult, f?: Record<string, unknown>): string {
   const clause = f ? str(f.LEGIS_REF_CLAUSE) : "";
   const detail = [inst, clause].filter(Boolean).join(", ");
   return `NSW Planning Portal, ${layer.label}${detail ? ` (${detail})` : ""}`;
+}
+
+/** The LEP map areas at the site, e.g. "Area 7" under cl 4.4(2B); null when the map wasn't read. */
+function mapAreas(layer: LayerResult | undefined): MapArea[] | null {
+  if (!layer || layer.status === "failed") return null;
+  const out = layer.features.filter((f) => str(f.LEGIS_REF_AREA) || str(f.LAY_CLASS) === "CA").map((f) => ({ label: str(f.LEGIS_REF_AREA) || null, clause: str(f.LEGIS_REF_CLAUSE) }));
+  return [...new Map(out.map((a) => [`${a.label}|${a.clause}`, a])).values()];
 }
 
 /** One numeric control from a layer: a single distinct value, or a gap with the reason. */
@@ -113,7 +126,7 @@ function numeric(
 
 export function interpret(layers: readonly LayerResult[], checkedOn: string, lmr: LmrScreen | null = null): Interpreted {
   const by = new Map(layers.map((l) => [l.key, l]));
-  const out: Interpreted = { gaps: [], checklist: [], lmr: { state: "unread", nearTownCentre: null, excluded: null, note: "" }, notes: [] };
+  const out: Interpreted = { areas: { fsr: mapAreas(by.get("fsr")), lotSize: mapAreas(by.get("lotSize")) }, gaps: [], checklist: [], lmr: { state: "unread", nearTownCentre: null, excluded: null, note: "" }, notes: [] };
 
   // Zone and the LEP that applies.
   const zoning = by.get("zoning");

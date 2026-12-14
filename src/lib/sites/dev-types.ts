@@ -119,7 +119,7 @@ const DUPLEX: DevTypeConfig = {
   exits: DUPLEX_EXITS,
   defaultExit: "Sell both",
   controlKeys: CONTROL_KEYS,
-  controlLabels: { minLot: "Min lot size for dual occupancy", ...SHARED_CONTROL_LABELS, minSub: "Min subdivision lot (each)" },
+  controlLabels: { minLot: "Min lot size for dual occupancy", ...SHARED_CONTROL_LABELS, maxFSR: "Max FSR (dual occupancy, whole site)", minSub: "Min subdivision lot (each)" },
   variableTests: VARIABLE_TESTS,
   useName: "Dual occupancy",
   productFields: [

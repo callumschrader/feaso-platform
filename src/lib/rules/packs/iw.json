@@ -1,0 +1,517 @@
+{
+  "id": "IW",
+  "version": 1,
+  "kind": "council",
+  "name": "Inner West LEP 2022",
+  "checked": "2026-12-14",
+  "recheckBy": null,
+  "applies": {
+    "lep": "Inner West LEP 2022",
+    "zones": [
+      "R2"
+    ]
+  },
+  "gaps": [
+    "Minimum lot and frontage for a dual occupancy outside the Housing SEPP standards",
+    "DCP rules outside the former Marrickville area",
+    "Zones other than R2"
+  ],
+  "mapAreaByClause": [
+    {
+      "layer": "fsr",
+      "clause": "Clause 4.4 2C",
+      "area": "Area 8"
+    }
+  ],
+  "suburbFallback": {
+    "fsrMapArea": "Area 8",
+    "label": "former Marrickville",
+    "suburbs": [
+      "Marrickville",
+      "Dulwich Hill",
+      "Petersham",
+      "Stanmore",
+      "Lewisham",
+      "Enmore",
+      "St Peters",
+      "Sydenham",
+      "Tempe"
+    ]
+  },
+  "rules": [
+    {
+      "id": "fsr_dwelling_area8",
+      "label": "Max FSR, dwelling house or semi-detached (Area 8)",
+      "value": {
+        "type": "bands",
+        "basis": "per_lot",
+        "bands": [
+          {
+            "upTo": 150,
+            "value": 1.1
+          },
+          {
+            "upTo": 200,
+            "value": 1
+          },
+          {
+            "upTo": 250,
+            "value": 0.9
+          },
+          {
+            "upTo": 300,
+            "value": 0.8
+          },
+          {
+            "upTo": 350,
+            "value": 0.7
+          },
+          {
+            "value": 0.6
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2C)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "when": {
+        "fsrMapArea": [
+          "Area 8"
+        ]
+      },
+      "note": "By the area of each lot (cl 4.5(3)(a)). Precedent: Council applied 0.9:1 to lots of about 193 m² at Holmesdale St, where the table gives 1:1. The table is the standard."
+    },
+    {
+      "id": "fsr_dual_occ_2_6",
+      "label": "Max FSR, dual occupancy (Area 2 or Area 6)",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "under": 150,
+            "value": 0.9
+          },
+          {
+            "under": 300,
+            "value": 0.8
+          },
+          {
+            "under": 450,
+            "value": 0.7
+          },
+          {
+            "value": 0.6
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2B)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "control": "maxFSR",
+      "when": {
+        "fsrMapArea": [
+          "Area 2",
+          "Area 6"
+        ]
+      },
+      "note": "By the area of the whole site."
+    },
+    {
+      "id": "fsr_dual_occ_3_4",
+      "label": "Max FSR, dual occupancy (Area 3 or Area 4)",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "under": 150,
+            "value": 1
+          },
+          {
+            "under": 300,
+            "value": 0.9
+          },
+          {
+            "under": 450,
+            "value": 0.8
+          },
+          {
+            "value": 0.7
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2B)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "control": "maxFSR",
+      "when": {
+        "fsrMapArea": [
+          "Area 3",
+          "Area 4"
+        ]
+      },
+      "note": "By the area of the whole site."
+    },
+    {
+      "id": "fsr_dual_occ_5",
+      "label": "Max FSR, dual occupancy (Area 5)",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "under": 150,
+            "value": 0.8
+          },
+          {
+            "under": 300,
+            "value": 0.7
+          },
+          {
+            "under": 450,
+            "value": 0.6
+          },
+          {
+            "value": 0.5
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2B)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "control": "maxFSR",
+      "when": {
+        "fsrMapArea": [
+          "Area 5"
+        ]
+      },
+      "note": "By the area of the whole site."
+    },
+    {
+      "id": "fsr_dual_occ_7",
+      "label": "Max FSR, dual occupancy (Area 7)",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "under": 150,
+            "value": 0.9
+          },
+          {
+            "under": 300,
+            "value": 0.8
+          },
+          {
+            "value": 0.7
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2B)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "control": "maxFSR",
+      "when": {
+        "fsrMapArea": [
+          "Area 7"
+        ]
+      },
+      "note": "By the area of the whole site."
+    },
+    {
+      "id": "fsr_map",
+      "label": "Max FSR (from the FSR Map)",
+      "value": {
+        "type": "from",
+        "from": "fsr_map"
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "note": "Where no FSR Map area in cl 4.4(2B) or (2C) covers the development.",
+      "unless": [
+        "fsr_dwelling_area8",
+        "fsr_dual_occ_2_6",
+        "fsr_dual_occ_3_4",
+        "fsr_dual_occ_5",
+        "fsr_dual_occ_7"
+      ]
+    },
+    {
+      "id": "lot_min",
+      "label": "Min lot size, each lot",
+      "value": {
+        "type": "from",
+        "from": "lot_size_map"
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "note": "Land not on the Lot Size Map has no LEP minimum: the street's lot pattern is the test (DCP)."
+    },
+    {
+      "id": "lot_min_area1",
+      "label": "Min lot size, each semi-detached lot (Area 1)",
+      "value": {
+        "type": "number",
+        "value": 200
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A(2)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "when": {
+        "lotSizeMapArea": [
+          "Area 1"
+        ]
+      },
+      "note": "Not for heritage items or conservation areas. Below it, cl 4.6; the Local Planning Panel decides over 10%."
+    },
+    {
+      "id": "lot_frontage_area1",
+      "label": "Min frontage, each semi-detached lot (Area 1)",
+      "value": {
+        "type": "number",
+        "value": 7
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.1A(2)",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed",
+      "when": {
+        "lotSizeMapArea": [
+          "Area 1"
+        ]
+      }
+    },
+    {
+      "id": "height_max",
+      "label": "Max height",
+      "value": {
+        "type": "from",
+        "from": "height_map"
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.3",
+      "instrument": "Inner West LEP 2022",
+      "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
+      "checked": "2026-12-14",
+      "status": "Confirmed"
+    },
+    {
+      "id": "lot_pattern_area",
+      "label": "Street lot pattern: lot area",
+      "value": {
+        "type": "text",
+        "text": "Consistent with the street; 193 to 279 m² approved",
+        "min": 193,
+        "max": 279
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "Pt 3",
+      "instrument": "Marrickville DCP 2011",
+      "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "No minimum. Council compares the lots with others in the street: collect a street lot survey."
+    },
+    {
+      "id": "lot_pattern_frontage",
+      "label": "Street lot pattern: lot frontage",
+      "value": {
+        "type": "text",
+        "text": "Consistent with the street; 5.73 m is the narrowest approved",
+        "min": 5.73
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Pt 3",
+      "instrument": "Marrickville DCP 2011",
+      "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "pos_min",
+      "label": "Private open space, each dwelling",
+      "value": {
+        "type": "number",
+        "value": 45
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "clause to be checked",
+      "instrument": "Marrickville DCP 2011",
+      "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
+      "checked": "2026-12-12",
+      "status": "VERIFY",
+      "note": "Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious."
+    }
+  ],
+  "pathways": {
+    "kdr": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed"
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "fsr_dwelling_area8",
+            "fsr_map",
+            "height_max"
+          ]
+        }
+      }
+    },
+    "dual_occ": {
+      "permission": {
+        "value": "Prohibited",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed",
+        "note": "Prohibited by the LEP as residential accommodation. Possible only under Housing SEPP s 166, subject to its exclusions."
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "fsr_dual_occ_2_6",
+            "fsr_dual_occ_3_4",
+            "fsr_dual_occ_5",
+            "fsr_dual_occ_7",
+            "fsr_map",
+            "height_max"
+          ]
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC"
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "dual_occ_torrens": {
+      "permission": {
+        "value": "Prohibited",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed",
+        "note": "Prohibited by the LEP as residential accommodation. Possible only under Housing SEPP s 166, subject to its exclusions."
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "lot_min",
+            "fsr_dual_occ_2_6",
+            "fsr_dual_occ_3_4",
+            "fsr_dual_occ_5",
+            "fsr_dual_occ_7",
+            "fsr_map",
+            "height_max"
+          ]
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "twoStep": true
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "semi_torrens": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed"
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "lot_min",
+            "lot_min_area1",
+            "lot_frontage_area1",
+            "lot_pattern_area",
+            "lot_pattern_frontage",
+            "fsr_dwelling_area8",
+            "fsr_map",
+            "height_max",
+            "pos_min"
+          ],
+          "timeMonths": [
+            4,
+            7
+          ]
+        }
+      }
+    }
+  },
+  "contributions": [
+    {
+      "id": "s711",
+      "label": "s7.11 contribution",
+      "perAdditionalDwelling": 20000,
+      "status": "Confirmed",
+      "checked": "2026-12-12",
+      "note": "The $20,000 cap, existing house credited (19 Holmesdale St, 2025). See docs/research/contributions-inner-west.md."
+    },
+    {
+      "id": "hpc",
+      "label": "Housing and Productivity Contribution",
+      "perAdditionalDwelling": 13000,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "$12,974.61 at 59 Neville St (Nov 2025). Check against the current HPC Order."
+    },
+    {
+      "id": "s712",
+      "label": "s7.12 levy (knockdown rebuild)",
+      "perAdditionalDwelling": null,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Levy percentage not confirmed."
+    }
+  ],
+  "precedents": [
+    "docs/research/precedents/holmesdale-st-marrickville.md",
+    "docs/research/precedents/neville-st-marrickville.md",
+    "docs/research/precedents/livingstone-rd-petersham.md"
+  ]
+}

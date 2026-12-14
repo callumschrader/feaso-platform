@@ -1,0 +1,416 @@
+{
+  "id": "CB-Area2",
+  "version": 1,
+  "kind": "council",
+  "name": "Canterbury-Bankstown, Area 2 (former Canterbury)",
+  "checked": "2026-12-12",
+  "recheckBy": null,
+  "applies": {
+    "lep": "Canterbury-Bankstown LEP 2023",
+    "localProvisions": "Area 2",
+    "zones": [
+      "R2"
+    ]
+  },
+  "gaps": [
+    "DCP basement controls (Ch 5.2 s3.16)",
+    "Zones other than R2"
+  ],
+  "rules": [
+    {
+      "id": "parent_lot_min",
+      "label": "Min lot size for dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 600
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minLot",
+      "note": "Attached and detached. Council applied 600 m² at 36 Undercliffe Rd (DA-395/2018)."
+    },
+    {
+      "id": "subdiv_lot_min",
+      "label": "Min subdivision lot (each)",
+      "value": {
+        "type": "number",
+        "value": 300
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A(5)",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minSub",
+      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map. The map's value still applies to semi-detached lots."
+    },
+    {
+      "id": "fsr_dual_occ",
+      "label": "Max FSR, dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 0.5
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2B)(c)",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "maxFSR",
+      "note": "Set by clause for R2, so none is on the FSR Map. Council enforces it strictly."
+    },
+    {
+      "id": "fsr_dwelling",
+      "label": "Max FSR, dwelling house or semi-detached",
+      "value": {
+        "type": "bands",
+        "basis": "per_lot",
+        "bands": [
+          {
+            "under": 200,
+            "value": 0.65
+          },
+          {
+            "under": 600,
+            "value": 0.55
+          },
+          {
+            "value": 0.5
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2B)(b)",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "lot_min",
+      "label": "Min lot size, each semi-detached lot",
+      "value": {
+        "type": "from",
+        "from": "lot_size_map"
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "height_max",
+      "label": "Max height",
+      "value": {
+        "type": "from",
+        "from": "height_map"
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.3",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "frontage_min",
+      "label": "Min frontage",
+      "value": {
+        "type": "number",
+        "value": 15
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.1 C2",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minFront",
+      "note": "Measured at the street boundary. A DCP control: argued on merit, not under cl 4.6."
+    },
+    {
+      "id": "frontage_per_dwelling",
+      "label": "Min frontage, each dwelling",
+      "value": {
+        "type": "number",
+        "value": 7.5
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.1 C3",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "pos_min",
+      "label": "Private open space, each dwelling",
+      "value": {
+        "type": "number",
+        "value": 50
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.2",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "40 m² for semi-detached dwellings with under 7.5 m frontage. One area at least 4 m in every direction."
+    },
+    {
+      "id": "storeys_max",
+      "label": "Max storeys",
+      "value": {
+        "type": "number",
+        "value": 2
+      },
+      "unit": "storeys",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.4",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "wall_height_max",
+      "label": "Max external wall height",
+      "value": {
+        "type": "number",
+        "value": 7
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.4",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "Where the LEP height is 8.5 m; 8 m where it is 9.5 m."
+    },
+    {
+      "id": "setback_front",
+      "label": "Front setback",
+      "value": {
+        "type": "number",
+        "value": 6
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.5 Table 8",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "Frontage of 12.5 m or more. Narrower semi-detached sites: 5.5 m (Table 7). Major roads: 9 m."
+    },
+    {
+      "id": "setback_side",
+      "label": "Side setback",
+      "value": {
+        "type": "number",
+        "value": 1.2
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.5 Table 8",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "Frontage of 12.5 m or more. Narrower semi-detached sites: 0.9 m (Table 7)."
+    },
+    {
+      "id": "setback_rear",
+      "label": "Rear setback",
+      "value": {
+        "type": "number",
+        "value": 6
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.5 Table 8",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "depth_max",
+      "label": "Max building depth",
+      "value": {
+        "type": "number",
+        "value": 25
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.6",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "35 m on corner sites with one dwelling facing the secondary street."
+    }
+  ],
+  "pathways": {
+    "kdr": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "fsr_dwelling",
+            "height_max"
+          ]
+        }
+      }
+    },
+    "dual_occ": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "parent_lot_min",
+            "fsr_dual_occ",
+            "height_max",
+            "frontage_min",
+            "frontage_per_dwelling",
+            "pos_min",
+            "storeys_max",
+            "wall_height_max",
+            "setback_front",
+            "setback_side",
+            "setback_rear",
+            "depth_max"
+          ],
+          "timeMonths": [
+            4,
+            7
+          ]
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "timeMonths": [
+            1,
+            2
+          ]
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "dual_occ_torrens": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "parent_lot_min",
+            "subdiv_lot_min",
+            "fsr_dual_occ",
+            "height_max",
+            "frontage_min",
+            "frontage_per_dwelling",
+            "pos_min",
+            "storeys_max",
+            "wall_height_max",
+            "setback_front",
+            "setback_side",
+            "setback_rear",
+            "depth_max"
+          ],
+          "timeMonths": [
+            4,
+            7
+          ]
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "timeMonths": [
+            1,
+            2
+          ],
+          "twoStep": true,
+          "note": "Build under one CDC, then subdivide by CDC after the occupation certificate."
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "semi_torrens": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "lot_min",
+            "fsr_dwelling",
+            "height_max",
+            "frontage_min",
+            "frontage_per_dwelling",
+            "pos_min",
+            "storeys_max",
+            "wall_height_max",
+            "setback_front",
+            "setback_side",
+            "setback_rear",
+            "depth_max"
+          ],
+          "timeMonths": [
+            4,
+            7
+          ]
+        }
+      }
+    }
+  },
+  "contributions": [
+    {
+      "id": "s711",
+      "label": "s7.11 contribution",
+      "perAdditionalDwelling": 20000,
+      "status": "Confirmed",
+      "checked": "2026-12-12",
+      "note": "The $20,000 cap: 68 Bayview Ave (2022) and Council's Feb 2025 IPART statement."
+    },
+    {
+      "id": "s711_indexed",
+      "label": "s7.11 indexed rates",
+      "perAdditionalDwelling": null,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Current indexed rates not checked."
+    },
+    {
+      "id": "hpc",
+      "label": "Housing and Productivity Contribution",
+      "perAdditionalDwelling": 13000,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Check against the current HPC Order."
+    },
+    {
+      "id": "s712",
+      "label": "s7.12 levy (knockdown rebuild)",
+      "perAdditionalDwelling": null,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Levy percentage not confirmed."
+    }
+  ],
+  "precedents": [
+    "docs/precedents/earlwood-cb-area2.md"
+  ]
+}

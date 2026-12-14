@@ -17,6 +17,7 @@
 import { duplexWithDefaults, type OrgSettings } from "../engine/index.ts";
 import { DEFAULT_PROPOSED_HEIGHT } from "../engine/duplex/standards.ts";
 import type { Checks } from "../engine/core/checklist.ts";
+import { sourceExpired } from "../rules/label.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { ALL_CONTROL_KEYS, CONTROL_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
@@ -76,7 +77,10 @@ export function targetMarginPct(defaults: Json, devType: AppDevType | null = "du
   return devType === "townhouses" ? (org.targetMarginByType?.townhouses ?? general) : general;
 }
 
-/** controls jsonb → { key: entry } for every known control. */
+/**
+ * controls jsonb → { key: entry } for every known control. A value from a rule
+ * pack past its recheck-by date reads as unconfirmed, whatever is stored (P2).
+ */
 export function readControls(controls: Json): Record<string, ControlEntry> {
   const out: Record<string, ControlEntry> = {};
   if (!isObj(controls)) return out;
@@ -86,7 +90,7 @@ export function readControls(controls: Json): Record<string, ControlEntry> {
       out[k] = {
         value: num(e.value) ?? null,
         source: typeof e.source === "string" ? e.source : null,
-        accepted: typeof e.accepted === "boolean" ? e.accepted : null,
+        accepted: e.accepted !== false && typeof e.source === "string" && sourceExpired(e.source) ? false : typeof e.accepted === "boolean" ? e.accepted : null,
       };
     }
   }

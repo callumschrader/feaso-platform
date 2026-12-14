@@ -1,0 +1,312 @@
+{
+  "id": "CB-Area1",
+  "version": 1,
+  "kind": "council",
+  "name": "Canterbury-Bankstown, Area 1 (former Bankstown)",
+  "checked": "2026-12-12",
+  "recheckBy": null,
+  "applies": {
+    "lep": "Canterbury-Bankstown LEP 2023",
+    "localProvisions": "Area 1",
+    "zones": [
+      "R2"
+    ]
+  },
+  "gaps": [
+    "DCP Ch 5.1 (former Bankstown) not researched",
+    "Front-and-back dual occupancies: attached or detached decides the lot size",
+    "Zones other than R2"
+  ],
+  "rules": [
+    {
+      "id": "parent_lot_min_attached",
+      "label": "Min lot size, attached dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 500
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minLot",
+      "when": {
+        "form": "attached"
+      }
+    },
+    {
+      "id": "frontage_min_attached",
+      "label": "Min frontage, attached dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 15
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minFront",
+      "when": {
+        "form": "attached"
+      }
+    },
+    {
+      "id": "subdiv_lot_min_attached",
+      "label": "Min subdivision lot (each), attached",
+      "value": {
+        "type": "number",
+        "value": 250
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minSub",
+      "when": {
+        "form": "attached"
+      },
+      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map."
+    },
+    {
+      "id": "parent_lot_min_detached",
+      "label": "Min lot size, detached dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 700
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minLot",
+      "when": {
+        "form": "detached"
+      }
+    },
+    {
+      "id": "frontage_min_detached",
+      "label": "Min frontage, detached dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 20
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minFront",
+      "when": {
+        "form": "detached"
+      }
+    },
+    {
+      "id": "subdiv_lot_min_detached",
+      "label": "Min subdivision lot (each), detached",
+      "value": {
+        "type": "number",
+        "value": 350
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1A",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "control": "minSub",
+      "when": {
+        "form": "detached"
+      },
+      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map."
+    },
+    {
+      "id": "fsr_map",
+      "label": "Max FSR",
+      "value": {
+        "type": "from",
+        "from": "fsr_map"
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4(2)",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "VERIFY",
+      "note": "Former Bankstown R2 land is generally mapped at 0.5:1. Check per site."
+    },
+    {
+      "id": "lot_min",
+      "label": "Min lot size, each semi-detached lot",
+      "value": {
+        "type": "from",
+        "from": "lot_size_map"
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "height_max",
+      "label": "Max height",
+      "value": {
+        "type": "from",
+        "from": "height_map"
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.3",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "wall_height_max",
+      "label": "Max wall height",
+      "value": {
+        "type": "number",
+        "value": 7
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.3",
+      "instrument": "Canterbury-Bankstown LEP 2023",
+      "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "R2 in Area 1: dwelling houses and dual occupancies."
+    }
+  ],
+  "pathways": {
+    "kdr": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "fsr_map",
+            "height_max",
+            "wall_height_max"
+          ]
+        }
+      }
+    },
+    "dual_occ": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "parent_lot_min_attached",
+            "frontage_min_attached",
+            "parent_lot_min_detached",
+            "frontage_min_detached",
+            "fsr_map",
+            "height_max",
+            "wall_height_max"
+          ]
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "timeMonths": [
+            1,
+            2
+          ]
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "dual_occ_torrens": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "parent_lot_min_attached",
+            "frontage_min_attached",
+            "parent_lot_min_detached",
+            "frontage_min_detached",
+            "fsr_map",
+            "height_max",
+            "wall_height_max",
+            "subdiv_lot_min_attached",
+            "subdiv_lot_min_detached"
+          ]
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "timeMonths": [
+            1,
+            2
+          ],
+          "twoStep": true
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "semi_torrens": {
+      "routes": {
+        "DA": {
+          "rules": [
+            "lot_min",
+            "fsr_map",
+            "height_max"
+          ]
+        }
+      }
+    }
+  },
+  "contributions": [
+    {
+      "id": "s711",
+      "label": "s7.11 contribution",
+      "perAdditionalDwelling": 20000,
+      "status": "Confirmed",
+      "checked": "2026-12-12",
+      "note": "The $20,000 cap: 68 Bayview Ave (2022) and Council's Feb 2025 IPART statement."
+    },
+    {
+      "id": "s711_indexed",
+      "label": "s7.11 indexed rates",
+      "perAdditionalDwelling": null,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Current indexed rates not checked."
+    },
+    {
+      "id": "hpc",
+      "label": "Housing and Productivity Contribution",
+      "perAdditionalDwelling": 13000,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Check against the current HPC Order."
+    },
+    {
+      "id": "s712",
+      "label": "s7.12 levy (knockdown rebuild)",
+      "perAdditionalDwelling": null,
+      "status": "VERIFY",
+      "checked": "2026-12-12",
+      "note": "Levy percentage not confirmed."
+    }
+  ],
+  "precedents": []
+}

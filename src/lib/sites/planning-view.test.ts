@@ -26,7 +26,7 @@ describe("readPlanningRun", () => {
     expect(v.pending.map((p) => p.field)).toEqual(expect.arrayContaining(["siteArea", "zone", "maxHt", "minSub"]));
     expect(v.findings).toHaveLength(20);
     const row = (field: string) => v.findings.find((f) => f.field === field)!;
-    expect(row("maxFSR")).toMatchObject({ state: "unmapped", onSite: null, detail: expect.stringMatching(/No floor space ratio is mapped/), url: expect.stringMatching(/^https:/) });
+    expect(row("maxFSR")).toMatchObject({ state: "unmapped", onSite: "pending", detail: expect.stringMatching(/No floor space ratio is mapped/), url: expect.stringMatching(/^https:/) });
     expect(row("council")).toMatchObject({ state: "found", value: "Canterbury-Bankstown LEP 2023", onSite: "filled" });
     expect(row("zone")).toMatchObject({ state: "found", onSite: "pending" });
     expect(row("check:Flood planning area")).toMatchObject({ state: "clear" });

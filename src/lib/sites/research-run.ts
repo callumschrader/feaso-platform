@@ -36,6 +36,7 @@ import { devTypeOf } from "./dev-types.ts";
 import { loadSiteBundle } from "./load.ts";
 import { runPlanningLookup } from "./planning-run.ts";
 import { planFill, type Proposal } from "./proposals.ts";
+import { packValues } from "./pack-proposals.ts";
 import { researchProposals, saleDifference, type PortalValues } from "./research-proposals.ts";
 import { NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, storeResults, type Actor } from "./save.ts";
 import { readSteps, WAITING, type Steps } from "./research-steps.ts";
@@ -138,9 +139,9 @@ async function planningStep(db: SupabaseClient, actor: Actor, siteId: string, fe
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    // Only a lookup with the current shape (pathway engine P1: boundaries, frontages, LMR screen) is reused.
+    // Only a lookup with the current shape (P2: LEP map areas and rule-pack values) is reused.
     const step = prev.data?.step_planning as PlanningStep["step"] | undefined;
-    if (prev.data && step?.lookup?.schema === 2) return { runId: prev.data.id as string, reused: true, step };
+    if (prev.data && step?.lookup?.schema === 3) return { runId: prev.data.id as string, reused: true, step };
   }
   const run = await runPlanningLookup(db, actor, siteId, fetchFn);
   if (!run.ok) return { runId: null, reused: false, step: null };
@@ -297,7 +298,9 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     // 4. Proposals into the site (Portal authority; nothing confirmed).
     const at = new Date().toISOString();
     const portal: PortalValues = planning.step?.found ?? null;
-    const proposals = researchProposals(out, portal, bundle, at);
+    const mapped = planning.step?.found;
+    const packs = mapped ? packValues(mapped, { scenario: bundle.scenario, site }, planning.step?.lookup?.property?.areaM2 ?? null, today) : [];
+    const proposals = researchProposals(out, portal, bundle, at, packs);
     let planned: { patch: Record<string, unknown> | null; proposals: Proposal[] } = { patch: null, proposals };
     let written = false;
     for (let attempt = 0; attempt < 2 && !written; attempt++) {

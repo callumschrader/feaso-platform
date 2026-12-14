@@ -57,7 +57,11 @@ describe("running the lookup", () => {
     expect(s.site_area_m2 as number).toBeGreaterThan(600);
     expect(s.lat as number).toBeCloseTo(-33.9178, 3);
     expect((s.controls as Record<string, unknown>).maxHt).toMatchObject({ value: 8.5, accepted: false, source: expect.stringContaining("Height of Building") });
-    expect((s.controls as Record<string, unknown>).maxFSR).toEqual({ value: null, source: "Not yet entered", accepted: false }); // not mapped: never guessed
+    // Not mapped: set by clause, from the rule pack, so it arrives confirmed (P2). The same for the subdivision minimum, despite the Lot Size Map's 460.
+    expect((s.controls as Record<string, unknown>).maxFSR).toEqual({ value: 0.5, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.4(2B)(c), checked 12 Dec 2026", accepted: true });
+    expect((s.controls as Record<string, unknown>).minSub).toMatchObject({ value: 300, accepted: true });
+    expect((s.controls as Record<string, unknown>).minLot).toMatchObject({ value: 600, accepted: true });
+    expect(s.permissibility).toBe("Check"); // never filled by a pack
     const meta = readFieldMeta(s.field_meta as never);
     expect(meta.fields.zone).toMatchObject({ accepted: false, runId, sourceUrl: expect.stringMatching(/^https:\/\/mapprod3\./) });
     expect(meta.checks["Acid sulfate soils"].accepted).toBe(false);
@@ -170,6 +174,22 @@ describe("deciding differences", () => {
     expect(ps.find((p) => p.field === "siteArea")).toMatchObject({ outcome: "rejected", decidedBy: u.id });
 
     expect(await decideProposal(u.client, a, siteId, await token(u.client, siteId), runId, "zone", "reject")).toEqual({ ok: false, error: "This difference has already been decided." });
+  });
+
+  it("a rule-pack difference waits; Accept writes it confirmed with its clause, and it can be unticked (P2)", async () => {
+    const u = w.users.aAnalyst1;
+    const a = actor(u, "analyst");
+    const siteId = await newSite(u);
+    must(await w.admin.from("sites").update({ controls: { minSub: { value: 460, source: "imported", accepted: true } } }).eq("id", siteId).select("id"), "old minimum");
+    const r = await runPlanningLookup(u.client, a, siteId, replayFetch(["earlwood"]), fast);
+    const runId = (r as { runId: string }).runId;
+    const minSub = async () => ((await siteRow(siteId)).controls as Record<string, { value: number; source: string; accepted: boolean }>).minSub;
+    expect(await minSub()).toEqual({ value: 460, source: "imported", accepted: true });
+    expect(await decideProposal(u.client, a, siteId, await token(u.client, siteId), runId, "minSub", "accept")).toEqual({ ok: true });
+    const now = await minSub();
+    expect(now).toEqual({ value: 300, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026", accepted: true });
+    expect(await saveEdit(u.client, a, siteId, await token(u.client, siteId), "site", { controls: { minSub: { ...now, accepted: false } } })).toEqual({ ok: true });
+    expect(await minSub()).toEqual({ ...now, accepted: false });
   });
 
   it("refuses from an out-of-date page, and for someone who can't edit", async () => {

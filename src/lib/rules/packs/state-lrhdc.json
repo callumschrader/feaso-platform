@@ -1,0 +1,268 @@
+{
+  "id": "STATE-LRHDC",
+  "version": 1,
+  "kind": "state",
+  "name": "Complying development (Low Rise Housing Diversity Code)",
+  "checked": "2026-12-12",
+  "recheckBy": "2027-02-01",
+  "recheckNote": "Codes SEPP Amendment No 691 commences on 1 Feb 2027.",
+  "gaps": [
+    "Pattern Book Development Code (Part 3BA)",
+    "Whether the Housing SEPP 225 m² lot counts for a CDC subdivision in a low and mid-rise area"
+  ],
+  "rules": [
+    {
+      "id": "parent_lot_min",
+      "label": "Min parent lot",
+      "value": {
+        "type": "from",
+        "from": "council:minLot",
+        "atLeast": 400
+      },
+      "unit": "m²",
+      "kind": "code",
+      "clause": "cl 3B.8(1)",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "The greater of 400 m² and the LEP's dual occupancy minimum. The Housing SEPP's 450 m² doesn't apply."
+    },
+    {
+      "id": "width_min",
+      "label": "Min width at the building line",
+      "value": {
+        "type": "number",
+        "value": 15
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 3B.8(2)",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "width_min_rear_access",
+      "label": "Min width, parking only from a lane or secondary road",
+      "value": {
+        "type": "number",
+        "value": 12
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 3B.8(2)",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "height_max",
+      "label": "Max height",
+      "value": {
+        "type": "number",
+        "value": 8.5
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 3B.9",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "storeys_max",
+      "label": "Max storeys",
+      "value": {
+        "type": "number",
+        "value": 2
+      },
+      "unit": "storeys",
+      "kind": "code",
+      "clause": "cl 3B.1(1)",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "gfa_max",
+      "label": "Max floor area, both dwellings",
+      "value": {
+        "type": "linear",
+        "perM2": 0.25,
+        "plus": 300,
+        "minLot": 400,
+        "maxLot": 2000,
+        "above": 800
+      },
+      "unit": "m²",
+      "kind": "code",
+      "clause": "cl 3B.10",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "Excludes one car space per dwelling, up to 18 m²."
+    },
+    {
+      "id": "landscaped_min",
+      "label": "Min landscaped area",
+      "value": {
+        "type": "linear",
+        "perM2": 0.5,
+        "plus": -100
+      },
+      "unit": "m²",
+      "kind": "code",
+      "clause": "cl 3B.15",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "parking_min",
+      "label": "Min car spaces, each dwelling",
+      "value": {
+        "type": "number",
+        "value": 1
+      },
+      "unit": "spaces",
+      "kind": "code",
+      "clause": "cl 3B.18",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "excluded_land",
+      "label": "Not available on",
+      "value": {
+        "type": "text",
+        "text": "Heritage items and conservation areas, acid sulfate soils Class 1 or 2, ANEF 25 or more, landslide-risk land"
+      },
+      "unit": "",
+      "kind": "code",
+      "clause": "cl 1.17A, 1.19(1), 3B.2",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "excluded_lot",
+      "label": "Not available on",
+      "value": {
+        "type": "text",
+        "text": "Battle-axe lots"
+      },
+      "unit": "",
+      "kind": "code",
+      "clause": "cl 3B.2",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "excluded_unmapped",
+      "label": "Not available on",
+      "value": {
+        "type": "text",
+        "text": "Land under a registered easement, significantly contaminated land, land reserved for a public purpose, unsewered land"
+      },
+      "unit": "",
+      "kind": "code",
+      "clause": "cl 1.17A, 1.19(1), 3B.2",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "No map covers these: check them before an offer."
+    },
+    {
+      "id": "torrens_lot_min",
+      "label": "Min Torrens lot",
+      "value": {
+        "type": "from",
+        "from": "council:minSub",
+        "fallback": 200
+      },
+      "unit": "m²",
+      "kind": "code",
+      "clause": "cl 6.4",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "The council's dual occupancy subdivision minimum. Only for a dual occupancy built under this code, after the occupation certificate."
+    },
+    {
+      "id": "torrens_lot_width",
+      "label": "Min Torrens lot width",
+      "value": {
+        "type": "number",
+        "value": 6
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 6.4",
+      "instrument": "Codes SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    }
+  ],
+  "pathways": {
+    "dual_occ": {
+      "routes": {
+        "CDC": {
+          "rules": [
+            "parent_lot_min",
+            "width_min",
+            "width_min_rear_access",
+            "height_max",
+            "storeys_max",
+            "gfa_max",
+            "landscaped_min",
+            "parking_min",
+            "excluded_land",
+            "excluded_lot",
+            "excluded_unmapped"
+          ]
+        }
+      }
+    },
+    "dual_occ_torrens": {
+      "routes": {
+        "CDC": {
+          "rules": [
+            "parent_lot_min",
+            "width_min",
+            "width_min_rear_access",
+            "height_max",
+            "storeys_max",
+            "gfa_max",
+            "landscaped_min",
+            "parking_min",
+            "excluded_land",
+            "excluded_lot",
+            "excluded_unmapped",
+            "torrens_lot_min",
+            "torrens_lot_width"
+          ],
+          "twoStep": true
+        }
+      }
+    }
+  },
+  "contributions": [],
+  "precedents": [
+    "docs/precedents/earlwood-cb-area2.md"
+  ]
+}

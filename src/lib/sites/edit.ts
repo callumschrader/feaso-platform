@@ -14,6 +14,7 @@ import { SALES_TIMINGS } from "../engine/core/types.ts";
 import { DUPLEX_TITLES, DUPLEX_TYPES, POOLS, QUALITIES, type DuplexProduct, type ProductLines } from "../engine/duplex/product.ts";
 import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
 import { MAX_TOWNHOUSES, MIN_TOWNHOUSES } from "../engine/townhouses/product.ts";
+import { isPackSource, recheckedSource, sourceExpired, sydneyDay } from "../rules/label.ts";
 import { APP_DEV_TYPES, configFor, devTypeOf, duplexRatesFrom, productFromJson, productIssues, type AppDevType } from "./dev-types.ts";
 import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_TEXT, CONFIRMABLE_FACTS, LMR_TEXT, readFacts, USER_AUTHORITIES, writeFacts } from "./facts.ts";
@@ -565,7 +566,15 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
   if (edit.controls) {
     const current = isObj(site.controls) ? (site.controls as Record<string, Json>) : {};
     const next: Record<string, Json> = { ...current };
-    for (const [k, c] of Object.entries(edit.controls)) next[k] = { value: c.value, source: c.source, accepted: c.accepted };
+    const before = readControls(site.controls);
+    for (const [k, c] of Object.entries(edit.controls)) {
+      let source = c.source;
+      // A pack value changed by hand no longer comes from the pack.
+      if (isPackSource(source) && source === before[k]?.source && c.value !== before[k]?.value) source = BY_HAND;
+      // Ticking one past the pack's recheck-by date records the new check.
+      else if (c.accepted && source && sourceExpired(source)) source = recheckedSource(source, sydneyDay(ctx.at ? new Date(ctx.at) : new Date()));
+      next[k] = { value: c.value, source, accepted: c.accepted };
+    }
     patchSite("controls", next);
   }
   if (edit.checks) patchSite("checks", edit.checks);

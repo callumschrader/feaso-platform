@@ -2,8 +2,11 @@ import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
+import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
+import { fsrOptions } from "@/lib/sites/planning-view";
+import { FsrOptions } from "./fsr-options";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
@@ -83,6 +86,14 @@ export function ResearchPanel({ research, canReadResearch, title = "Research" }:
 
 /* ---------------- Site & planning ---------------- */
 
+/** Housing SEPP low and mid-rise standards, from the state rule pack. */
+const LMR = {
+  lot: ruleNumber("STATE-LMR", "lot_min"),
+  width: ruleNumber("STATE-LMR", "width_min"),
+  fsr: ruleNumber("STATE-LMR", "fsr_max"),
+  height: ruleNumber("STATE-LMR", "height_max"),
+};
+
 /** Unit for each planning control. */
 export const CONTROL_UNITS: Record<string, string> = { minLot: "m²", sitePerDwelling: "m²", minFront: "m", maxFSR: ":1", maxHt: "m", minSub: "m²" };
 
@@ -136,6 +147,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const variations = readVariations(s.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
   const dwellings = dwellingsOf(inputs, cfg);
   const fsr = controls.maxFSR?.value ?? null;
+  const fsrByPathway = fsrOptions(bundle);
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
   return (
     <div className="space-y-8">
@@ -164,6 +176,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                 <>
                   {label}
                   {c?.source && <FieldSource source={c.source} />}
+                  {key === "maxFSR" && <FsrOptions options={fsrByPathway} />}
                 </>,
                 unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
                 c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
@@ -220,8 +233,8 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         )}
         {fsrArea !== null && cfg.devType === "duplex" && (
           <Note>
-            Max GFA at FSR: {Math.round(fsrArea)} m² ({Math.round(fsrArea / 2)} m² per dwelling). Under the Housing SEPP low and mid-rise standards a
-            dual occupancy needs 450 m², 12 m frontage, max FSR 0.65:1 and 9.5 m height. A council LEP can be more generous, so use whichever applies.
+            Dual occupancy, whole site: max GFA at FSR {Math.round(fsrArea)} m² ({Math.round(fsrArea / 2)} m² per dwelling). Under the Housing SEPP low and mid-rise standards a
+            dual occupancy needs {LMR.lot} m², {LMR.width} m frontage, max FSR {LMR.fsr}:1 and {LMR.height} m height. A council LEP can be more generous, so use whichever applies.
           </Note>
         )}
         {fsrArea !== null && cfg.devType === "townhouses" && (
@@ -295,7 +308,7 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
             ...(cfg.devType === "duplex" ? [] : ([["Dwellings", dwellings ?? "—"]] as [ReactNode, ReactNode][])),
             ["Build rate", buildRate === null ? "—" : `${money(buildRate)}/m²`],
             ["GFA per dwelling", quantity(gfaEach, "m²")],
-            ["Max GFA per dwelling at FSR", area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"],
+            [cfg.devType === "duplex" ? "Max GFA per dwelling at the dual occupancy FSR" : "Max GFA per dwelling at FSR", area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"],
             [`Construction (${dwellings ?? "?"} dwellings, before prelims)`, money(construction)],
             ...otherLines.map((r): [ReactNode, ReactNode] => [r.label, lineValue(r.key, r.kind)]),
           ]}

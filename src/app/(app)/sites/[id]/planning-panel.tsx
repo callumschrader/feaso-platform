@@ -7,7 +7,7 @@ import { useState, useTransition } from "react";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { FINDING_STATE_TEXT, type FindingState } from "@/lib/planning/findings";
-import { ON_SITE_TEXT, type FindingRow, type PlanningView } from "@/lib/sites/planning-view";
+import { ON_SITE_TEXT, type FindingRow, type PackView, type PlanningView } from "@/lib/sites/planning-view";
 import type { Proposal } from "@/lib/sites/proposals";
 import { decidePlanningAction, lookUpPlanningAction } from "./actions";
 
@@ -82,6 +82,52 @@ function FindingsTable({ title, rows }: { title: string; rows: FindingRow[] }) {
   );
 }
 
+/** The council and state rules that could apply here (rule packs, P2). Anything unconfirmed says so. */
+function RulePackSection({ pack }: { pack: PackView }) {
+  if (pack.name === null) {
+    return (
+      <div className="space-y-1" data-testid="rule-pack">
+        <h3 className="font-semibold">Council rules</h3>
+        <Note>{pack.reason}</Note>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2" data-testid="rule-pack">
+      <h3 className="font-semibold">Council rules: {pack.name}</h3>
+      <p className="text-sm">
+        Rule pack {pack.id}, checked {pack.checked}.{pack.areas && <> This site: {pack.areas}.</>}
+      </p>
+      {pack.note && <Notice tone="info">{pack.note}</Notice>}
+      {pack.groups.map((g) => (
+        <details key={g.title} className="rounded-lg border-2 border-olive/10 bg-white/50 px-3 text-sm">
+          <summary className="min-h-11 cursor-pointer py-2 font-medium">{g.title}</summary>
+          <ul className="divide-y divide-olive/10 pb-2">
+            {g.rows.map((r) => (
+              <li key={r.id} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]" data-rule={r.id}>
+                <span className="font-medium">{r.label}</span>
+                <span className="space-y-1">
+                  {r.here && <span className="block font-semibold">{r.here}</span>}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className={r.here ? "" : "font-semibold"}>{r.text}</span>
+                    {!r.confirmed && <span className="rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
+                  </span>
+                  {r.note && <span className="block text-olive/80">{r.note}</span>}
+                  <span className="block text-xs text-olive/70">
+                    {r.clause && <>{r.clause}, </>}checked {r.checked}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+      {pack.gaps.length > 0 && <Note>Not covered yet: {pack.gaps.join("; ")}.</Note>}
+      {pack.recheck && <Note>{pack.recheck}</Note>}
+    </div>
+  );
+}
+
 function dateText(iso: string | null): string {
   if (!iso) return "";
   return new Date(iso).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Australia/Sydney" });
@@ -108,7 +154,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
       const r = await lookUpPlanningAction(siteId);
       if (!r.ok) setMessage({ tone: "error", text: r.error });
       else {
-        const parts = [`${r.filled} value${r.filled === 1 ? "" : "s"} filled in (unconfirmed)`, `${r.pending} difference${r.pending === 1 ? "" : "s"} to review`];
+        const parts = [`${r.filled} value${r.filled === 1 ? "" : "s"} filled in`, `${r.pending} difference${r.pending === 1 ? "" : "s"} to review`];
         setMessage({ tone: r.status === "failed" ? "error" : "success", text: r.message ?? `Lookup finished: ${parts.join(", ")}.` });
       }
       router.refresh();
@@ -130,7 +176,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
   return (
     <Section
       title="Planning lookup"
-      intro="Reads the NSW Planning Portal and the NSW cadastre at the site's address (free). What it fills in is marked Unconfirmed until you tick Confirmed on Site & planning. It never changes a value already there: differences wait below for you to accept or reject."
+      intro="Reads the NSW Planning Portal and the NSW cadastre at the site's address (free). What it fills in is marked Unconfirmed until you tick Confirmed on Site & planning, except council rules already checked (marked From rule pack). It never changes a value already there: differences wait below for you to accept or reject."
     >
       <div data-testid="planning-panel" className="space-y-4">
         {editable && (
@@ -179,7 +225,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
                       {editable && (
                         <div className="flex flex-wrap gap-2">
                           <button type="button" className={buttonClass.secondary} disabled={pending} onClick={() => decide(p.field, "accept")}>
-                            {busyField === p.field ? "Saving…" : "Accept (unconfirmed)"}
+                            {busyField === p.field ? "Saving…" : p.confirmed ? "Accept (confirmed)" : "Accept (unconfirmed)"}
                           </button>
                           <button type="button" className={buttonClass.quiet} disabled={pending} onClick={() => decide(p.field, "reject")}>
                             Reject
@@ -204,6 +250,8 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
                 </Note>
               </div>
             )}
+
+            {view.pack && <RulePackSection pack={view.pack} />}
 
             {view.decided.length > 0 && (
               <details className="text-sm">

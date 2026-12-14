@@ -9,6 +9,10 @@
  * proposed; where research differs, the proposal is held ("Differs from the
  * Planning Portal") with both values shown, even if the site field is empty.
  *
+ * A rule pack's value (P2) stands above both: research that agrees with the
+ * pack, or only repeats the map value the pack overrides, proposes nothing,
+ * and research that differs is held.
+ *
  * Constraints go to the checklist: found → "Needs review" with Claude's note;
  * not found → no status, note "Not found by web research (confirm via s10.7)".
  * "Not checked" proposes nothing. Listing price guides and results are never
@@ -18,10 +22,12 @@ import type { Interpreted } from "../planning/interpret.ts";
 import { CONSTRAINT_ITEMS } from "../research/prompt.ts";
 import type { ResearchOutput, ResearchSale } from "../research/validate.ts";
 import { configFor, devTypeOf } from "./dev-types.ts";
+import type { PackValue } from "./pack-proposals.ts";
 import type { Proposal } from "./proposals.ts";
 import type { SiteBundle } from "./types.ts";
 
 export const PORTAL_DIFFERS = "Differs from the Planning Portal";
+export const PACK_DIFFERS = "Differs from the rule pack";
 export const NOT_FOUND_NOTE = "Not found by web research (confirm via s10.7)";
 
 const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
@@ -48,7 +54,7 @@ export type PortalValues = Pick<Interpreted, "zone" | "maxFSR" | "maxHt" | "minS
 
 const zoneCode = (z: string) => z.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
 
-export function researchProposals(out: ResearchOutput, portal: PortalValues, bundle: Pick<SiteBundle, "scenario">, at: string): Proposal[] {
+export function researchProposals(out: ResearchOutput, portal: PortalValues, bundle: Pick<SiteBundle, "scenario">, at: string, packs: readonly PackValue[] = []): Proposal[] {
   const cfg = configFor(devTypeOf(bundle as SiteBundle));
   const on = dateText(at);
   const res: Proposal[] = [];
@@ -79,6 +85,13 @@ export function researchProposals(out: ResearchOutput, portal: PortalValues, bun
     if (!v || !(cfg.controlKeys as readonly string[]).includes(k)) continue;
     const pv = k === "maxFSR" || k === "maxHt" || k === "minSub" ? portal?.[k]?.value : undefined;
     if (pv !== undefined && pv !== null && Math.abs(pv - v.value) < 1e-9) continue;
+    const pack = packs.find((x) => x.control === k);
+    if (pack && Math.abs(pack.value - v.value) < 1e-9) continue;
+    const hold = pack
+      ? { hold: true, note: `${PACK_DIFFERS} (${UNITS[k](pack.value)}, ${pack.rule.instrument} ${pack.rule.clause}). Check the instrument before accepting.` }
+      : pv !== undefined && pv !== null
+        ? { hold: true, note: `${PORTAL_DIFFERS} (Portal: ${UNITS[k](pv)}). The Portal is the authority; check the LEP before accepting.` }
+        : {};
     add({
       field: k,
       label: cfg.controlLabels[k] ?? k,
@@ -86,7 +99,7 @@ export function researchProposals(out: ResearchOutput, portal: PortalValues, bun
       display: UNITS[k](v.value),
       source: src(v.clause, v.sourceUrl),
       sourceUrl: v.sourceUrl,
-      ...(pv !== undefined && pv !== null ? { hold: true, note: `${PORTAL_DIFFERS} (Portal: ${UNITS[k](pv)}). The Portal is the authority; check the LEP before accepting.` } : {}),
+      ...hold,
     });
   }
 

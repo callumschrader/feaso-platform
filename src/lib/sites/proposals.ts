@@ -8,16 +8,20 @@
  * - A field that holds a different value, confirmed or not, is never
  *   overwritten: the difference waits for the user to Accept or Reject it
  *   ("pending"). Accepting writes the researched value, still unconfirmed.
- * - Nothing is ever confirmed automatically.
+ * - Nothing is confirmed automatically, with two exceptions: the low and
+ *   mid-rise screen's "Outside", and a Confirmed rule-pack value whose
+ *   sub-area was read from the LEP's map (pathway engine P2, pack-proposals.ts).
  */
 import { SITE_TYPE_TEXT } from "../planning/boundaries.ts";
 import { WIDTH_SHOWN_AT_M } from "../planning/findings.ts";
 import type { Interpreted } from "../planning/interpret.ts";
 import type { PlanningLookup } from "../planning/lookup.ts";
+import { sydneyDay } from "../rules/label.ts";
 import { configFor, devTypeOf } from "./dev-types.ts";
 import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_RANK, AUTHORITY_TEXT, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
+import { packValues } from "./pack-proposals.ts";
 import type { ControlKey, Json, SiteBundle, SiteRow } from "./types.ts";
 
 export type ProposalValue = number | string | { s: string; n: string } | { lat: number; lng: number } | Json;
@@ -44,17 +48,20 @@ export type Proposal = {
   hold?: boolean;
   /** How much weight the source carries (pathway engine P1); absent = as before (map or cadastre). */
   authority?: Authority;
-  /** Filled already confirmed (only the low and mid-rise screen's "Outside", which can be relied on). */
+  /** Arrives already confirmed (the low and mid-rise screen's "Outside", and Confirmed rule-pack values). */
   confirmed?: boolean;
+  /** The rule pack it came from (P2). */
+  pack?: string;
   decidedBy?: string;
   decidedAt?: string;
 };
 
-const CONTROL_UNITS: Record<string, string> = { maxFSR: ":1", maxHt: " m", minSub: " m²" };
+const CONTROL_UNITS: Record<string, string> = { maxFSR: ":1", maxHt: " m", minFront: " m", minLot: " m²", minSub: " m²" };
+const showControl = (k: string, v: number) => (CONTROL_UNITS[k] === ":1" ? `${v}:1` : `${v.toLocaleString("en-AU")}${CONTROL_UNITS[k] ?? ""}`);
 const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
 /** The values a planning lookup proposes, for the site's development type. */
-export function planningProposals(lookup: PlanningLookup, found: Interpreted, bundle: Pick<SiteBundle, "scenario">): Proposal[] {
+export function planningProposals(lookup: PlanningLookup, found: Interpreted, bundle: Pick<SiteBundle, "scenario" | "site">): Proposal[] {
   const cfg = configFor(devTypeOf(bundle as SiteBundle));
   const on = dateText(lookup.checkedAt);
   const out: Proposal[] = [];
@@ -138,15 +145,29 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
   }
   if (found.council) add({ field: "council", label: "Council / LEP", value: found.council.value, display: found.council.value, source: `${found.council.source}, ${on}`, sourceUrl: found.council.sourceUrl });
   if (found.zone) add({ field: "zone", label: "Zoning", value: found.zone.value, display: found.zone.value, source: `${found.zone.source}, ${on}`, sourceUrl: found.zone.sourceUrl });
+  // One value per control: where a rule pack sets one, it stands in for the map's.
+  const fromPack = packValues(found, bundle, prop?.status === "found" ? prop.areaM2 : null, sydneyDay(new Date(lookup.checkedAt)));
+  for (const v of fromPack) {
+    add({
+      field: v.control,
+      label: cfg.controlLabels[v.control] ?? v.control,
+      value: v.value,
+      display: showControl(v.control, v.value),
+      source: v.source,
+      sourceUrl: null,
+      pack: v.pack.id,
+      ...(v.note ? { note: v.note } : {}),
+      ...(v.confirmed ? { confirmed: true } : {}),
+    });
+  }
   for (const k of ["maxFSR", "maxHt", "minSub"] as const) {
     const v = found[k];
-    if (!v || !(cfg.controlKeys as readonly string[]).includes(k)) continue;
-    const unit = CONTROL_UNITS[k];
+    if (!v || !(cfg.controlKeys as readonly string[]).includes(k) || fromPack.some((x) => x.control === k)) continue;
     add({
       field: k,
       label: cfg.controlLabels[k] ?? k,
       value: v.value,
-      display: unit === ":1" ? `${v.value}:1` : `${v.value.toLocaleString("en-AU")}${unit}`,
+      display: showControl(k, v.value),
       source: `${v.source}, ${on}`,
       sourceUrl: v.sourceUrl,
       note: v.note,
@@ -217,7 +238,7 @@ function currentOf(site: SiteRow, p: Proposal): Current {
   return { empty: v === null, same: v !== null && v === p.value, display: v === null ? "" : String(v) };
 }
 
-/** Writes one proposal's value into a site patch (unconfirmed, with its source). */
+/** Writes one proposal's value into a site patch (unconfirmed unless it arrives confirmed, with its source). */
 function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p: Proposal, runId: string, at: string): SiteRow {
   const m: MetaEntry = { source: p.source, sourceUrl: p.sourceUrl, accepted: false, runId, at };
   const set = (k: string, v: unknown) => {
@@ -255,7 +276,7 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     meta.checks[item] = m;
   } else {
     const controls = { ...((site.controls && typeof site.controls === "object" && !Array.isArray(site.controls) ? site.controls : {}) as Record<string, Json>) };
-    controls[p.field] = { value: p.value as number, source: p.source, accepted: false };
+    controls[p.field] = { value: p.value as number, source: p.source, accepted: p.confirmed === true };
     set("controls", controls);
   }
   return site;

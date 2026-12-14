@@ -643,6 +643,42 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(research.body).toContain('data-finding="lmr"');
     });
 
+    it("council rules (P2): the pack, its clauses and dates, and Unconfirmed where not checked", async () => {
+      const research = await get(site(pl, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain('data-testid="rule-pack"');
+      expect(research.body).toContain("Canterbury-Bankstown, Area 2 (former Canterbury)");
+      const row = (id: string) => research.body.slice(research.body.indexOf(`data-rule="${id}"`)).split("</li>")[0];
+      expect(row("CB-Area2:subdiv_lot_min")).toContain("300 m²");
+      expect(row("CB-Area2:subdiv_lot_min")).toContain("cl 4.1A(5)");
+      expect(row("CB-Area2:subdiv_lot_min")).not.toContain("Unconfirmed");
+      expect(row("CB-Area2:hpc")).toContain("Unconfirmed");
+      const planning = await get(site(pl, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(planning.body).toContain("From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026");
+    });
+
+    it("59 Neville St (P2): the FSR control says whole site, and Council rules works out the semi-detached FSR per lot", async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Neville page`, address: "59 Neville Street Marrickville", siteArea: 551.3, share: true });
+      if (!r.ok) throw new Error(`create Neville site: ${r.error}`);
+      ok(await w.admin.from("sites").update({ site_area_accepted: true }).eq("id", r.siteId), "confirm area");
+      ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", r.siteId), "full mode");
+      const run = await runPlanningLookup(w.users.aAnalyst1.client, a, r.siteId, replayFetch(["neville"]), { backoffMs: 0, attempts: 1 });
+      if (!run.ok) throw new Error(`lookup: ${run.error}`);
+      const research = await get(site(r.siteId, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain("This site, per lot (2 equal lots of 275.65 m²): 0.8:1, about 441 m² in total");
+      expect(research.body).toContain("This site, whole site (551.3 m²): 0.6:1, about 331 m² in total");
+      const planning = await get(site(r.siteId, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(planning.body).toContain("Max FSR (dual occupancy, whole site)");
+      // Both results sit inside the FSR row itself; the higher one is flagged as not yet tested.
+      const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
+      const row = planning.body.slice(planning.body.indexOf('data-confirmable="maxFSR"')).split('data-confirmable="')[1];
+      expect(text(row)).toContain("Dual occupancy (whole site): 0.6:1 · ~331 m² — cl 4.4(2)");
+      expect(text(row)).toContain("Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)↑ higher yield, pending pathway check (P3)");
+      expect(text(row).match(/higher yield/g)).toHaveLength(1);
+      const overview = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
+      expect(text(overview.body)).toContain("semi-detached (per lot) FSR 0.8:1, ~441 m² ↑ higher yield, pending pathway check (P3)");
+    });
+
     it("a layer that didn't load shows Couldn't check, never clear", async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
       const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood", share: true });
