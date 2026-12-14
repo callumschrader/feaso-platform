@@ -669,14 +669,32 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(research.body).toContain("This site, whole site (551.3 m²): 0.6:1, about 331 m² in total");
       const planning = await get(site(r.siteId, "site"), await cookieFor(w.users.aAnalyst1));
       expect(planning.body).toContain("Max FSR (dual occupancy, whole site)");
-      // Both results sit inside the FSR row itself; the higher one is flagged as not yet tested.
+      // Both results sit inside the FSR row itself, with the pathway line (P3) in place of the old higher-yield flag.
       const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
       const row = planning.body.slice(planning.body.indexOf('data-confirmable="maxFSR"')).split('data-confirmable="')[1];
       expect(text(row)).toContain("Dual occupancy (whole site): 0.6:1 · ~331 m² — cl 4.4(2)");
-      expect(text(row)).toContain("Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)↑ higher yield, pending pathway check (P3)");
-      expect(text(row).match(/higher yield/g)).toHaveLength(1);
+      expect(text(row)).toContain("Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)");
+      expect(text(row)).not.toContain("higher yield");
+      // No sale price yet, so nothing is ranked: never decided by the FSR alone.
+      expect(text(row)).toContain("Pathway not ranked: ");
       const overview = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
-      expect(text(overview.body)).toContain("semi-detached (per lot) FSR 0.8:1, ~441 m² ↑ higher yield, pending pathway check (P3)");
+      expect(text(overview.body)).toContain("semi-detached (per lot) FSR 0.8:1, ~441 m² · ");
+      expect(text(overview.body)).toContain("Pathway not ranked: ");
+
+      // With a price and costs, the tests and the RLV decide.
+      const scen = must(await w.admin.from("scenarios").select("id, inputs").eq("site_id", r.siteId).single(), "scenario");
+      ok(await w.admin.from("scenarios").update({ inputs: { ...(scen.inputs as object), priceOverride: 2900000, gfaEach: 156, buildRate: 4200 } }).eq("id", scen.id), "price");
+      const line = "Best on planning tests and RLV: Semi-detached (DA), Marginal, RLV ~$";
+      for (const page of [site(r.siteId, "site"), site(r.siteId), site(r.siteId, "research")]) expect(text((await get(page, await cookieFor(w.users.aAnalyst1))).body)).toContain(line);
+      const tested = await get(site(r.siteId, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(tested.body).toContain('data-testid="pathways"');
+      const option = (k: string) => tested.body.slice(tested.body.indexOf(`data-option="${k}"`)).split("<summary")[0];
+      expect(option("semi_torrens:DA")).toContain('data-rank="1"');
+      expect(option("dual_occ_torrens:CDC")).toContain('data-state="no-go"');
+      expect(option("dual_occ_torrens:LMR")).toContain('data-state="no');
+      // Viewers can't read the lookup, so they get no pathway line.
+      const viewer = await get(site(r.siteId), await cookieFor(w.users.aViewer));
+      expect(text(viewer.body)).not.toContain("Best on planning tests");
     });
 
     it("a layer that didn't load shows Couldn't check, never clear", async () => {

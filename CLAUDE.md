@@ -5,7 +5,7 @@
 Multi-user development feasibility platform for NSW. v1 covers **duplex (dual occupancy)** and **townhouses**. Class 2 apartments and industrial/self-storage come later, so the calculation engine stays **modular per development type**.
 
 Specs live in `/docs`. Read them before starting a work package:
-`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `benchmarks-townhouses.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
+`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `benchmarks-townhouses.json`, `benchmarks-pathways.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
 
 ## Standing rules
 
@@ -94,6 +94,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ rules/              Rule packs (P2), pure + tested: packs/*.json (the data), types, validate, packs (registry),
 │     │                      resolve (which pack and map areas), value (bands, linear), label (source text, recheck-by)
+│     ├─ pathways/           Pathway evaluator (P3), pure + tested: types, judge (one test), price (scaling), evaluate, rank
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
@@ -194,8 +195,20 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Never fill permissibility from a pack.
 - The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
 - **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
-- **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot. `fsrOptions` (`planning-view.ts`) gives both, shown inside the Max FSR row and on the overview's planning line. The "higher yield" flag is not a recommendation: the control and feasibility stay the dual occupancy's until P4's adopt.
+- **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot. `fsrOptions` (`planning-view.ts`) gives both, shown inside the Max FSR row and on the overview's planning line. The control and feasibility stay the dual occupancy's until P4's adopt.
 - A DCP control is argued on merit; cl 4.6 is only for LEP standards (`kind`).
+
+## Pathway evaluator (Pathway engine P3)
+
+- `pathwayEvaluation(bundle)` (`src/lib/sites/pathways.ts`) runs every pathway × route through `evaluatePathways` (`src/lib/pathways/evaluate.ts`). **Information only:** nothing is stored, and the engine request, hashes and verdicts don't read it.
+- **Which pathway is best comes from all the planning tests plus the RLV, never the FSR alone.** The line is `pathwayLines`, shown in the Max FSR row and on the overview; the full table is on the Research page.
+- An option's verdict covers **planning only**. The margin at the purchase price is the site's own verdict.
+- **Numbers stay in the packs:** `measure` says what a rule is compared with, `excludes` which mapped land fails it, `programme` the modelled months (DA 6, 7 with a variation; CDC 2 plus 3 to subdivide), `contributions` the $33k. The price elasticity is 0.75 unless `organisations.defaults.pathways.priceElasticity` is set (no screen yet).
+- **Misses** (`judge.ts`): LEP standard up to 10% → variation, more → No-go; DCP → variation; CDC or non-refusal → No-go, or "Could unlock" within 10% on an unconfirmed measurement. Inner West lot pattern: against the street's lots if surveyed, else the smallest approved precedent; within 10% Marginal, more No-go.
+- An LMR area not yet checked is "Couldn't check": it shows its RLV but is never ranked.
+- **Price:** the median of 3 or more comparables with a floor area, else the site's own price at its modelled floor area. Every RLV is labelled unconfirmed.
+- `docs/benchmarks-pathways.json` pins states, binding constraints, floor areas and ranking, **never RLV dollars**. Change it only with the owner's approval.
+- Unequal lots (`lots`) and a street lot survey (`streetLots`) are evaluator inputs only. Storing them needs a schema change.
 
 ## Site pages and deleting sites (Package A1)
 
@@ -271,6 +284,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Pathway P3 deploy:** no migration and no recalculation (nothing stored reads the evaluator).
 - **Pathway P2 deploy:** no migration and no recalculation (request hashes don't move). Existing sites change only when someone looks up again and accepts a difference.
 - **Pathway P1 deploy:** `sites_facts` is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't read `facts`).
 - **A1 deploy:** `sites_delete_admin_only` (Admin-only site delete + `api_usage.site_name`) is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed.

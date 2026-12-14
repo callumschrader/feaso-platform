@@ -1,6 +1,6 @@
 {
   "id": "STATE-LMR",
-  "version": 1,
+  "version": 2,
   "kind": "state",
   "name": "Low and mid-rise housing area (Housing SEPP)",
   "checked": "2026-12-12",
@@ -23,7 +23,8 @@
       "instrument": "Housing SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "site_area"
     },
     {
       "id": "width_min",
@@ -38,7 +39,8 @@
       "instrument": "Housing SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "width"
     },
     {
       "id": "fsr_max",
@@ -53,7 +55,8 @@
       "instrument": "Housing SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "gfa"
     },
     {
       "id": "height_max",
@@ -68,7 +71,8 @@
       "instrument": "Housing SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "height"
     },
     {
       "id": "parking_min",
@@ -99,7 +103,8 @@
       "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
       "checked": "2026-12-12",
       "status": "Confirmed",
-      "note": "Applies despite any other instrument, for applications from 28 Feb 2025. Not battle-axe lots."
+      "note": "Applies despite any other instrument, for applications from 28 Feb 2025. Not battle-axe lots.",
+      "measure": "lot"
     },
     {
       "id": "torrens_lot_width",
@@ -114,7 +119,58 @@
       "instrument": "Housing SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "width_each"
+    },
+    {
+      "unit": "",
+      "kind": "standard",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "instrument": "Housing SEPP",
+      "clause": "s 164",
+      "id": "excluded_land",
+      "label": "Excluded land",
+      "value": {
+        "type": "text",
+        "text": "Bushfire prone land, heritage items, ANEF 25 or more, the LMR Exclusion Map"
+      },
+      "excludes": [
+        {
+          "layer": "bushfire"
+        },
+        {
+          "layer": "heritage",
+          "match": [
+            "Item"
+          ]
+        },
+        {
+          "layer": "airportNoise",
+          "from": 25
+        },
+        {
+          "layer": "lmrExclusion"
+        }
+      ],
+      "note": "Also limits the s 166 permission for dual occupancies and semi-detached dwellings in R2."
+    },
+    {
+      "unit": "",
+      "kind": "standard",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "instrument": "Housing SEPP",
+      "clause": "s 164",
+      "id": "excluded_unmapped",
+      "label": "Excluded land, not on a map we read",
+      "value": {
+        "type": "text",
+        "text": "Land near certain pipelines, coastal wetland or vulnerability areas, deferred or accelerated TOD areas, ANEC 20 or more, some flood-prone catchments (including the Georges River in Canterbury-Bankstown)"
+      },
+      "note": "Check these before an offer."
     }
   ],
   "pathways": {
@@ -126,8 +182,15 @@
             "width_min",
             "fsr_max",
             "height_max",
-            "parking_min"
-          ]
+            "parking_min",
+            "excluded_land",
+            "excluded_unmapped"
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "As a council DA."
+          }
         }
       }
     },
@@ -141,8 +204,15 @@
             "height_max",
             "parking_min",
             "torrens_lot_min",
-            "torrens_lot_width"
-          ]
+            "torrens_lot_width",
+            "excluded_land",
+            "excluded_unmapped"
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "As a council DA."
+          }
         }
       }
     }

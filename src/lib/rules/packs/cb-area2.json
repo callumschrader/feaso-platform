@@ -1,6 +1,6 @@
 {
   "id": "CB-Area2",
-  "version": 1,
+  "version": 2,
   "kind": "council",
   "name": "Canterbury-Bankstown, Area 2 (former Canterbury)",
   "checked": "2026-12-12",
@@ -32,7 +32,8 @@
       "checked": "2026-12-12",
       "status": "Confirmed",
       "control": "minLot",
-      "note": "Attached and detached. Council applied 600 m² at 36 Undercliffe Rd (DA-395/2018)."
+      "note": "Attached and detached. Council applied 600 m² at 36 Undercliffe Rd (DA-395/2018).",
+      "measure": "site_area"
     },
     {
       "id": "subdiv_lot_min",
@@ -49,7 +50,8 @@
       "checked": "2026-12-12",
       "status": "Confirmed",
       "control": "minSub",
-      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map. The map's value still applies to semi-detached lots."
+      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map. The map's value still applies to semi-detached lots.",
+      "measure": "lot"
     },
     {
       "id": "fsr_dual_occ",
@@ -66,7 +68,8 @@
       "checked": "2026-12-12",
       "status": "Confirmed",
       "control": "maxFSR",
-      "note": "Set by clause for R2, so none is on the FSR Map. Council enforces it strictly."
+      "note": "Set by clause for R2, so none is on the FSR Map. Council enforces it strictly.",
+      "measure": "gfa"
     },
     {
       "id": "fsr_dwelling",
@@ -94,7 +97,8 @@
       "instrument": "Canterbury-Bankstown LEP 2023",
       "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "gfa"
     },
     {
       "id": "lot_min",
@@ -109,7 +113,8 @@
       "instrument": "Canterbury-Bankstown LEP 2023",
       "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "lot"
     },
     {
       "id": "height_max",
@@ -124,7 +129,8 @@
       "instrument": "Canterbury-Bankstown LEP 2023",
       "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "height"
     },
     {
       "id": "frontage_min",
@@ -141,7 +147,8 @@
       "checked": "2026-12-12",
       "status": "Confirmed",
       "control": "minFront",
-      "note": "Measured at the street boundary. A DCP control: argued on merit, not under cl 4.6."
+      "note": "Measured at the street boundary. A DCP control: argued on merit, not under cl 4.6.",
+      "measure": "frontage"
     },
     {
       "id": "frontage_per_dwelling",
@@ -156,7 +163,8 @@
       "instrument": "Canterbury-Bankstown DCP 2023",
       "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "frontage_each"
     },
     {
       "id": "pos_min",
@@ -172,7 +180,8 @@
       "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
       "checked": "2026-12-12",
       "status": "Confirmed",
-      "note": "40 m² for semi-detached dwellings with under 7.5 m frontage. One area at least 4 m in every direction."
+      "note": "40 m² for semi-detached dwellings with under 7.5 m frontage. One area at least 4 m in every direction.",
+      "measure": "open_space"
     },
     {
       "id": "storeys_max",
@@ -276,11 +285,22 @@
           "rules": [
             "fsr_dwelling",
             "height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         }
       }
     },
     "dual_occ": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed",
+        "note": "From precedents: Council approved dual occupancies in R2 at 36 Undercliffe Rd (DA-395/2018) and 68 Bayview Ave (DA-913/2021)."
+      },
       "routes": {
         "DA": {
           "rules": [
@@ -300,7 +320,12 @@
           "timeMonths": [
             4,
             7
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         },
         "CDC": {
           "ref": "STATE-LRHDC",
@@ -315,6 +340,12 @@
       }
     },
     "dual_occ_torrens": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed",
+        "note": "From precedents: Council approved dual occupancies in R2 at 36 Undercliffe Rd (DA-395/2018) and 68 Bayview Ave (DA-913/2021)."
+      },
       "routes": {
         "DA": {
           "rules": [
@@ -335,7 +366,12 @@
           "timeMonths": [
             4,
             7
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         },
         "CDC": {
           "ref": "STATE-LRHDC",
@@ -352,6 +388,12 @@
       }
     },
     "semi_torrens": {
+      "permission": {
+        "value": "Check",
+        "clause": "Land Use Table, Zone R2",
+        "status": "VERIFY",
+        "note": "The LEP's Land Use Table hasn't been read. Housing SEPP s 166 also permits it in R2, subject to its exclusions."
+      },
       "routes": {
         "DA": {
           "rules": [
@@ -371,7 +413,12 @@
           "timeMonths": [
             4,
             7
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         }
       }
     }

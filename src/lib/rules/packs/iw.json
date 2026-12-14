@@ -1,6 +1,6 @@
 {
   "id": "IW",
-  "version": 1,
+  "version": 2,
   "kind": "council",
   "name": "Inner West LEP 2022",
   "checked": "2026-12-14",
@@ -83,7 +83,8 @@
           "Area 8"
         ]
       },
-      "note": "By the area of each lot (cl 4.5(3)(a)). Precedent: Council applied 0.9:1 to lots of about 193 m² at Holmesdale St, where the table gives 1:1. The table is the standard."
+      "note": "By the area of each lot (cl 4.5(3)(a)). Precedent: Council applied 0.9:1 to lots of about 193 m² at Holmesdale St, where the table gives 1:1. The table is the standard.",
+      "measure": "gfa"
     },
     {
       "id": "fsr_dual_occ_2_6",
@@ -123,7 +124,8 @@
           "Area 6"
         ]
       },
-      "note": "By the area of the whole site."
+      "note": "By the area of the whole site.",
+      "measure": "gfa"
     },
     {
       "id": "fsr_dual_occ_3_4",
@@ -163,7 +165,8 @@
           "Area 4"
         ]
       },
-      "note": "By the area of the whole site."
+      "note": "By the area of the whole site.",
+      "measure": "gfa"
     },
     {
       "id": "fsr_dual_occ_5",
@@ -202,7 +205,8 @@
           "Area 5"
         ]
       },
-      "note": "By the area of the whole site."
+      "note": "By the area of the whole site.",
+      "measure": "gfa"
     },
     {
       "id": "fsr_dual_occ_7",
@@ -237,7 +241,8 @@
           "Area 7"
         ]
       },
-      "note": "By the area of the whole site."
+      "note": "By the area of the whole site.",
+      "measure": "gfa"
     },
     {
       "id": "fsr_map",
@@ -260,7 +265,8 @@
         "fsr_dual_occ_3_4",
         "fsr_dual_occ_5",
         "fsr_dual_occ_7"
-      ]
+      ],
+      "measure": "gfa"
     },
     {
       "id": "lot_min",
@@ -276,7 +282,11 @@
       "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
       "checked": "2026-12-14",
       "status": "Confirmed",
-      "note": "Land not on the Lot Size Map has no LEP minimum: the street's lot pattern is the test (DCP)."
+      "note": "Land not on the Lot Size Map has no LEP minimum: the street's lot pattern is the test (DCP).",
+      "measure": "lot",
+      "unless": [
+        "lot_min_area1"
+      ]
     },
     {
       "id": "lot_min_area1",
@@ -297,7 +307,8 @@
           "Area 1"
         ]
       },
-      "note": "Not for heritage items or conservation areas. Below it, cl 4.6; the Local Planning Panel decides over 10%."
+      "note": "Not for heritage items or conservation areas. Below it, cl 4.6; the Local Planning Panel decides over 10%.",
+      "measure": "lot"
     },
     {
       "id": "lot_frontage_area1",
@@ -317,7 +328,8 @@
         "lotSizeMapArea": [
           "Area 1"
         ]
-      }
+      },
+      "measure": "frontage_each"
     },
     {
       "id": "height_max",
@@ -332,7 +344,8 @@
       "instrument": "Inner West LEP 2022",
       "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
       "checked": "2026-12-14",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "height"
     },
     {
       "id": "lot_pattern_area",
@@ -350,7 +363,8 @@
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
       "status": "Confirmed",
-      "note": "No minimum. Council compares the lots with others in the street: collect a street lot survey."
+      "note": "No minimum. Council compares the lots with others in the street: collect a street lot survey.",
+      "measure": "lot"
     },
     {
       "id": "lot_pattern_frontage",
@@ -366,7 +380,8 @@
       "instrument": "Marrickville DCP 2011",
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "frontage_each"
     },
     {
       "id": "pos_min",
@@ -382,7 +397,25 @@
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
       "status": "VERIFY",
-      "note": "Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious."
+      "note": "Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious.",
+      "measure": "open_space"
+    },
+    {
+      "id": "dual_occ_lot_min",
+      "label": "Min lot size and frontage, dual occupancy",
+      "value": {
+        "type": "text",
+        "text": "None found in the LEP: check the DCP"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "not yet researched",
+      "instrument": "Inner West DCP",
+      "source": "docs/research/iwlep-2022-extract.md",
+      "checked": "2026-12-14",
+      "status": "VERIFY",
+      "measure": "site_area",
+      "note": "Outside the Housing SEPP's low and mid-rise standards, no minimum has been captured for a dual occupancy."
     }
   ],
   "pathways": {
@@ -398,7 +431,12 @@
             "fsr_dwelling_area8",
             "fsr_map",
             "height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         }
       }
     },
@@ -412,13 +450,19 @@
       "routes": {
         "DA": {
           "rules": [
+            "dual_occ_lot_min",
             "fsr_dual_occ_2_6",
             "fsr_dual_occ_3_4",
             "fsr_dual_occ_5",
             "fsr_dual_occ_7",
             "fsr_map",
             "height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         },
         "CDC": {
           "ref": "STATE-LRHDC"
@@ -438,6 +482,7 @@
       "routes": {
         "DA": {
           "rules": [
+            "dual_occ_lot_min",
             "lot_min",
             "fsr_dual_occ_2_6",
             "fsr_dual_occ_3_4",
@@ -445,7 +490,12 @@
             "fsr_dual_occ_7",
             "fsr_map",
             "height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         },
         "CDC": {
           "ref": "STATE-LRHDC",
@@ -478,7 +528,12 @@
           "timeMonths": [
             4,
             7
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         }
       }
     }

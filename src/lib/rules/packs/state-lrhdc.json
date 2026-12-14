@@ -1,6 +1,6 @@
 {
   "id": "STATE-LRHDC",
-  "version": 1,
+  "version": 2,
   "kind": "state",
   "name": "Complying development (Low Rise Housing Diversity Code)",
   "checked": "2026-12-12",
@@ -26,7 +26,8 @@
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
       "status": "Confirmed",
-      "note": "The greater of 400 m² and the LEP's dual occupancy minimum. The Housing SEPP's 450 m² doesn't apply."
+      "note": "The greater of 400 m² and the LEP's dual occupancy minimum. The Housing SEPP's 450 m² doesn't apply.",
+      "measure": "site_area"
     },
     {
       "id": "width_min",
@@ -41,7 +42,8 @@
       "instrument": "Codes SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "width"
     },
     {
       "id": "width_min_rear_access",
@@ -56,7 +58,15 @@
       "instrument": "Codes SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "width",
+      "when": {
+        "siteType": [
+          "corner",
+          "rear_lane",
+          "rear_road"
+        ]
+      }
     },
     {
       "id": "height_max",
@@ -71,7 +81,8 @@
       "instrument": "Codes SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "height"
     },
     {
       "id": "storeys_max",
@@ -97,7 +108,8 @@
         "plus": 300,
         "minLot": 400,
         "maxLot": 2000,
-        "above": 800
+        "above": 800,
+        "carSpace": 18
       },
       "unit": "m²",
       "kind": "code",
@@ -106,7 +118,8 @@
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
       "status": "Confirmed",
-      "note": "Excludes one car space per dwelling, up to 18 m²."
+      "note": "Excludes one car space per dwelling, up to 18 m².",
+      "measure": "gfa"
     },
     {
       "id": "landscaped_min",
@@ -122,7 +135,8 @@
       "instrument": "Codes SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "landscaped"
     },
     {
       "id": "parking_min",
@@ -152,7 +166,26 @@
       "instrument": "Codes SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "excludes": [
+        {
+          "layer": "heritage"
+        },
+        {
+          "layer": "acidSulfate",
+          "match": [
+            "Class 1",
+            "Class 2"
+          ]
+        },
+        {
+          "layer": "airportNoise",
+          "from": 25
+        },
+        {
+          "layer": "landslide"
+        }
+      ]
     },
     {
       "id": "excluded_lot",
@@ -200,7 +233,8 @@
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
       "status": "Confirmed",
-      "note": "The council's dual occupancy subdivision minimum. Only for a dual occupancy built under this code, after the occupation certificate."
+      "note": "The council's dual occupancy subdivision minimum. Only for a dual occupancy built under this code, after the occupation certificate.",
+      "measure": "lot"
     },
     {
       "id": "torrens_lot_width",
@@ -215,7 +249,80 @@
       "instrument": "Codes SEPP",
       "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "width_each"
+    },
+    {
+      "unit": "",
+      "kind": "code",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "instrument": "Codes SEPP",
+      "id": "hazard_standards",
+      "label": "Bushfire or flood land",
+      "value": {
+        "type": "text",
+        "text": "Allowed, with extra standards that aren't captured yet"
+      },
+      "clause": "cl 3B.4, 3B.5",
+      "excludes": [
+        {
+          "layer": "bushfire"
+        },
+        {
+          "layer": "flood"
+        }
+      ],
+      "effect": "check"
+    },
+    {
+      "unit": "m",
+      "kind": "code",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "instrument": "Codes SEPP",
+      "id": "setback_front",
+      "label": "Front setback",
+      "value": {
+        "type": "number",
+        "value": 4.5
+      },
+      "clause": "cl 3B.11",
+      "note": "The average of nearby dwellings comes first. For lots of 400 to 900 m². Used only for the envelope check."
+    },
+    {
+      "unit": "m",
+      "kind": "code",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "instrument": "Codes SEPP",
+      "id": "setback_side",
+      "label": "Side setback",
+      "value": {
+        "type": "number",
+        "value": 0.9
+      },
+      "clause": "cl 3B.11",
+      "note": "Increases above 4.5 m in height. For lots of 400 to 900 m². Used only for the envelope check."
+    },
+    {
+      "unit": "m",
+      "kind": "code",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "instrument": "Codes SEPP",
+      "id": "setback_rear",
+      "label": "Rear setback, upper storey",
+      "value": {
+        "type": "number",
+        "value": 8
+      },
+      "clause": "cl 3B.11",
+      "note": "3 m up to 4.5 m in height. For lots of 400 to 900 m². Used only for the envelope check."
     }
   ],
   "pathways": {
@@ -233,8 +340,17 @@
             "parking_min",
             "excluded_land",
             "excluded_lot",
-            "excluded_unmapped"
-          ]
+            "excluded_unmapped",
+            "hazard_standards",
+            "setback_front",
+            "setback_side",
+            "setback_rear"
+          ],
+          "programme": {
+            "approve": 2,
+            "subdivision": 3,
+            "note": "About 20 days for the certificate, plus preparation. After the occupation certificate, 3 months for the subdivision certificate and registration (owner, 14 Dec 2026)."
+          }
         }
       }
     },
@@ -254,9 +370,18 @@
             "excluded_lot",
             "excluded_unmapped",
             "torrens_lot_min",
-            "torrens_lot_width"
+            "torrens_lot_width",
+            "hazard_standards",
+            "setback_front",
+            "setback_side",
+            "setback_rear"
           ],
-          "twoStep": true
+          "twoStep": true,
+          "programme": {
+            "approve": 2,
+            "subdivision": 3,
+            "note": "About 20 days for the certificate, plus preparation. After the occupation certificate, 3 months for the subdivision certificate and registration (owner, 14 Dec 2026)."
+          }
         }
       }
     }

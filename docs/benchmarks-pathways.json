@@ -1,0 +1,84 @@
+{
+  "note": "Planning results the pathway evaluator must reproduce (P3; tables approved by the owner, 14 Dec 2026). Pinned: each option's state, its binding constraints, its floor area per dwelling, and the ranking. Residual land values are NOT pinned: they rest on borrowed or unconfirmed prices. The prices below only let the options be ranked; they are not evidence. Costs come from docs/benchmarks.json, site 0.",
+  "lookups": "Recorded Planning Portal answers in src/lib/planning/fixtures. Anything in \"site\" replaces what the lookup gave.",
+  "sites": [
+    {
+      "name": "43 Prince Edward Ave, Earlwood",
+      "lookup": "earlwood",
+      "site": { "area": { "value": 624, "confirmed": false }, "frontage": { "value": 14.02, "confirmed": true } },
+      "price": { "priceOverride": 2650000, "gfaEach": 154, "buildRate": 3500, "basis": "The owner's price; 1 of 3 comparables has a floor area" },
+      "options": {
+        "dual_occ_torrens:DA": { "state": "marginal", "binding": ["frontage_min", "frontage_per_dwelling"], "gfa": [156, 156], "variation": true },
+        "dual_occ_torrens:CDC": { "state": "no-go", "binding": ["width_min"], "gfa": [228, 228] },
+        "dual_occ_torrens:LMR": { "state": "not-available", "binding": ["lmr_area"], "gfa": [202, 202] },
+        "semi_torrens:DA": { "state": "no-go", "binding": ["lot_min"], "gfa": [171, 171] }
+      },
+      "ranking": ["dual_occ_torrens:DA"],
+      "unlocks": { "dual_occ_torrens:CDC": 144 }
+    },
+    {
+      "name": "76 Minnamorra Ave, Earlwood",
+      "lookup": "minnamorra",
+      "site": { "area": { "value": 677, "confirmed": false }, "frontage": { "value": 17.37, "confirmed": false } },
+      "price": { "priceOverride": 2650000, "gfaEach": 154, "buildRate": 3500, "basis": "Borrowed from 43 Prince Edward Ave" },
+      "options": {
+        "dual_occ_torrens:DA": { "state": "marginal", "gfa": [169, 169] },
+        "dual_occ_torrens:CDC": { "state": "marginal", "gfa": [234, 234], "unconfirmed": ["hazard_standards", "width_min"] },
+        "dual_occ_torrens:LMR": { "state": "no-go", "binding": ["excluded_land"], "gfa": [220, 220] },
+        "semi_torrens:DA": { "state": "no-go", "binding": ["lot_min"], "gfa": [186, 186] }
+      },
+      "ranking": ["dual_occ_torrens:CDC", "dual_occ_torrens:DA"],
+      "unlocks": {}
+    },
+    {
+      "name": "44 Bayview Ave, Earlwood",
+      "lookup": "bayview",
+      "siteNote": "The 848 m² parent lot as inputs: it's since been subdivided into 397 and 451 m². Width is the narrow end of about 15.4 to 19.2 m.",
+      "site": {
+        "area": { "value": 848, "confirmed": false },
+        "lots": [397, 451],
+        "frontage": { "value": 15.4, "confirmed": false },
+        "widths": [{ "setbackM": 4.5, "widthM": 15.4 }]
+      },
+      "price": { "priceOverride": 2650000, "gfaEach": 154, "buildRate": 3500, "basis": "Borrowed from 43 Prince Edward Ave" },
+      "options": {
+        "dual_occ_torrens:DA": { "state": "marginal", "gfa": [212, 212] },
+        "dual_occ_torrens:CDC": { "state": "marginal", "gfa": [256, 256], "unconfirmed": ["hazard_standards", "width_min"] },
+        "dual_occ_torrens:LMR": { "state": "no-go", "binding": ["excluded_land"], "gfa": [275, 275] },
+        "semi_torrens:DA": { "state": "no-go", "binding": ["lot_min"], "gfa": [218, 248] }
+      },
+      "ranking": ["dual_occ_torrens:CDC", "dual_occ_torrens:DA"],
+      "unlocks": {}
+    },
+    {
+      "name": "59 Neville St, Marrickville",
+      "lookup": "neville",
+      "siteNote": "Area from the deposited plan; outside an LMR area by the owner's viewer check.",
+      "site": { "area": { "value": 551.3, "confirmed": true }, "frontage": { "value": 11.41, "confirmed": false }, "lmr": "outside", "lmrConfirmed": true },
+      "price": { "priceOverride": 2900000, "gfaEach": 156, "buildRate": 4200, "basis": "A placeholder, not evidence for either dwelling size (owner, 14 Dec 2026)" },
+      "options": {
+        "dual_occ_torrens:DA": { "state": "marginal", "gfa": [165, 165], "unconfirmed": ["dual_occ_lot_min"] },
+        "dual_occ_torrens:CDC": { "state": "no-go", "binding": ["width_min_rear_access", "torrens_lot_width"], "gfa": [218, 218] },
+        "dual_occ_torrens:LMR": { "state": "not-available", "binding": ["lmr_area"], "gfa": [179, 179] },
+        "semi_torrens:DA": { "state": "marginal", "gfa": [220, 220], "unconfirmed": ["lot_pattern_frontage", "pos_min"] }
+      },
+      "ranking": ["semi_torrens:DA", "dual_occ_torrens:DA"],
+      "unlocks": {}
+    },
+    {
+      "name": "10 Cary St, Marrickville",
+      "lookup": "marrickville",
+      "siteNote": "Inside an LMR area by the owner's viewer check, 14 Dec 2026. Two car spaces per dwelling.",
+      "site": { "area": { "value": 646, "confirmed": true }, "frontage": { "value": 15.24, "confirmed": true }, "lmr": "inside", "lmrConfirmed": true, "cars": 2 },
+      "price": { "priceOverride": 2750000, "gfaEach": 156, "buildRate": 4200, "basis": "The owner's price; no comparable has a floor area" },
+      "options": {
+        "dual_occ_torrens:DA": { "state": "marginal", "gfa": [193, 193], "unconfirmed": ["dual_occ_lot_min"] },
+        "dual_occ_torrens:CDC": { "state": "marginal", "gfa": [212, 212], "unconfirmed": ["width_min", "parent_lot_min"] },
+        "dual_occ_torrens:LMR": { "state": "marginal", "gfa": [209, 209], "unconfirmed": ["width_min"] },
+        "semi_torrens:DA": { "state": "marginal", "gfa": [226, 226], "unconfirmed": ["pos_min"] }
+      },
+      "ranking": ["semi_torrens:DA", "dual_occ_torrens:LMR", "dual_occ_torrens:CDC", "dual_occ_torrens:DA"],
+      "unlocks": {}
+    }
+  ]
+}

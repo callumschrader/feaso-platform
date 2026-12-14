@@ -10,6 +10,9 @@ const KINDS = ["standard", "dcp", "non_refusal", "code"];
 const CONTROLS = ["minLot", "minFront", "maxFSR", "minSub"];
 const SOURCES = ["lot_size_map", "fsr_map", "height_map", "council:minLot", "council:minSub"];
 
+const MEASURES = ["site_area", "lot", "frontage", "frontage_each", "width", "width_each", "height", "landscaped", "open_space", "gfa"];
+const LAYERS = ["heritage", "flood", "bushfire", "landslide", "acidSulfate", "airportNoise", "lmrExclusion"];
+
 const isDate = (v: unknown) => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v));
 const isText = (v: unknown) => typeof v === "string" && v.trim() !== "";
 const isNum = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -69,6 +72,8 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (typeof r.unit !== "string") at("unit missing");
     if (r.control && !CONTROLS.includes(r.control)) at(`can't fill "${r.control}"`);
     if (r.control && p.kind !== "council") at("only a council pack fills controls");
+    if (r.measure && !MEASURES.includes(r.measure)) at(`unknown measure "${r.measure}"`);
+    for (const x of r.excludes ?? []) if (!LAYERS.includes(x.layer)) at(`unknown map layer "${x.layer}"`);
     for (const m of valueIssues(r)) at(m);
   }
   for (const r of p.rules) for (const id of r.unless ?? []) if (!ids.has(id) || id === r.id) bad(`${r.id}: unless names no other rule "${id}"`);
@@ -77,6 +82,8 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     for (const [route, def] of Object.entries(pathway.routes)) {
       if (!def.ref === !def.rules) bad(`${pid}.${route}: needs rules or a ref, not both`);
       if (def.ref && !packIds.includes(def.ref)) bad(`${pid}.${route}: no pack "${def.ref}"`);
+      const g = def.programme;
+      if (g && ![g.approve, g.approveWithVariation ?? 0, g.subdivision ?? 0].every((m) => Number.isInteger(m) && m >= 0)) bad(`${pid}.${route}: programme months must be whole numbers`);
       for (const id of def.rules ?? []) {
         used.add(id);
         if (!ids.has(id)) bad(`${pid}.${route}: no rule "${id}"`);

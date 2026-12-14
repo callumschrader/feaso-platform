@@ -1,5 +1,17 @@
 # Changelog
 
+## Pathway engine P3: evaluator (14 Dec 2026, branch `pathway-3-evaluator`)
+
+Third of P1 → P2 → P3 → A2 → P4 → A3. No schema change, no `ENGINE_VERSION` bump, nothing stored: request hashes and verdicts are unchanged.
+
+- **Evaluator** (`src/lib/pathways/`): dual occupancy + Torrens, semi-detached, dual occupancy on one title, and a single house (baseline), by DA, CDC and LMR DA. Each option gets its tests, verdict, binding constraint, floor area, modelled months, contributions, price and residual land value.
+- **Replaces the "higher yield" flag:** the Max FSR row and the overview now say which option is best on the planning tests and RLV, the next best, and what could unlock a better one. Without a price, or without a rule pack, they say what's missing. The Research page has the full table.
+- **Owner's decisions (14 Dec 2026):** price scales from the site's own price when fewer than 3 comparables have a floor area; an unchecked LMR area is shown but not ranked; DA 6 months (7 with a variation), CDC 2 plus 3 to subdivide, contributions $33k; unequal lots as an input; Inner West lots more than 10% below the smallest approved precedent are No-go unless a street survey says otherwise.
+- **Rule packs, version 2:** what each rule is measured against, excluded land by map layer, modelled months, CDC setbacks (for the envelope cap) and hazard standards, Housing SEPP s 164 exclusions, Canterbury-Bankstown permissibility, and the missing Inner West dual occupancy minimum as a VERIFY rule. No control a pack fills changed.
+- **Bushfire prone land** is outside Housing SEPP Chapter 6, so 76 Minnamorra and 44 Bayview have no LMR route.
+- **Benchmarks:** `docs/benchmarks-pathways.json` pins the planning results for the four acceptance sites and 10 Cary St, not the RLVs.
+- **Not yet:** screens to enter lot areas or a street lot survey, To resolve items, and adopting a pathway (P4).
+
 ## Pathway engine P2: council and state rule packs (14 Dec 2026, branch `pathway-2-rule-packs`)
 
 Second of P1 → P2 → P3 → A2 → P4 → A3. No schema change, no engine change: no `ENGINE_VERSION` bump, request hashes unchanged, and nothing stored changes by itself.

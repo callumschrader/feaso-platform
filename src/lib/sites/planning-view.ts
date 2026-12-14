@@ -49,10 +49,7 @@ export type FsrOption = {
   gfa: number;
   clause: string;
   confirmed: boolean;
-  /** Allows more floor area than the other. Not a recommendation: lot size, frontage and permissibility aren't tested until P3. */
-  higher: boolean;
 };
-export const HIGHER_YIELD = "↑ higher yield, pending pathway check (P3)";
 export const fsrText = (o: FsrOption): string => `${o.fsr}:1 · ~${m2(o.gfa)}${o.confirmed ? "" : " (unconfirmed)"}`;
 
 /** The site's area, for working rules out: the site's own (a deposited plan outranks the cadastre), else the cadastre's. */
@@ -113,16 +110,15 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
   const recheck = due.length
     ? due.map((p) => `${p.name}: ${packExpired(p, today) ? "unconfirmed since" : "recheck by"} ${dayText(p.recheckBy!)}.${p.recheckNote ? ` ${p.recheckNote}` : ""}`).join(" ")
     : null;
-  const options = (["dual_occ_torrens", "semi_torrens"] as const).flatMap((pathway): FsrOption[] => {
+  const fsr = (["dual_occ_torrens", "semi_torrens"] as const).flatMap((pathway): FsrOption[] => {
     for (const r of routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j)) {
       const w = fsrHere(r, pathway, area, fsrMap);
       if (!w) continue;
       const label = pathway === "semi_torrens" ? `Semi-detached (Torrens, per lot 2 × ${m2(area.m2! / 2, 2)})` : "Dual occupancy (whole site)";
-      return [{ pathway, label, fsr: w.fsr, gfa: area.m2! * w.fsr, clause: r.clause, confirmed: area.confirmed && j.fromMap && ruleConfirmed(pack, r, today), higher: false }];
+      return [{ pathway, label, fsr: w.fsr, gfa: area.m2! * w.fsr, clause: r.clause, confirmed: area.confirmed && j.fromMap && ruleConfirmed(pack, r, today) }];
     }
     return [];
   });
-  const fsr = options.map((o) => ({ ...o, higher: options.length > 1 && options.every((x) => x === o || o.fsr > x.fsr) }));
   return { fsr, name: pack.name, id: pack.id, version: pack.version, checked: dayText(pack.checked), areas: areas || null, note: j.note, recheck, gaps: pack.gaps, groups };
 }
 
@@ -153,7 +149,7 @@ const stepStatus = (v: unknown) => STATUSES.find((s) => s === v) ?? "failed";
 const LABEL_OF = new Map<string, string>(LAYERS.map((l) => [l.key, l.label]));
 
 /** The stored layers, trusted only as far as their shape is right. Unknown layers are dropped, so they count as not read. */
-function storedLayers(v: unknown): LayerResult[] {
+export function storedLayers(v: unknown): LayerResult[] {
   return list(v).flatMap((l) => {
     if (!isObj(l) || typeof l.key !== "string" || !LABEL_OF.has(l.key)) return [];
     const key = l.key as LayerResult["key"];
@@ -258,7 +254,8 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined, today: s
  * The FSR by pathway, for the Max FSR row and the overview: a dual occupancy
  * on the whole site, a semi-detached pair per lot. Empty for other development
  * types, and where no rule pack covers the site or its zone. Information only:
- * the site's control and the feasibility stay the dual occupancy's until P4.
+ * which pathway is best comes from pathwayEvaluation (P3), and the site's
+ * control and the feasibility stay the dual occupancy's until P4.
  */
 export function fsrOptions(bundle: SiteBundle, today?: string): FsrOption[] {
   if (devTypeOf(bundle) !== "duplex") return [];

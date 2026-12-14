@@ -231,13 +231,14 @@ describe("the Research page", () => {
     b.planning = v.row;
     b.site.zone = "R2 Low Density Residential";
     b.site.controls = { maxFSR: { value: 0.6, source: "x", accepted: false } };
-    const lines = () => fsrOptions(b, TODAY).map((o) => [`${o.label}: ${fsrText(o)} — ${o.clause}`, o.higher]);
+    const lines = () => fsrOptions(b, TODAY).map((o) => `${o.label}: ${fsrText(o)} — ${o.clause}`);
     expect(lines()).toEqual([
-      ["Dual occupancy (whole site): 0.6:1 · ~331 m² — cl 4.4(2)", false],
-      ["Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)", true],
+      "Dual occupancy (whole site): 0.6:1 · ~331 m² — cl 4.4(2)",
+      "Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)",
     ]);
     const overview = () => sectionSummaries(b, {}, { canReadResearch: true })[0].line;
-    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² ↑ higher yield, pending pathway check (P3)");
+    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² · Best on planning tests and RLV: Semi-detached (DA), Marginal, RLV ~");
+    expect(overview()).not.toContain("higher yield");
     // Information only: the control and the feasibility keep the dual occupancy's FSR.
     expect(readControls(b.site.controls).maxFSR.value).toBe(0.6);
     b.site = { ...b.site, site_area_accepted: false };

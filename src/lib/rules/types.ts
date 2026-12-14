@@ -28,7 +28,7 @@ export type RuleValue =
   /** From the LEP's own map, or the council pack's value for a control ("council:minLot"). */
   | { type: "from"; from: string; atLeast?: number; fallback?: number }
   /** perM2 × lot area + plus, for lots of `minLot` to `maxLot`; `above` beyond that. */
-  | { type: "linear"; perM2: number; plus: number; minLot?: number; maxLot?: number; above?: number }
+  | { type: "linear"; perM2: number; plus: number; minLot?: number; maxLot?: number; above?: number; /** m² per dwelling left out of the floor area for one car space; a second space counts. */ carSpace?: number }
   /** No number in the instrument: the precedents' range, if any. */
   | { type: "text"; text: string; min?: number; max?: number };
 
@@ -37,7 +37,18 @@ export type RuleWhen = {
   /** Any of these FSR Map areas (from the map, never from the suburb once the map is read). */
   fsrMapArea?: string[];
   lotSizeMapArea?: string[];
+  /** Only where parking can come from another road. The evaluator picks it; the rules list always shows it. */
+  siteType?: string[];
 };
+
+/** What the pathway evaluator (P3) compares a rule's number with. */
+export type Measure = "site_area" | "lot" | "frontage" | "frontage_each" | "width" | "width_each" | "height" | "landscaped" | "open_space" | "gfa";
+
+/**
+ * Mapped land a rule excludes: any feature on the layer, or only those whose
+ * class starts with one of `match`, or (airport noise) from this ANEF up.
+ */
+export type Exclusion = { layer: string; match?: string[]; from?: number };
 
 export type Rule = {
   id: string;
@@ -56,6 +67,12 @@ export type Rule = {
   /** Drops out where any of these rules in the same route applies (the mapped FSR gives way to an FSR Map area's table). */
   unless?: string[];
   control?: PackControl;
+  /** Tested by the evaluator against this (P3). */
+  measure?: Measure;
+  /** Land on these maps fails the rule (P3). */
+  excludes?: Exclusion[];
+  /** "check": being on the map needs checking, but doesn't rule the route out. */
+  effect?: "check";
   note?: string;
 };
 
@@ -63,7 +80,17 @@ export type PathwayId = "kdr" | "dual_occ" | "dual_occ_torrens" | "semi_torrens"
 export type RouteId = "DA" | "CDC" | "LMR";
 
 /** A route lists its rules by id, or points at a state pack. */
-export type Route = { rules?: string[]; ref?: string; timeMonths?: [number, number]; twoStep?: boolean; note?: string };
+export type RouteProgramme = {
+  approve: number;
+  /** When a variation is needed; as `approve` if not given. */
+  approveWithVariation?: number;
+  /** After the build, before the Torrens lots can be sold (two-step CDC). */
+  subdivision?: number;
+  note?: string;
+};
+
+/** `timeMonths` is the range seen; `programme` is what the evaluator models (P3). */
+export type Route = { rules?: string[]; ref?: string; timeMonths?: [number, number]; programme?: RouteProgramme; twoStep?: boolean; note?: string };
 
 /** Whether the pathway is permitted; information for P3, never filled into a site. */
 export type Permission = { value: "Permitted" | "Prohibited" | "Check"; clause: string; status: RuleStatus; note?: string };

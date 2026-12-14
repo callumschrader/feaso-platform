@@ -6,7 +6,8 @@ import { configFor, devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readControls } from "./engine-request.ts";
 import { formatUpdated } from "./labels.ts";
 import { money } from "./format.ts";
-import { fsrOptions, fsrText, HIGHER_YIELD } from "./planning-view.ts";
+import { pathwayEvaluation, pathwayLines } from "./pathways.ts";
+import { fsrOptions, fsrText } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -38,14 +39,17 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
   const options = fsrOptions(bundle);
   const dual = options.find((o) => o.pathway === "dual_occ_torrens");
   const semi = options.find((o) => o.pathway === "semi_torrens");
-  const flag = (o: typeof dual) => (o?.higher ? ` ${HIGHER_YIELD}` : "");
+  // Which pathway is best comes from every planning test and the RLV, never the FSR alone (P3).
+  const pathway = pathwayLines(pathwayEvaluation(bundle));
   const maxFSR = keys.includes("maxFSR") && ctl("maxFSR", (v) => `${devType === "duplex" ? "dual occupancy (whole site) " : ""}FSR ${v}:1${dual && s.site_area_m2 ? `, ~${Math.round(s.site_area_m2 * v).toLocaleString("en-AU")} m²` : ""}`);
   const planning = join([
     s.zone?.trim() || "Zone not entered",
     keys.includes("maxHt") && ctl("maxHt", (v) => `height ${v} m`),
-    maxFSR && `${maxFSR}${flag(dual)}`,
-    semi && `semi-detached (per lot) FSR ${fsrText(semi).replace(" · ", ", ")}${flag(semi)}`,
+    maxFSR,
+    semi && `semi-detached (per lot) FSR ${fsrText(semi).replace(" · ", ", ")}`,
     keys.includes("minLot") && ctl("minLot", (v) => `min lot ${v.toLocaleString("en-AU")} m²`),
+    pathway?.best,
+    ...(pathway?.unlocks ?? []),
   ]);
 
   const p = (bundle.scenario?.product && typeof bundle.scenario.product === "object" && !Array.isArray(bundle.scenario.product) ? bundle.scenario.product : {}) as Record<string, unknown>;
