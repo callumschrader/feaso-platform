@@ -16,6 +16,7 @@ import { money, pct, sourceLabel, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
+import { fsrControlNote } from "@/lib/sites/planning-view";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
 import { checkAnchor } from "@/lib/sites/routes";
@@ -599,6 +600,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     permissibility: s.permissibility ?? "",
   });
   const startControls = readControls(s.controls);
+  const fsrNote = fsrControlNote(bundle);
   // Site area, frontage and the planning controls: value, source, Confirmed ("yes"/"no").
   const ctrlInitial: Record<string, string> = {
     "siteArea.value": str(s.site_area_m2),
@@ -843,6 +845,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
             />
           ))}
         </ul>
+        {fsrNote && <Note>{fsrNote}</Note>}
         <InputList>
           <NumberInput id="site-gfa" label="Proposed GFA per dwelling" unit="m²" value={scen.values.gfaEach} changed={scen.changed("gfaEach")} onChange={(v) => build(undefined, undefined, scen.set("gfaEach", v))} />
           <NumberInput

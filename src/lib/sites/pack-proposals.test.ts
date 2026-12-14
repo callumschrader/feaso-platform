@@ -7,7 +7,7 @@ import { valueOf } from "../rules/value";
 import { applyEdit } from "./edit";
 import { readControls, unconfirmedKeys } from "./engine-request";
 import { formOf, jurisdictionOf, packValues } from "./pack-proposals";
-import { readPlanningRun } from "./planning-view";
+import { fsrControlNote, readPlanningRun, type SiteArea } from "./planning-view";
 import { acceptPatch, planFill, planningProposals } from "./proposals";
 import { researchProposals } from "./research-proposals";
 import { evaluateSite } from "./results";
@@ -194,10 +194,10 @@ describe("after it's on the site", () => {
 });
 
 describe("the Research page", () => {
-  async function view(name: FixtureName, today = TODAY, override = {}) {
+  async function view(name: FixtureName, today = TODAY, override = {}, area?: SiteArea) {
     const { l, found } = await lookup(name, override);
     const row = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l, found })), proposals: JSON.parse(JSON.stringify(planFill(blank().site, planningProposals(l, found, blank()), "r", AT).proposals)) } as PlanningRunRow;
-    return readPlanningRun(row, today)!;
+    return Object.assign(readPlanningRun(row, today, area)!, { row });
   }
   const rule = (v: Awaited<ReturnType<typeof view>>, id: string) => (v.pack!.name === null ? undefined : v.pack!.groups.flatMap((g) => g.rows).find((r) => r.id === id));
 
@@ -209,6 +209,36 @@ describe("the Research page", () => {
     expect(rule(v, "IW:pos_min")!.confirmed).toBe(false);
     expect(rule(v, "IW:hpc")!.confirmed).toBe(false);
     expect(v.findings.find((f) => f.field === "fsrArea")!.value).toBe("cl 4.4 2D, cl 4.4 2C");
+  });
+
+  it("59 Neville St: semi-detached FSR is worked out per lot, dual occupancy on the whole site", async () => {
+    const dp: SiteArea = { m2: 551.3, confirmed: true };
+    const v = await view("neville", TODAY, {}, dp);
+    const p = v.pack!;
+    if (p.name === null) throw new Error("no pack");
+    const group = (t: string) => p.groups.find((g) => g.title.startsWith(t))!.rows;
+    const semi = group("Semi-detached");
+    // Per lot: 275.65 m² is >250 ≤300 → 0.8. On the whole site (2C) would give 0.6, the same as the map, which would hide the mistake.
+    expect(semi.filter((r) => r.here).map((r) => [r.id, r.here])).toEqual([["IW:fsr_dwelling_area8", "This site, per lot (2 equal lots of 275.65 m²): 0.8:1, about 441 m² in total"]]);
+    expect(semi.some((r) => r.id === "IW:fsr_map")).toBe(false); // (2C) displaces the mapped FSR
+    const dual = group("Dual occupancy + Torrens: development");
+    expect(dual.filter((r) => r.here).map((r) => [r.id, r.here])).toEqual([["IW:fsr_map", "This site, whole site (551.3 m²): 0.6:1, about 331 m² in total"]]);
+    expect(dual.some((r) => r.id === "IW:fsr_dwelling_area8")).toBe(false);
+
+    const b = blank();
+    b.site = { ...b.site, site_area_m2: 551.3, site_area_accepted: true };
+    b.planning = v.row;
+    expect(fsrControlNote(b, TODAY)).toBe("Max FSR here is for a dual occupancy, on the whole site. Semi-detached is worked out per lot: 0.8:1, about 441 m² in total (Inner West LEP 2022 cl 4.4(2C)). See Council rules on the Research page.");
+    b.site = { ...b.site, site_area_accepted: false };
+    expect(fsrControlNote(b, TODAY)).toContain("in total (unconfirmed)");
+    b.planning = null;
+    expect(fsrControlNote(b, TODAY)).toMatch(/whole site\. A semi-detached FSR is worked out per lot/);
+    expect(fsrControlNote(townhouseBundle(), TODAY)).toBeNull();
+  });
+
+  it("without a site area the cadastre's is used, and says it isn't confirmed", async () => {
+    const v = await view("neville");
+    expect(rule(v, "IW:fsr_dwelling_area8")!.here).toMatch(/per lot .*0\.8:1, about 432 m² in total\. Site area not confirmed$/);
   });
 
   it("state rules turn unconfirmed on 1 Feb 2027; council rules don't", async () => {

@@ -36,7 +36,7 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
   const planning = join([
     s.zone?.trim() || "Zone not entered",
     keys.includes("maxHt") && ctl("maxHt", (v) => `height ${v} m`),
-    keys.includes("maxFSR") && ctl("maxFSR", (v) => `FSR ${v}:1`),
+    keys.includes("maxFSR") && ctl("maxFSR", (v) => `${devType === "duplex" ? "dual occupancy " : ""}FSR ${v}:1`),
     keys.includes("minLot") && ctl("minLot", (v) => `min lot ${v.toLocaleString("en-AU")} m²`),
   ]);
 

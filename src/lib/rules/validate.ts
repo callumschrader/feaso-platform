@@ -71,6 +71,7 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (r.control && p.kind !== "council") at("only a council pack fills controls");
     for (const m of valueIssues(r)) at(m);
   }
+  for (const r of p.rules) for (const id of r.unless ?? []) if (!ids.has(id) || id === r.id) bad(`${r.id}: unless names no other rule "${id}"`);
   const used = new Set<string>();
   for (const [pid, pathway] of Object.entries(p.pathways)) {
     for (const [route, def] of Object.entries(pathway.routes)) {

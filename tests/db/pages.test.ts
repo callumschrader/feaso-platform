@@ -656,6 +656,22 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(planning.body).toContain("From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026");
     });
 
+    it("59 Neville St (P2): the FSR control says whole site, and Council rules works out the semi-detached FSR per lot", async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Neville page`, address: "59 Neville Street Marrickville", siteArea: 551.3, share: true });
+      if (!r.ok) throw new Error(`create Neville site: ${r.error}`);
+      ok(await w.admin.from("sites").update({ site_area_accepted: true }).eq("id", r.siteId), "confirm area");
+      ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", r.siteId), "full mode");
+      const run = await runPlanningLookup(w.users.aAnalyst1.client, a, r.siteId, replayFetch(["neville"]), { backoffMs: 0, attempts: 1 });
+      if (!run.ok) throw new Error(`lookup: ${run.error}`);
+      const research = await get(site(r.siteId, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain("This site, per lot (2 equal lots of 275.65 m²): 0.8:1, about 441 m² in total");
+      expect(research.body).toContain("This site, whole site (551.3 m²): 0.6:1, about 331 m² in total");
+      const planning = await get(site(r.siteId, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(planning.body).toContain("Max FSR (dual occupancy, whole site)");
+      expect(planning.body).toContain("Semi-detached is worked out per lot: 0.8:1, about 441 m² in total (Inner West LEP 2022 cl 4.4(2C)).");
+    });
+
     it("a layer that didn't load shows Couldn't check, never clear", async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
       const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood", share: true });

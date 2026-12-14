@@ -13,12 +13,13 @@ import { LAYERS } from "../planning/layers.ts";
 import { dayText, packExpired, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { packById } from "../rules/packs.ts";
 import type { PathwayId, RouteId, Rule, RulePack } from "../rules/types.ts";
-import { ruleText } from "../rules/value.ts";
-import { ruleApplies, type Jurisdiction } from "../rules/resolve.ts";
+import { ruleText, valueOf } from "../rules/value.ts";
+import { routeRules, type Jurisdiction } from "../rules/resolve.ts";
+import { devTypeOf } from "./dev-types.ts";
 import { safeUrl } from "./format.ts";
 import { jurisdictionOf } from "./pack-proposals.ts";
 import { readProposals, type Proposal } from "./proposals.ts";
-import type { Json, PlanningRunRow } from "./types.ts";
+import type { Json, PlanningRunRow, SiteBundle } from "./types.ts";
 
 export type OnSite = "filled" | "same" | "pending" | "accepted" | "rejected" | "outranked" | "pack";
 
@@ -33,11 +34,33 @@ export const ON_SITE_TEXT: Record<OnSite, string> = {
 };
 
 /** One rule as shown on the Research page. */
-export type PackRuleRow = { id: string; label: string; text: string; clause: string; checked: string; confirmed: boolean; note: string | null };
+export type PackRuleRow = { id: string; label: string; text: string; clause: string; checked: string; confirmed: boolean; note: string | null; /** The rule worked out for this site (FSR). */ here: string | null };
 export type PackGroup = { title: string; rows: PackRuleRow[] };
 export type PackView =
   | { name: null; reason: string }
-  | { name: string; id: string; version: number; checked: string; areas: string | null; note: string | null; recheck: string | null; gaps: string[]; groups: PackGroup[] };
+  | { name: string; id: string; version: number; checked: string; areas: string | null; note: string | null; recheck: string | null; gaps: string[]; groups: PackGroup[]; semiFsr: { text: string; clause: string } | null };
+
+/** The site's area, for working rules out: the site's own (a deposited plan outranks the cadastre), else the cadastre's. */
+export type SiteArea = { m2: number | null; confirmed: boolean };
+export const siteAreaOf = (s: Pick<SiteBundle["site"], "site_area_m2" | "site_area_accepted">): SiteArea => ({ m2: s.site_area_m2, confirmed: s.site_area_m2 !== null && s.site_area_accepted !== false });
+
+const m2 = (n: number, dp = 0) => `${n.toLocaleString("en-AU", { maximumFractionDigits: dp })} m²`;
+
+/**
+ * An FSR rule worked out for the site. A dual occupancy's is for the whole
+ * site; a semi-detached pair's is for each Torrens lot (Inner West cl
+ * 4.5(3)(a)), assuming two equal lots until lots can be entered.
+ */
+function fsrHere(rule: Rule, pathway: PathwayId, area: SiteArea, fsrMap: number | null): { text: string; fsr: number } | null {
+  if (rule.unit !== ":1" || area.m2 === null) return null;
+  const perLot = pathway === "semi_torrens";
+  const lot = area.m2 / 2;
+  const fsr = valueOf(rule, { siteArea: area.m2, lotArea: perLot ? lot : null, fsrMap });
+  if (fsr === null) return null;
+  const total = `${fsr}:1, about ${m2(area.m2 * fsr)} in total`;
+  const on = perLot ? `per lot (2 equal lots of ${m2(lot, 2)})` : `whole site (${m2(area.m2, 2)})`;
+  return { text: `This site, ${on}: ${total}${area.confirmed ? "" : ". Site area not confirmed"}`, fsr };
+}
 
 const PATHWAY_TEXT: Record<PathwayId, string> = {
   kdr: "Single dwelling (knockdown rebuild)",
@@ -48,12 +71,10 @@ const PATHWAY_TEXT: Record<PathwayId, string> = {
 const ROUTE_TEXT: Record<RouteId, string> = { DA: "development application", CDC: "complying development", LMR: "low and mid-rise housing area" };
 
 /** The rules that could apply at the site, by pathway. VERIFY and out-of-date rules show as unconfirmed, never hidden. */
-export function packView(j: Jurisdiction, today: string): PackView {
+export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: null, confirmed: false }, fsrMap: number | null = null): PackView {
   if (!j.pack) return { name: null, reason: j.reason };
   const { pack } = j;
-  const row = (p: RulePack, r: Rule): PackRuleRow => ({ id: `${p.id}:${r.id}`, label: r.label, text: ruleText(r), clause: `${r.instrument} ${r.clause}`, checked: dayText(r.checked), confirmed: (p.kind === "state" || j.fromMap) && ruleConfirmed(p, r, today), note: r.note ?? null });
-  // Forms aren't filtered here: attached and detached rules both show.
-  const here = (r: Rule) => ruleApplies({ ...r, when: r.when && { ...r.when, form: undefined } }, j, null);
+  const row = (p: RulePack, r: Rule, pid: PathwayId): PackRuleRow => ({ here: p.kind === "council" ? (fsrHere(r, pid, area, fsrMap)?.text ?? null) : null, id: `${p.id}:${r.id}`, label: r.label, text: ruleText(r), clause: `${r.instrument} ${r.clause}`, checked: dayText(r.checked), confirmed: (p.kind === "state" || j.fromMap) && ruleConfirmed(p, r, today), note: r.note ?? null });
   const groups: PackGroup[] = [];
   for (const pid of ["dual_occ_torrens", "semi_torrens"] as const) {
     const pathway = pack.pathways[pid];
@@ -61,15 +82,15 @@ export function packView(j: Jurisdiction, today: string): PackView {
       const from = def?.ref ? packById(def.ref) : pack;
       const ids = def?.rules ?? from?.pathways[pid]?.routes[route]?.rules ?? [];
       if (!from) continue;
-      const rows = ids.map((id) => from.rules.find((r) => r.id === id)!).filter(here).map((r) => row(from, r));
+      const rows = routeRules(from, ids, j).map((r) => row(from, r, pid));
       const p = route === "DA" ? pathway?.permission : undefined;
-      if (p) rows.unshift({ id: `${pack.id}:permission:${pid}`, label: "Permitted in the zone", text: p.value, clause: `${pack.applies!.lep} ${p.clause}`, checked: dayText(pack.checked), confirmed: p.status === "Confirmed", note: p.note ?? null });
+      if (p) rows.unshift({ here: null, id: `${pack.id}:permission:${pid}`, label: "Permitted in the zone", text: p.value, clause: `${pack.applies!.lep} ${p.clause}`, checked: dayText(pack.checked), confirmed: p.status === "Confirmed", note: p.note ?? null });
       groups.push({ title: `${PATHWAY_TEXT[pid]}: ${ROUTE_TEXT[route]}`, rows });
     }
   }
   groups.push({
     title: "Contributions, each additional dwelling",
-    rows: pack.contributions.map((c) => ({ id: `${pack.id}:${c.id}`, label: c.label, text: c.perAdditionalDwelling === null ? "Not known" : `$${c.perAdditionalDwelling.toLocaleString("en-AU")}`, clause: "", checked: dayText(c.checked), confirmed: c.status === "Confirmed", note: c.note })),
+    rows: pack.contributions.map((c) => ({ here: null, id: `${pack.id}:${c.id}`, label: c.label, text: c.perAdditionalDwelling === null ? "Not known" : `$${c.perAdditionalDwelling.toLocaleString("en-AU")}`, clause: "", checked: dayText(c.checked), confirmed: c.status === "Confirmed", note: c.note })),
   });
   const areas = [...j.fsrAreas.map((a) => `FSR Map ${a}`), ...j.lotSizeAreas.map((a) => `Lot Size Map ${a}`)].join(", ");
   const states = [packById("STATE-LRHDC"), packById("STATE-LMR")].filter((p): p is RulePack => !!p?.recheckBy);
@@ -77,7 +98,11 @@ export function packView(j: Jurisdiction, today: string): PackView {
   const recheck = due.length
     ? due.map((p) => `${p.name}: ${packExpired(p, today) ? "unconfirmed since" : "recheck by"} ${dayText(p.recheckBy!)}.${p.recheckNote ? ` ${p.recheckNote}` : ""}`).join(" ")
     : null;
-  return { name: pack.name, id: pack.id, version: pack.version, checked: dayText(pack.checked), areas: areas || null, note: j.note, recheck, gaps: pack.gaps, groups };
+  const semi = routeRules(pack, pack.pathways.semi_torrens?.routes.DA?.rules ?? [], j).find((r) => fsrHere(r, "semi_torrens", area, fsrMap));
+  const worked = semi && fsrHere(semi, "semi_torrens", area, fsrMap);
+  const sure = semi && area.confirmed && j.fromMap && ruleConfirmed(pack, semi, today);
+  const semiFsr = semi && worked ? { text: `${worked.fsr}:1, about ${m2(area.m2! * worked.fsr)} in total${sure ? "" : " (unconfirmed)"}`, clause: `${semi.instrument} ${semi.clause}` } : null;
+  return { semiFsr, name: pack.name, id: pack.id, version: pack.version, checked: dayText(pack.checked), areas: areas || null, note: j.note, recheck, gaps: pack.gaps, groups };
 }
 
 export type FindingRow = Finding & { onSite: OnSite | null };
@@ -157,7 +182,7 @@ export function storedLmr(v: unknown): LmrScreen | null {
   return { state, nearestStation: st, townCentre: tc, excluded: typeof v.excluded === "boolean" ? v.excluded : null, note: text(v.note) ?? "" };
 }
 
-export function readPlanningRun(row: PlanningRunRow | null | undefined, today: string = sydneyDay(new Date())): PlanningView | null {
+export function readPlanningRun(row: PlanningRunRow | null | undefined, today: string = sydneyDay(new Date()), siteArea?: SiteArea): PlanningView | null {
   if (!row) return null;
   const step = isObj(row.step_planning) ? row.step_planning : {};
   const lookup = isObj(step.lookup) ? step.lookup : {};
@@ -183,7 +208,8 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined, today: s
     const onSite = (p: Proposal): OnSite => (p.pack && ["filled", "same", "accepted"].includes(p.outcome) ? "pack" : p.outcome);
     const outcome = new Map(proposals.map((x) => [x.field, onSite(x)]));
     const mapped = interpret(layers, (checkedAt ?? "").slice(0, 10), lmr?.screen ?? null);
-    pack = packView(jurisdictionOf(mapped, text(address.matched)), today);
+    const area = siteArea?.m2 != null ? siteArea : { m2: property?.areaM2 ?? null, confirmed: false };
+    pack = packView(jurisdictionOf(mapped, text(address.matched)), today, area, mapped.maxFSR?.value ?? null);
     findings = mapFindings({ layers, lot, property, site, lmr }, mapped).map((f) => ({
       ...f,
       url: f.url || null,
@@ -205,4 +231,17 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined, today: s
     lmr: isObj(found.lmr) ? text(found.lmr.note) : null,
     attribution: list(lookup.attribution).map(text).filter((s): s is string => !!s),
   };
+}
+
+/**
+ * Says what the site's Max FSR control is: a dual occupancy's, for the whole
+ * site. The semi-detached figure is per lot and can be quite different (59
+ * Neville St: 0.6 against 0.8). Null for other development types.
+ */
+export function fsrControlNote(bundle: SiteBundle, today?: string): string | null {
+  if (devTypeOf(bundle) !== "duplex") return null;
+  const pack = readPlanningRun(bundle.planning, today, siteAreaOf(bundle.site))?.pack;
+  const semi = pack && pack.name !== null ? pack.semiFsr : null;
+  const start = "Max FSR here is for a dual occupancy, on the whole site.";
+  return semi ? `${start} Semi-detached is worked out per lot: ${semi.text} (${semi.clause}). See Council rules on the Research page.` : `${start} A semi-detached FSR is worked out per lot and can differ.`;
 }

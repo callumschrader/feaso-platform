@@ -91,7 +91,7 @@ export function mapFindings(input: FindingsInput, found: Interpreted): Finding[]
 
   control("zone", "Zoning", "zoning");
   control("council", "Council / LEP", "zoning");
-  control("maxFSR", "Max FSR", "fsr", ":1");
+  control("maxFSR", "Mapped FSR", "fsr", ":1");
   control("maxHt", "Max height", "height", " m");
   control("minSub", "Min subdivision lot size", "lotSize", " m²");
 

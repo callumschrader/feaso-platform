@@ -107,8 +107,9 @@ function RulePackSection({ pack }: { pack: PackView }) {
               <li key={r.id} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]" data-rule={r.id}>
                 <span className="font-medium">{r.label}</span>
                 <span className="space-y-1">
+                  {r.here && <span className="block font-semibold">{r.here}</span>}
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{r.text}</span>
+                    <span className={r.here ? "" : "font-semibold"}>{r.text}</span>
                     {!r.confirmed && <span className="rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
                   </span>
                   {r.note && <span className="block text-olive/80">{r.note}</span>}

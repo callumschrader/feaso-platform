@@ -241,7 +241,7 @@
     },
     {
       "id": "fsr_map",
-      "label": "Max FSR elsewhere",
+      "label": "Max FSR (from the FSR Map)",
       "value": {
         "type": "from",
         "from": "fsr_map"
@@ -253,7 +253,14 @@
       "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
       "checked": "2026-12-14",
       "status": "Confirmed",
-      "note": "Where no FSR Map area in cl 4.4(2B) or (2C) covers the development."
+      "note": "Where no FSR Map area in cl 4.4(2B) or (2C) covers the development.",
+      "unless": [
+        "fsr_dwelling_area8",
+        "fsr_dual_occ_2_6",
+        "fsr_dual_occ_3_4",
+        "fsr_dual_occ_5",
+        "fsr_dual_occ_7"
+      ]
     },
     {
       "id": "lot_min",

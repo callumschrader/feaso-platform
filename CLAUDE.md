@@ -194,6 +194,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Never fill permissibility from a pack.
 - The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
 - **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
+- **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot (`fsrHere`, `fsrControlNote` in `planning-view.ts`).
 - A DCP control is argued on merit; cl 4.6 is only for LEP standards (`kind`).
 
 ## Site pages and deleting sites (Package A1)

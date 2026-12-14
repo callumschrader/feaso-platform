@@ -58,7 +58,7 @@ describe("toResolve", () => {
     });
     const t = toResolve(b, evaluateSite(b, NOW));
     const unconfirmed = t.groups.find((g) => g.key === "unconfirmed")!.items;
-    expect(unconfirmed.map((i) => i.text)).toEqual(["Frontage 15 m: Placeholder", "Max FSR 0.5:1: Research"]);
+    expect(unconfirmed.map((i) => i.text)).toEqual(["Frontage 15 m: Placeholder", "Max FSR (dual occupancy, whole site) 0.5:1: Research"]);
     expect(unconfirmed.map((i) => i.href)).toEqual([`/sites/${ID}/full?tab=site#field-frontage`, `/sites/${ID}/full?tab=site#field-maxFSR`]);
     expect(unconfirmed.every((i) => i.status === "Unconfirmed")).toBe(true);
   });

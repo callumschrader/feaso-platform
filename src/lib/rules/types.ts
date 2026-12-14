@@ -53,6 +53,8 @@ export type Rule = {
   checked: string;
   status: RuleStatus;
   when?: RuleWhen;
+  /** Drops out where any of these rules in the same route applies (the mapped FSR gives way to an FSR Map area's table). */
+  unless?: string[];
   control?: PackControl;
   note?: string;
 };

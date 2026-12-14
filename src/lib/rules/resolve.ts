@@ -83,6 +83,12 @@ export function resolvePack(w: Where): Jurisdiction {
   };
 }
 
+/** A route's rules at the site, for every form, without those another rule in the route displaces. */
+export function routeRules(pack: RulePack, ids: readonly string[], at: Pick<Resolved, "fsrAreas" | "lotSizeAreas">): Rule[] {
+  const here = ids.map((id) => pack.rules.find((r) => r.id === id)!).filter((r) => ruleApplies({ ...r, when: r.when && { ...r.when, form: undefined } }, at, null));
+  return here.filter((r) => !r.unless?.some((id) => here.some((x) => x.id === id)));
+}
+
 export type Form = "attached" | "detached" | null;
 
 /** Whether a rule's conditions hold; an unknown form matches no form-specific rule. */

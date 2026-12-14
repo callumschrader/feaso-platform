@@ -12,6 +12,7 @@ Second of P1 → P2 → P3 → A2 → P4 → A3. No schema change, no engine cha
 - **Recheck-by:** from that day, pack values read as Unconfirmed until the pack is checked again (edit its dates) or the value is ticked again (its source gains "rechecked …").
 - **Claude research:** agreeing with the pack, or repeating the map value it overrides, proposes nothing; a different value is held ("Differs from the rule pack"). The prompt is unchanged.
 - **Research page:** "Council rules" lists the rules by pathway with clause and date, VERIFY marked Unconfirmed, and what isn't covered. Councils without a pack say so. Permissibility is shown, never filled.
+- **FSR: whole site or per lot** (after the owner's review, 59 Neville St). The duplex control is labelled "Max FSR (dual occupancy, whole site)", with a note giving the semi-detached figure. Council rules works each FSR out for the site: per lot for semi-detached (two equal lots until lots can be entered), whole site for a dual occupancy. The mapped FSR drops out where an FSR Map area's table applies (`unless`). The map finding is now "Mapped FSR".
 - The low and mid-rise numbers on Site & planning now come from `STATE-LMR`.
 - Lookup `schema` is 3, so research doesn't reuse a lookup from before the packs.
 
