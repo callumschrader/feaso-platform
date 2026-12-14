@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
+import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
@@ -82,6 +83,14 @@ export function ResearchPanel({ research, canReadResearch, title = "Research" }:
 }
 
 /* ---------------- Site & planning ---------------- */
+
+/** Housing SEPP low and mid-rise standards, from the state rule pack. */
+const LMR = {
+  lot: ruleNumber("STATE-LMR", "lot_min"),
+  width: ruleNumber("STATE-LMR", "width_min"),
+  fsr: ruleNumber("STATE-LMR", "fsr_max"),
+  height: ruleNumber("STATE-LMR", "height_max"),
+};
 
 /** Unit for each planning control. */
 export const CONTROL_UNITS: Record<string, string> = { minLot: "m²", sitePerDwelling: "m²", minFront: "m", maxFSR: ":1", maxHt: "m", minSub: "m²" };
@@ -221,7 +230,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         {fsrArea !== null && cfg.devType === "duplex" && (
           <Note>
             Max GFA at FSR: {Math.round(fsrArea)} m² ({Math.round(fsrArea / 2)} m² per dwelling). Under the Housing SEPP low and mid-rise standards a
-            dual occupancy needs 450 m², 12 m frontage, max FSR 0.65:1 and 9.5 m height. A council LEP can be more generous, so use whichever applies.
+            dual occupancy needs {LMR.lot} m², {LMR.width} m frontage, max FSR {LMR.fsr}:1 and {LMR.height} m height. A council LEP can be more generous, so use whichever applies.
           </Note>
         )}
         {fsrArea !== null && cfg.devType === "townhouses" && (

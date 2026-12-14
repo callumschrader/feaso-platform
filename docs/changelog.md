@@ -1,5 +1,20 @@
 # Changelog
 
+## Pathway engine P2: council and state rule packs (14 Dec 2026, branch `pathway-2-rule-packs`)
+
+Second of P1 → P2 → P3 → A2 → P4 → A3. No schema change, no engine change: no `ENGINE_VERSION` bump, request hashes unchanged, and nothing stored changes by itself.
+
+- **Rule packs** (`src/lib/rules/packs/*.json`, checked by `validate.ts`): `CB-Area2`, `CB-Area1` (LEP only), `IW`, `STATE-LRHDC`, `STATE-LMR`. Each rule has a value, unit, kind (standard, DCP, non-refusal, code), clause, source, date checked and status (Confirmed or VERIFY). Both state packs have `recheckBy` 2027-02-01 (Codes SEPP Amendment No 691, Housing SEPP Amendment No 692).
+- **Inner West from the LEP** (`docs/research/iwlep-2022-extract.md`, committed as received): semi-detached FSR cl 4.4(2C) by lot (FSR Map Area 8), dual occupancy FSR cl 4.4(2B) by site (Areas 2 to 7), otherwise the mapped FSR; Lot Size Map Area 1 gives 200 m² and 7 m. One pack for the LEP, with rules chosen by map area. This replaces the FSR scale and the `IW-Marrickville` pack in the 12 Dec spec.
+- **Map areas:** the lookup reads the area labels on the FSR and Lot Size maps (findings "FSR Map area", "Lot Size Map area"). The map service gives Area 8 no label, only "Clause 4.4 2C", so the pack names it by clause (`mapAreaByClause`). The suburb is used only when the FSR Map couldn't be read, and never confirms anything.
+- **Controls from packs** (`src/lib/sites/pack-proposals.ts`): two-dwelling sites in R2; minSub only for Torrens title. A pack value replaces the map's proposal for the same control (the Lot Size Map stays `facts.lotSizeMap`). Values already on the site still wait for Accept or Reject.
+- **Confirmed on arrival** (owner's decision, 14 Dec 2026): a Confirmed rule arrives ticked, labelled "From rule pack CB-Area2: … cl 4.1A(5), checked 12 Dec 2026", when its sub-area was read from the LEP's map. VERIFY, out-of-date, suburb-suggested, and area-banded values on an unconfirmed site area arrive unticked. Users can untick. Changing the value by hand drops the label.
+- **Recheck-by:** from that day, pack values read as Unconfirmed until the pack is checked again (edit its dates) or the value is ticked again (its source gains "rechecked …").
+- **Claude research:** agreeing with the pack, or repeating the map value it overrides, proposes nothing; a different value is held ("Differs from the rule pack"). The prompt is unchanged.
+- **Research page:** "Council rules" lists the rules by pathway with clause and date, VERIFY marked Unconfirmed, and what isn't covered. Councils without a pack say so. Permissibility is shown, never filled.
+- The low and mid-rise numbers on Site & planning now come from `STATE-LMR`.
+- Lookup `schema` is 3, so research doesn't reuse a lookup from before the packs.
+
 ## Pathway engine P1: site facts from the lookup (12 Dec 2026, branch `pathway-1-lookup`)
 
 First of P1 → P2 → P3 → A2 → P4 → A3 (decisions in `docs/pathway-engine-and-council-rule-packs.md` and the owner's approvals of 12 Dec 2026). No engine change: no `ENGINE_VERSION` bump, request hashes unchanged.

@@ -10,11 +10,17 @@ import { mapFindings, type Finding } from "../planning/findings.ts";
 import type { LmrScreen } from "../planning/lmr.ts";
 import { interpret, type LayerResult } from "../planning/interpret.ts";
 import { LAYERS } from "../planning/layers.ts";
+import { dayText, packExpired, ruleConfirmed, sydneyDay } from "../rules/label.ts";
+import { packById } from "../rules/packs.ts";
+import type { PathwayId, RouteId, Rule, RulePack } from "../rules/types.ts";
+import { ruleText } from "../rules/value.ts";
+import { ruleApplies, type Jurisdiction } from "../rules/resolve.ts";
 import { safeUrl } from "./format.ts";
+import { jurisdictionOf } from "./pack-proposals.ts";
 import { readProposals, type Proposal } from "./proposals.ts";
 import type { Json, PlanningRunRow } from "./types.ts";
 
-export type OnSite = "filled" | "same" | "pending" | "accepted" | "rejected" | "outranked";
+export type OnSite = "filled" | "same" | "pending" | "accepted" | "rejected" | "outranked" | "pack";
 
 export const ON_SITE_TEXT: Record<OnSite, string> = {
   filled: "Filled in on the site (unconfirmed)",
@@ -23,7 +29,56 @@ export const ON_SITE_TEXT: Record<OnSite, string> = {
   accepted: "Accepted (unconfirmed)",
   rejected: "Rejected: the site's value kept",
   outranked: "Differs, but the site's value comes from a deposited plan, survey or a confirmed answer: kept",
+  pack: "Set by the council rule pack, not this map",
 };
+
+/** One rule as shown on the Research page. */
+export type PackRuleRow = { id: string; label: string; text: string; clause: string; checked: string; confirmed: boolean; note: string | null };
+export type PackGroup = { title: string; rows: PackRuleRow[] };
+export type PackView =
+  | { name: null; reason: string }
+  | { name: string; id: string; version: number; checked: string; areas: string | null; note: string | null; recheck: string | null; gaps: string[]; groups: PackGroup[] };
+
+const PATHWAY_TEXT: Record<PathwayId, string> = {
+  kdr: "Single dwelling (knockdown rebuild)",
+  dual_occ: "Dual occupancy",
+  dual_occ_torrens: "Dual occupancy + Torrens",
+  semi_torrens: "Semi-detached (Torrens)",
+};
+const ROUTE_TEXT: Record<RouteId, string> = { DA: "development application", CDC: "complying development", LMR: "low and mid-rise housing area" };
+
+/** The rules that could apply at the site, by pathway. VERIFY and out-of-date rules show as unconfirmed, never hidden. */
+export function packView(j: Jurisdiction, today: string): PackView {
+  if (!j.pack) return { name: null, reason: j.reason };
+  const { pack } = j;
+  const row = (p: RulePack, r: Rule): PackRuleRow => ({ id: `${p.id}:${r.id}`, label: r.label, text: ruleText(r), clause: `${r.instrument} ${r.clause}`, checked: dayText(r.checked), confirmed: (p.kind === "state" || j.fromMap) && ruleConfirmed(p, r, today), note: r.note ?? null });
+  // Forms aren't filtered here: attached and detached rules both show.
+  const here = (r: Rule) => ruleApplies({ ...r, when: r.when && { ...r.when, form: undefined } }, j, null);
+  const groups: PackGroup[] = [];
+  for (const pid of ["dual_occ_torrens", "semi_torrens"] as const) {
+    const pathway = pack.pathways[pid];
+    for (const [route, def] of Object.entries(pathway?.routes ?? {}) as [RouteId, NonNullable<RulePack["pathways"][PathwayId]>["routes"][RouteId]][]) {
+      const from = def?.ref ? packById(def.ref) : pack;
+      const ids = def?.rules ?? from?.pathways[pid]?.routes[route]?.rules ?? [];
+      if (!from) continue;
+      const rows = ids.map((id) => from.rules.find((r) => r.id === id)!).filter(here).map((r) => row(from, r));
+      const p = route === "DA" ? pathway?.permission : undefined;
+      if (p) rows.unshift({ id: `${pack.id}:permission:${pid}`, label: "Permitted in the zone", text: p.value, clause: `${pack.applies!.lep} ${p.clause}`, checked: dayText(pack.checked), confirmed: p.status === "Confirmed", note: p.note ?? null });
+      groups.push({ title: `${PATHWAY_TEXT[pid]}: ${ROUTE_TEXT[route]}`, rows });
+    }
+  }
+  groups.push({
+    title: "Contributions, each additional dwelling",
+    rows: pack.contributions.map((c) => ({ id: `${pack.id}:${c.id}`, label: c.label, text: c.perAdditionalDwelling === null ? "Not known" : `$${c.perAdditionalDwelling.toLocaleString("en-AU")}`, clause: "", checked: dayText(c.checked), confirmed: c.status === "Confirmed", note: c.note })),
+  });
+  const areas = [...j.fsrAreas.map((a) => `FSR Map ${a}`), ...j.lotSizeAreas.map((a) => `Lot Size Map ${a}`)].join(", ");
+  const states = [packById("STATE-LRHDC"), packById("STATE-LMR")].filter((p): p is RulePack => !!p?.recheckBy);
+  const due = [pack, ...states].filter((p) => p.recheckBy);
+  const recheck = due.length
+    ? due.map((p) => `${p.name}: ${packExpired(p, today) ? "unconfirmed since" : "recheck by"} ${dayText(p.recheckBy!)}.${p.recheckNote ? ` ${p.recheckNote}` : ""}`).join(" ")
+    : null;
+  return { name: pack.name, id: pack.id, version: pack.version, checked: dayText(pack.checked), areas: areas || null, note: j.note, recheck, gaps: pack.gaps, groups };
+}
 
 export type FindingRow = Finding & { onSite: OnSite | null };
 
@@ -36,6 +91,8 @@ export type PlanningView = {
   candidates: string[];
   /** One row per value and hazard; empty when the address wasn't found. */
   findings: FindingRow[];
+  /** The council rules for the site (P2); null when the address wasn't found. */
+  pack: PackView | null;
   pending: Proposal[];
   decided: Proposal[];
   lmr: string | null;
@@ -100,7 +157,7 @@ export function storedLmr(v: unknown): LmrScreen | null {
   return { state, nearestStation: st, townCentre: tc, excluded: typeof v.excluded === "boolean" ? v.excluded : null, note: text(v.note) ?? "" };
 }
 
-export function readPlanningRun(row: PlanningRunRow | null | undefined): PlanningView | null {
+export function readPlanningRun(row: PlanningRunRow | null | undefined, today: string = sydneyDay(new Date())): PlanningView | null {
   if (!row) return null;
   const step = isObj(row.step_planning) ? row.step_planning : {};
   const lookup = isObj(step.lookup) ? step.lookup : {};
@@ -111,6 +168,7 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined): Plannin
   const checkedAt = text(lookup.checkedAt) ?? row.finished_at;
 
   let findings: FindingRow[] = [];
+  let pack: PackView | null = null;
   if (address.status === "found") {
     const layers = storedLayers(lookup.layers);
     const l = isObj(lookup.lot) ? lookup.lot : null;
@@ -121,11 +179,15 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined): Plannin
     const site = st ? { status: stepStatus(st.status), url: safeUrl(st.url) ?? "", analysis: storedAnalysis(st.analysis) } : null;
     const lm = isObj(lookup.lmr) ? lookup.lmr : null;
     const lmr = lm ? { status: stepStatus(lm.status), url: safeUrl(lm.url) ?? "", screen: storedLmr(lm.screen) } : null;
-    const outcome = new Map(proposals.map((x) => [x.field, x.outcome]));
-    findings = mapFindings({ layers, lot, property, site, lmr }, interpret(layers, (checkedAt ?? "").slice(0, 10), lmr?.screen ?? null)).map((f) => ({
+    // A pack value stands in for the map's, so "matches" or "filled in" would be about the wrong number.
+    const onSite = (p: Proposal): OnSite => (p.pack && ["filled", "same", "accepted"].includes(p.outcome) ? "pack" : p.outcome);
+    const outcome = new Map(proposals.map((x) => [x.field, onSite(x)]));
+    const mapped = interpret(layers, (checkedAt ?? "").slice(0, 10), lmr?.screen ?? null);
+    pack = packView(jurisdictionOf(mapped, text(address.matched)), today);
+    findings = mapFindings({ layers, lot, property, site, lmr }, mapped).map((f) => ({
       ...f,
       url: f.url || null,
-      onSite: ((outcome.get(f.field) ?? outcome.get(`fact:${f.field}`)) as OnSite | undefined) ?? null,
+      onSite: outcome.get(f.field) ?? outcome.get(`fact:${f.field}`) ?? null,
     }));
   }
 
@@ -137,6 +199,7 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined): Plannin
     matchedAddress: text(address.matched),
     candidates: list(address.candidates).map(text).filter((s): s is string => !!s),
     findings,
+    pack,
     pending: proposals.filter((p) => p.outcome === "pending"),
     decided: proposals.filter((p) => p.outcome === "accepted" || p.outcome === "rejected"),
     lmr: isObj(found.lmr) ? text(found.lmr.note) : null,

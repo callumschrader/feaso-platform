@@ -114,6 +114,21 @@ export function mapFindings(input: FindingsInput, found: Interpreted): Finding[]
 
   // Pathway engine P1: Clause Application area, road frontages, width, low and mid-rise housing.
   control("localProvisions", "Clause Application area", "localProvisions");
+  // Areas on the FSR and Lot Size maps (P2): shown only where there are some, since most LEPs have none.
+  for (const [field, label, key, layerKey] of [["fsrArea", "FSR Map area", "fsr", "fsr"], ["lotSizeArea", "Lot Size Map area", "lotSize", "lotSize"]] as const) {
+    const areas = found.areas[key];
+    if (!areas?.length) continue;
+    const cl = (c: string) => c.replace(/^Clause /i, "cl ");
+    out.push({
+      field,
+      group: "controls",
+      label,
+      state: "found",
+      value: areas.map((x) => (x.label ? `${x.label}${x.clause ? ` (${cl(x.clause)})` : ""}` : cl(x.clause) || "unnamed")).join(", "),
+      detail: null,
+      url: by.get(layerKey)?.url ?? null,
+    });
+  }
   const site = input.site;
   const a = site?.analysis ?? null;
   const unreadSite = !site || site.status === "failed" || !a;

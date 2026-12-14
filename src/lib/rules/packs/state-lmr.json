@@ -1,0 +1,152 @@
+{
+  "id": "STATE-LMR",
+  "version": 1,
+  "kind": "state",
+  "name": "Low and mid-rise housing area (Housing SEPP)",
+  "checked": "2026-12-12",
+  "recheckBy": "2027-02-01",
+  "recheckNote": "Housing SEPP Amendment No 692 commences on 1 Feb 2027.",
+  "gaps": [
+    "Applies only within 800 m walking distance of a listed station or town centre, and not on excluded land (s 164)"
+  ],
+  "rules": [
+    {
+      "id": "lot_min",
+      "label": "Min lot size",
+      "value": {
+        "type": "number",
+        "value": 450
+      },
+      "unit": "m²",
+      "kind": "non_refusal",
+      "clause": "s 168",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "width_min",
+      "label": "Min width at the front building line",
+      "value": {
+        "type": "number",
+        "value": 12
+      },
+      "unit": "m",
+      "kind": "non_refusal",
+      "clause": "s 168",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "fsr_max",
+      "label": "Max FSR",
+      "value": {
+        "type": "number",
+        "value": 0.65
+      },
+      "unit": ":1",
+      "kind": "non_refusal",
+      "clause": "s 168",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "height_max",
+      "label": "Max height",
+      "value": {
+        "type": "number",
+        "value": 9.5
+      },
+      "unit": "m",
+      "kind": "non_refusal",
+      "clause": "s 168",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "parking_min",
+      "label": "Min car spaces, each dwelling",
+      "value": {
+        "type": "number",
+        "value": 1
+      },
+      "unit": "spaces",
+      "kind": "non_refusal",
+      "clause": "s 168",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    },
+    {
+      "id": "torrens_lot_min",
+      "label": "Min Torrens lot",
+      "value": {
+        "type": "number",
+        "value": 225
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "s 169",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed",
+      "note": "Applies despite any other instrument, for applications from 28 Feb 2025. Not battle-axe lots."
+    },
+    {
+      "id": "torrens_lot_width",
+      "label": "Min Torrens lot width",
+      "value": {
+        "type": "number",
+        "value": 6
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "s 169",
+      "instrument": "Housing SEPP",
+      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "checked": "2026-12-12",
+      "status": "Confirmed"
+    }
+  ],
+  "pathways": {
+    "dual_occ": {
+      "routes": {
+        "LMR": {
+          "rules": [
+            "lot_min",
+            "width_min",
+            "fsr_max",
+            "height_max",
+            "parking_min"
+          ]
+        }
+      }
+    },
+    "dual_occ_torrens": {
+      "routes": {
+        "LMR": {
+          "rules": [
+            "lot_min",
+            "width_min",
+            "fsr_max",
+            "height_max",
+            "parking_min",
+            "torrens_lot_min",
+            "torrens_lot_width"
+          ]
+        }
+      }
+    }
+  },
+  "contributions": [],
+  "precedents": []
+}

@@ -1,5 +1,7 @@
 # Spec: site lookup, council rule packs and pathway recommendation (12 Dec 2026)
 
+> **Updated 14 Dec 2026 (P2):** Inner West is one pack, `IW`, with rules chosen by FSR Map and Lot Size Map area, not former council. Its FSR and lot rules come from `research/iwlep-2022-extract.md`, which replaces the Inner West FSR scale below. The packs in `src/lib/rules/packs/` are the source of truth for values.
+
 Purpose: the tool researches a site, works out which council rules apply, tests every development pathway **and approval route** against them and recommends one, with the reason in one line. This is how "Semi-detached at Marrickville", "Dual occupancy DA at 43 Prince Edward" and "Dual occupancy CDC at 76 Minnamorra" get decided automatically, not by memory.
 
 Builds on: `ux-principles-and-stages.md` (stages, status words, To resolve inbox), `semi-detached-pathway-and-website-rename.md`, `contributions-inner-west.md`, `council-canterbury-bankstown.md`, `state-rules-cdc-and-lmr.md`, `precedents/*.md`.

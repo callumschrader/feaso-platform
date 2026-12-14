@@ -10,7 +10,7 @@ const lookup = (name: FixtureName, address: string) => lookUpPlanning(replayFetc
 describe("analyseBoundaries on recorded cadastre geometry", () => {
   it("43 Prince Edward Ave: 624 m², one 14.02 m frontage; the 3.97 m rear step is a neighbour, not a corner", async () => {
     const r = await lookup("earlwood", "43 Prince Edward Ave, Earlwood");
-    expect(r.schema).toBe(2);
+    expect(r.schema).toBe(3);
     expect(r.property).toMatchObject({ status: "found", areaM2: 624 });
     const a = r.site!.analysis!;
     expect(a.siteType).toBe("mid_block");

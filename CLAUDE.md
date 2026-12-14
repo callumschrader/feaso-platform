@@ -92,6 +92,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      (queries + retries), address, plane (MGA 56 geometry: area, distances, widths), boundaries
 │     │                      (frontages, site type), lmr (LMR screen; data/lmr-stations.json), lookup, interpret; server-fetch.ts
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
+│     ├─ rules/              Rule packs (P2), pure + tested: packs/*.json (the data), types, validate, packs (registry),
+│     │                      resolve (which pack and map areas), value (bands, linear), label (source text, recheck-by)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
@@ -182,7 +184,17 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - `sites.facts` holds what the pathway evaluator needs beyond the columns (`src/lib/sites/facts.ts`). Each entry carries an **authority**: map / cadastre < user < plan (deposited plan or survey) < s10.7. A lookup never replaces a plan or s10.7 value, or a confirmed user answer that outranks it: the proposal is `outranked`. A hand entry against the cadastre still shows as "Differs".
 - **Lot geometry is in MGA zone 56** (`plane.ts`). Never use an ArcGIS layer's `Shape__Area` (Web Mercator, about 45% high in Sydney).
 - **LMR:** only the 99 stations in `src/lib/planning/data/lmr-stations.json` count (status VERIFY against Schedule 11; update the file and its date when the list changes). A straight-line "Outside" is confirmed; anything nearer is "Couldn't check: walking distance needed" until the user records the viewer's answer.
-- Council numbers (e.g. CB cl 4.1A(5) minSub 300) belong in the P2 rule packs, not code.
+- Council numbers (e.g. CB cl 4.1A(5) minSub 300) belong in the rule packs, not code.
+
+## Rule packs (Pathway engine P2)
+
+- **Planning numbers live in `src/lib/rules/packs/*.json`**, never in code. A new council is a new file registered in `packs.ts`; `packs.test.ts` validates every pack. Read numbers with `ruleNumber` / `valueOf`.
+- Status is Confirmed (read from the instrument, or two or more precedents) or VERIFY. VERIFY always shows as Unconfirmed, never hidden.
+- **Choosing a pack** (`resolvePack`): Canterbury-Bankstown by Clause Application area; Inner West by FSR Map and Lot Size Map area labels. The suburb is only a fallback when the FSR Map couldn't be read, and never confirms anything. FSR Map Area 8 has no label on the map service: the pack names it by clause.
+- **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Never fill permissibility from a pack.
+- The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
+- **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
+- A DCP control is argued on merit; cl 4.6 is only for LEP standards (`kind`).
 
 ## Site pages and deleting sites (Package A1)
 
@@ -258,6 +270,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Pathway P2 deploy:** no migration and no recalculation (request hashes don't move). Existing sites change only when someone looks up again and accepts a difference.
 - **Pathway P1 deploy:** `sites_facts` is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't read `facts`).
 - **A1 deploy:** `sites_delete_admin_only` (Admin-only site delete + `api_usage.site_name`) is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed.
 - **5c-2 deploy:**

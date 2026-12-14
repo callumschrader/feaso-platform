@@ -23,8 +23,8 @@ export type SiteStep = Step<{ analysis: BoundaryAnalysis | null; urls: string[] 
 export type LmrStep = Step<{ screen: LmrScreen | null; urls: string[] }>;
 
 export type PlanningLookup = {
-  /** 1: Phase 5a. 2: pathway engine P1 (MGA boundary, site step, LMR step, Local Provisions layer). */
-  schema: 2;
+  /** 1: Phase 5a. 2: pathway engine P1 (MGA boundary, site step, LMR step, Local Provisions layer). 3: LEP map areas and rule-pack values (P2). */
+  schema: 3;
   checkedAt: string;
   /** What was searched for. */
   query: string;
@@ -110,7 +110,7 @@ async function pool<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]>
 export async function lookUpPlanning(fetchFn: FetchFn, address: string, opts: { now?: Date; concurrency?: number } & QueryOpts = {}): Promise<PlanningLookup> {
   const q: QueryOpts = { attempts: opts.attempts, backoffMs: opts.backoffMs, timeoutMs: opts.timeoutMs };
   const result: PlanningLookup = {
-    schema: 2,
+    schema: 3,
     checkedAt: (opts.now ?? new Date()).toISOString(),
     query: address,
     address: await geocode(fetchFn, address, q),

@@ -643,6 +643,19 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(research.body).toContain('data-finding="lmr"');
     });
 
+    it("council rules (P2): the pack, its clauses and dates, and Unconfirmed where not checked", async () => {
+      const research = await get(site(pl, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(research.body).toContain('data-testid="rule-pack"');
+      expect(research.body).toContain("Canterbury-Bankstown, Area 2 (former Canterbury)");
+      const row = (id: string) => research.body.slice(research.body.indexOf(`data-rule="${id}"`)).split("</li>")[0];
+      expect(row("CB-Area2:subdiv_lot_min")).toContain("300 m²");
+      expect(row("CB-Area2:subdiv_lot_min")).toContain("cl 4.1A(5)");
+      expect(row("CB-Area2:subdiv_lot_min")).not.toContain("Unconfirmed");
+      expect(row("CB-Area2:hpc")).toContain("Unconfirmed");
+      const planning = await get(site(pl, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(planning.body).toContain("From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026");
+    });
+
     it("a layer that didn't load shows Couldn't check, never clear", async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
       const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood", share: true });

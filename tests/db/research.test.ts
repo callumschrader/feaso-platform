@@ -90,13 +90,14 @@ describe("a research run", () => {
     expect(planningRuns).toHaveLength(1);
   });
 
-  it("fills empty fields unconfirmed with sources; holds the height that differs from the Portal", async () => {
+  it("fills empty fields unconfirmed with sources, leaves the rule pack's controls alone; holds the height that differs from the Portal", async () => {
     const s = await siteRow(siteId);
     const controls = s.controls as Record<string, { value: number | null; accepted: boolean; source: string }>;
     expect(controls.maxHt).toMatchObject({ value: 8.5, source: expect.stringContaining("Height of Building") }); // the Portal's
-    expect(controls.maxFSR).toMatchObject({ value: 0.5, accepted: false, source: expect.stringContaining("Claude web research") });
-    expect(controls.minLot).toMatchObject({ value: 600, accepted: false });
-    expect(controls.minFront).toMatchObject({ value: 15, accepted: false });
+    // The rule pack sets these in the lookup, before Claude (P2): confirmed, and Claude's equal values propose nothing.
+    for (const [k, value] of [["maxFSR", 0.5], ["minLot", 600], ["minFront", 15]] as const) {
+      expect(controls[k]).toMatchObject({ value, accepted: true, source: expect.stringContaining("From rule pack CB-Area2") });
+    }
     expect(s).toMatchObject({ permissibility: "Permitted", frontage_m: 14.02, frontage_accepted: false, research_status: "done" });
     expect(readFieldMeta(s.field_meta as never).fields.permissibility).toMatchObject({ accepted: false, runId: run.runId });
     expect(readFieldMeta(s.field_meta as never).checks["Significant trees / tree controls"].accepted).toBe(false);
@@ -105,7 +106,7 @@ describe("a research run", () => {
     const by = Object.fromEntries(proposals.map((p) => [p.field, p]));
     expect(by.maxHt).toMatchObject({ outcome: "pending", hold: true, note: expect.stringContaining(PORTAL_DIFFERS) });
     expect(by.siteArea).toMatchObject({ outcome: "pending", value: 619 }); // the cadastre's 624 m² stays
-    expect(by.zone).toBeUndefined();
+    for (const k of ["zone", "maxFSR", "minLot", "minFront"]) expect(by[k]).toBeUndefined();
   });
 
   it("adds sales unconfirmed, not used in the price, licensed, de-duplicated, with distance unknown when not located", async () => {

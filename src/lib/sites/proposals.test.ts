@@ -37,24 +37,24 @@ describe("planningProposals", () => {
     const p = await earlwoodProposals();
     const byField = Object.fromEntries(p.map((x) => [x.field, x]));
     expect(Object.keys(byField)).toEqual(expect.arrayContaining(["location", "lotDp", "siteArea", "council", "zone", "maxHt", "minSub", "check:Acid sulfate soils", "check:Flood planning area"]));
-    expect(byField.maxFSR).toBeUndefined(); // not mapped at Earlwood: a gap, never a guess
-    expect(byField.minLot).toBeUndefined(); // a clause, not a map layer (Claude research, 5c)
+    // Not mapped at Earlwood: set by clause, from the rule pack (P2).
+    expect(byField.maxFSR).toMatchObject({ value: 0.5, pack: "CB-Area2", confirmed: true, source: expect.stringMatching(/^From rule pack CB-Area2: .* cl 4\.4\(2B\)\(c\), checked/) });
+    expect(byField.minLot).toMatchObject({ value: 600, pack: "CB-Area2" });
     expect(byField.maxHt).toMatchObject({ value: 8.5, display: "8.5 m", source: expect.stringMatching(/^NSW Planning Portal, Height of Building \(Canterbury-Bankstown LEP 2023, Clause 4\.3\), 7 Dec 2026$/) });
     expect(byField.siteArea.source).toMatch(/not a survey/);
-    expect(p.every((x) => x.outcome === "pending" && x.sourceUrl?.startsWith("https://"))).toBe(true);
+    expect(p.every((x) => x.outcome === "pending" && (x.pack || x.sourceUrl?.startsWith("https://")))).toBe(true);
   });
 });
 
 describe("planFill", () => {
-  it("fills every empty field, unconfirmed, with its source", async () => {
+  it("fills every empty field with its source, unconfirmed unless it's a confirmed rule-pack value", async () => {
     const site = blankSite();
     const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
     expect(proposals.every((x) => x.outcome === "filled")).toBe(true);
     expect(patch).toMatchObject({ zone: "R2 Low Density Residential", council: "Canterbury-Bankstown LEP 2023", lot_dp: "Lot 15 DP 13843", site_area_accepted: false });
     expect(patch!.site_area_m2).toBeGreaterThan(600);
     expect((patch!.controls as Record<string, { value: number; accepted: boolean }>).maxHt).toMatchObject({ value: 8.5, accepted: false });
-    // Controls the lookup didn't propose are untouched.
-    expect((patch!.controls as Record<string, unknown>).minLot).toEqual({ value: null, source: "Not yet entered", accepted: false });
+    expect((patch!.controls as Record<string, unknown>).minLot).toMatchObject({ value: 600, accepted: true, source: expect.stringContaining("rule pack CB-Area2") });
     const meta = readFieldMeta(patch!.field_meta as never);
     expect(meta.fields.zone).toMatchObject({ accepted: false, runId: "run-1", at: AT });
     expect(meta.fields.location?.accepted).toBe(false);
