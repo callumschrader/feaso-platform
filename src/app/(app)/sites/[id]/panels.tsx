@@ -5,6 +5,7 @@ import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types"
 import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
+import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
@@ -148,6 +149,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const dwellings = dwellingsOf(inputs, cfg);
   const fsr = controls.maxFSR?.value ?? null;
   const fsrByPathway = fsrOptions(bundle);
+  const pathway = pathwayLines(pathwayEvaluation(bundle));
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
   return (
     <div className="space-y-8">
@@ -176,7 +178,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                 <>
                   {label}
                   {c?.source && <FieldSource source={c.source} />}
-                  {key === "maxFSR" && <FsrOptions options={fsrByPathway} />}
+                  {key === "maxFSR" && <FsrOptions options={fsrByPathway} pathway={pathway} />}
                 </>,
                 unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
                 c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,

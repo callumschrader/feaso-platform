@@ -1,0 +1,114 @@
+/** The pathway evaluator's inputs and results (pathway engine P3). Type-only. */
+import type { CoreInputs } from "../engine/core/types.ts";
+import type { Jurisdiction } from "../rules/resolve.ts";
+import type { Measure, PathwayId, RouteId, RuleKind } from "../rules/types.ts";
+
+/** A measurement of the site, and whether someone has confirmed it. */
+export type Fact = { value: number | null; confirmed: boolean };
+
+/** A hazard or planning map at the site: what's on it, or that it couldn't be read. */
+export type MapLand = { status: "found" | "not found" | "failed"; classes: string[] };
+
+/** "check": near a station or centre, but the walk isn't known. "unread": the screen hasn't run. */
+export type LmrAnswer = "inside" | "outside" | "check" | "unread";
+
+export type PathwaySite = {
+  jurisdiction: Jurisdiction;
+  /** Zone code, e.g. "R2". */
+  zone: string;
+  area: Fact;
+  /** The two Torrens lots (m²). Two equal lots when not given. */
+  lots?: readonly [number, number];
+  frontage: Fact;
+  /** Width at distances back from the street. */
+  widths: readonly { setbackM: number; widthM: number | null }[];
+  widthConfirmed: boolean;
+  siteType: string | null;
+  lotSizeMap: number | null;
+  /** "none": read, and the land isn't on the Lot Size Map, so there is no LEP minimum. */
+  lotSizeMapState: "value" | "none" | "unknown";
+  fsrMap: number | null;
+  heightMap: number | null;
+  proposedHeight: number;
+  /** The site's own planning controls: an unticked or different value holds a test at Unconfirmed. */
+  controls: Readonly<Record<string, { value?: number | null; accepted?: boolean | null } | undefined>>;
+  land: Readonly<Record<string, MapLand | undefined>>;
+  lmr: LmrAnswer;
+  lmrConfirmed: boolean;
+  form: "attached" | "detached" | null;
+  /** Car spaces per dwelling. */
+  cars: number;
+  /** Lots in the street, if a survey of them exists (Inner West lot pattern). */
+  streetLots?: readonly { area: number; frontage: number }[];
+};
+
+export type PathwayMoney = {
+  /** The site's costs and programme; null when they aren't complete. Each option changes floor area, price, months and contributions. */
+  core: CoreInputs | null;
+  /** How price changes with floor area: price ∝ area^e. An assumption, never confirmed. */
+  elasticity: number;
+};
+
+/**
+ * pass         meets the rule on confirmed values
+ * unconfirmed  meets it, or can't be tested, on something not confirmed
+ * variation    misses it, but a DA can seek a variation (cl 4.6, or merit for a DCP control)
+ * near         misses it with no variation possible, by 10% or less on an unconfirmed measurement
+ * fail         rules the option out
+ */
+export type TestResult = "pass" | "unconfirmed" | "variation" | "near" | "fail";
+
+export type PathwayTest = {
+  id: string;
+  label: string;
+  measure: Measure | "permission" | "land" | "lmr";
+  kind: RuleKind | null;
+  result: TestResult;
+  /** "14.45 / 15 m (−3.7%)" or words. */
+  detail: string;
+  /** Relative margin; negative misses the rule. Null where there's no number. */
+  margin: number | null;
+  clause: string;
+  note: string | null;
+};
+
+export type OptionState = "go" | "marginal" | "no-go" | "not-checked" | "not-available";
+
+export type OptionMoney = { price: number; pricePerM2: number; rlv: number; priceConfirmed: boolean };
+
+export type PathwayOption = {
+  key: string;
+  pathway: PathwayId;
+  route: RouteId;
+  label: string;
+  state: OptionState;
+  tests: PathwayTest[];
+  /** The tests that hold the option where it is, worst first; empty when only floor area limits it. */
+  binding: PathwayTest[];
+  variation: boolean;
+  /** Floor area of each dwelling (m²). */
+  gfa: number[];
+  months: { approve: number; subdivision: number };
+  contributions: number;
+  money: OptionMoney | null;
+  /** To check before an offer: no map settles them. */
+  checks: string[];
+  /** False for the single-house baseline and for two dwellings on one title. */
+  rankable: boolean;
+};
+
+export type Unlock = { key: string; label: string; why: string; addsRlv: number; addsGfa: number };
+
+export type PathwayEvaluation =
+  | { state: "no-pack"; reason: string }
+  | {
+      state: "evaluated";
+      options: PathwayOption[];
+      /** Keys in order, best first. Empty when nothing can be ranked. */
+      ranking: string[];
+      unlocks: Unlock[];
+      /** Why nothing is ranked, or null. */
+      unranked: string | null;
+      priceBasis: string;
+      assumptions: string[];
+    };

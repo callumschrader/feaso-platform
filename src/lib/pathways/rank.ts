@@ -1,0 +1,35 @@
+/**
+ * Orders the options that pass (P3): by residual land value at the target
+ * margin, except that an option needing a variation goes below any option
+ * without one that is within 10% of its value (pathway spec §5). Never by
+ * floor area. Pure, tested.
+ */
+import type { PathwayOption, Unlock } from "./types.ts";
+
+export const VARIATION_BAND = 0.1;
+
+const rlv = (o: PathwayOption) => o.money!.rlv;
+
+export function rankOptions(options: readonly PathwayOption[]): string[] {
+  const left = options.filter((o) => o.rankable && o.money && (o.state === "go" || o.state === "marginal")).sort((a, b) => rlv(b) - rlv(a));
+  const out: string[] = [];
+  while (left.length) {
+    const top = left[0];
+    const clean = top.variation ? left.findIndex((o) => !o.variation && rlv(o) >= rlv(top) * (1 - VARIATION_BAND)) : 0;
+    out.push(left.splice(Math.max(0, clean), 1)[0].key);
+  }
+  return out;
+}
+
+const total = (o: PathwayOption) => o.gfa.reduce((a, b) => a + b, 0);
+
+/** Options that would beat the best one if an unconfirmed measurement, or the LMR answer, came out right. */
+export function unlocks(options: readonly PathwayOption[], best: PathwayOption | null): Unlock[] {
+  if (!best?.money) return [];
+  return options.flatMap((o): Unlock[] => {
+    const near = o.state === "no-go" && o.binding[0]?.result === "near";
+    if (!o.rankable || !o.money || !(near || o.state === "not-checked") || rlv(o) <= rlv(best)) return [];
+    const why = near ? `Needs a survey: ${o.binding.map((t) => `${t.label.toLowerCase()} ${t.detail}`).join("; ")}` : "Needs the low and mid-rise housing answer";
+    return [{ key: o.key, label: o.label, why, addsRlv: rlv(o) - rlv(best), addsGfa: total(o) - total(best) }];
+  });
+}

@@ -265,3 +265,7 @@ As built (Phase 3c, `scripts/import-sites.mts`):
 - `sales_evidence`: month-only sale dates are stored as the 1st; land or floor area 0 → null; `licensed` false.
 - Ids are name-based UUIDs (v5) from the organisation and the old site id, so the import can't run twice. No extra column was needed.
 - Owner corrections are applied from a git-ignored file before validation.
+
+### Pathway defaults (P3)
+
+`organisations.defaults.pathways.priceElasticity` (optional number, 0 to 1.5): how price changes with floor area in the pathway evaluator. Not set anywhere yet, so 0.75 applies. Modelled months and contributions are in the rule packs.

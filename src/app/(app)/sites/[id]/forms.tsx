@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { InputList, NumberInput, SelectInput, TextInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
@@ -16,6 +16,7 @@ import { money, pct, sourceLabel, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
+import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
@@ -602,6 +603,8 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   });
   const startControls = readControls(s.controls);
   const fsrByPathway = fsrOptions(bundle);
+  // From the saved site, like the FSR lines beside it; worked out once, not on every keystroke.
+  const pathway = useMemo(() => pathwayLines(pathwayEvaluation(bundle)), [bundle]);
   // Site area, frontage and the planning controls: value, source, Confirmed ("yes"/"no").
   const ctrlInitial: Record<string, string> = {
     "siteArea.value": str(s.site_area_m2),
@@ -843,7 +846,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
               ctrl={ctrl}
               setValue={setValue}
               build={(cv) => build(undefined, cv)}
-              extra={k === "maxFSR" && fsrByPathway.length > 0 ? <div className="sm:col-span-full"><FsrOptions options={fsrByPathway} /></div> : undefined}
+              extra={k === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <div className="sm:col-span-full"><FsrOptions options={fsrByPathway} pathway={pathway} /></div> : undefined}
             />
           ))}
         </ul>

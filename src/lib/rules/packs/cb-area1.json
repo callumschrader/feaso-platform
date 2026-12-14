@@ -1,6 +1,6 @@
 {
   "id": "CB-Area1",
-  "version": 1,
+  "version": 2,
   "kind": "council",
   "name": "Canterbury-Bankstown, Area 1 (former Bankstown)",
   "checked": "2026-12-12",
@@ -35,7 +35,8 @@
       "control": "minLot",
       "when": {
         "form": "attached"
-      }
+      },
+      "measure": "site_area"
     },
     {
       "id": "frontage_min_attached",
@@ -54,7 +55,8 @@
       "control": "minFront",
       "when": {
         "form": "attached"
-      }
+      },
+      "measure": "frontage"
     },
     {
       "id": "subdiv_lot_min_attached",
@@ -74,7 +76,8 @@
       "when": {
         "form": "attached"
       },
-      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map."
+      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map.",
+      "measure": "lot"
     },
     {
       "id": "parent_lot_min_detached",
@@ -93,7 +96,8 @@
       "control": "minLot",
       "when": {
         "form": "detached"
-      }
+      },
+      "measure": "site_area"
     },
     {
       "id": "frontage_min_detached",
@@ -112,7 +116,8 @@
       "control": "minFront",
       "when": {
         "form": "detached"
-      }
+      },
+      "measure": "frontage"
     },
     {
       "id": "subdiv_lot_min_detached",
@@ -132,7 +137,8 @@
       "when": {
         "form": "detached"
       },
-      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map."
+      "note": "Applies to each Torrens lot of a dual occupancy, despite the Lot Size Map.",
+      "measure": "lot"
     },
     {
       "id": "fsr_map",
@@ -148,7 +154,8 @@
       "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
       "checked": "2026-12-12",
       "status": "VERIFY",
-      "note": "Former Bankstown R2 land is generally mapped at 0.5:1. Check per site."
+      "note": "Former Bankstown R2 land is generally mapped at 0.5:1. Check per site.",
+      "measure": "gfa"
     },
     {
       "id": "lot_min",
@@ -163,7 +170,8 @@
       "instrument": "Canterbury-Bankstown LEP 2023",
       "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "lot"
     },
     {
       "id": "height_max",
@@ -178,7 +186,8 @@
       "instrument": "Canterbury-Bankstown LEP 2023",
       "source": "docs/council-canterbury-bankstown.md (CBLEP 2023 as amended to Amendment No 9, Sep 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed"
+      "status": "Confirmed",
+      "measure": "height"
     },
     {
       "id": "wall_height_max",
@@ -205,11 +214,22 @@
             "fsr_map",
             "height_max",
             "wall_height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         }
       }
     },
     "dual_occ": {
+      "permission": {
+        "value": "Check",
+        "clause": "Land Use Table, Zone R2",
+        "status": "VERIFY",
+        "note": "The LEP's Land Use Table hasn't been read. Housing SEPP s 166 also permits it in R2, subject to its exclusions."
+      },
       "routes": {
         "DA": {
           "rules": [
@@ -220,7 +240,12 @@
             "fsr_map",
             "height_max",
             "wall_height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         },
         "CDC": {
           "ref": "STATE-LRHDC",
@@ -235,6 +260,12 @@
       }
     },
     "dual_occ_torrens": {
+      "permission": {
+        "value": "Check",
+        "clause": "Land Use Table, Zone R2",
+        "status": "VERIFY",
+        "note": "The LEP's Land Use Table hasn't been read. Housing SEPP s 166 also permits it in R2, subject to its exclusions."
+      },
       "routes": {
         "DA": {
           "rules": [
@@ -247,7 +278,12 @@
             "wall_height_max",
             "subdiv_lot_min_attached",
             "subdiv_lot_min_detached"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         },
         "CDC": {
           "ref": "STATE-LRHDC",
@@ -263,13 +299,24 @@
       }
     },
     "semi_torrens": {
+      "permission": {
+        "value": "Check",
+        "clause": "Land Use Table, Zone R2",
+        "status": "VERIFY",
+        "note": "The LEP's Land Use Table hasn't been read. Housing SEPP s 166 also permits it in R2, subject to its exclusions."
+      },
       "routes": {
         "DA": {
           "rules": [
             "lot_min",
             "fsr_map",
             "height_max"
-          ]
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "Modelled months within the 4 to 7 the precedents took; the longer one when a variation is needed."
+          }
         }
       }
     }
