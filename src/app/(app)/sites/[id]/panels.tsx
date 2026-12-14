@@ -5,7 +5,8 @@ import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types"
 import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
-import { fsrControlNote } from "@/lib/sites/planning-view";
+import { fsrOptions } from "@/lib/sites/planning-view";
+import { FsrOptions } from "./fsr-options";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
@@ -146,7 +147,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const variations = readVariations(s.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
   const dwellings = dwellingsOf(inputs, cfg);
   const fsr = controls.maxFSR?.value ?? null;
-  const fsrNote = fsrControlNote(bundle);
+  const fsrByPathway = fsrOptions(bundle);
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
   return (
     <div className="space-y-8">
@@ -175,6 +176,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                 <>
                   {label}
                   {c?.source && <FieldSource source={c.source} />}
+                  {key === "maxFSR" && <FsrOptions options={fsrByPathway} />}
                 </>,
                 unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
                 c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
@@ -190,7 +192,6 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             ],
           ]}
         />
-        {fsrNote && <Note>{fsrNote}</Note>}
       </Section>
 
       <Section title="Standards test" id="standards">

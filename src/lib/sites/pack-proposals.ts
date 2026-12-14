@@ -24,7 +24,7 @@ export type PackValue = { control: PackControl; value: number; rule: Rule; pack:
 
 type Found = Pick<Interpreted, "council" | "localProvisions" | "zone" | "minSub"> & Partial<Pick<Interpreted, "areas">>;
 
-const zoneCode = (z: string | null | undefined) => z?.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
+export const zoneCode = (z: string | null | undefined) => z?.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
 
 /** "Attached side-by-side" → attached. Front-and-back could be either, so it's unknown. */
 export function formOf(type: unknown): Form {

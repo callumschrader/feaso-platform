@@ -133,7 +133,13 @@ Every enabled pathway × route is run, every time (never just the default):
 - **Cost and time adjustments:** contributions per pathway (payable on DA and CDC); a Torrens cost pack (separate services, s73, subdivision certificate); approval time per route; a cl 4.6 / panel allowance; for **two-step CDCs**, the Torrens lots aren't sellable until the OC + subdivision CDC + registration, so the sales timing and finance period shift.
 - **Output per option:** verdict, the binding constraint ("limited by width 14.0 m < 15 m CDC"), GFA per dwelling, route, time, then the quick feaso result (profit, margin, RLV).
 
+**P3 requirement (owner, 14 Dec 2026):** the evaluator decides the best pathway from all the tests (permissibility, lot size, frontage, FSR and the rest) plus RLV, never from FSR alone. It replaces P2's "higher yield, pending pathway check (P3)" flag.
+
 ## 5. Recommendation
+
+**P4 requirements (owner, 14 Dec 2026):**
+- Show the recommendation as a one-line note right at the FSR / pathway section of Site & planning, and on the overview. Never at the bottom of a page.
+- One-click adopt beside it. Adopting a pathway makes the feasibility use that pathway's FSR (semi-detached: per lot). Nothing changes until it's adopted.
 1. Drop the options that are No-go.
 2. Rank the rest by **RLV at target margin** (the max offer), so the option that supports the highest price wins. Faster approval feeds in through holding costs, not as a separate bonus.
 3. Apply a risk penalty: variation sought → ranked below any clean option within 10% RLV; Marginal → keeps its rank but gets a To resolve item.

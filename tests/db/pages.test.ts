@@ -669,7 +669,14 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(research.body).toContain("This site, whole site (551.3 m²): 0.6:1, about 331 m² in total");
       const planning = await get(site(r.siteId, "site"), await cookieFor(w.users.aAnalyst1));
       expect(planning.body).toContain("Max FSR (dual occupancy, whole site)");
-      expect(planning.body).toContain("Semi-detached is worked out per lot: 0.8:1, about 441 m² in total (Inner West LEP 2022 cl 4.4(2C)).");
+      // Both results sit inside the FSR row itself; the higher one is flagged as not yet tested.
+      const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
+      const row = planning.body.slice(planning.body.indexOf('data-confirmable="maxFSR"')).split('data-confirmable="')[1];
+      expect(text(row)).toContain("Dual occupancy (whole site): 0.6:1 · ~331 m² — cl 4.4(2)");
+      expect(text(row)).toContain("Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)↑ higher yield, pending pathway check (P3)");
+      expect(text(row).match(/higher yield/g)).toHaveLength(1);
+      const overview = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
+      expect(text(overview.body)).toContain("semi-detached (per lot) FSR 0.8:1, ~441 m² ↑ higher yield, pending pathway check (P3)");
     });
 
     it("a layer that didn't load shows Couldn't check, never clear", async () => {

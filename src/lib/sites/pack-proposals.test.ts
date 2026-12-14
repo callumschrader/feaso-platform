@@ -7,9 +7,10 @@ import { valueOf } from "../rules/value";
 import { applyEdit } from "./edit";
 import { readControls, unconfirmedKeys } from "./engine-request";
 import { formOf, jurisdictionOf, packValues } from "./pack-proposals";
-import { fsrControlNote, readPlanningRun, type SiteArea } from "./planning-view";
+import { fsrOptions, fsrText, readPlanningRun, type SiteArea } from "./planning-view";
 import { acceptPatch, planFill, planningProposals } from "./proposals";
 import { researchProposals } from "./research-proposals";
+import { sectionSummaries } from "./overview";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, townhouseBundle } from "./test-bundle";
 import type { PlanningRunRow, SiteBundle } from "./types";
@@ -228,12 +229,26 @@ describe("the Research page", () => {
     const b = blank();
     b.site = { ...b.site, site_area_m2: 551.3, site_area_accepted: true };
     b.planning = v.row;
-    expect(fsrControlNote(b, TODAY)).toBe("Max FSR here is for a dual occupancy, on the whole site. Semi-detached is worked out per lot: 0.8:1, about 441 m² in total (Inner West LEP 2022 cl 4.4(2C)). See Council rules on the Research page.");
+    b.site.zone = "R2 Low Density Residential";
+    b.site.controls = { maxFSR: { value: 0.6, source: "x", accepted: false } };
+    const lines = () => fsrOptions(b, TODAY).map((o) => [`${o.label}: ${fsrText(o)} — ${o.clause}`, o.higher]);
+    expect(lines()).toEqual([
+      ["Dual occupancy (whole site): 0.6:1 · ~331 m² — cl 4.4(2)", false],
+      ["Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)", true],
+    ]);
+    const overview = () => sectionSummaries(b, {}, { canReadResearch: true })[0].line;
+    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² ↑ higher yield, pending pathway check (P3)");
+    // Information only: the control and the feasibility keep the dual occupancy's FSR.
+    expect(readControls(b.site.controls).maxFSR.value).toBe(0.6);
     b.site = { ...b.site, site_area_accepted: false };
-    expect(fsrControlNote(b, TODAY)).toContain("in total (unconfirmed)");
+    expect(fsrOptions(b, TODAY).every((o) => fsrText(o).endsWith("(unconfirmed)"))).toBe(true);
+    b.site = { ...b.site, zone: "R4 High Density Residential" };
+    expect(fsrOptions(b, TODAY)).toEqual([]); // the pack covers R2 only
+    b.site = { ...b.site, zone: "R2 Low Density Residential" };
     b.planning = null;
-    expect(fsrControlNote(b, TODAY)).toMatch(/whole site\. A semi-detached FSR is worked out per lot/);
-    expect(fsrControlNote(townhouseBundle(), TODAY)).toBeNull();
+    expect(fsrOptions(b, TODAY)).toEqual([]);
+    expect(overview()).not.toContain("semi-detached");
+    expect(fsrOptions(townhouseBundle(), TODAY)).toEqual([]);
   });
 
   it("without a site area the cadastre's is used, and says it isn't confirmed", async () => {

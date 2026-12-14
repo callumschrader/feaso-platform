@@ -6,6 +6,7 @@ import { configFor, devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readControls } from "./engine-request.ts";
 import { formatUpdated } from "./labels.ts";
 import { money } from "./format.ts";
+import { fsrOptions, fsrText, HIGHER_YIELD } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -33,10 +34,17 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
     return `${show(e.value)}${e.accepted === false ? " (unconfirmed)" : ""}`;
   };
   const keys = controlKeysFor(bundle);
+  // The semi-detached FSR sits beside the dual occupancy's: it's per lot, so it can differ (P2).
+  const options = fsrOptions(bundle);
+  const dual = options.find((o) => o.pathway === "dual_occ_torrens");
+  const semi = options.find((o) => o.pathway === "semi_torrens");
+  const flag = (o: typeof dual) => (o?.higher ? ` ${HIGHER_YIELD}` : "");
+  const maxFSR = keys.includes("maxFSR") && ctl("maxFSR", (v) => `${devType === "duplex" ? "dual occupancy (whole site) " : ""}FSR ${v}:1${dual && s.site_area_m2 ? `, ~${Math.round(s.site_area_m2 * v).toLocaleString("en-AU")} m²` : ""}`);
   const planning = join([
     s.zone?.trim() || "Zone not entered",
     keys.includes("maxHt") && ctl("maxHt", (v) => `height ${v} m`),
-    keys.includes("maxFSR") && ctl("maxFSR", (v) => `${devType === "duplex" ? "dual occupancy " : ""}FSR ${v}:1`),
+    maxFSR && `${maxFSR}${flag(dual)}`,
+    semi && `semi-detached (per lot) FSR ${fsrText(semi).replace(" · ", ", ")}${flag(semi)}`,
     keys.includes("minLot") && ctl("minLot", (v) => `min lot ${v.toLocaleString("en-AU")} m²`),
   ]);
 
