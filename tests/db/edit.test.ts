@@ -1,15 +1,16 @@
 /**
  * Site editing (Phase 4b-2) against STAGING, run as each role's RLS client:
  * saves per tab, the conflict guard, RLS as the final gate (even with a forged
- * role), audit entries, variations, quick ↔ full, status, New site, and the
+ * role), audit entries, variations, stages and gate waivers (A2), New site, and the
  * Viewer "Results out of date" check (booleans only).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
-import { isCurrent, readStoredResults } from "@/lib/sites/results";
-import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setMode, setStatus, setVariation, type Actor } from "@/lib/sites/save";
+import { siteGates } from "@/lib/sites/gates";
+import { evaluateSite, isCurrent, readStoredResults } from "@/lib/sites/results";
+import { CONFLICT, createSite, GATE_OPEN, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
 import { resultsCurrent } from "@/lib/sites/staleness";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
 import { MARRICKVILLE, PRODUCT, seedFeasoSites } from "./feaso-fixtures";
@@ -221,27 +222,183 @@ describe("variation sought", () => {
   });
 });
 
-describe("quick ↔ full and status", () => {
-  it("Move to full analysis sets a Screening site to Full feasibility; back to quick changes the mode only", async () => {
-    const db = w.users.aAnalyst1.client;
-    must(await w.admin.from("sites").update({ status: "screening" }).eq("id", w.a.privateSite).select("id"), "screening");
-    const me = actor(w.users.aAnalyst1, "analyst");
-    expect(await setMode(db, me, w.a.privateSite, await token(db, w.a.privateSite), "full")).toEqual({ ok: true });
-    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("full");
-    expect((await siteRow(w.a.privateSite)).status).toBe("full");
-    expect(await setMode(db, me, w.a.privateSite, await token(db, w.a.privateSite), "quick")).toEqual({ ok: true });
+describe("stages and gates (A2)", () => {
+  // "A private": complete and calculating, quick mode, research done, no planning lookup, no sales, a $3m price override.
+  const me = () => actor(w.users.aAnalyst1, "analyst");
+  const db = () => w.users.aAnalyst1.client;
+  const reset = async () => {
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "reset stage");
+    must(await w.admin.from("scenarios").update({ mode: "quick" }).eq("id", w.a.scenarioPrivate).select("id"), "reset mode");
+  };
+
+  it("a forward move with an open item is refused, saying what's open; nothing changes", async () => {
+    await reset();
+    const r = await moveStage(db(), me(), w.a.privateSite, await token(db(), w.a.privateSite), "full");
+    expect(r).toMatchObject({ ok: false, error: GATE_OPEN });
+    expect((r as { errors: string[] }).errors).toEqual(["Address and planning lookup: Planning lookup not run yet"]);
+    expect((await siteRow(w.a.privateSite)).status).toBe("screening");
     expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("quick");
-    expect((await siteRow(w.a.privateSite)).status).toBe("full");
   });
 
-  it("status select: any of the five; refuses others and other people", async () => {
-    const db = w.users.aAnalyst1.client;
-    const me = actor(w.users.aAnalyst1, "analyst");
-    expect(await setStatus(db, me, w.a.privateSite, await token(db, w.a.privateSite), "offer")).toEqual({ ok: true });
-    expect((await siteRow(w.a.privateSite)).status).toBe("offer");
-    expect((await setStatus(db, me, w.a.privateSite, await token(db, w.a.privateSite), "sold")).ok).toBe(false);
-    const vt = await token(w.users.aViewer.client, w.a.sharedSite);
-    expect(await setStatus(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, vt, "acquired")).toEqual({ ok: false, error: NOT_ALLOWED });
+  it("waived with a reason, the move goes ahead and the mode follows; audited as the owner", async () => {
+    await reset();
+    expect(await setWaiver(db(), me(), w.a.privateSite, await token(db(), w.a.privateSite), "quick.lookup", "  Lookup service down; values from the s10.7 ")).toEqual({ ok: true });
+    const waivers = (await siteRow(w.a.privateSite)).gate_waivers as Record<string, { reason: string; by: string; at: string }>;
+    expect(waivers["quick.lookup"]).toMatchObject({ reason: "Lookup service down; values from the s10.7", by: w.users.aAnalyst1.id });
+    expect(await moveStage(db(), me(), w.a.privateSite, await token(db(), w.a.privateSite), "full")).toEqual({ ok: true });
+    expect((await siteRow(w.a.privateSite)).status).toBe("full");
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("full");
+    const rows = await audit("sites", w.a.privateSite);
+    expect(rows.some((x) => x.action === "update" && x.user_id === w.users.aAnalyst1.id && x.detail.changed?.includes("gate_waivers"))).toBe(true);
+    expect(rows.some((x) => x.action === "update" && x.user_id === w.users.aAnalyst1.id && x.detail.changed?.includes("status"))).toBe(true);
+  });
+
+  it("the full gate: the price override's reason is the sales waiver; then Prior to offer", async () => {
+    // Continues from Full feasibility.
+    const t = async () => token(db(), w.a.privateSite);
+    const r = await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer");
+    expect(r).toMatchObject({ ok: false, error: GATE_OPEN });
+    const open = (r as { errors: string[] }).errors.map((e) => e.split(":")[0]);
+    expect(open).toEqual(["3 confirmed sales in the price, or a price override", "Pathway assessed"]);
+    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.sales", "Override from two agents' appraisals")).toEqual({ ok: true });
+    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.pathway", "Pathway settled at pre-DA")).toEqual({ ok: true });
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer")).toEqual({ ok: true });
+    expect((await siteRow(w.a.privateSite)).status).toBe("prior_to_offer");
+    // No gate into Offer made yet (Package C).
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "offer")).toEqual({ ok: true });
+  });
+
+  it("the sales waiver needs a price override; a waiver can be withdrawn", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    const before = (await inputsOf(w.a.scenarioPrivate)).inputs;
+    must(await w.admin.from("scenarios").update({ inputs: { ...before, priceOverride: 0 } }).eq("id", w.a.scenarioPrivate).select("id"), "no override");
+    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.sales", "Because")).toEqual({ ok: false, error: "Set a sale price override on Sales first, or use 3 confirmed sales." });
+    must(await w.admin.from("scenarios").update({ inputs: before }).eq("id", w.a.scenarioPrivate).select("id"), "restore");
+    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.pathway", null)).toEqual({ ok: true });
+    expect(((await siteRow(w.a.privateSite)).gate_waivers as Record<string, unknown>)["full.pathway"]).toBeUndefined();
+  });
+
+  it("refuses a missing reason, an unknown item and the result items", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "quick.zone", "  ")).toEqual({ ok: false, error: "Give a short reason for waiving this." });
+    for (const item of ["full.result", "quick.result", "nonsense"]) {
+      expect(await setWaiver(db(), me(), w.a.privateSite, await t(), item, "Because")).toEqual({ ok: false, error: "This item can't be waived." });
+    }
+  });
+
+  it("the database refuses a result waiver, an unknown key and an unknown stage, even with the secret key", async () => {
+    for (const gate_waivers of [{ "full.result": { reason: "x" } }, { "quick.result": { reason: "x" } }, { nonsense: { reason: "x" } }, []]) {
+      const res = await w.admin.from("sites").update({ gate_waivers }).eq("id", w.a.privateSite).select("id");
+      expect(res.error?.code, JSON.stringify(gate_waivers)).toBe("23514");
+    }
+    expect((await w.admin.from("sites").update({ status: "sold" }).eq("id", w.a.privateSite).select("id")).error?.code).toBe("23514");
+    expect((await w.admin.from("sites").update({ status: "prior_to_offer" }).eq("id", w.a.privateSite).select("id")).error).toBeNull();
+  });
+
+  it("moving back always works, needs no gate, and the mode follows; Not proceeding keeps the mode", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    must(await w.admin.from("sites").update({ gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "no waivers");
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "screening")).toEqual({ ok: true });
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("quick");
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "not_proceeding")).toEqual({ ok: true });
+    expect((await siteRow(w.a.privateSite)).status).toBe("not_proceeding");
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("quick");
+    // Reopening past the quick screen passes its gate again.
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "full")).toMatchObject({ ok: false, error: GATE_OPEN });
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "screening")).toEqual({ ok: true });
+    expect((await moveStage(db(), me(), w.a.privateSite, await t(), "sold")).ok).toBe(false);
+  });
+
+  it("after a move the site reads the new stage at once; a later save keeps it; a save from before the move is refused, not undone", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: { "quick.lookup": { reason: "Lookup down", by: w.users.aAnalyst1.id, at: "2026-12-15T00:00:00Z" } } }).eq("id", w.a.privateSite).select("id"), "ready");
+    const before = await t();
+    expect(await moveStage(db(), me(), w.a.privateSite, before, "full")).toEqual({ ok: true });
+    // The user's own client reads the new stage straight away (no cache in between).
+    expect((await loadSiteBundle(db(), w.a.privateSite, { includeResearch: true }))!.site.status).toBe("full");
+    // A page loaded before the move can't save over it.
+    expect(await saveEdit(db(), me(), w.a.privateSite, before, "costs", { inputs: { demo: 41000 } })).toEqual({ ok: false, error: CONFLICT });
+    // Saves from the refreshed page, on several tabs, leave the stage alone.
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "costs", { inputs: { demo: 41000 } })).toEqual({ ok: true });
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "site", { site: { zone: "R2 Low Density" } })).toEqual({ ok: true });
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "quick", { inputs: { mBuild: 11 } })).toEqual({ ok: true });
+    const row = await siteRow(w.a.privateSite);
+    expect(row.status).toBe("full");
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("full");
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "reset");
+    must(await w.admin.from("scenarios").update({ mode: "quick" }).eq("id", w.a.scenarioPrivate).select("id"), "reset mode");
+  });
+
+  it("the gate is judged on fresh data at the move: confirm all, untick one, move → blocked, naming it; the stage stays", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    // Full feasibility, with what this test site can't have (sales, a lookup) waived: nothing else open.
+    must(
+      await w.admin
+        .from("sites")
+        .update({
+          status: "full",
+          gate_waivers: {
+            "full.sales": { reason: "Price override from appraisals", by: w.users.aAnalyst1.id, at: "2026-12-15T00:00:00Z" },
+            "full.pathway": { reason: "Settled at pre-DA", by: w.users.aAnalyst1.id, at: "2026-12-15T00:00:00Z" },
+          },
+        })
+        .eq("id", w.a.privateSite)
+        .select("id"),
+      "full, waived",
+    );
+    must(await w.admin.from("scenarios").update({ mode: "full" }).eq("id", w.a.scenarioPrivate).select("id"), "full mode");
+    const loaded = (await loadSiteBundle(db(), w.a.privateSite, { includeResearch: true }))!;
+    const { gates } = siteGates(loaded, evaluateSite(loaded));
+    expect(gates.full.open).toBe(0);
+    const pageToken = await t(); // the page that showed "Ready for Prior to offer"
+
+    // Untick Max FSR's Confirmed box and save (from a fresh page, as the editor does).
+    const controls = loaded.site.controls as Record<string, { value: number; source: string; accepted: boolean }>;
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "site", { controls: { maxFSR: { ...controls.maxFSR, accepted: false } } })).toEqual({ ok: true });
+
+    // A move from the refreshed page is judged afresh: blocked, naming the value.
+    const r = await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer");
+    expect(r).toMatchObject({ ok: false, error: GATE_OPEN });
+    expect((r as { errors: string[] }).errors).toEqual([expect.stringMatching(/^Values confirmed: Max FSR .*0\.6:1/)]);
+    // The page from before the untick can't move it either.
+    expect(await moveStage(db(), me(), w.a.privateSite, pageToken, "prior_to_offer")).toEqual({ ok: false, error: CONFLICT });
+    expect((await siteRow(w.a.privateSite)).status).toBe("full");
+    // The gate (and so the dialog) lists that row, with its link.
+    const after = (await loadSiteBundle(db(), w.a.privateSite, { includeResearch: true }))!;
+    const item = siteGates(after, evaluateSite(after)).gates.full.items.find((i) => i.id === "full.unconfirmed")!;
+    expect(item.state).toBe("open");
+    expect(item.items.map((x) => [x.short, x.href])).toEqual([["Max FSR (dual occupancy, whole site) — unconfirmed", `/sites/${w.a.privateSite}/full/site#field-maxFSR`]]);
+
+    // Tick it again: the move goes through.
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "site", { controls: { maxFSR: { ...controls.maxFSR, accepted: true } } })).toEqual({ ok: true });
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer")).toEqual({ ok: true });
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "reset");
+    must(await w.admin.from("scenarios").update({ mode: "quick" }).eq("id", w.a.scenarioPrivate).select("id"), "reset mode");
+  });
+
+  it("refuses a stale page", async () => {
+    const stale = await token(db(), w.a.privateSite);
+    must(await w.admin.from("sites").update({ zone: "R2 Low Density Residential" }).eq("id", w.a.privateSite).select("id"), "someone else edits");
+    expect(await moveStage(db(), me(), w.a.privateSite, stale, "not_proceeding")).toEqual({ ok: false, error: CONFLICT });
+    expect(await setWaiver(db(), me(), w.a.privateSite, stale, "quick.zone", "Because")).toEqual({ ok: false, error: CONFLICT });
+  });
+
+  it("another Analyst, a Viewer and the other org can't move or waive; a forged role writes nothing", async () => {
+    const before = await siteRow(w.a.sharedSite);
+    for (const [u, role, org] of [
+      [w.users.aAnalyst2, "analyst", undefined],
+      [w.users.aViewer, "viewer", undefined],
+    ] as const) {
+      const t = await token(u.client, w.a.sharedSite);
+      expect(await moveStage(u.client, actor(u, role, org), w.a.sharedSite, t, "not_proceeding")).toEqual({ ok: false, error: NOT_ALLOWED });
+      expect(await setWaiver(u.client, actor(u, role, org), w.a.sharedSite, t, "quick.zone", "Because")).toEqual({ ok: false, error: NOT_ALLOWED });
+      expect((await moveStage(u.client, actor(u, "admin"), w.a.sharedSite, t, "not_proceeding")).ok).toBe(false);
+      expect((await setWaiver(u.client, actor(u, "admin"), w.a.sharedSite, t, "quick.zone", "Because")).ok).toBe(false);
+    }
+    const t = await token(w.admin, w.a.sharedSite);
+    expect(await moveStage(w.users.bAnalyst.client, actor(w.users.bAnalyst, "analyst", w.orgB), w.a.sharedSite, t, "not_proceeding")).toEqual({ ok: false, error: NOT_FOUND });
+    const after = await siteRow(w.a.sharedSite);
+    expect([after.status, after.gate_waivers, after.updated_at]).toEqual([before.status, before.gate_waivers, before.updated_at]);
   });
 });
 

@@ -8,7 +8,7 @@ import { bindingText, pathwayLines, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/
  * only: nothing here changes the site or its feasibility. Results are written
  * out, never shown by colour alone.
  */
-export function PathwaysPanel({ evaluation }: { evaluation: PathwayEvaluation | null }) {
+export function PathwaysPanel({ evaluation, options = "all" }: { evaluation: PathwayEvaluation | null; options?: "all" | "ranked" }) {
   const lines = pathwayLines(evaluation);
   if (!evaluation || !lines) return null;
   return (
@@ -25,7 +25,7 @@ export function PathwaysPanel({ evaluation }: { evaluation: PathwayEvaluation | 
         </div>
         {evaluation.state === "evaluated" && (
           <>
-            {evaluation.options.map((o) => (
+            {(options === "ranked" ? rankedFirst(evaluation.options, evaluation.ranking) : evaluation.options).map((o) => (
               <Option key={o.key} o={o} rank={evaluation.ranking.indexOf(o.key) + 1} />
             ))}
             <Note>{evaluation.priceBasis}</Note>
@@ -35,6 +35,12 @@ export function PathwaysPanel({ evaluation }: { evaluation: PathwayEvaluation | 
       </div>
     </Section>
   );
+}
+
+/** Ranked options best first, then the rest as the evaluator lists them (the step view, A2). */
+function rankedFirst(options: readonly PathwayOption[], ranking: readonly string[]): PathwayOption[] {
+  const at = (o: PathwayOption) => (ranking.includes(o.key) ? ranking.indexOf(o.key) : ranking.length);
+  return options.map((o, i) => ({ o, i })).sort((a, b) => at(a.o) - at(b.o) || a.i - b.i).map((x) => x.o);
 }
 
 const STATE_STYLE: Record<PathwayOption["state"], string> = {

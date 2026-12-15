@@ -3,39 +3,55 @@
  *
  *   /sites/[id]                 overview
  *   /sites/[id]/quick           quick screen (editor or read-only)
- *   /sites/[id]/full?tab=…      full analysis tabs (A2 turns these into steps)
+ *   /sites/[id]/full/[step]     full feasibility steps (A2): pathway, site, product, sales, costs, finance
+ *   /sites/[id]/prior           prior to offer (A2 placeholder; Package C)
  *   /sites/[id]/research        planning lookup and Claude research
  *
- * Old links (/sites/[id]?tab=x) still work: `legacyTabHref` says where they go.
+ * Old links still work: /sites/[id]?tab=x (before A1) and /sites/[id]/full?tab=x
+ * (A1) redirect; `legacyTabHref` says where they go.
  */
 
-export type FullTab = "site" | "product" | "sales" | "costs" | "finance";
-export const FULL_TABS: readonly FullTab[] = ["site", "product", "sales", "costs", "finance"];
+export type FullStep = "pathway" | "site" | "product" | "sales" | "costs" | "finance";
+export const FULL_STEPS: readonly FullStep[] = ["pathway", "site", "product", "sales", "costs", "finance"];
+export const STEP_LABELS: Record<FullStep, string> = {
+  pathway: "Pathway",
+  site: "Site and planning",
+  product: "Product",
+  sales: "Sales",
+  costs: "Costs",
+  finance: "Finance and review",
+};
 
 const base = (id: string) => `/sites/${encodeURIComponent(id)}`;
 const hash = (anchor?: string) => (anchor ? `#${anchor}` : "");
 
 export const siteHref = (id: string) => base(id);
 export const quickHref = (id: string, anchor?: string) => `${base(id)}/quick${hash(anchor)}`;
-export const fullHref = (id: string, tab: FullTab = "site", anchor?: string) => `${base(id)}/full?tab=${tab}${hash(anchor)}`;
+export const fullHref = (id: string, step: FullStep = "pathway", anchor?: string) => `${base(id)}/full/${step}${hash(anchor)}`;
+export const priorHref = (id: string) => `${base(id)}/prior`;
 export const researchHref = (id: string, anchor?: string) => `${base(id)}/research${hash(anchor)}`;
 
-/** The working view for the site's mode: the quick screen, or the full analysis. */
+/** The working view for the site's mode: the quick screen, or the full feasibility (from its first step). */
 export function workHref(id: string, mode: string | null | undefined): string {
   return mode === "full" ? fullHref(id) : quickHref(id);
 }
 
-export function readFullTab(v: string | string[] | undefined): FullTab {
-  const t = Array.isArray(v) ? v[0] : v;
-  return (FULL_TABS as readonly string[]).includes(t ?? "") ? (t as FullTab) : "site";
+export function isFullStep(v: string | undefined): v is FullStep {
+  return (FULL_STEPS as readonly string[]).includes(v ?? "");
 }
 
-/** /sites/[id]?tab=x (before A1) → its new home; null when there's no tab (the overview). */
+/** The steps either side of one (null at the ends). */
+export function stepNeighbours(step: FullStep): { back: FullStep | null; next: FullStep | null } {
+  const i = FULL_STEPS.indexOf(step);
+  return { back: FULL_STEPS[i - 1] ?? null, next: FULL_STEPS[i + 1] ?? null };
+}
+
+/** /sites/[id]?tab=x (before A1) or /sites/[id]/full?tab=x (A1) → its new home; null when there's no tab. */
 export function legacyTabHref(id: string, tab: string | string[] | undefined): string | null {
   const t = Array.isArray(tab) ? tab[0] : tab;
   if (!t) return null;
   if (t === "research") return researchHref(id);
-  if ((FULL_TABS as readonly string[]).includes(t)) return fullHref(id, t as FullTab);
+  if (isFullStep(t)) return fullHref(id, t);
   return null;
 }
 
@@ -63,4 +79,39 @@ export function fieldHref(id: string, mode: string | null | undefined, field: st
   if (META_INPUT[field]) return fullHref(id, "site", META_INPUT[field]);
   if (field === "location") return fullHref(id, "site");
   return fullHref(id, "site", `field-${field}`);
+}
+
+/**
+ * The full feasibility step a To resolve item's field belongs to, for the step
+ * rail's counts. Null for items with no step (Claude research, the engine's
+ * own reasons): they still count on the overview and at the gate.
+ */
+export function stepOfField(field: string): FullStep | null {
+  if (field === "pathwayOptions") return "pathway";
+  if (field === "sales") return "sales";
+  if (field === "purchase") return "costs";
+  if (field === "research" || field === "inputs") return null;
+  return "site";
+}
+
+/** Open To resolve items per step (the step rail's counts; zero shows a tick). */
+export function stepCounts(items: readonly { field: string }[]): Record<FullStep, number> {
+  const out = Object.fromEntries(FULL_STEPS.map((s) => [s, 0])) as Record<FullStep, number>;
+  for (const i of items) {
+    const s = stepOfField(i.field);
+    if (s) out[s] += 1;
+  }
+  return out;
+}
+
+/**
+ * The page a stage opens in the stage tracker (A2): Quick screen → the quick
+ * screen, Full feasibility → its first step, Prior to offer → its page. Offer
+ * made, Acquired and Not proceeding have no page of their own: null.
+ */
+export function stageHref(id: string, stage: string): string | null {
+  if (stage === "screening") return quickHref(id);
+  if (stage === "full") return fullHref(id);
+  if (stage === "prior_to_offer") return priorHref(id);
+  return null;
 }

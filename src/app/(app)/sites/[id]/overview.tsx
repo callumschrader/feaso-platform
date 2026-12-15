@@ -5,9 +5,11 @@ import { money, pct } from "@/lib/sites/format";
 import { sectionSummaries, verdictWhy, type SectionKey } from "@/lib/sites/overview";
 import { verdictFor } from "@/lib/sites/results";
 import { nextActions, topRisks, type Severity } from "@/lib/sites/risks";
-import { fullHref, researchHref, type FullTab } from "@/lib/sites/routes";
-import { toResolve } from "@/lib/sites/to-resolve";
+import { fullHref, researchHref, type FullStep } from "@/lib/sites/routes";
+import { GATE_INTO, nextStage, STAGE_LABELS } from "@/lib/sites/stages";
+import type { ToResolve } from "@/lib/sites/to-resolve";
 import { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
+import { PathwaySwitch } from "./pathway-switch";
 import type { SitePageData } from "./site-data";
 
 /**
@@ -17,7 +19,11 @@ import type { SitePageData } from "./site-data";
  */
 export function SiteOverview({ data }: { data: SitePageData }) {
   const { bundle, results, mode } = data;
-  const open = toResolve(bundle, results);
+  const open = data.stage.resolve;
+  // What's needed to unlock the next stage (editors: the gate is theirs to pass).
+  const next = nextStage(bundle.site.status);
+  const gateKey = next ? GATE_INTO[next] : undefined;
+  const unlock = data.editable && next && gateKey ? { stage: STAGE_LABELS[next], open: data.stage.gates[gateKey].open } : null;
   const risks = topRisks(bundle, results, open);
   const actions = nextActions(bundle, results, open);
   const sections = sectionSummaries(bundle, data.inputs, { canReadResearch: data.author });
@@ -26,7 +32,7 @@ export function SiteOverview({ data }: { data: SitePageData }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start" data-testid="site-overview">
       <SummaryCard data={data} />
-      <ToResolveBox open={open} />
+      <ToResolveBox open={open} unlock={unlock} />
       <div className="grid gap-5 md:grid-cols-2 lg:col-start-1">
         <Card title="Top risks" testId="top-risks">
           {risks.length ? (
@@ -94,7 +100,7 @@ export function SiteOverview({ data }: { data: SitePageData }) {
   );
 }
 
-const SECTION_TAB: Record<Exclude<SectionKey, "research">, FullTab> = { planning: "site", product: "product", sales: "sales", costs: "costs", finance: "finance" };
+const SECTION_TAB: Record<Exclude<SectionKey, "research">, FullStep> = { planning: "site", product: "product", sales: "sales", costs: "costs", finance: "finance" };
 
 function SectionLink({ data, section }: { data: SitePageData; section: SectionKey }) {
   const id = data.bundle.site.id;
@@ -108,7 +114,7 @@ function SectionLink({ data, section }: { data: SitePageData; section: SectionKe
   }
   return (
     <Link href={fullHref(id, SECTION_TAB[section])} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-      {data.editable ? "Edit" : "Open"} in the full analysis
+      {data.editable ? "Edit" : "Open"} in the full feasibility
     </Link>
   );
 }
@@ -148,37 +154,6 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
   );
 }
 
-/**
- * The pathway (Package A shows it; Package B makes it a choice). Two-dwelling
- * sites are Dual occupancy for now; Semi-detached (Torrens) is "coming soon".
- */
-function PathwaySwitch({ devType }: { devType: string | null }) {
-  if (devType === "townhouses") {
-    return (
-      <span className="inline-flex min-h-11 items-center rounded-lg border-2 border-olive bg-olive px-3 text-sm font-medium text-cream" data-testid="pathway">
-        Townhouses
-      </span>
-    );
-  }
-  if (devType !== "duplex") return null;
-  return (
-    <div role="group" aria-label="Pathway" className="flex flex-wrap gap-2" data-testid="pathway">
-      <span aria-current="true" className="inline-flex min-h-11 items-center rounded-lg border-2 border-olive bg-olive px-3 text-sm font-medium text-cream">
-        Dual occupancy
-      </span>
-      <button
-        type="button"
-        disabled
-        aria-disabled="true"
-        className="inline-flex min-h-11 cursor-not-allowed items-center rounded-lg border-2 border-olive/20 px-3 text-sm text-olive/60"
-        title="Semi-detached (Torrens) is coming soon"
-      >
-        Semi-detached (Torrens) · coming soon
-      </button>
-    </div>
-  );
-}
-
 const SEVERITY_STYLE: Record<Severity, string> = {
   HIGH: "text-[#8f3a25]",
   MEDIUM: "text-[#7a4a0e]",
@@ -198,7 +173,7 @@ function Card({ title, testId, children }: { title: string; testId: string; chil
   );
 }
 
-function ToResolveBox({ open }: { open: ReturnType<typeof toResolve> }) {
+function ToResolveBox({ open, unlock }: { open: ToResolve; unlock: { stage: string; open: number } | null }) {
   return (
     <aside
       aria-label="To resolve"
@@ -230,6 +205,13 @@ function ToResolveBox({ open }: { open: ReturnType<typeof toResolve> }) {
             </ul>
           </div>
         ))
+      )}
+      {unlock && (
+        <p className="border-t-2 border-olive/10 pt-2 text-sm font-medium" data-testid="unlock-line">
+          <a href="#gate" className="underline-offset-4 hover:underline">
+            {unlock.open === 0 ? `Ready for ${unlock.stage}` : `To unlock ${unlock.stage}: ${unlock.open} ${unlock.open === 1 ? "item" : "items"}`}
+          </a>
+        </p>
       )}
     </aside>
   );

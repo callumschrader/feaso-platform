@@ -17,9 +17,12 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
-import { applyEdit, parseEdit, parseNewSite, parseVariation, SITE_STATUSES, versionToken } from "./edit.ts";
+import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
+import { blockingItems, GATE_OPEN, hasPriceOverride, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
 import { loadSiteBundle } from "./load.ts";
 import { evaluateSite } from "./results.ts";
+import { sydneyDay } from "../rules/label.ts";
+import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
 import { type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
 export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
@@ -101,7 +104,8 @@ export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token
     const parsed = parseEdit(tab, raw, devTypeOf(bundle) ?? "duplex");
     if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
     const applied = applyEdit(bundle, parsed.value, { userId: actor.userId, at: now.toISOString() });
-    if (applied.issues.length) return { ok: false, error: CONFLICT, errors: applied.issues };
+    // Only a change someone else made is a conflict; anything else is a value to fix.
+    if (applied.issues.length) return { ok: false, error: applied.issues.some((i) => i.includes("someone else")) ? CONFLICT : "Some values need fixing.", errors: applied.issues };
 
     if (applied.scenarioPatch && bundle.scenario) {
       if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, applied.scenarioPatch))) return { ok: false, error: CONFLICT };
@@ -164,29 +168,71 @@ export function setVariation(
   });
 }
 
-/** Quick screen ↔ full analysis. Moving to full also sets a Screening site's status to Full feasibility. */
-export function setMode(db: SupabaseClient, actor: Actor, siteId: string, token: string, mode: string, now = new Date()): Promise<SaveResult> {
+/** Loads the site with its lookup and research (the gates read them), then the usual edit checks. */
+async function loadForGate(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
+  const bundle = await loadSiteBundle(db, siteId, { includeResearch: true });
+  if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, result: { ok: false, error: NOT_FOUND } };
+  if (!canEdit(actor, bundle.site)) return { ok: false, result: { ok: false, error: NOT_ALLOWED } };
+  if (versionToken(bundle) !== token) return { ok: false, result: { ok: false, error: CONFLICT } };
+  return { ok: true, bundle };
+}
+
+export { GATE_OPEN };
+
+/**
+ * Moves a site to a stage (Package A2). Forward moves pass every gate on the
+ * way (`gatesCrossed`): each item done or waived, and the result calculating.
+ * Moving back, or to Not proceeding, always works. The mode follows the stage
+ * (Quick screen → quick, later stages → full; Not proceeding keeps it). The
+ * mode isn't in the request hash, so the stored results stay current.
+ */
+export function moveStage(db: SupabaseClient, actor: Actor, siteId: string, token: string, to: string, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
-    if (mode !== "quick" && mode !== "full") return { ok: false, error: "Unknown view." };
-    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!isSiteStatus(to)) return { ok: false, error: "Unknown stage." };
+    const loaded = await loadForGate(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
-    if (!bundle.scenario) return { ok: false, error: "This site has no scenario yet." };
-    if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, { mode }))) return { ok: false, error: CONFLICT };
-    if (mode === "full" && bundle.site.status === "screening") {
-      if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { status: "full" }))) return { ok: false, error: CONFLICT };
+    if (bundle.site.status === to) return { ok: true };
+    if (gatesCrossed(bundle.site.status, to).length) {
+      const { gates } = siteGates(bundle, evaluateSite(bundle, now), sydneyDay(now));
+      const open = blockingItems(gates, bundle.site.status, to);
+      if (open.length) return { ok: false, error: GATE_OPEN, errors: open.map((i) => `${i.label}: ${i.detail}`) };
     }
-    await storeResults(db, siteId, now);
+    const mode = modeFor(to);
+    if (mode && bundle.scenario && bundle.scenario.mode !== mode) {
+      if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, { mode }))) return { ok: false, error: CONFLICT };
+    }
+    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { status: to }))) return { ok: false, error: CONFLICT };
     return { ok: true };
   });
 }
 
-export function setStatus(db: SupabaseClient, actor: Actor, siteId: string, token: string, status: string): Promise<SaveResult> {
+/**
+ * Waives a gate item with a reason, or withdraws its waiver (reason null).
+ * Only waivable items; the `full.sales` waiver (the price override's reason)
+ * only when an override is set. Records who and when, on the server.
+ */
+export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, token: string, item: string, reason: unknown | null, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
-    if (!(SITE_STATUSES as readonly string[]).includes(status)) return { ok: false, error: "Unknown status." };
+    if (!isWaivable(item)) return { ok: false, error: "This item can't be waived." };
+    let parsed: string | null = null;
+    if (reason !== null) {
+      const r = parseWaiverReason(reason);
+      if (!r.ok) return { ok: false, error: r.error };
+      parsed = r.reason;
+    }
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
-    if (!(await guardedUpdate(db, "sites", siteId, loaded.bundle.site.updated_at, { status }))) return { ok: false, error: CONFLICT };
+    const { bundle } = loaded;
+    if (parsed !== null && item === "full.sales" && !hasPriceOverride(bundle)) {
+      return { ok: false, error: "Set a sale price override on Sales first, or use 3 confirmed sales." };
+    }
+    const current = (bundle.site.gate_waivers && typeof bundle.site.gate_waivers === "object" && !Array.isArray(bundle.site.gate_waivers)
+      ? { ...(bundle.site.gate_waivers as Record<string, Json>) }
+      : {}) as Record<string, Json>;
+    if (parsed !== null) current[item] = { reason: parsed, by: actor.userId, at: now.toISOString() };
+    else delete current[item];
+    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { gate_waivers: current }))) return { ok: false, error: CONFLICT };
     return { ok: true };
   });
 }

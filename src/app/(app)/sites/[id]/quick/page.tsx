@@ -45,7 +45,7 @@ async function QuickContent({ params }: Props) {
   return (
     <SiteFrame data={d} current="quick">
       {d.editable ? (
-        <SiteWorkspace bundle={d.bundle} token={d.token} view="quick" tab="site" results={d.results} source={d.source} stale={d.stale} planning={planning} />
+        <SiteWorkspace bundle={d.bundle} token={d.token} view="quick" step="site" results={d.results} source={d.source} stale={d.stale} planning={planning} />
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
           <PhoneSummary results={d.results} view="quick" stale={d.stale} />

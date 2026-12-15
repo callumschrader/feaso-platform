@@ -105,7 +105,7 @@ export function nextActions(bundle: SiteBundle, results: StoredResults | null, o
   const unique = out.filter((a, n) => out.findIndex((b) => b.label === a.label) === n).slice(0, limit);
   if (!unique.length) {
     const mode = bundle.scenario?.mode;
-    unique.push({ label: mode === "full" ? "Open the full analysis" : "Open the quick screen", href: workHref(bundle.site.id, mode) });
+    unique.push({ label: mode === "full" ? "Open the full feasibility" : "Open the quick screen", href: workHref(bundle.site.id, mode) });
   }
   return unique.map((a, n) => ({ ...a, primary: n === 0 }));
 }

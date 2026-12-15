@@ -11,7 +11,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
-import { createSite, storeResults } from "@/lib/sites/save";
+import { createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
+import { versionToken } from "@/lib/sites/edit";
+import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
 import { replayClaude } from "@/lib/research/test-claude";
@@ -27,9 +29,9 @@ if (process.env.E2E_REQUIRED && !BASE) {
 }
 let w: World;
 
-/** Site pages since Package A1: the overview, the quick screen, the full analysis tabs and Research. */
+/** Site pages: the overview, the quick screen, the full feasibility steps (A2) and Research. */
 const quick = (id: string) => `/sites/${id}/quick`;
-const full = (id: string, tab = "site") => `/sites/${id}/full?tab=${tab}`;
+const full = (id: string, tab = "site") => `/sites/${id}/full/${tab}`;
 
 /**
  * One sign-in per user (and 2FA state) per run: Supabase Auth rate-limits
@@ -167,7 +169,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Site page", () => {
-    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     // Match the rendered HTML attribute: the words alone could come from an RSC payload.
     const NOT_FOUND = 'data-testid="site-not-found"';
 
@@ -181,12 +183,11 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(home.body).toContain("Not calculated"); // private: nothing saved yet
     });
 
-    it("Analyst (owner), full view: tabs and saved results; research on its own page", async () => {
-      const page = await get(full(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+    it("Analyst (owner), full view: steps and saved results; research on its own page", async () => {
+      const page = await get(full(w.a.sharedSite, "finance"), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-view="full"');
       expect(page.body).not.toContain('data-view="quick"');
-      expect(page.body).toContain("Full analysis sections");
-      expect(page.body).toContain("data-scroll-row");
+      expect(page.body).toContain("Full feasibility steps");
       expect((await get(site(w.a.sharedSite, "research"), await cookieFor(w.users.aAnalyst1))).body).toContain(FINDINGS);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).toContain("Sensitivity: margin on cost");
@@ -214,7 +215,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("Viewer: saved results, but no research", async () => {
       const cookie = await cookieFor(w.users.aViewer);
-      const page = await get(full(w.a.sharedSite), cookie);
+      const page = await get(full(w.a.sharedSite, "finance"), cookie);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).toContain("$1,151,913");
       expect(page.body).not.toContain(FINDINGS);
@@ -227,7 +228,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const page = await get(quick(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-view="quick"');
       expect(page.body).not.toContain('data-view="full"');
-      expect(page.body).not.toContain("Full analysis sections");
+      expect(page.body).not.toContain("Full feasibility steps");
       expect(page.body).toContain("Calculated just now");
       expect(page.body).toContain("Most you can pay for the site");
     });
@@ -280,7 +281,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // The unconfirmed minimum frontage is in To resolve, linking to its field.
       const box = page.body.slice(page.body.indexOf('data-testid="to-resolve"'));
       expect(box).toContain('data-group="unconfirmed"');
-      expect(box).toContain(`href="/sites/${w.a.sharedSite}/full?tab=site#field-minFront"`);
+      expect(box).toContain(`href="/sites/${w.a.sharedSite}/full/site#field-minFront"`);
       for (const title of ["Planning and controls", "Product", "Sales", "Costs", "Finance and programme", "Research"]) expect(page.body).toContain(`>${title}<`);
       expect(page.body).toMatch(/<details[^>]*data-section="planning"/);
       expect(page.body).not.toMatch(/<details[^>]*open/);
@@ -300,7 +301,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     it("old ?tab= links (before A1) go to their new page", async () => {
       const cookie = await cookieFor(w.users.aAnalyst1);
       const sales = await get(`/sites/${w.a.sharedSite}?tab=sales`, cookie);
-      expect(sales.body).toContain(`/sites/${w.a.sharedSite}/full?tab=sales`);
+      expect(sales.body).toContain(`/sites/${w.a.sharedSite}/full/sales`);
       const research = await get(`/sites/${w.a.sharedSite}?tab=research`, cookie);
       expect(research.body).toContain(`/sites/${w.a.sharedSite}/research`);
     });
@@ -369,15 +370,15 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Editing (4b-2)", () => {
-    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     const EDITOR = 'data-testid="save-bar"';
-    const STATUS_SELECT = 'id="site-status"';
+    const STAGE_MOVES = 'data-testid="gate-count"';
 
     it("the owner Analyst and an Admin get the editor; a Viewer and another Analyst don't", async () => {
       const owner = await get(site(w.a.sharedSite, "costs"), await cookieFor(w.users.aAnalyst1));
       expect(owner.body).toContain(EDITOR);
-      expect(owner.body).toContain(STATUS_SELECT);
-      expect(owner.body).toContain("Back to quick screen");
+      expect(owner.body).toContain(STAGE_MOVES);
+      expect(owner.body).toContain("Change stage");
       expect(owner.body).toContain('id="cost-purchase"');
 
       const admin = await get(site(w.a.sharedSite, "costs"), await cookieFor(w.users.aAdmin, { mfa: true }));
@@ -387,15 +388,19 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
         const page = await get(site(w.a.sharedSite, "costs"), await cookieFor(u));
         expect(page.body).toContain('data-view="full"');
         expect(page.body).not.toContain(EDITOR);
-        expect(page.body).not.toContain(STATUS_SELECT);
+        expect(page.body).toContain('data-testid="stage-tracker"');
+        expect(page.body).not.toContain(STAGE_MOVES);
+        expect(page.body).not.toContain("Change stage");
         expect(page.body).not.toContain('id="cost-purchase"');
       }
     });
 
-    it("quick screen editor offers Move to full analysis", async () => {
+    it("quick screen editor offers the move to Full feasibility, through the gate", async () => {
+      ok(await w.admin.from("sites").update({ status: "screening" }).eq("id", w.a.privateSite), "screening");
       const page = await get(quick(w.a.privateSite), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-view="quick"');
-      expect(page.body).toContain("Move to full analysis");
+      expect(page.body).toContain("Move to Full feasibility…");
+      expect(page.body).toMatch(/\d+ to unlock Full feasibility/);
       expect(page.body).toContain('id="q-purchase"');
     });
 
@@ -439,26 +444,147 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     it("Results out of date: shown to the Viewer on the page and the list; licensed sales stay hidden", async () => {
       const viewer = await cookieFor(w.users.aViewer);
       const OUT = 'data-testid="results-out-of-date"';
-      expect((await get(full(w.a.sharedSite), viewer)).body).not.toContain(OUT);
+      expect((await get(full(w.a.sharedSite, "finance"), viewer)).body).not.toContain(OUT);
 
       const inputs = must(await w.admin.from("scenarios").select("inputs").eq("id", w.a.scenarioShared).single(), "inputs").inputs as Record<string, unknown>;
       ok(await w.admin.from("scenarios").update({ inputs: { ...inputs, demo: 61000 } }).eq("id", w.a.scenarioShared), "change inputs");
 
-      const page = await get(site(w.a.sharedSite, "sales"), viewer);
+      const page = await get(site(w.a.sharedSite, "finance"), viewer);
       expect(page.body).toContain(OUT);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).not.toContain("2 Licensed St");
       expect((await get("/", viewer)).body).toContain(OUT);
 
       // The owner sees a fresh calculation, also marked.
-      const owner = await get(full(w.a.sharedSite), await cookieFor(w.users.aAnalyst1));
+      const owner = await get(full(w.a.sharedSite, "finance"), await cookieFor(w.users.aAnalyst1));
       expect(owner.body).toContain(OUT);
       expect(owner.body).toContain('data-results-source="live"');
     });
   });
 
+  describe("Stages and steps (A2)", () => {
+    const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "");
+
+    it("six steps with a rail, Back and Next; the old ?tab= links and the bare /full go to a step", async () => {
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const page = await get(full(w.a.sharedSite, "sales"), cookie);
+      expect(page.body).toContain('data-testid="step-rail"');
+      expect(page.body).toContain('data-testid="summary-bar"');
+      expect(text(page.body)).toContain("Step 4 of 6");
+      for (const s of ["pathway", "site", "product", "sales", "costs", "finance"]) expect(page.body).toContain(`data-step="${s}"`);
+      expect(page.body).toContain(`href="/sites/${w.a.sharedSite}/full/product"`);
+      expect(text(page.body)).toContain("Next: Costs");
+      expect(text(page.body)).toContain("Sites›A shared›Full feasibility›Sales");
+      expect((await get(`/sites/${w.a.sharedSite}/full?tab=costs`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/costs`);
+      expect((await get(`/sites/${w.a.sharedSite}/full`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/pathway`);
+      const last = await get(full(w.a.sharedSite, "finance"), cookie);
+      expect(text(last.body)).toContain("Review the gate");
+      const bad = await get(`/sites/${w.a.sharedSite}/full/research`, cookie);
+      expect(bad.body).not.toContain('data-testid="step-rail"');
+    });
+
+    it("the rail counts To resolve items per step: Site and planning has the unconfirmed frontage control", async () => {
+      const page = await get(full(w.a.sharedSite, "pathway"), await cookieFor(w.users.aAnalyst1));
+      const link = page.body.slice(page.body.indexOf('data-step="site"')).split("</a>")[0];
+      expect(link).toMatch(/data-open="[1-9]/);
+    });
+
+    it("each step opens with a 'To close out' list: the rail's count, one plain line per item, each with Go to it", async () => {
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const page = await get(full(w.a.sharedSite, "site"), cookie);
+      const railCount = Number(/data-step="site"[^>]*data-open="(\d+)"|data-open="(\d+)"[^>]*data-step="site"/.exec(page.body)!.slice(1).find(Boolean));
+      expect(railCount).toBeGreaterThan(0);
+      const list = page.body.slice(page.body.indexOf('data-testid="close-out"'));
+      expect(list).toMatch(new RegExp(`^data-testid="close-out" data-count="${railCount}"`));
+      expect(text(list)).toContain(`To close out (${railCount})`);
+      expect(text(list)).toContain("— unconfirmed");
+      expect(list).toContain(`href="/sites/${w.a.sharedSite}/full/site#field-`);
+      expect(text(list)).toContain("Go to it");
+      // A step with nothing open says so.
+      const product = await get(full(w.a.sharedSite, "product"), cookie);
+      expect(text(product.body)).toContain("Nothing to close out on this step.");
+    });
+
+    it("the Viewer's read-only steps show the same list, to read", async () => {
+      const viewer = await get(full(w.a.sharedSite, "site"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain('data-testid="step-rail"');
+      expect(viewer.body).toContain('data-testid="close-out"');
+    });
+
+    it("the Viewer gets the steps read-only, with the stage line but no moves or gate", async () => {
+      const page = await get(full(w.a.sharedSite, "costs"), await cookieFor(w.users.aViewer));
+      expect(page.body).toContain('data-testid="step-rail"');
+      expect(page.body).toContain('data-testid="stage-tracker"');
+      expect(page.body).not.toContain('data-testid="gate-count"');
+      expect(page.body).not.toContain('data-testid="save-bar"');
+      expect(text(page.body)).toContain("Next: Finance and review");
+    });
+
+    it("the overview says what's needed to unlock the next stage (editors only)", async () => {
+      ok(await w.admin.from("sites").update({ status: "full" }).eq("id", w.a.sharedSite), "full");
+      const owner = await get(`/sites/${w.a.sharedSite}`, await cookieFor(w.users.aAnalyst1));
+      expect(text(owner.body)).toMatch(/To unlock Prior to offer: \d+ items?|Ready for Prior to offer/);
+      expect(owner.body).toContain('data-stage="full"');
+      expect(owner.body).toContain("to unlock Prior to offer");
+      const viewer = await get(`/sites/${w.a.sharedSite}`, await cookieFor(w.users.aViewer));
+      expect(viewer.body).not.toContain('data-testid="unlock-line"');
+    });
+
+    it("one navigation: the header has Overview and Research links and the stage tracker; no menu row", async () => {
+      const id = w.a.sharedSite;
+      const owner = await get(full(id, "costs"), await cookieFor(w.users.aAnalyst1));
+      const links = owner.body.slice(owner.body.indexOf('data-testid="site-links"')).split("</nav>")[0];
+      expect(links).toContain(`href="/sites/${id}"`);
+      expect(links).toContain(`href="/sites/${id}/research"`);
+      expect(links).not.toContain("/quick");
+      expect(links).not.toContain("/full");
+      expect(owner.body).not.toContain('aria-label="Site"');
+      expect(owner.body).not.toContain("Full analysis");
+      // The tracker opens the stages reached: here Quick screen and Full feasibility (you're on it).
+      const tracker = owner.body.slice(owner.body.indexOf('data-testid="stage-tracker"')).split('data-testid="gate-count"')[0];
+      expect(tracker).toContain(`href="/sites/${id}/quick"`);
+      const fullLink = tracker.match(new RegExp(`<a[^>]*href="/sites/${id}/full/pathway"[^>]*>`))![0];
+      expect(fullLink).toContain('aria-current="page"');
+      // A Viewer gets Overview only (no Research), and the stage links but no moves.
+      const viewer = await get(`/sites/${id}`, await cookieFor(w.users.aViewer));
+      const vlinks = viewer.body.slice(viewer.body.indexOf('data-testid="site-links"')).split("</nav>")[0];
+      expect(vlinks).not.toContain("/research");
+      expect(viewer.body).not.toContain('data-testid="move-forward"');
+    });
+
+    it("after a stage move every page shows the new stage straight away, and a later save doesn't change it", async () => {
+      const id = w.a.privateSite;
+      const me = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const db = w.users.aAnalyst1.client;
+      const tok = async () => versionToken((await loadSiteBundle(db, id, { includeResearch: false }))!);
+      ok(await w.admin.from("sites").update({ status: "screening", gate_waivers: { "quick.lookup": { reason: "Lookup down", by: me.userId, at: "2026-12-15T00:00:00Z" } } }).eq("id", id), "ready");
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      expect((await get(quick(id), cookie)).body).toContain('data-stage="screening"');
+      expect(await moveStage(db, me, id, await tok(), "full")).toEqual({ ok: true });
+      for (const path of [`/sites/${id}`, quick(id), full(id, "costs"), `/sites/${id}/prior`]) {
+        expect((await get(path, cookie)).body, path).toContain('data-stage="full"');
+      }
+      expect(await saveEdit(db, me, id, await tok(), "costs", { inputs: { demo: 42000 } })).toEqual({ ok: true });
+      expect((await get(full(id, "costs"), cookie)).body).toContain('data-stage="full"');
+      expect((await get("/", cookie)).body).toContain("Full feasibility");
+      ok(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", id), "reset");
+      ok(await w.admin.from("scenarios").update({ mode: "quick" }).eq("site_id", id), "reset mode");
+    });
+
+    it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {
+      for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
+        const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
+        expect(text(page.body)).toContain("Coming in Package C");
+        expect(text(page.body)).toContain("s10.7 and contract uploads, contributions, street lot survey, lender terms, quotes, and the offer pack");
+        expect(page.body).toContain('data-testid="prior-items"');
+        expect(text(page.body)).toContain("s10.7 certificate");
+        expect(text(page.body)).toContain("Sites›A shared›Prior to offer");
+      }
+    });
+  });
+
   describe("Settings, flags and phone layout (4b-3)", () => {
-    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     const FORM = 'id="target-margin"';
 
     it("Settings: only an Admin with 2FA gets the form; Analysts, Viewers and an Admin without 2FA don't", async () => {
@@ -499,20 +625,21 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("phone layout: the verdict summary is on the page, and sales come as cards too, without licensed sales for the Viewer", async () => {
       const viewer = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aViewer));
-      expect(viewer.body).toContain('data-testid="phone-summary"');
-      expect(viewer.body).toContain('id="results"');
+      // Full feasibility steps (A2): the summary bar, linking to the results on Finance and review.
+      expect(viewer.body).toContain('data-testid="summary-bar"');
+      expect(viewer.body).toContain(`href="/sites/${w.a.sharedSite}/full/finance#results"`);
       const cards = viewer.body.slice(viewer.body.indexOf('data-testid="sales-cards"'));
       expect(viewer.body).toContain('data-testid="sales-cards"');
       expect(cards).toContain("1 Open St");
       expect(viewer.body).not.toContain("2 Licensed St");
 
       const owner = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aAnalyst1));
-      expect(owner.body).toContain('data-testid="phone-summary"');
+      expect(owner.body).toContain('data-testid="summary-bar"');
     });
   });
 
   describe("Townhouses (4c)", () => {
-    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     let th: string;
 
     beforeAll(async () => {
@@ -590,7 +717,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Planning lookup (5a)", () => {
-    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     let pl: string;
 
     beforeAll(async () => {
@@ -692,6 +819,16 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(option("semi_torrens:DA")).toContain('data-rank="1"');
       expect(option("dual_occ_torrens:CDC")).toContain('data-state="no-go"');
       expect(option("dual_occ_torrens:LMR")).toContain('data-state="no');
+      // The Pathway step (A2): the switch and the options, best first.
+      const step = await get(site(r.siteId, "pathway"), await cookieFor(w.users.aAnalyst1));
+      expect(step.body).toContain('data-testid="pathway-step"');
+      expect(step.body).toContain("Semi-detached (Torrens) · coming soon");
+      expect(step.body.match(/data-option="([^"]+)"/)![1]).toBe("semi_torrens:DA");
+      expect(step.body).toMatch(/aria-current="step"[^>]*data-step="pathway"/);
+      // Prior to offer: the best option here (a DA) leaves no checks of its own, so only the due diligence list shows.
+      const prior = await get(`/sites/${r.siteId}/prior`, await cookieFor(w.users.aAnalyst1));
+      expect(prior.body).toContain('data-testid="prior-items"');
+      expect(prior.body).not.toContain('data-testid="pathway-checks"');
       // Viewers can't read the lookup, so they get no pathway line.
       const viewer = await get(site(r.siteId), await cookieFor(w.users.aViewer));
       expect(text(viewer.body)).not.toContain("Best on planning tests");
@@ -858,7 +995,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   });
 
   describe("Claude research (5c-2)", () => {
-    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full?tab=${tab}` : `/sites/${id}`);
+    const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     let rs: string;
 
     beforeAll(async () => {

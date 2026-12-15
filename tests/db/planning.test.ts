@@ -6,6 +6,8 @@
  * final gate, even with a forged role), the run record and audit, and the
  * Confirmed ticks on researched fields.
  */
+import { pathwayEvaluation } from "@/lib/sites/pathways";
+import { sydneyDay } from "@/lib/rules/label";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { replayFetch } from "@/lib/planning/test-fetch";
@@ -17,7 +19,7 @@ import { decideProposal, NO_ADDRESS, runPlanningLookup } from "@/lib/sites/plann
 import { readProposals } from "@/lib/sites/proposals";
 import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, saveEdit, type Actor } from "@/lib/sites/save";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
-import { seedFeasoSites } from "./feaso-fixtures";
+import { MARRICKVILLE, seedFeasoSites } from "./feaso-fixtures";
 
 let w: World;
 const EARLWOOD = "43 Prince Edward Ave, Earlwood";
@@ -269,6 +271,30 @@ describe("site facts (pathway engine P1)", () => {
     expect(by.siteArea.outcome).toBe("outranked");
     expect(by["fact:lmr"].outcome).not.toBe("filled");
     expect((await siteRow(siteId)).site_area_m2).toBe(619);
+  });
+
+  it("the LMR answer saves with today's Sydney date (any time of day) and changes the pathway ranking", async () => {
+    const u = w.users.aAnalyst1;
+    const a = actor(u, "analyst");
+    const siteId = await newSite(u);
+    await runPlanningLookup(u.client, a, siteId, replayFetch(["earlwood"]), fast);
+    // Complete costs and a sale price, so the options can be ranked.
+    must(await w.admin.from("scenarios").update({ inputs: MARRICKVILLE }).eq("site_id", siteId).select("id"), "inputs");
+    const ranking = async () => {
+      const ev = pathwayEvaluation((await loadSiteBundle(u.client, siteId, { includeResearch: true }))!);
+      return ev?.state === "evaluated" ? ev.ranking : ev?.state;
+    };
+    const before = await ranking();
+    expect(before).not.toContain("dual_occ_torrens:LMR");
+    const today = sydneyDay(new Date());
+    // At 07:30 in Sydney, UTC is still on yesterday: the answer must still save.
+    const morning = new Date(`${today}T07:30:00+11:00`);
+    const r = await saveEdit(u.client, a, siteId, await token(u.client, siteId), "site", { facts: { lmr: { value: "inside", checkedOn: today } } }, morning);
+    expect(r).toEqual({ ok: true });
+    expect(readFacts((await siteRow(siteId)).facts as never).lmr).toMatchObject({ value: "inside", authority: "user", accepted: true, at: today, by: u.id });
+    const after = await ranking();
+    expect(after).toContain("dual_occ_torrens:LMR");
+    expect(after).not.toEqual(before);
   });
 
   it("only Site & planning may change facts, and a Viewer can't", async () => {

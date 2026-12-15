@@ -34,6 +34,10 @@ export function DeleteSite({ siteId, name, counts }: { siteId: string; name: str
         aria-describedby={`${id}-desc`}
         className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-cream p-0 text-olive backdrop:bg-olive/50"
         onClose={() => setError(null)}
+        // Escape closes it (the browser's own); so does a click or tap on the backdrop, outside the box.
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !pending) close();
+        }}
         data-testid="delete-dialog"
       >
         <div className="space-y-4 p-5">

@@ -6,7 +6,7 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
-import { saveEdit, setMode, setStatus, setVariation, type Actor, type SaveResult } from "@/lib/sites/save";
+import { moveStage, saveEdit, setVariation, setWaiver, type Actor, type SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -37,9 +37,16 @@ export async function setVariationAction(siteId: string, token: string, testId: 
   return setVariation(db, actor, str(siteId), str(token), str(testId), entry ?? null);
 }
 
-export async function setModeAction(siteId: string, token: string, mode: string): Promise<SaveResult> {
+/** Moves the site to a stage (A2): forward moves pass the gates; the mode follows the stage. */
+export async function moveStageAction(siteId: string, token: string, stage: string): Promise<SaveResult> {
   const { actor, db } = await context();
-  return setMode(db, actor, str(siteId), str(token), str(mode));
+  return moveStage(db, actor, str(siteId), str(token), str(stage));
+}
+
+/** Waives a gate item with a reason, or withdraws the waiver (reason null). */
+export async function setWaiverAction(siteId: string, token: string, item: string, reason: string | null): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return setWaiver(db, actor, str(siteId), str(token), str(item), reason === null ? null : str(reason));
 }
 
 /** Planning lookup (5a): free public NSW services; fills empty fields unconfirmed and lists differences. */
@@ -89,9 +96,4 @@ export async function decidePlanningAction(siteId: string, token: string, runId:
   const d = decision === "accept" ? "accept" : decision === "reject" ? "reject" : null;
   if (!d) return { ok: false, error: "Unknown decision." };
   return decideProposal(db, actor, str(siteId), str(token), str(runId), str(field), d);
-}
-
-export async function setStatusAction(siteId: string, token: string, status: string): Promise<SaveResult> {
-  const { actor, db } = await context();
-  return setStatus(db, actor, str(siteId), str(token), str(status));
 }
