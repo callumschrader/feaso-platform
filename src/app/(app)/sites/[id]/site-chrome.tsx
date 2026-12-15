@@ -1,10 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ScrollRow } from "@/components/scroll-row";
 import { Notice } from "@/components/ui";
-import { statusLabel } from "@/lib/sites/labels";
 import { pathwayLabel } from "@/lib/sites/overview";
-import { fullHref, priorHref, quickHref, researchHref, siteHref } from "@/lib/sites/routes";
+import { researchHref, siteHref } from "@/lib/sites/routes";
 import type { SitePageData } from "./site-data";
 import { SiteNotFound } from "./site-not-found";
 import { StageTracker } from "./stage-tracker";
@@ -48,10 +46,11 @@ const areaText = (v: number | null, unit: string, accepted: boolean) =>
   v === null ? null : `${v.toLocaleString("en-AU")} ${unit}${accepted ? "" : " (unconfirmed)"}`;
 
 /**
- * The site's header (name, key facts, pathway), the stage tracker (A2) and the
- * site menu: Overview · Quick screen · Full feasibility · Prior to offer ·
- * Research. Research is for Analysts and Admins only (Viewers can't read
- * research runs). The gates and stage moves are for editors only.
+ * The site's header (A2 after preview): name with two small links (Overview,
+ * and Research for Analysts and Admins: Viewers can't read research runs), key
+ * facts, and the stage tracker as the one navigation between stages. Inside a
+ * stage, only that stage's own navigation (Full feasibility's step rail). The
+ * gates and stage moves are for editors only.
  */
 export function SiteFrame({ data, current, crumb, children }: { data: SitePageData; current: SitePageKey; crumb?: string; children: ReactNode }) {
   const s = data.bundle.site;
@@ -63,17 +62,29 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
   ].filter(Boolean);
   const links: [SitePageKey, string, string][] = [
     ["overview", "Overview", siteHref(s.id)],
-    ["quick", "Quick screen", quickHref(s.id)],
-    ["full", "Full feasibility", fullHref(s.id)],
-    ["prior", "Prior to offer", priorHref(s.id)],
     ...(data.author ? ([["research", "Research", researchHref(s.id)]] as [SitePageKey, string, string][]) : []),
   ];
+  const trail = current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : current === "quick" ? ["Quick screen"] : current === "research" ? ["Research"] : [];
   return (
     <article className="space-y-6">
-      <div className="space-y-2">
-        <SitesCrumb name={s.name} trail={current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : []} />
+      <div className="space-y-3">
+        <SitesCrumb name={s.name} trail={trail} />
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold break-words sm:text-4xl">{s.name}</h1>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h1 className="text-3xl font-semibold break-words sm:text-4xl">{s.name}</h1>
+            <nav aria-label="Site pages" className="flex gap-1 text-sm" data-testid="site-links">
+              {links.map(([key, label, href]) => (
+                <Link
+                  key={key}
+                  href={href}
+                  aria-current={key === current ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center px-2 font-medium underline-offset-4 ${key === current ? "underline decoration-tan decoration-2" : "text-olive/75 hover:text-olive hover:underline"}`}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          </div>
           {s.address && s.address !== s.name && <p className="text-olive/80">{s.address}</p>}
           {facts.length > 0 && (
             <p className="text-sm text-olive/75" data-testid="site-facts">
@@ -86,31 +97,11 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
                 {pathwayLabel(data.bundle.scenario.dev_type)}
               </li>
             )}
-            <li className="rounded-full bg-olive/10 px-3 py-1" data-testid="site-stage">
-              {statusLabel(s.status)}
-            </li>
             <li className="rounded-full bg-olive/10 px-3 py-1">{s.visibility === "organisation" ? "Shared with the organisation" : "Private"}</li>
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
-        <StageTracker siteId={s.id} token={data.token} status={s.status} gates={data.editable ? data.stage.gates : null} />
-        <ScrollRow label="Site" watch={current}>
-          <ul className="flex gap-1 border-b-2 border-olive/10">
-            {links.map(([key, label, href]) => (
-              <li key={key}>
-                <Link
-                  href={href}
-                  aria-current={key === current ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center px-3 font-medium whitespace-nowrap ${
-                    key === current ? "-mb-0.5 border-b-4 border-tan" : "text-olive/75 hover:text-olive"
-                  }`}
-                >
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </ScrollRow>
+        <StageTracker siteId={s.id} token={data.token} status={s.status} gates={data.editable ? data.stage.gates : null} page={current} />
       </div>
       {children}
     </article>

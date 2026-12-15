@@ -11,7 +11,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
-import { createSite, storeResults } from "@/lib/sites/save";
+import { createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
+import { versionToken } from "@/lib/sites/edit";
+import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
 import { replayClaude } from "@/lib/research/test-claude";
@@ -186,7 +188,6 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-view="full"');
       expect(page.body).not.toContain('data-view="quick"');
       expect(page.body).toContain("Full feasibility steps");
-      expect(page.body).toContain("data-scroll-row");
       expect((await get(site(w.a.sharedSite, "research"), await cookieFor(w.users.aAnalyst1))).body).toContain(FINDINGS);
       expect(page.body).toContain("Saved results, calculated");
       expect(page.body).toContain("Sensitivity: margin on cost");
@@ -507,9 +508,52 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(viewer.body).not.toContain('data-testid="unlock-line"');
     });
 
-    it("Prior to offer: the placeholder checklist, for every role", async () => {
+    it("one navigation: the header has Overview and Research links and the stage tracker; no menu row", async () => {
+      const id = w.a.sharedSite;
+      const owner = await get(full(id, "costs"), await cookieFor(w.users.aAnalyst1));
+      const links = owner.body.slice(owner.body.indexOf('data-testid="site-links"')).split("</nav>")[0];
+      expect(links).toContain(`href="/sites/${id}"`);
+      expect(links).toContain(`href="/sites/${id}/research"`);
+      expect(links).not.toContain("/quick");
+      expect(links).not.toContain("/full");
+      expect(owner.body).not.toContain('aria-label="Site"');
+      expect(owner.body).not.toContain("Full analysis");
+      // The tracker opens the stages reached: here Quick screen and Full feasibility (you're on it).
+      const tracker = owner.body.slice(owner.body.indexOf('data-testid="stage-tracker"')).split('data-testid="gate-count"')[0];
+      expect(tracker).toContain(`href="/sites/${id}/quick"`);
+      const fullLink = tracker.match(new RegExp(`<a[^>]*href="/sites/${id}/full/pathway"[^>]*>`))![0];
+      expect(fullLink).toContain('aria-current="page"');
+      // A Viewer gets Overview only (no Research), and the stage links but no moves.
+      const viewer = await get(`/sites/${id}`, await cookieFor(w.users.aViewer));
+      const vlinks = viewer.body.slice(viewer.body.indexOf('data-testid="site-links"')).split("</nav>")[0];
+      expect(vlinks).not.toContain("/research");
+      expect(viewer.body).not.toContain('data-testid="move-forward"');
+    });
+
+    it("after a stage move every page shows the new stage straight away, and a later save doesn't change it", async () => {
+      const id = w.a.privateSite;
+      const me = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const db = w.users.aAnalyst1.client;
+      const tok = async () => versionToken((await loadSiteBundle(db, id, { includeResearch: false }))!);
+      ok(await w.admin.from("sites").update({ status: "screening", gate_waivers: { "quick.lookup": { reason: "Lookup down", by: me.userId, at: "2026-12-15T00:00:00Z" } } }).eq("id", id), "ready");
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      expect((await get(quick(id), cookie)).body).toContain('data-stage="screening"');
+      expect(await moveStage(db, me, id, await tok(), "full")).toEqual({ ok: true });
+      for (const path of [`/sites/${id}`, quick(id), full(id, "costs"), `/sites/${id}/prior`]) {
+        expect((await get(path, cookie)).body, path).toContain('data-stage="full"');
+      }
+      expect(await saveEdit(db, me, id, await tok(), "costs", { inputs: { demo: 42000 } })).toEqual({ ok: true });
+      expect((await get(full(id, "costs"), cookie)).body).toContain('data-stage="full"');
+      expect((await get("/", cookie)).body).toContain("Full feasibility");
+      ok(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", id), "reset");
+      ok(await w.admin.from("scenarios").update({ mode: "quick" }).eq("site_id", id), "reset mode");
+    });
+
+    it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {
       for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
         const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
+        expect(text(page.body)).toContain("Coming in Package C");
+        expect(text(page.body)).toContain("s10.7 and contract uploads, contributions, street lot survey, lender terms, quotes, and the offer pack");
         expect(page.body).toContain('data-testid="prior-items"');
         expect(text(page.body)).toContain("s10.7 certificate");
         expect(text(page.body)).toContain("Sites›A shared›Prior to offer");

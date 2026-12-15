@@ -3,7 +3,7 @@ import { buildEngineRequest } from "./engine-request";
 import { pathwayLabel, sectionSummaries, verdictWhy } from "./overview";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS, townhouseBundle } from "./test-bundle";
-import { fieldHref, fullHref, isFullStep, legacyTabHref, priorHref, quickHref, researchHref, checkAnchor, stepCounts, stepNeighbours, stepOfField, workHref } from "./routes";
+import { fieldHref, fullHref, isFullStep, legacyTabHref, priorHref, quickHref, researchHref, checkAnchor, stageHref, stepCounts, stepNeighbours, stepOfField, workHref } from "./routes";
 
 const NOW = new Date("2026-12-12T00:00:00Z");
 const line = (b: ReturnType<typeof benchmarkBundle>, key: string, canReadResearch = true) =>
@@ -90,6 +90,12 @@ describe("routes", () => {
     expect(legacyTabHref(id, undefined)).toBeNull();
     expect(legacyTabHref(id, "nonsense")).toBeNull();
     expect(legacyTabHref(id, "pathway")).toBe("/sites/abc/full/pathway");
+  });
+  it("each stage's page in the tracker; none for offer, acquired, not proceeding", () => {
+    expect(stageHref(id, "screening")).toBe("/sites/abc/quick");
+    expect(stageHref(id, "full")).toBe("/sites/abc/full/pathway");
+    expect(stageHref(id, "prior_to_offer")).toBe("/sites/abc/prior");
+    for (const s of ["offer", "acquired", "not_proceeding"]) expect(stageHref(id, s)).toBeNull();
   });
   it("knows the six steps, in order, and their neighbours", () => {
     expect(isFullStep("finance")).toBe(true);

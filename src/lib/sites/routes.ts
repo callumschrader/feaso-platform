@@ -103,3 +103,15 @@ export function stepCounts(items: readonly { field: string }[]): Record<FullStep
   }
   return out;
 }
+
+/**
+ * The page a stage opens in the stage tracker (A2): Quick screen → the quick
+ * screen, Full feasibility → its first step, Prior to offer → its page. Offer
+ * made, Acquired and Not proceeding have no page of their own: null.
+ */
+export function stageHref(id: string, stage: string): string | null {
+  if (stage === "screening") return quickHref(id);
+  if (stage === "full") return fullHref(id);
+  if (stage === "prior_to_offer") return priorHref(id);
+  return null;
+}

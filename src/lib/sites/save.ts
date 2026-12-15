@@ -18,7 +18,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
-import { blockingItems, hasPriceOverride, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
+import { blockingItems, GATE_OPEN, hasPriceOverride, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
 import { loadSiteBundle } from "./load.ts";
 import { evaluateSite } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
@@ -176,7 +176,7 @@ async function loadForGate(db: SupabaseClient, actor: Actor, siteId: string, tok
   return { ok: true, bundle };
 }
 
-export const GATE_OPEN = "Some items still need doing or waiving before this move.";
+export { GATE_OPEN };
 
 /**
  * Moves a site to a stage (Package A2). Forward moves pass every gate on the

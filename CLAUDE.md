@@ -65,7 +65,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  ├─ no-access/          signed in but no membership
 │  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (placeholder),
 │  │                          sites/[id] (overview; quick/, full/[step]/, prior/, research/; site-data.ts loads every
-│  │                          site page, site-chrome.tsx the header, stage tracker and site menu), sites/new, admin/*
+│  │                          site page, site-chrome.tsx the header: Overview/Research links and the stage tracker), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
 │  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
 │  └─ lib/
@@ -225,6 +225,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Gates guide the work; they are not access control.** RLS still decides who may change a site.
 - **Pathway assessment** (`pathwayAssessment`) feeds both the gate item `full.pathway` and the To resolve item `pathway:assessment` (field `pathwayOptions`, not `pathway`, which is the approval pathway). P4 adds adopting an option; until then nothing about pathways is stored.
 - **Step view** `/sites/[id]/full/[step]` (`FULL_STEPS`: pathway, site, product, sales, costs, finance). Build links with `fullHref(id, step, anchor)`; `/full` and `?tab=` redirect. Rail counts come from `stepCounts(resolve.items)` via `stepOfField`: give a new To resolve field a step there. The full results are on Finance and review (`#results`); other steps have the summary bar.
+- **One navigation** (owner, after preview): the site header has only Overview and Research links plus the stage tracker. Never add a site menu row again. Inside a stage, show only that stage's own navigation. Stages reached open their page via `stageHref`; the next stage is the move forward (one click when nothing is open, else the gate with the blockers); every failed move or waiver shows a message.
 - Every form step still uses its existing form; the one-row-per-value restyle is still to do.
 - **Prior to offer** (`/sites/[id]/prior`) is a placeholder until Package C (checklist, s10.7 upload, its gate into Offer made).
 

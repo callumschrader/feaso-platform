@@ -60,3 +60,4 @@ Keep the current JAC colours: cream ground, dark olive header, Jost type. Verdic
 - The price override in place of 3 confirmed sales is recorded as that item's waiver, with a reason.
 - Prior to offer has no gate yet: Package C adds it, with the checklist and the offer pack.
 - The step view is built: rail, summary bar, Back / "Save and next", and a "Step n of 6" selector on a phone. The rows inside each step are still the existing forms. The one-row-per-value restyle (expandable source, reasoning and Confirmed) is still to do.
+- After preview: one navigation. The stage tracker in the site header replaces the A1 site menu (Overview and Research are small header links), and inside a stage only its own navigation shows. A move with nothing open takes one click; the gate opens only to show what blocks it.

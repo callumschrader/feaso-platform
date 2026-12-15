@@ -36,6 +36,9 @@ export const WAIVABLE_ITEMS = [
 export type WaivableItem = (typeof WAIVABLE_ITEMS)[number];
 export type GateItemId = WaivableItem | "quick.result" | "full.result";
 
+/** moveStage's refusal when a gate has open items (the client then reopens the gate). */
+export const GATE_OPEN = "Some items still need doing or waiving before this move.";
+
 export const MIN_SALES = 3;
 export const REASON_MIN = 3;
 export const REASON_MAX = 300;

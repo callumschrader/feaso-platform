@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Note, Section } from "@/components/feaso/bits";
+import { Section } from "@/components/feaso/bits";
 import { pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
 import { loadSitePage } from "../site-data";
@@ -36,7 +36,13 @@ async function PriorContent({ params }: Props) {
   return (
     <SiteFrame data={d} current="prior">
       <div className="space-y-6" data-testid="prior-to-offer">
-        <Note>The due diligence checklist, with status and what each item gave the feasibility, and the offer pack come in a later update. Until then this lists what it will cover.</Note>
+        <section aria-label="Coming next" className="space-y-1 rounded-xl border-2 border-dashed border-olive/25 bg-white/50 p-4" data-testid="prior-coming">
+          <h2 className="font-semibold">Coming in Package C</h2>
+          <p className="text-sm">
+            s10.7 and contract uploads, contributions, street lot survey, lender terms, quotes, and the offer pack (max offer, walk-away price, recommended conditions and a risk register).
+          </p>
+          <p className="text-sm text-olive/75">Until then, this page lists what due diligence will cover. Nothing here is tracked yet, and moving to Offer made has no gate.</p>
+        </section>
         {fromPathway && fromPathway.checks.length > 0 && (
           <Section title="To check before an offer" intro={`Left open by the best pathway option, ${fromPathway.option}: no map settles them.`}>
             <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="pathway-checks">

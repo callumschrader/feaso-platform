@@ -308,6 +308,26 @@ describe("stages and gates (A2)", () => {
     expect((await moveStage(db(), me(), w.a.privateSite, await t(), "sold")).ok).toBe(false);
   });
 
+  it("after a move the site reads the new stage at once; a later save keeps it; a save from before the move is refused, not undone", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: { "quick.lookup": { reason: "Lookup down", by: w.users.aAnalyst1.id, at: "2026-12-15T00:00:00Z" } } }).eq("id", w.a.privateSite).select("id"), "ready");
+    const before = await t();
+    expect(await moveStage(db(), me(), w.a.privateSite, before, "full")).toEqual({ ok: true });
+    // The user's own client reads the new stage straight away (no cache in between).
+    expect((await loadSiteBundle(db(), w.a.privateSite, { includeResearch: true }))!.site.status).toBe("full");
+    // A page loaded before the move can't save over it.
+    expect(await saveEdit(db(), me(), w.a.privateSite, before, "costs", { inputs: { demo: 41000 } })).toEqual({ ok: false, error: CONFLICT });
+    // Saves from the refreshed page, on several tabs, leave the stage alone.
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "costs", { inputs: { demo: 41000 } })).toEqual({ ok: true });
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "site", { site: { zone: "R2 Low Density" } })).toEqual({ ok: true });
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "quick", { inputs: { mBuild: 11 } })).toEqual({ ok: true });
+    const row = await siteRow(w.a.privateSite);
+    expect(row.status).toBe("full");
+    expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("full");
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "reset");
+    must(await w.admin.from("scenarios").update({ mode: "quick" }).eq("id", w.a.scenarioPrivate).select("id"), "reset mode");
+  });
+
   it("refuses a stale page", async () => {
     const stale = await token(db(), w.a.privateSite);
     must(await w.admin.from("sites").update({ zone: "R2 Low Density Residential" }).eq("id", w.a.privateSite).select("id"), "someone else edits");
