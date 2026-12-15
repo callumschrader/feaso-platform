@@ -620,6 +620,7 @@ export type Database = {
           frontage_accepted: boolean
           frontage_m: number | null
           frontage_source: string | null
+          gate_waivers: NonNullable<Json>
           id: string
           lat: number | null
           lng: number | null
@@ -652,6 +653,7 @@ export type Database = {
           frontage_accepted?: boolean
           frontage_m?: number | null
           frontage_source?: string | null
+          gate_waivers?: NonNullable<Json>
           id?: string
           lat?: number | null
           lng?: number | null
@@ -683,6 +685,7 @@ export type Database = {
           frontage_accepted?: boolean
           frontage_m?: number | null
           frontage_source?: string | null
+          gate_waivers?: NonNullable<Json>
           id?: string
           lat?: number | null
           lng?: number | null
