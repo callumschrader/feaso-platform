@@ -4,11 +4,12 @@ import { ScrollRow } from "@/components/scroll-row";
 import { Notice } from "@/components/ui";
 import { statusLabel } from "@/lib/sites/labels";
 import { pathwayLabel } from "@/lib/sites/overview";
-import { fullHref, quickHref, researchHref, siteHref } from "@/lib/sites/routes";
+import { fullHref, priorHref, quickHref, researchHref, siteHref } from "@/lib/sites/routes";
 import type { SitePageData } from "./site-data";
 import { SiteNotFound } from "./site-not-found";
+import { StageTracker } from "./stage-tracker";
 
-export type SitePageKey = "overview" | "quick" | "full" | "research";
+export type SitePageKey = "overview" | "quick" | "full" | "prior" | "research";
 
 /** Shown instead of a site page when the site can't be loaded or read. */
 export function SiteLoadProblem({ kind }: { kind: "missing" | "error" }) {
@@ -17,7 +18,7 @@ export function SiteLoadProblem({ kind }: { kind: "missing" | "error" }) {
 }
 
 /** Breadcrumb, while the site loads (it needs no data). */
-export function SitesCrumb({ name }: { name?: string }) {
+export function SitesCrumb({ name, trail = [] }: { name?: string; trail?: string[] }) {
   return (
     <nav aria-label="Breadcrumb" className="text-sm text-olive/75">
       <Link href="/" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
@@ -31,6 +32,14 @@ export function SitesCrumb({ name }: { name?: string }) {
           <span>{name}</span>
         </>
       )}
+      {trail.map((t) => (
+        <span key={t}>
+          <span aria-hidden className="px-1.5">
+            ›
+          </span>
+          <span>{t}</span>
+        </span>
+      ))}
     </nav>
   );
 }
@@ -39,11 +48,12 @@ const areaText = (v: number | null, unit: string, accepted: boolean) =>
   v === null ? null : `${v.toLocaleString("en-AU")} ${unit}${accepted ? "" : " (unconfirmed)"}`;
 
 /**
- * The site's header (name, key facts, pathway, status) and the site menu:
- * Overview · Quick screen · Full analysis · Research. Research is for
- * Analysts and Admins only (Viewers can't read research runs).
+ * The site's header (name, key facts, pathway), the stage tracker (A2) and the
+ * site menu: Overview · Quick screen · Full feasibility · Prior to offer ·
+ * Research. Research is for Analysts and Admins only (Viewers can't read
+ * research runs). The gates and stage moves are for editors only.
  */
-export function SiteFrame({ data, current, children }: { data: SitePageData; current: SitePageKey; children: ReactNode }) {
+export function SiteFrame({ data, current, crumb, children }: { data: SitePageData; current: SitePageKey; crumb?: string; children: ReactNode }) {
   const s = data.bundle.site;
   const facts = [
     areaText(s.site_area_m2, "m²", s.site_area_accepted !== false),
@@ -54,13 +64,14 @@ export function SiteFrame({ data, current, children }: { data: SitePageData; cur
   const links: [SitePageKey, string, string][] = [
     ["overview", "Overview", siteHref(s.id)],
     ["quick", "Quick screen", quickHref(s.id)],
-    ["full", "Full analysis", fullHref(s.id)],
+    ["full", "Full feasibility", fullHref(s.id)],
+    ["prior", "Prior to offer", priorHref(s.id)],
     ...(data.author ? ([["research", "Research", researchHref(s.id)]] as [SitePageKey, string, string][]) : []),
   ];
   return (
     <article className="space-y-6">
       <div className="space-y-2">
-        <SitesCrumb name={s.name} />
+        <SitesCrumb name={s.name} trail={current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : []} />
         <header className="space-y-2">
           <h1 className="text-3xl font-semibold break-words sm:text-4xl">{s.name}</h1>
           {s.address && s.address !== s.name && <p className="text-olive/80">{s.address}</p>}
@@ -78,11 +89,11 @@ export function SiteFrame({ data, current, children }: { data: SitePageData; cur
             <li className="rounded-full bg-olive/10 px-3 py-1" data-testid="site-stage">
               {statusLabel(s.status)}
             </li>
-            <li className="rounded-full bg-olive/10 px-3 py-1">{data.mode === "full" ? "Full analysis" : "Quick screen"}</li>
             <li className="rounded-full bg-olive/10 px-3 py-1">{s.visibility === "organisation" ? "Shared with the organisation" : "Private"}</li>
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
+        <StageTracker siteId={s.id} token={data.token} status={s.status} gates={data.editable ? data.stage.gates : null} />
         <ScrollRow label="Site" watch={current}>
           <ul className="flex gap-1 border-b-2 border-olive/10">
             {links.map(([key, label, href]) => (

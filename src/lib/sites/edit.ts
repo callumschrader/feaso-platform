@@ -28,8 +28,7 @@ export const EDIT_TABS = ["site", "product", "sales", "costs", "finance", "quick
 export type EditTab = (typeof EDIT_TABS)[number];
 
 export const CHECK_STATUSES = ["", "Clear / complies", "Needs review", "Issue", "N/A"] as const;
-export const SITE_STATUSES = ["screening", "full", "offer", "acquired", "not_proceeding"] as const;
-export type SiteStatus = (typeof SITE_STATUSES)[number];
+export { SITE_STATUSES, type SiteStatus } from "./stages.ts";
 
 /** Duplex new-site and reference-tool default product (the size fields are stored as text, as imported). */
 export const DEFAULT_PRODUCT = configFor("duplex").defaultProduct;

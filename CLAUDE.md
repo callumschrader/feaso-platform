@@ -64,8 +64,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
 │  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (placeholder),
-│  │                          sites/[id] (overview; quick/, full/ (?tab=), research/; site-data.ts loads every
-│  │                          site page, site-chrome.tsx the header and site menu), sites/new, admin/*
+│  │                          sites/[id] (overview; quick/, full/[step]/, prior/, research/; site-data.ts loads every
+│  │                          site page, site-chrome.tsx the header, stage tracker and site menu), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
 │  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
 │  └─ lib/
@@ -99,13 +99,14 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
 │     │                      to-resolve (the "To resolve" box), facts (sites.facts, authority order), risks (top risks, next actions), overview
-│     │                      (section lines, verdict line), dev-types (per-type config: exits, controls,
+│     │                      (section lines, verdict line), stages (stage line, gates crossed, mode), gates (gate items,
+│     │                      waivers), prior (Prior to offer placeholder), dev-types (per-type config: exits, controls,
 │     │                      product, wording), labels, format, programme, research, engine-request (database rows → engine request), settings (target margins per type;
 │     │                      saving recalculates), results (evaluate,
 │     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
 │     │                      token; runs in the browser for the preview and on the server).
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
-│     │                      save.ts (saves, variations, mode, status, New site), delete.ts (Admin → Sites), recalc.ts (backfill),
+│     │                      save.ts (saves, variations, stage moves and gate waivers, New site), delete.ts (Admin → Sites), recalc.ts (backfill),
 │     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
 │     │                      pure + tested: research-proposals, research-run-view, research-steps
@@ -212,10 +213,20 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Site pages and deleting sites (Package A1)
 
-- **Routes** (`src/lib/sites/routes.ts`): `/sites/[id]` overview, `/sites/[id]/quick`, `/sites/[id]/full?tab=site|product|sales|costs|finance`, `/sites/[id]/research`. Build links with the helpers; old `/sites/[id]?tab=x` links redirect (`legacyTabHref`). Either working page opens in either mode; the mode buttons follow the saved mode.
+- **Routes** (`src/lib/sites/routes.ts`): `/sites/[id]` overview, `/sites/[id]/quick`, `/sites/[id]/full/[step]` (A2), `/sites/[id]/prior` (A2), `/sites/[id]/research`. Build links with the helpers; old `/sites/[id]?tab=x` and `/sites/[id]/full?tab=x` links redirect (`legacyTabHref`). Either working page opens in either mode; stage moves set the mode (A2).
 - **"To resolve"** comes only from `toResolve(bundle, results)`, so the overview and (A3) the Sites list count agree. Each item links to the exact field: form rows carry `id="field-<key>"`, checklist rows `checkAnchor(item)`, panels `#sales`, `#standards`, `#differences`, `#planning-differences`, `#planning-findings`. Keep those ids when changing forms.
 - **The pathway** shown in Package A comes from the development type (duplex → "Dual occupancy"). `sites.pathway` is the *approval* pathway (DA/CDC), not this.
 - **Deleting a site:** Admins with 2FA only, from Admin → Sites, permanent, after a dialog that names the site and lists what goes (no typed name; owner's decision). RLS `sites_delete` is Admin-only; never add a delete path for Analysts. Delete with the user's RLS client so the audit trigger records who. Spend keeps `api_usage.site_name`. New site's clean-up uses `removeHalfMadeSite` with the secret key.
+
+## Stages, gates and steps (Package A2)
+
+- **Stages** (`src/lib/sites/stages.ts`): `screening` (Quick screen) → `full` → `prior_to_offer` → `offer` → `acquired`, plus `not_proceeding`. Move a site only with `moveStage` (`save.ts`): a forward move passes every gate on the way (`gatesCrossed`), moving back or to Not proceeding never does, and the scenario's mode follows the stage. Never set `sites.status` from anywhere else in the app.
+- **Gates** come only from `siteGates` / `gateFor` (`src/lib/sites/gates.ts`), built on `toResolve`, so the overview, the tracker and (A3) the Sites list agree. "The result calculates" is never waivable (the database refuses it too). The price override's reason is the `full.sales` waiver, and needs an override set. Waive or withdraw only with `setWaiver`; the server sets `by` and `at`.
+- **Gates guide the work; they are not access control.** RLS still decides who may change a site.
+- **Pathway assessment** (`pathwayAssessment`) feeds both the gate item `full.pathway` and the To resolve item `pathway:assessment` (field `pathwayOptions`, not `pathway`, which is the approval pathway). P4 adds adopting an option; until then nothing about pathways is stored.
+- **Step view** `/sites/[id]/full/[step]` (`FULL_STEPS`: pathway, site, product, sales, costs, finance). Build links with `fullHref(id, step, anchor)`; `/full` and `?tab=` redirect. Rail counts come from `stepCounts(resolve.items)` via `stepOfField`: give a new To resolve field a step there. The full results are on Finance and review (`#results`); other steps have the summary bar.
+- Every form step still uses its existing form; the one-row-per-value restyle is still to do.
+- **Prior to offer** (`/sites/[id]/prior`) is a placeholder until Package C (checklist, s10.7 upload, its gate into Offer made).
 
 ## Editing sites (Phase 4b-2)
 
@@ -284,6 +295,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **A2 deploy:** `site_stages` (`prior_to_offer` status + `sites.gate_waivers`) is applied to staging (15 Dec 2026). Production needs the owner's approval of its dry run **before merge**: the app selects `gate_waivers`, so the code fails on production without it. No recalculation needed (request hashes read neither column, nor the mode).
 - **Pathway P3 deploy:** no migration and no recalculation (nothing stored reads the evaluator).
 - **Pathway P2 deploy:** no migration and no recalculation (request hashes don't move). Existing sites change only when someone looks up again and accepts a difference.
 - **Pathway P1 deploy:** `sites_facts` is applied to staging and production (12 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't read `facts`).

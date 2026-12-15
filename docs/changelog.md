@@ -1,5 +1,27 @@
 # Changelog
 
+## Package A2: stage tracker, gates and step view (15 Dec 2026, branch `package-a2-stages`)
+
+Fourth of P1 → P2 → P3 → **A2** → P4 → A3. Plan: `docs/plans/package-a2-stages.md` (approved 15 Dec 2026 with its five decisions). No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison, the pathway benchmarks and the pinned duplex hashes pass, and no stored result changes (neither new column, nor the mode, is in the request hash).
+
+- **Migration** `20261215104308_site_stages.sql` (staging 15 Dec 2026; production still to do, with the owner's approval, before merge):
+  - `sites.status` gains `prior_to_offer`, between `full` and `offer` (`sites_status_check` dropped and re-added).
+  - `sites.gate_waivers` (`{reason, by, at}` per item); its shape check allows only the waivable items, so "the result calculates" can't be waived even through the API.
+- **Stages** (`src/lib/sites/stages.ts`): Quick screen › Full feasibility › Prior to offer › Offer made › Acquired, and Not proceeding. A forward move passes every gate on the way (`gatesCrossed`); moving back, or to Not proceeding, never does; reopening a site that isn't proceeding passes the gates again. The mode follows the stage (Quick screen → quick, later → full). "Screening" now reads "Quick screen" everywhere, the Sites list included.
+- **Gates** (`src/lib/sites/gates.ts`, from `toResolve` and the bundle, so the overview and the gate agree):
+  - Quick screen → Full feasibility: address and planning lookup, site area and frontage confirmed, zone and permissibility (Permitted), purchase price, the quick result calculates (never waivable).
+  - Full feasibility → Prior to offer: no differences waiting, values confirmed (including P1 facts and P2 VERIFY values), research done, 3 confirmed sales in the price or a price override (its reason is the `full.sales` waiver, refused without an override), no possible duplicates among sales in the price, nothing left as couldn't check, **pathway assessed** (new), the full result calculates (never waivable).
+  - Prior to offer → Offer made: no gate yet (Package C).
+- **Pathway assessment** (`pathwayAssessment`, `src/lib/sites/pathways.ts`): done when an option is ranked (Go or Marginal); Gap without a rule pack, a found site or an input the ranking needs; Couldn't check when only an unchecked option (the LMR answer) remains; Flag when every two-dwelling option fails. Townhouses: done. **To resolve** gains one item for the open cases (`pathway:assessment`, field `pathwayOptions`, linking to the Pathway step), only when a lookup has run and can be read.
+- **Saving** (`save.ts`): `moveStage` (gate check on a fresh calculation, the mode then the status, each guarded by its `updated_at`) and `setWaiver` (reason 3–300 characters; `by`/`at` set on the server; withdrawing deletes the entry). `setMode` and `setStatus` are gone, with the status select and the quick/full buttons.
+- **Stage tracker** on every site page (`stage-tracker.tsx`): the stage line with ticks; for editors, "N to unlock …", "Move to …" opening the gate (each item Done / Open with "Go to it" / Waived with its reason; "Waive…" and "Withdraw waiver"; the move button enabled only when nothing is open), and "Change stage" (back, Not proceeding, or reopen). Viewers see the line only. Unsaved changes in the editor are asked about before a move.
+- **Step view** (`/sites/[id]/full/[step]`): Pathway → Site and planning → Product → Sales → Costs → Finance and review. Breadcrumb Sites › site › Full feasibility › step; a sticky summary bar (verdict, profit, margin, max offer; live with the preview); a step rail with a tick or the open count per step (`stepCounts`), a "Step n of 6" selector on a phone; Back, Save, Discard and "Save and next" (Next when nothing is unsaved; "Review the gate" on the last step). The full results moved to Finance and review. `/sites/[id]/full` and A1's `?tab=` links redirect to a step.
+- **Pathway step:** the pathway switch (Dual occupancy; Semi-detached coming soon) and the evaluator's options, ranked first (`PathwaysPanel options="ranked"`). Nothing is adopted or stored (P4).
+- **Rows:** every form step (Site and planning, Product, Sales, Costs, Finance) still uses its existing form inside the new frame. The one-row-per-value restyle is not done yet.
+- **Prior to offer** (`/sites/[id]/prior`, in the site menu): a placeholder listing the due diligence items (`src/lib/sites/prior.ts`) and the best option's checks.
+- **Overview:** To resolve ends with "To unlock <next stage>: N items" (editors).
+- **Tests:** unit: stages, gates (each item each way, waivers, the pathway cases), routes and step counts, prior to offer (1,663 unit tests in all). Staging: a refused forward move lists what's open; waivers let it through and are audited; the sales waiver needs an override; result and unknown waivers refused by the app and by the database; moving back and Not proceeding; reopening passes the gate; stale pages; other Analysts, Viewers, another org and forged roles change nothing. Page tests: steps, rail counts, redirects, the Viewer's read-only steps, the tracker per role, the overview's unlock line, the Pathway step ranked, Prior to offer.
+
 ## Pathway engine P3: evaluator (14 Dec 2026, branch `pathway-3-evaluator`)
 
 Third of P1 → P2 → P3 → A2 → P4 → A3. No schema change, no `ENGINE_VERSION` bump, nothing stored: request hashes and verdicts are unchanged.

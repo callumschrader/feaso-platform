@@ -128,3 +128,32 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   const next = second ? `. Next: ${second.label} ${value(second)}` : "";
   return { best: `Best on planning tests and RLV: ${first.label}, ${STATE_TEXT[first.state]}, ${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText) };
 }
+
+/**
+ * Whether the pathway has been assessed (Package A2): the To resolve item and
+ * the gate item `full.pathway` both come from this, so they agree.
+ *
+ *   done     the best ranked option, Go or Marginal (Marginal reasons are
+ *            already unconfirmed items in To resolve)
+ *   gap      no rule pack, the lookup hasn't found the site, or an input the
+ *            ranking needs is missing
+ *   couldnt  an option couldn't be checked (e.g. the LMR answer) and nothing passes
+ *   flag     every two-dwelling option fails the planning tests
+ *
+ * Townhouse sites have no pathway rules yet: done.
+ */
+export type PathwayAssessment = { state: "done" | "gap" | "couldnt" | "flag"; text: string };
+
+export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | null): PathwayAssessment {
+  if (devTypeOf(bundle) !== "duplex") return { state: "done", text: "No pathway rules for townhouses yet" };
+  if (!ev) return { state: "gap", text: "Pathway not assessed: the planning lookup hasn't found the site yet" };
+  if (ev.state === "no-pack") return { state: "gap", text: `Pathway not assessed, research needed: ${ev.reason}` };
+  const lines = pathwayLines(ev)!;
+  if (ev.ranking.length) return { state: "done", text: lines.best };
+  const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
+  if (passes) return { state: "gap", text: lines.best };
+  if (ev.options.some((o) => o.rankable && o.state === "not-checked")) {
+    return { state: "couldnt", text: `Pathway not ranked: ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
+  }
+  return { state: "flag", text: `No two-dwelling option passes the planning tests` };
+}

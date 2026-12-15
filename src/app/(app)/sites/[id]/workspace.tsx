@@ -1,29 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { Note, Section, TestPill } from "@/components/feaso/bits";
-import { FullResults, PhoneSummary, QuickResults, type ResultsSource } from "@/components/feaso/results";
+import { FullResults, PhoneSummary, QuickResults, SummaryBar, type ResultsSource } from "@/components/feaso/results";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { configFor, devTypeOf } from "@/lib/sites/dev-types";
-import { applyEdit, DEFAULT_VARIATION_CLAUSE, SITE_STATUSES, VARIATION_REMINDER, type SiteEdit } from "@/lib/sites/edit";
+import { applyEdit, DEFAULT_VARIATION_CLAUSE, VARIATION_REMINDER, type SiteEdit } from "@/lib/sites/edit";
 import { buildEngineRequest, readVariations } from "@/lib/sites/engine-request";
 import { stillToResolve } from "@/lib/sites/flags";
-import { statusLabel } from "@/lib/sites/labels";
 import { evaluateSite, type StoredResults } from "@/lib/sites/results";
-import { fullHref, quickHref } from "@/lib/sites/routes";
+import { fullHref, stepNeighbours, STEP_LABELS, type FullStep } from "@/lib/sites/routes";
 import type { SiteBundle } from "@/lib/sites/types";
-import { saveTabAction, setModeAction, setStatusAction, setVariationAction } from "./actions";
-import { TabBar } from "./tab-bar";
-import { type Tab } from "./tabs";
+import { saveTabAction, setVariationAction } from "./actions";
+import { StepRail } from "./step-rail";
 import { CostsForm, FinanceForm, ProductForm, QuickForm, SalesForm, SiteForm, type FormProps } from "./forms";
 
 /**
  * The site page for someone who can edit it (Admins; Analysts on sites they
- * created). Editing one tab at a time with a live preview: results recalculate
- * in the browser as you type, "Unsaved changes" shows until you save or
- * discard, and leaving with unsaved changes asks first. Saving goes through
- * the server actions, which check everything again.
+ * created). Editing one step at a time with a live preview: results
+ * recalculate in the browser as you type, "Unsaved changes" shows until you
+ * save or discard, and leaving with unsaved changes asks first. Saving goes
+ * through the server actions, which check everything again.
+ *
+ * Full feasibility (A2): summary bar, step rail, Back / "Save and next". The
+ * Pathway step has no form (nothing to save until P4); Finance and review
+ * shows the full results. Stage moves live in the stage tracker.
  */
 
 
@@ -31,17 +34,21 @@ type Props = {
   bundle: SiteBundle;
   token: string;
   view: "quick" | "full";
-  tab: Tab;
+  step: FullStep;
   results: StoredResults | null;
   source: ResultsSource;
   stale: boolean;
   /** Planning lookup panel (5a), above the quick screen. Research has its own page (A1). */
   planning: ReactNode;
+  /** The Pathway step's content (server-rendered). */
+  pathway?: ReactNode;
+  /** Open To resolve items per step. */
+  counts?: Record<FullStep, number>;
 };
 
 type Problem = { error: string; errors?: string[] };
 
-const FORMS: Record<Tab, (p: FormProps) => ReactNode> = {
+const FORMS: Record<Exclude<FullStep, "pathway">, (p: FormProps) => ReactNode> = {
   site: SiteForm,
   product: ProductForm,
   sales: SalesForm,
@@ -49,7 +56,7 @@ const FORMS: Record<Tab, (p: FormProps) => ReactNode> = {
   finance: FinanceForm,
 };
 
-export function SiteWorkspace({ bundle, token, view, tab, results, source, stale, planning }: Props) {
+export function SiteWorkspace({ bundle, token, view, step, results, source, stale, planning, pathway, counts }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<SiteEdit | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -57,7 +64,7 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const dirty = draft !== null;
-  const editTab = view === "quick" ? "quick" : tab;
+  const editTab = view === "quick" ? "quick" : step;
 
   // Leaving the page (reload, close, typed URL) with unsaved changes asks first.
   useEffect(() => {
@@ -100,56 +107,78 @@ export function SiteWorkspace({ bundle, token, view, tab, results, source, stale
       setProblem({ error: r.error, errors: r.errors });
     }
   };
-  const save = () => {
-    if (!draft) return;
+  const save = (then?: string) => {
+    if (!draft || editTab === "pathway") return;
     setSaved(false);
-    startTransition(async () => after(await saveTabAction(bundle.site.id, token, editTab, draft)));
+    startTransition(async () => {
+      const r = await saveTabAction(bundle.site.id, token, editTab, draft);
+      after(r);
+      if (r.ok && then) router.push(then);
+    });
   };
   const guard = (e: React.MouseEvent) => {
     if (dirty && !window.confirm("You have unsaved changes. Leave without saving them?")) e.preventDefault();
   };
 
-  const Form = editTab === "quick" ? QuickForm : FORMS[editTab];
-  const resultsPanel =
-    view === "quick" ? (
-      <QuickResults results={shown} source={shownSource} exit={exit} flags={flags} stale={!preview && stale} />
-    ) : (
-      <FullResults results={shown} source={shownSource} exit={exit} flags={flags} stale={!preview && stale} />
+  const Form = editTab === "quick" ? QuickForm : editTab === "pathway" ? null : FORMS[editTab];
+  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />;
+  const saveBar = (nav?: StepNavProps) => (
+    <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} hasForm={!!Form} nav={nav} guard={guard} />
+  );
+
+  if (view === "quick") {
+    return (
+      <div className="space-y-6" data-unsaved={dirty ? "true" : undefined}>
+        <PhoneSummary results={shown} view="quick" stale={!preview && stale} preview={!!preview} />
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
+          <div className="min-w-0 space-y-6">
+            {planning}
+            {form}
+            {saveBar()}
+          </div>
+          <aside id="results" aria-label="Quick screen result" className="scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
+            <QuickResults results={shown} source={shownSource} exit={exit} flags={flags} stale={!preview && stale} />
+          </aside>
+        </div>
+      </div>
     );
+  }
 
+  const id = bundle.site.id;
+  const { back, next } = stepNeighbours(step);
   return (
-    <div className="space-y-6">
-      <HeaderActions
-        bundle={bundle}
-        token={token}
-        dirty={dirty}
-        pending={pending}
-        startTransition={startTransition}
-        after={after}
-        onModeChanged={(mode) => router.push(mode === "full" ? fullHref(bundle.site.id) : quickHref(bundle.site.id))}
-      />
-
-      <PhoneSummary results={shown} view={view} stale={!preview && stale} preview={!!preview} />
-
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view={view}>
+    <div className="space-y-4" data-unsaved={dirty ? "true" : undefined}>
+      <SummaryBar results={shown} stale={!preview && stale} preview={!!preview} resultsHref={fullHref(id, "finance", "results")} />
+      <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]" data-view="full" data-step={step}>
+        <aside className="lg:sticky lg:top-16 lg:self-start">
+          <StepRail siteId={id} step={step} counts={counts ?? ZERO} onNavigate={guard} />
+        </aside>
         <div className="min-w-0 space-y-6">
-          {view === "full" && <TabBar siteId={bundle.site.id} tab={tab} onNavigate={guard} />}
-
-          {editTab === "quick" && planning}
-          <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />
-          {editTab === "site" && (
+          <h2 className="text-2xl font-semibold">{STEP_LABELS[step]}</h2>
+          {step === "pathway" ? pathway : form}
+          {step === "site" && (
             <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
           )}
-          <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} />
+          {step === "finance" && (
+            <section id="results" aria-label="Results" className="scroll-mt-20">
+              <FullResults results={shown} source={shownSource} exit={exit} flags={flags} stale={!preview && stale} />
+            </section>
+          )}
+          {saveBar({
+            back: back && { href: fullHref(id, back), label: STEP_LABELS[back] },
+            next: next ? { href: fullHref(id, next), label: STEP_LABELS[next] } : { href: "#gate", label: "the gate", review: true },
+          })}
         </div>
-        <aside id="results" aria-label={view === "quick" ? "Quick screen result" : "Results"} className="scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
-          {resultsPanel}
-        </aside>
       </div>
     </div>
   );
 }
 
+const ZERO: Record<FullStep, number> = { pathway: 0, site: 0, product: 0, sales: 0, costs: 0, finance: 0 };
+
+type StepNavProps = { back: { href: string; label: string } | null; next: { href: string; label: string; review?: boolean } };
+
+/** Save / Discard, and in the step view Back and "Save and next" (or Next when nothing is unsaved). */
 function SaveBar({
   dirty,
   pending,
@@ -157,14 +186,21 @@ function SaveBar({
   problem,
   onSave,
   onDiscard,
+  hasForm,
+  nav,
+  guard,
 }: {
   dirty: boolean;
   pending: boolean;
   saved: boolean;
   problem: Problem | null;
-  onSave: () => void;
+  onSave: (then?: string) => void;
   onDiscard: () => void;
+  hasForm: boolean;
+  nav?: StepNavProps;
+  guard: (e: React.MouseEvent) => void;
 }) {
+  const nextHref = nav?.next.review ? "#gate" : nav?.next.href;
   return (
     <div
       className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t-2 border-olive/10 bg-cream/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur"
@@ -183,12 +219,37 @@ function SaveBar({
         </Notice>
       )}
       <div className="grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
-        <button type="button" className={`${buttonClass.primary} w-full sm:w-auto`} onClick={onSave} disabled={!dirty || pending}>
-          {pending ? "Saving…" : "Save"}
-        </button>
-        <button type="button" className={`${buttonClass.quiet} w-full sm:w-auto`} onClick={onDiscard} disabled={!dirty || pending}>
-          Discard changes
-        </button>
+        {nav?.back && (
+          <Link href={nav.back.href} onClick={guard} className={`${buttonClass.quiet} w-full sm:w-auto`} data-testid="step-back">
+            ‹ Back
+          </Link>
+        )}
+        {hasForm && (
+          <>
+            <button type="button" className={`${nav ? buttonClass.secondary : buttonClass.primary} w-full sm:w-auto`} onClick={() => onSave()} disabled={!dirty || pending}>
+              {pending ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className={`${buttonClass.quiet} w-full sm:w-auto`} onClick={onDiscard} disabled={!dirty || pending}>
+              Discard changes
+            </button>
+          </>
+        )}
+        {nav &&
+          (dirty && !nav.next.review ? (
+            <button type="button" className={`${buttonClass.primary} w-full sm:ml-auto sm:w-auto`} onClick={() => onSave(nav.next.href)} disabled={pending} data-testid="step-next">
+              Save and next ›
+            </button>
+          ) : (
+            <Link
+              href={nextHref!}
+              onClick={nav.next.review ? undefined : guard}
+              className={`${buttonClass.primary} w-full sm:ml-auto sm:w-auto ${dirty && nav.next.review ? "pointer-events-none opacity-60" : ""}`}
+              aria-disabled={dirty && nav.next.review ? true : undefined}
+              data-testid="step-next"
+            >
+              {nav.next.review ? "Review the gate ›" : `Next: ${nav.next.label} ›`}
+            </Link>
+          ))}
         <p role="status" className="col-span-2 text-sm">
           {dirty ? <span className="rounded bg-tan/25 px-2 py-0.5 font-medium">Unsaved changes</span> : saved ? "Saved." : ""}
         </p>
@@ -205,56 +266,6 @@ type ActionProps = {
   startTransition: (fn: () => Promise<void>) => void;
   after: (r: { ok: true } | ({ ok: false } & Problem)) => void;
 };
-
-/**
- * Status and quick ↔ full. The button follows the saved mode (either page can
- * be open for either mode) and then goes to the matching page. Disabled while
- * there are unsaved changes, so they can't be lost or conflict.
- */
-function HeaderActions({ bundle, token, dirty, pending, startTransition, after, onModeChanged }: ActionProps & { onModeChanged: (mode: "quick" | "full") => void }) {
-  const id = bundle.site.id;
-  const setMode = (mode: "quick" | "full") =>
-    startTransition(async () => {
-      const r = await setModeAction(id, token, mode);
-      after(r);
-      if (r.ok) onModeChanged(mode);
-    });
-  return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-1">
-        <label htmlFor="site-status" className="block text-sm font-medium">
-          Status
-        </label>
-        <select
-          id="site-status"
-          className={`${inputClass} w-56`}
-          value={bundle.site.status}
-          disabled={dirty || pending}
-          onChange={(e) => {
-            const status = e.target.value;
-            startTransition(async () => after(await setStatusAction(id, token, status)));
-          }}
-        >
-          {SITE_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </select>
-      </div>
-      {bundle.scenario?.mode !== "full" ? (
-        <button type="button" className={buttonClass.primary} disabled={dirty || pending || !bundle.scenario} onClick={() => setMode("full")}>
-          Move to full analysis
-        </button>
-      ) : (
-        <button type="button" className={buttonClass.secondary} disabled={dirty || pending || !bundle.scenario} onClick={() => setMode("quick")}>
-          Back to quick screen
-        </button>
-      )}
-      {dirty && <p className="text-sm text-olive/75">Save or discard your changes first.</p>}
-    </div>
-  );
-}
 
 /** Standards test with "variation sought" on failed standards (saved results only, not the preview). */
 function Standards({ bundle, token, results, dirty, pending, startTransition, after }: ActionProps & { results: StoredResults | null }) {

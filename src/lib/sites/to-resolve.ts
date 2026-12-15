@@ -22,7 +22,9 @@ import { readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { money } from "./format.ts";
+import { pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
+import type { PathwayEvaluation } from "../pathways/types.ts";
 import { readResearchRun } from "./research-run-view.ts";
 import type { StoredResults } from "./results.ts";
 import { fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
@@ -58,6 +60,9 @@ export type ToResolve = {
   groups: { key: GroupKey; label: string; items: ResolveItem[] }[];
 };
 
+/** The To resolve field of the pathway assessment (not "pathway", which is the approval pathway). */
+export const PATHWAY_FIELD = "pathwayOptions";
+
 const GROUP_ORDER: readonly GroupKey[] = ["differences", "unconfirmed", "flags", "gaps", "duplicates"];
 
 const META_LABELS: Record<FieldMetaKey, string> = {
@@ -79,7 +84,11 @@ export function shortSource(source: string | null | undefined): string {
 }
 const fromSource = shortSource;
 
-export function toResolve(bundle: SiteBundle, results: StoredResults | null): ToResolve {
+/**
+ * `opts.pathway`: the site's pathway evaluation when the caller already has it
+ * (it runs the engine per option); otherwise it's worked out here.
+ */
+export function toResolve(bundle: SiteBundle, results: StoredResults | null, opts: { pathway?: PathwayEvaluation | null; today?: string } = {}): ToResolve {
   const s = bundle.site;
   const id = s.id;
   const mode = bundle.scenario?.mode ?? "quick";
@@ -272,6 +281,23 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null): To
   if (results?.status === "incomplete" && !items.some((i) => i.group === "gaps")) {
     for (const issue of results.issues) {
       add({ id: `gaps:engine:${issue}`, group: "gaps", field: "inputs", text: `Can't calculate: ${issue}`, status: "Gap", href: mode === "full" ? fullHref(id) : quickHref(id) });
+    }
+  }
+
+  // --- Pathway (A2): not assessed, not ranked, or nothing passes ---------------
+  // Only once a lookup has run and can be read (Viewers can't: they get no item).
+  if (devType === "duplex" && bundle.planning) {
+    const ev = opts.pathway !== undefined ? opts.pathway : pathwayEvaluation(bundle, opts.today);
+    const a = pathwayAssessment(bundle, ev);
+    if (a.state !== "done") {
+      add({
+        id: "pathway:assessment",
+        group: a.state === "flag" ? "flags" : "gaps",
+        field: PATHWAY_FIELD,
+        text: a.text,
+        status: a.state === "flag" ? "Flag" : a.state === "couldnt" ? "Couldn't check" : "Gap",
+        href: fullHref(id, "pathway"),
+      });
     }
   }
 

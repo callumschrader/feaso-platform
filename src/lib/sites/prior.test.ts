@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import type { PathwayEvaluation, PathwayOption } from "../pathways/types";
+import { pathwayChecks, PRIOR_ITEMS } from "./prior";
+
+const option = (key: string, checks: string[]): PathwayOption => ({ key, label: key, checks }) as unknown as PathwayOption;
+const ev = (ranking: string[]): PathwayEvaluation =>
+  ({ state: "evaluated", options: [option("a", ["s10.7"]), option("b", ["Easement"])], ranking, unlocks: [], unranked: null, priceBasis: "", assumptions: [] }) as PathwayEvaluation;
+
+describe("prior to offer", () => {
+  it("lists the due diligence items from the stages decision", () => {
+    expect(PRIOR_ITEMS).toHaveLength(9);
+    expect(PRIOR_ITEMS[0]).toMatch(/^s10\.7/);
+  });
+  it("the best ranked option's checks; none when nothing is ranked", () => {
+    expect(pathwayChecks(ev(["b", "a"]))).toEqual({ option: "b", checks: ["Easement"] });
+    expect(pathwayChecks(ev([]))).toBeNull();
+    expect(pathwayChecks({ state: "no-pack", reason: "x" })).toBeNull();
+    expect(pathwayChecks(null)).toBeNull();
+  });
+});

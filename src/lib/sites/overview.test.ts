@@ -3,7 +3,7 @@ import { buildEngineRequest } from "./engine-request";
 import { pathwayLabel, sectionSummaries, verdictWhy } from "./overview";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS, townhouseBundle } from "./test-bundle";
-import { fieldHref, fullHref, legacyTabHref, quickHref, readFullTab, researchHref, checkAnchor, workHref } from "./routes";
+import { fieldHref, fullHref, isFullStep, legacyTabHref, priorHref, quickHref, researchHref, checkAnchor, stepCounts, stepNeighbours, stepOfField, workHref } from "./routes";
 
 const NOW = new Date("2026-12-12T00:00:00Z");
 const line = (b: ReturnType<typeof benchmarkBundle>, key: string, canReadResearch = true) =>
@@ -76,30 +76,45 @@ describe("routes", () => {
   const id = "abc";
   it("builds each page's link", () => {
     expect(quickHref(id, "q-area")).toBe("/sites/abc/quick#q-area");
-    expect(fullHref(id, "sales", "sales")).toBe("/sites/abc/full?tab=sales#sales");
+    expect(fullHref(id, "sales", "sales")).toBe("/sites/abc/full/sales#sales");
     expect(researchHref(id)).toBe("/sites/abc/research");
-    expect(workHref(id, "full")).toBe("/sites/abc/full?tab=site");
+    expect(workHref(id, "full")).toBe("/sites/abc/full/pathway");
+    expect(fullHref(id)).toBe("/sites/abc/full/pathway");
+    expect(priorHref(id)).toBe("/sites/abc/prior");
     expect(workHref(id, "quick")).toBe("/sites/abc/quick");
   });
   it("old ?tab= links go to their new home", () => {
     expect(legacyTabHref(id, "research")).toBe("/sites/abc/research");
-    expect(legacyTabHref(id, "costs")).toBe("/sites/abc/full?tab=costs");
-    expect(legacyTabHref(id, ["sales"])).toBe("/sites/abc/full?tab=sales");
+    expect(legacyTabHref(id, "costs")).toBe("/sites/abc/full/costs");
+    expect(legacyTabHref(id, ["sales"])).toBe("/sites/abc/full/sales");
     expect(legacyTabHref(id, undefined)).toBeNull();
     expect(legacyTabHref(id, "nonsense")).toBeNull();
+    expect(legacyTabHref(id, "pathway")).toBe("/sites/abc/full/pathway");
   });
-  it("reads the full tab, defaulting to Site & planning", () => {
-    expect(readFullTab("finance")).toBe("finance");
-    expect(readFullTab("research")).toBe("site");
-    expect(readFullTab(undefined)).toBe("site");
+  it("knows the six steps, in order, and their neighbours", () => {
+    expect(isFullStep("finance")).toBe(true);
+    expect(isFullStep("research")).toBe(false);
+    expect(isFullStep(undefined)).toBe(false);
+    expect(stepNeighbours("pathway")).toEqual({ back: null, next: "site" });
+    expect(stepNeighbours("sales")).toEqual({ back: "product", next: "costs" });
+    expect(stepNeighbours("finance")).toEqual({ back: "costs", next: null });
+  });
+  it("places To resolve items on steps, and counts them", () => {
+    expect(stepOfField("pathwayOptions")).toBe("pathway");
+    expect(stepOfField("sales")).toBe("sales");
+    expect(stepOfField("purchase")).toBe("costs");
+    expect(stepOfField("research")).toBeNull();
+    expect(stepOfField("inputs")).toBeNull();
+    for (const f of ["siteArea", "frontage", "maxFSR", "zone", "lmr", "siteType", "localProvisions", "check:Flood planning", "test:fsr", "pathway"]) expect(stepOfField(f)).toBe("site");
+    expect(stepCounts([{ field: "siteArea" }, { field: "lmr" }, { field: "sales" }, { field: "research" }, { field: "pathwayOptions" }])).toEqual({ pathway: 1, site: 2, product: 0, sales: 1, costs: 0, finance: 0 });
   });
   it("field links: quick screen fields in quick mode, Site & planning otherwise", () => {
     expect(fieldHref(id, "quick", "frontage")).toBe("/sites/abc/quick#q-frontage");
-    expect(fieldHref(id, "full", "frontage")).toBe("/sites/abc/full?tab=site#field-frontage");
-    expect(fieldHref(id, "quick", "maxFSR")).toBe("/sites/abc/full?tab=site#field-maxFSR");
-    expect(fieldHref(id, "full", "purchase")).toBe("/sites/abc/full?tab=costs#cost-purchase");
-    expect(fieldHref(id, "full", "lotDp")).toBe("/sites/abc/full?tab=site#site-lot_dp");
-    expect(fieldHref(id, "full", "check:Flood planning")).toBe(`/sites/abc/full?tab=site#${checkAnchor("Flood planning")}`);
+    expect(fieldHref(id, "full", "frontage")).toBe("/sites/abc/full/site#field-frontage");
+    expect(fieldHref(id, "quick", "maxFSR")).toBe("/sites/abc/full/site#field-maxFSR");
+    expect(fieldHref(id, "full", "purchase")).toBe("/sites/abc/full/costs#cost-purchase");
+    expect(fieldHref(id, "full", "lotDp")).toBe("/sites/abc/full/site#site-lot_dp");
+    expect(fieldHref(id, "full", "check:Flood planning")).toBe(`/sites/abc/full/site#${checkAnchor("Flood planning")}`);
     expect(checkAnchor("Heritage item or conservation area")).toBe("field-check-heritage-item-or-conservation-area");
   });
 });

@@ -343,3 +343,41 @@ export function PhoneSummary({ results, view, stale, preview }: { results: Store
     </a>
   );
 }
+
+/**
+ * The step view's slim summary bar (A2): verdict, profit, margin and max offer,
+ * kept in view while working a step and updated live by the preview.
+ */
+export function SummaryBar({ results, stale, preview, resultsHref }: { results: StoredResults | null; stale?: boolean; preview?: boolean; resultsHref: string }) {
+  const verdict = results?.full?.verdict ?? null;
+  const s = results?.summary;
+  const target = s?.targetPct ?? null;
+  return (
+    <div
+      className="sticky top-0 z-10 -mx-4 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b-2 border-olive/10 bg-cream/95 px-4 py-2 backdrop-blur"
+      data-testid="summary-bar"
+    >
+      <VerdictChip verdict={verdict} incomplete={!!results && !verdict} />
+      {s && (
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+          <div className="flex gap-1">
+            <dt className="text-olive/75">Profit</dt>
+            <dd className="font-semibold">{money(s.profit)}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt className="text-olive/75">Margin</dt>
+            <dd className="font-semibold">{pct(s.marginOnCost)}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt className="text-olive/75">{target !== null ? `Max offer at ${target}%` : "Max offer"}</dt>
+            <dd className="font-semibold">{money(s.residualLandValue)}</dd>
+          </div>
+        </dl>
+      )}
+      {preview ? <span className="text-xs text-olive/70">(unsaved preview)</span> : stale ? <span className="text-xs text-olive/70">(out of date)</span> : null}
+      <a href={resultsHref} className="ml-auto inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4">
+        Full results
+      </a>
+    </div>
+  );
+}

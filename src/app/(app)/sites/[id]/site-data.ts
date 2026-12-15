@@ -3,6 +3,7 @@ import type { ResultsSource } from "@/components/feaso/results";
 import { requireUser, type Member } from "@/lib/auth/session";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { versionToken } from "@/lib/sites/edit";
+import { siteGates, type SiteGates } from "@/lib/sites/gates";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
 import { canEdit } from "@/lib/sites/save";
@@ -24,6 +25,8 @@ export type SitePageData = {
   inputs: Record<string, unknown>;
   proposedHeight: number;
   mode: "quick" | "full";
+  /** To resolve, the pathway evaluation and both gates, worked out once per page (A2). Gates are shown to editors only. */
+  stage: SiteGates;
 };
 
 export type SiteLoad = { kind: "ok"; data: SitePageData } | { kind: "missing" } | { kind: "error" };
@@ -86,6 +89,7 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
       inputs: req.inputs,
       proposedHeight: req.site.proposedHeight as number,
       mode: bundle.scenario?.mode === "full" ? "full" : "quick",
+      stage: siteGates(bundle, results),
     },
   };
 }

@@ -30,7 +30,7 @@ describe("topRisks", () => {
     const b = benchmarkBundle(1, { site: { frontage_accepted: false } });
     const { r, open } = run(b);
     const risk = topRisks(b, r, open).find((x) => x.text.startsWith("Frontage"))!;
-    expect(risk).toMatchObject({ severity: "MEDIUM", href: `/sites/${ID}/full?tab=site#field-frontage` });
+    expect(risk).toMatchObject({ severity: "MEDIUM", href: `/sites/${ID}/full/site#field-frontage` });
     expect(risk.text).toMatch(/The standards test relies on it$/);
   });
 
@@ -86,7 +86,7 @@ describe("nextActions", () => {
 
   it("with nothing open, opens the working view", () => {
     const b = benchmarkBundle(1);
-    expect(nextActions(b, null, { count: 0, items: [], groups: [] })).toEqual([{ label: "Open the full analysis", href: `/sites/${ID}/full?tab=site`, primary: true }]);
+    expect(nextActions(b, null, { count: 0, items: [], groups: [] })).toEqual([{ label: "Open the full feasibility", href: `/sites/${ID}/full/pathway`, primary: true }]);
     b.scenario!.mode = "quick";
     expect(nextActions(b, null, { count: 0, items: [], groups: [] })[0]).toMatchObject({ label: "Open the quick screen", href: `/sites/${ID}/quick` });
   });

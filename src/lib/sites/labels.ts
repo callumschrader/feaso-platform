@@ -1,19 +1,11 @@
 /** Display helpers for the Sites list. Pure, unit-tested. */
 
-export const SITE_STATUSES = ["screening", "full", "offer", "acquired", "not_proceeding"] as const;
-export type SiteStatus = (typeof SITE_STATUSES)[number];
+import { STAGE_LABELS, SITE_STATUSES, type SiteStatus } from "./stages.ts";
 
-/** Pipeline labels from requirements.md 4.1. */
-const STATUS_LABELS: Record<SiteStatus, string> = {
-  screening: "Screening",
-  full: "Full feasibility",
-  offer: "Offer made",
-  acquired: "Acquired",
-  not_proceeding: "Not proceeding",
-};
+export { SITE_STATUSES, type SiteStatus };
 
 export function statusLabel(status: string): string {
-  return STATUS_LABELS[status as SiteStatus] ?? "Unknown";
+  return STAGE_LABELS[status as SiteStatus] ?? "Unknown";
 }
 
 const DEV_TYPE_LABELS: Record<string, string> = { duplex: "Duplex", townhouses: "Townhouses" };

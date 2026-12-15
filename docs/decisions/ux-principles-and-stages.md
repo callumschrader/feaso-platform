@@ -54,3 +54,9 @@ A pipeline: stage filter chips with counts; a table with site (name, suburb, are
 
 ## Look
 Keep the current JAC colours: cream ground, dark olive header, Jost type. Verdict pills: GO (green), MARGINAL (amber), NO-GO (red), NO VERDICT (outline). Touch targets ≥ 44 px.
+
+## As built (Package A2, 15 Dec 2026)
+- Stages and gates as above. The gate items are in `docs/plans/package-a2-stages.md`; the pathway engine added "Pathway assessed" to the Full feasibility gate.
+- The price override in place of 3 confirmed sales is recorded as that item's waiver, with a reason.
+- Prior to offer has no gate yet: Package C adds it, with the checklist and the offer pack.
+- The step view is built: rail, summary bar, Back / "Save and next", and a "Step n of 6" selector on a phone. The rows inside each step are still the existing forms. The one-row-per-value restyle (expandable source, reasoning and Confirmed) is still to do.

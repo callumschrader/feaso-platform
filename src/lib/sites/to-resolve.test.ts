@@ -59,7 +59,7 @@ describe("toResolve", () => {
     const t = toResolve(b, evaluateSite(b, NOW));
     const unconfirmed = t.groups.find((g) => g.key === "unconfirmed")!.items;
     expect(unconfirmed.map((i) => i.text)).toEqual(["Frontage 15 m: Placeholder", "Max FSR (dual occupancy, whole site) 0.5:1: Research"]);
-    expect(unconfirmed.map((i) => i.href)).toEqual([`/sites/${ID}/full?tab=site#field-frontage`, `/sites/${ID}/full?tab=site#field-maxFSR`]);
+    expect(unconfirmed.map((i) => i.href)).toEqual([`/sites/${ID}/full/site#field-frontage`, `/sites/${ID}/full/site#field-maxFSR`]);
     expect(unconfirmed.every((i) => i.status === "Unconfirmed")).toBe(true);
   });
 
@@ -67,7 +67,7 @@ describe("toResolve", () => {
     const b = benchmarkBundle(1, { site: { site_area_accepted: false, controls: { ...CONTROLS, maxHt: { value: 9.5, source: null, accepted: false } } } });
     b.scenario!.mode = "quick";
     const hrefs = toResolve(b, evaluateSite(b, NOW)).items.filter((i) => i.group === "unconfirmed").map((i) => i.href);
-    expect(hrefs).toEqual([`/sites/${ID}/quick#q-area`, `/sites/${ID}/full?tab=site#field-maxHt`]);
+    expect(hrefs).toEqual([`/sites/${ID}/quick#q-area`, `/sites/${ID}/full/site#field-maxHt`]);
   });
 
   it("an unconfirmed empty control is a gap; a confirmed empty one (no such control) isn't", () => {
@@ -94,8 +94,8 @@ describe("toResolve", () => {
     const b = benchmarkBundle(1, { site: { field_meta: meta } });
     const items = toResolve(b, evaluateSite(b, NOW)).items.filter((i) => i.group === "unconfirmed");
     expect(items.map((i) => i.text)).toEqual(["Zone R2 Low Density: NSW Planning Portal", "Flood planning: NSW Planning Portal"]);
-    expect(items[0].href).toBe(`/sites/${ID}/full?tab=site#site-zone`);
-    expect(items[1].href).toBe(`/sites/${ID}/full?tab=site#field-check-flood-planning`);
+    expect(items[0].href).toBe(`/sites/${ID}/full/site#site-zone`);
+    expect(items[1].href).toBe(`/sites/${ID}/full/site#field-check-flood-planning`);
   });
 
   it("lookup and research differences link to the Research page", () => {
@@ -150,7 +150,7 @@ describe("toResolve", () => {
     expect(unconfirmed.map((i) => i.text)).toEqual(["Sale 2 Test St, Earlwood $2,000,000: from research, not yet confirmed"]);
     const dups = t.groups.find((g) => g.key === "duplicates")?.items ?? [];
     expect(dups.length).toBeGreaterThan(0);
-    expect(dups.every((i) => i.href === `/sites/${ID}/full?tab=sales#sales`)).toBe(true);
+    expect(dups.every((i) => i.href === `/sites/${ID}/full/sales#sales`)).toBe(true);
   });
 
   it("results that can't be calculated: the engine's reasons only when no gap already explains them", () => {
@@ -213,11 +213,11 @@ describe("toResolve", () => {
     const b: SiteBundle = { ...benchmarkBundle(1, { site: { facts } }), planning: planningRow({ step_planning: step }) };
     const items = toResolve(b, evaluateSite(b, NOW)).items;
     expect(items.filter((i) => i.id.startsWith("unconfirmed:fact:")).map((i) => [i.text, i.href])).toEqual([
-      ["Lot Size Map 460 m²: NSW cadastre", `/sites/${ID}/full?tab=site#field-lotSizeMap`],
-      ["Site type (which side is the street): NSW cadastre", `/sites/${ID}/full?tab=site#field-siteType`],
+      ["Lot Size Map 460 m²: NSW cadastre", `/sites/${ID}/full/site#field-lotSizeMap`],
+      ["Site type (which side is the street): NSW cadastre", `/sites/${ID}/full/site#field-siteType`],
     ]);
     const lmr = items.find((i) => i.field === "lmr")!;
-    expect([lmr.status, lmr.href]).toEqual(["Couldn't check", `/sites/${ID}/full?tab=site#field-lmr`]);
+    expect([lmr.status, lmr.href]).toEqual(["Couldn't check", `/sites/${ID}/full/site#field-lmr`]);
     // No Clause Application map in this LEP: not an item.
     expect(items.some((i) => i.field === "localProvisions")).toBe(false);
 

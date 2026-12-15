@@ -3,7 +3,7 @@ import { devTypeLabel, formatUpdated, SITE_STATUSES, statusLabel } from "./label
 
 describe("statusLabel", () => {
   it("labels every pipeline status", () => {
-    expect(SITE_STATUSES.map(statusLabel)).toEqual(["Screening", "Full feasibility", "Offer made", "Acquired", "Not proceeding"]);
+    expect(SITE_STATUSES.map(statusLabel)).toEqual(["Quick screen", "Full feasibility", "Prior to offer", "Offer made", "Acquired", "Not proceeding"]);
   });
 
   it("never shows a raw value it doesn't know", () => {
