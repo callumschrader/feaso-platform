@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { Menu } from "@/components/menu";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { GATE_OPEN, REASON_MAX, type Gate, type GateItem } from "@/lib/sites/gates";
 import { stageHref } from "@/lib/sites/routes";
 import { GATE_INTO, nextStage, STAGE_LABELS, STAGE_LINE, stageIndex, type GateKey, type SiteStatus } from "@/lib/sites/stages";
 import { moveStageAction, setWaiverAction } from "./actions";
+import { useLiveStage, useOpenRow } from "./live-stage";
 import type { SitePageKey } from "./site-chrome";
 
 type Problem = { error: string; errors?: string[]; reload?: boolean };
@@ -16,19 +18,23 @@ type Props = {
   siteId: string;
   token: string;
   status: string;
-  /** Editors only: the gates and the moves. Viewers see the stage line, with links to the stages already reached. */
-  gates: Record<GateKey, Gate> | null;
+  /** Editors get the gates and the moves. Viewers see the stage line, with links to the stages already reached. */
+  editable: boolean;
   /** The page open now, to mark the stage you're looking at. */
   page: SitePageKey;
 };
 
 const PAGE_STAGE: Partial<Record<SitePageKey, SiteStatus>> = { quick: "screening", full: "full", prior: "prior_to_offer" };
 
-/** Leaving the editor with unsaved changes asks first (the workspace marks itself). */
-function unsavedOk(): boolean {
-  if (!document.querySelector("[data-unsaved='true']")) return true;
-  return window.confirm("You have unsaved changes. Leave without saving them?");
-}
+/** The editor marks itself while it has unsaved changes. */
+const hasUnsaved = () => !!document.querySelector("[data-unsaved='true']");
+
+/**
+ * A move never goes ahead over unsaved changes: the gate is judged on what's
+ * saved, so a change waiting to be saved (a Confirmed box unticked, say) would
+ * be skipped by the move. Save or discard first.
+ */
+const UNSAVED: Problem = { error: "Save or discard your changes first. The gate checks what's saved, and these changes aren't yet." };
 
 /** A failed action, in plain words: nothing fails silently. */
 function problemOf(error: string, errors?: string[]): Problem {
@@ -48,8 +54,11 @@ const UNREACHABLE: Problem = { error: "Couldn't reach the server, so nothing cha
  *
  * The server checks everything again (`moveStage`, `setWaiver`).
  */
-export function StageTracker({ siteId, token, status, gates, page }: Props) {
+export function StageTracker({ siteId, token, status, editable, page }: Props) {
   const router = useRouter();
+  // The same figures as the rail, the step lists and the overview; with unsaved changes, the preview's.
+  const live = useLiveStage();
+  const gates: Record<GateKey, Gate> | null = editable && live ? live.gates : null;
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
@@ -73,7 +82,10 @@ export function StageTracker({ siteId, token, status, gates, page }: Props) {
   }, []);
 
   const move = (to: SiteStatus) => {
-    if (!unsavedOk()) return;
+    if (hasUnsaved()) {
+      setProblem(UNSAVED);
+      return;
+    }
     setProblem(null);
     startTransition(async () => {
       let r;
@@ -101,9 +113,14 @@ export function StageTracker({ siteId, token, status, gates, page }: Props) {
     });
   };
 
-  /** The move forward: straight through when nothing blocks, else the gate. */
+  /** The move forward: straight through when nothing blocks, else the gate. The server judges it again either way. */
   const forward = () => {
     if (!next) return;
+    if (hasUnsaved()) {
+      setProblem(UNSAVED);
+      setGateOpen(!!gate && gate.open > 0);
+      return;
+    }
     if (!gate || gate.open === 0) move(next);
     else {
       setProblem(null);
@@ -117,7 +134,8 @@ export function StageTracker({ siteId, token, status, gates, page }: Props) {
         <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
           {STAGE_LINE.map((s, i) => {
             const here = s === shown;
-            const reached = current >= 0 ? i <= current : shown === "not_proceeding";
+            // A site that isn't proceeding has only the quick screen to open; a stage never reached never opens.
+            const reached = current >= 0 ? i <= current : shown === "not_proceeding" && i === 0;
             const href = stageHref(siteId, s);
             const look = here ? "bg-olive font-semibold text-cream" : reached ? "font-medium hover:bg-olive/10" : "text-olive/60";
             const ring = viewing === s ? " ring-2 ring-tan" : "";
@@ -166,6 +184,7 @@ export function StageTracker({ siteId, token, status, gates, page }: Props) {
               {gate && (
                 <span className="text-sm" data-testid="gate-count">
                   {gate.open === 0 ? `Ready for ${STAGE_LABELS[next]}` : `${gate.open} to unlock ${STAGE_LABELS[next]}`}
+                  {live?.unsaved && <span className="text-olive/70"> (with your unsaved changes)</span>}
                 </span>
               )}
               <button type="button" className={buttonClass.secondary} disabled={pending} onClick={forward} data-testid="move-forward">
@@ -230,8 +249,7 @@ function OtherMoves({ status, pending, onMove }: { status: string; pending: bool
       ? STAGE_LINE.map((s) => [s, `Reopen at ${STAGE_LABELS[s]}`])
       : [...STAGE_LINE.slice(0, Math.max(current, 0)).map((s): [SiteStatus, string] => [s, `Move back to ${STAGE_LABELS[s]}`]), ["not_proceeding", "Not proceeding"]];
   return (
-    <details className="relative">
-      <summary className={`${buttonClass.quiet} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>Change stage ▾</summary>
+    <Menu summaryClassName={buttonClass.quiet} label="Change stage ▾" testId="change-stage">
       <ul className="absolute z-20 mt-1 min-w-56 rounded-lg border-2 border-olive/15 bg-cream p-1 shadow-lg">
         {targets.map(([s, label]) => (
           <li key={s}>
@@ -241,7 +259,7 @@ function OtherMoves({ status, pending, onMove }: { status: string; pending: bool
           </li>
         ))}
       </ul>
-    </details>
+    </Menu>
   );
 }
 
@@ -284,6 +302,13 @@ function GatePanel({
   const [waiving, setWaiving] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const blocking = gate.items.filter((i) => i.state === "open");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const settled = gate.items.filter((i) => i.state !== "open");
   const save = (item: string, value: string | null) =>
     startTransition(async () => {
@@ -336,6 +361,24 @@ function GatePanel({
   );
 }
 
+/** Goes to the row and opens it, as the step lists and the overview do. */
+function GoTo({ href }: { href: string }) {
+  const open = useOpenRow();
+  return (
+    <a
+      href={href}
+      className={`${buttonClass.quiet} shrink-0`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        open(href);
+      }}
+    >
+      Go to it ›
+    </a>
+  );
+}
+
 function Item({
   i,
   pending,
@@ -360,7 +403,18 @@ function Item({
         <span className="font-medium">{i.label}</span>
         {!i.waivable && i.state === "open" && <span className="text-xs text-olive/70">(can&apos;t be waived)</span>}
       </div>
-      <p className="break-words text-olive/80">{i.detail}</p>
+      {i.items.length > 0 ? (
+        <ul className="space-y-0.5" data-testid="gate-item-rows">
+          {i.items.map((r) => (
+            <li key={r.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3" data-row-item={r.id}>
+              <span className="min-w-0 break-words text-olive/85">{r.short}</span>
+              <GoTo href={r.href} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="break-words text-olive/80">{i.detail}</p>
+      )}
       {i.waiver && (
         <p className="rounded-md bg-tan/10 px-2 py-1">
           Waived: {i.waiver.reason}
@@ -368,11 +422,7 @@ function Item({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {i.href && i.state === "open" && (
-          <Link href={i.href} className={buttonClass.quiet}>
-            Go to it ›
-          </Link>
-        )}
+        {i.href && i.state === "open" && i.items.length === 0 && <GoTo href={i.href} />}
         {i.state === "open" && i.waivable && waiving !== i.id && (
           <button
             type="button"

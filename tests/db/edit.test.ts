@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
-import { isCurrent, readStoredResults } from "@/lib/sites/results";
+import { siteGates } from "@/lib/sites/gates";
+import { evaluateSite, isCurrent, readStoredResults } from "@/lib/sites/results";
 import { CONFLICT, createSite, GATE_OPEN, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
 import { resultsCurrent } from "@/lib/sites/staleness";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
@@ -324,6 +325,53 @@ describe("stages and gates (A2)", () => {
     const row = await siteRow(w.a.privateSite);
     expect(row.status).toBe("full");
     expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("full");
+    must(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "reset");
+    must(await w.admin.from("scenarios").update({ mode: "quick" }).eq("id", w.a.scenarioPrivate).select("id"), "reset mode");
+  });
+
+  it("the gate is judged on fresh data at the move: confirm all, untick one, move → blocked, naming it; the stage stays", async () => {
+    const t = async () => token(db(), w.a.privateSite);
+    // Full feasibility, with what this test site can't have (sales, a lookup) waived: nothing else open.
+    must(
+      await w.admin
+        .from("sites")
+        .update({
+          status: "full",
+          gate_waivers: {
+            "full.sales": { reason: "Price override from appraisals", by: w.users.aAnalyst1.id, at: "2026-12-15T00:00:00Z" },
+            "full.pathway": { reason: "Settled at pre-DA", by: w.users.aAnalyst1.id, at: "2026-12-15T00:00:00Z" },
+          },
+        })
+        .eq("id", w.a.privateSite)
+        .select("id"),
+      "full, waived",
+    );
+    must(await w.admin.from("scenarios").update({ mode: "full" }).eq("id", w.a.scenarioPrivate).select("id"), "full mode");
+    const loaded = (await loadSiteBundle(db(), w.a.privateSite, { includeResearch: true }))!;
+    const { gates } = siteGates(loaded, evaluateSite(loaded));
+    expect(gates.full.open).toBe(0);
+    const pageToken = await t(); // the page that showed "Ready for Prior to offer"
+
+    // Untick Max FSR's Confirmed box and save (from a fresh page, as the editor does).
+    const controls = loaded.site.controls as Record<string, { value: number; source: string; accepted: boolean }>;
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "site", { controls: { maxFSR: { ...controls.maxFSR, accepted: false } } })).toEqual({ ok: true });
+
+    // A move from the refreshed page is judged afresh: blocked, naming the value.
+    const r = await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer");
+    expect(r).toMatchObject({ ok: false, error: GATE_OPEN });
+    expect((r as { errors: string[] }).errors).toEqual([expect.stringMatching(/^Values confirmed: Max FSR .*0\.6:1/)]);
+    // The page from before the untick can't move it either.
+    expect(await moveStage(db(), me(), w.a.privateSite, pageToken, "prior_to_offer")).toEqual({ ok: false, error: CONFLICT });
+    expect((await siteRow(w.a.privateSite)).status).toBe("full");
+    // The gate (and so the dialog) lists that row, with its link.
+    const after = (await loadSiteBundle(db(), w.a.privateSite, { includeResearch: true }))!;
+    const item = siteGates(after, evaluateSite(after)).gates.full.items.find((i) => i.id === "full.unconfirmed")!;
+    expect(item.state).toBe("open");
+    expect(item.items.map((x) => [x.short, x.href])).toEqual([["Max FSR (dual occupancy, whole site) — unconfirmed", `/sites/${w.a.privateSite}/full/site#field-maxFSR`]]);
+
+    // Tick it again: the move goes through.
+    expect(await saveEdit(db(), me(), w.a.privateSite, await t(), "site", { controls: { maxFSR: { ...controls.maxFSR, accepted: true } } })).toEqual({ ok: true });
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer")).toEqual({ ok: true });
     must(await w.admin.from("sites").update({ status: "screening", gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "reset");
     must(await w.admin.from("scenarios").update({ mode: "quick" }).eq("id", w.a.scenarioPrivate).select("id"), "reset mode");
   });

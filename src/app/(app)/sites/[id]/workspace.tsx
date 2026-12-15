@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { Note, Section, TestPill } from "@/components/feaso/bits";
 import { FullResults, PhoneSummary, QuickResults, SummaryBar, type ResultsSource } from "@/components/feaso/results";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
@@ -10,10 +10,12 @@ import { configFor, devTypeOf } from "@/lib/sites/dev-types";
 import { applyEdit, DEFAULT_VARIATION_CLAUSE, VARIATION_REMINDER, type SiteEdit } from "@/lib/sites/edit";
 import { buildEngineRequest, readVariations } from "@/lib/sites/engine-request";
 import { stillToResolve } from "@/lib/sites/flags";
+import { siteGates } from "@/lib/sites/gates";
 import { evaluateSite, type StoredResults } from "@/lib/sites/results";
 import { fullHref, stepNeighbours, STEP_LABELS, type FullStep } from "@/lib/sites/routes";
 import type { SiteBundle } from "@/lib/sites/types";
 import { saveTabAction, setVariationAction } from "./actions";
+import { QuickCloseOut, StepCloseOut, usePublishLive } from "./live-stage";
 import { StepRail } from "./step-rail";
 import { CostsForm, FinanceForm, ProductForm, QuickForm, SalesForm, SiteForm, type FormProps } from "./forms";
 
@@ -42,8 +44,6 @@ type Props = {
   planning: ReactNode;
   /** The Pathway step's content (server-rendered). */
   pathway?: ReactNode;
-  /** Open To resolve items per step. */
-  counts?: Record<FullStep, number>;
 };
 
 type Problem = { error: string; errors?: string[] };
@@ -56,7 +56,7 @@ const FORMS: Record<Exclude<FullStep, "pathway">, (p: FormProps) => ReactNode> =
   finance: FinanceForm,
 };
 
-export function SiteWorkspace({ bundle, token, view, step, results, source, stale, planning, pathway, counts }: Props) {
+export function SiteWorkspace({ bundle, token, view, step, results, source, stale, planning, pathway }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<SiteEdit | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -79,11 +79,24 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
     if (!draft) return null;
     try {
       const applied = applyEdit(bundle, draft).bundle;
-      return { results: evaluateSite(applied), inputs: buildEngineRequest(applied).inputs, researchStatus: applied.site.research_status };
+      return { results: evaluateSite(applied), inputs: buildEngineRequest(applied).inputs, researchStatus: applied.site.research_status, bundle: applied };
     } catch {
       return null;
     }
   }, [bundle, draft]);
+
+  // Unsaved changes (a Confirmed box unticked, say) show at once in the gate, the rail, the step lists and the row flags.
+  const publish = usePublishLive();
+  const deferred = useDeferredValue(preview);
+  useEffect(() => {
+    if (!deferred) {
+      publish(null);
+      return;
+    }
+    const g = siteGates(deferred.bundle, deferred.results);
+    publish({ resolve: g.resolve, gates: g.gates });
+  }, [deferred, publish]);
+  useEffect(() => () => publish(null), [publish]);
 
   const shown = preview?.results ?? results;
   const shownSource: ResultsSource = preview ? "preview" : source;
@@ -132,6 +145,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
         <PhoneSummary results={shown} view="quick" stale={!preview && stale} preview={!!preview} />
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
           <div className="min-w-0 space-y-6">
+            <QuickCloseOut />
             {planning}
             {form}
             {saveBar()}
@@ -151,10 +165,11 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
       <SummaryBar results={shown} stale={!preview && stale} preview={!!preview} resultsHref={fullHref(id, "finance", "results")} />
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]" data-view="full" data-step={step}>
         <aside className="lg:sticky lg:top-16 lg:self-start">
-          <StepRail siteId={id} step={step} counts={counts ?? ZERO} onNavigate={guard} />
+          <StepRail siteId={id} step={step} onNavigate={guard} />
         </aside>
         <div className="min-w-0 space-y-6">
           <h2 className="text-2xl font-semibold">{STEP_LABELS[step]}</h2>
+          <StepCloseOut step={step} />
           {step === "pathway" ? pathway : form}
           {step === "site" && (
             <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
@@ -173,8 +188,6 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
     </div>
   );
 }
-
-const ZERO: Record<FullStep, number> = { pathway: 0, site: 0, product: 0, sales: 0, costs: 0, finance: 0 };
 
 type StepNavProps = { back: { href: string; label: string } | null; next: { href: string; label: string; review?: boolean } };
 

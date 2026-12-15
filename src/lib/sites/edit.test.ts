@@ -329,6 +329,17 @@ describe("site facts (pathway engine P1)", () => {
     expect(applyEdit(withFacts(), future.ok ? future.value : {}, ctx).issues).toEqual(["Low and mid-rise housing: the date checked can't be in the future"]);
   });
 
+  it("today's date in Sydney is never 'in the future', even in the morning when UTC is still on yesterday", () => {
+    // 07:30 on 15 Dec in Sydney is 20:30 on 14 Dec UTC: the form offers 15 Dec.
+    const morning = { userId: "user-1", at: "2026-12-14T20:30:00.000Z" };
+    const today = parseEdit("site", { facts: { lmr: { value: "inside", checkedOn: "2026-12-15" } } });
+    const a = applyEdit(withFacts(), today.ok ? today.value : {}, morning);
+    expect(a.issues).toEqual([]);
+    expect(readFacts(a.sitePatch!.facts as never).lmr).toMatchObject({ value: "inside", authority: "user", at: "2026-12-15" });
+    const tomorrow = parseEdit("site", { facts: { lmr: { value: "inside", checkedOn: "2026-12-16" } } });
+    expect(applyEdit(withFacts(), tomorrow.ok ? tomorrow.value : {}, morning).issues).toEqual(["Low and mid-rise housing: the date checked can't be in the future"]);
+  });
+
   it("records a deposited plan as the site area's source, which then outranks the cadastre", () => {
     const parsed = parseEdit("site", { site: { site_area_m2: 551.3, site_area_source: "DP 83531" }, facts: { authority: { siteArea: "plan" } } });
     expect(parsed.ok).toBe(true);

@@ -57,6 +57,8 @@ export type GateItem = {
   /** Why it can't be waived as things stand (the price override isn't set). */
   waiveBlocked: string | null;
   waiver: Waiver | null;
+  /** The To resolve items behind it (the same ones the overview and the step rail show); empty when done or waived. */
+  items: ResolveItem[];
 };
 
 export type Gate = { key: GateKey; title: string; items: GateItem[]; open: number };
@@ -105,12 +107,12 @@ export function confirmedSalesInPrice(bundle: SiteBundle): number {
   return bundle.sales.filter((s) => s.included && s.accepted !== false).length;
 }
 
-type Draft = { id: GateItemId; label: string; done: boolean; detail: string; href: string | null; waiveBlocked?: string | null };
+type Draft = { id: GateItemId; label: string; done: boolean; detail: string; href: string | null; waiveBlocked?: string | null; items?: ResolveItem[] };
 
-function summarise(items: readonly ResolveItem[], fallback: string): { detail: string; href: string | null } {
-  if (!items.length) return { detail: fallback, href: null };
+function summarise(items: readonly ResolveItem[], fallback: string): { detail: string; href: string | null; items: ResolveItem[] } {
+  if (!items.length) return { detail: fallback, href: null, items: [] };
   const more = items.length > 1 ? ` (and ${items.length - 1} more)` : "";
-  return { detail: `${items[0].text}${more}`, href: items[0].href };
+  return { detail: `${items[0].text}${more}`, href: items[0].href, items: [...items] };
 }
 
 function finish(key: GateKey, drafts: Draft[], waivers: Partial<Record<WaivableItem, Waiver>>): Gate {
@@ -118,7 +120,7 @@ function finish(key: GateKey, drafts: Draft[], waivers: Partial<Record<WaivableI
     const waivable = isWaivable(d.id);
     const waiver = waivable ? (waivers[d.id as WaivableItem] ?? null) : null;
     const state = d.done ? "done" : waiver ? "waived" : "open";
-    return { id: d.id, label: d.label, state, detail: d.detail, href: d.done ? null : d.href, waivable, waiveBlocked: d.waiveBlocked ?? null, waiver };
+    return { id: d.id, label: d.label, state, detail: d.detail, href: d.done ? null : d.href, waivable, waiveBlocked: d.waiveBlocked ?? null, waiver, items: state === "open" ? (d.items ?? []) : [] };
   });
   return { key, title: GATE_TITLES[key], items, open: items.filter((i) => i.state === "open").length };
 }
@@ -164,10 +166,10 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
           id: "quick.zone",
           label: "Zone and permissibility",
           done: zoneDone,
-          ...(zoneDone ? { detail: `${s.zone}, permitted`, href: null } : summarise(zoneItems, s.permissibility === "Prohibited" ? "Prohibited in this zone" : "Permissibility not yet checked")),
+          ...(zoneDone ? { detail: `${s.zone}, permitted`, href: null, items: [] } : summarise(zoneItems, s.permissibility === "Prohibited" ? "Prohibited in this zone" : "Permissibility not yet checked")),
           ...(!zoneDone && !zoneItems.length ? { href: fieldHref(id, mode, "permissibility") } : {}),
         },
-        { id: "quick.price", label: "Purchase price", done: price, detail: price ? "Entered" : "Purchase price: not entered", href: fieldHref(id, mode, "purchase") },
+        { id: "quick.price", label: "Purchase price", done: price, detail: price ? "Entered" : "Purchase price: not entered", href: fieldHref(id, mode, "purchase"), items: by((i) => i.field === "purchase" && i.group === "gaps") },
         resultItem("The quick result calculates"),
       ],
       waivers,
@@ -208,6 +210,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
         done: !dups.length,
         detail: dups.length ? `${dups[0].address} may be the same sale as ${dupMap.get(dups[0].id)!.join(" and ")}` : "None",
         href: fullHref(id, "sales", "sales"),
+        items: by((i) => i.group === "duplicates" && dups.some((d) => i.id === `duplicates:${d.id}`)),
       },
       { id: "full.couldntCheck", label: "Nothing left as couldn't check", done: !couldnt.length, ...summarise(couldnt, "None") },
       {
@@ -216,6 +219,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
         done: pathway.state === "done",
         detail: pathwayItem?.text ?? pathway.text,
         href: fullHref(id, "pathway"),
+        items: pathwayItem ? [pathwayItem] : [],
       },
       resultItem("The full result calculates"),
     ],

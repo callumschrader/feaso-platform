@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FullResults, SummaryBar } from "@/components/feaso/results";
 import { stillToResolve } from "@/lib/sites/flags";
-import { fullHref, isFullStep, STEP_LABELS, stepCounts, stepNeighbours } from "@/lib/sites/routes";
+import { fullHref, isFullStep, STEP_LABELS, stepNeighbours } from "@/lib/sites/routes";
+import { StepCloseOut } from "../../live-stage";
 import { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel, type PanelProps } from "../../panels";
 import { PathwayStep } from "../../pathway-step";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../../site-chrome";
@@ -44,7 +45,6 @@ async function StepContent({ params }: Props) {
   const load = await loadSitePage(id);
   if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
   const d = load.data;
-  const counts = stepCounts(d.stage.resolve.items);
   const pathway = <PathwayStep devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} />;
   const panel: PanelProps = { bundle: d.bundle, inputs: d.inputs, proposedHeight: d.proposedHeight, results: d.results };
   const flags = stillToResolve(d.bundle.site.research_status, d.results, d.inputs);
@@ -52,16 +52,17 @@ async function StepContent({ params }: Props) {
   return (
     <SiteFrame data={d} current="full" crumb={STEP_LABELS[step]}>
       {d.editable ? (
-        <SiteWorkspace bundle={d.bundle} token={d.token} view="full" step={step} results={d.results} source={d.source} stale={d.stale} planning={null} pathway={pathway} counts={counts} />
+        <SiteWorkspace bundle={d.bundle} token={d.token} view="full" step={step} results={d.results} source={d.source} stale={d.stale} planning={null} pathway={pathway} />
       ) : (
         <div className="space-y-4">
           <SummaryBar results={d.results} stale={d.stale} resultsHref={fullHref(id, "finance", "results")} />
           <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]" data-view="full" data-step={step}>
             <aside className="lg:sticky lg:top-16 lg:self-start">
-              <StepRail siteId={id} step={step} counts={counts} />
+              <StepRail siteId={id} step={step} />
             </aside>
             <div className="min-w-0 space-y-6">
               <h2 className="text-2xl font-semibold">{STEP_LABELS[step]}</h2>
+              <StepCloseOut step={step} />
               {step === "pathway" && pathway}
               {step === "site" && <SitePanel {...panel} />}
               {step === "product" && <ProductPanel {...panel} />}

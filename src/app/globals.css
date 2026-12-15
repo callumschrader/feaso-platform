@@ -19,3 +19,35 @@ body {
   outline: 3px solid var(--color-tan);
   outline-offset: 2px;
 }
+
+/*
+ * Rows with something to close out (A2): a status pill and a tan edge, so
+ * they stand out while scrolling, never by colour alone. Set by RowFlags
+ * (data-flag holds the status words); data-row-target is the row just opened
+ * from a "Go to it" link.
+ */
+[data-flag] {
+  position: relative;
+  box-shadow: inset 4px 0 0 var(--color-tan);
+  background-color: rgb(156 132 98 / 0.08);
+  padding-top: 1.75rem;
+}
+[data-flag]::before {
+  content: attr(data-flag);
+  position: absolute;
+  top: 0.35rem;
+  left: 0.75rem;
+  border: 1px solid #8f3a25;
+  border-radius: 0.25rem;
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: #8f3a25;
+  background: var(--color-cream);
+}
+[data-row-target] {
+  outline: 3px solid var(--color-tan);
+  outline-offset: 2px;
+  scroll-margin: 6rem;
+}

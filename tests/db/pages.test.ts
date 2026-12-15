@@ -489,6 +489,28 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(link).toMatch(/data-open="[1-9]/);
     });
 
+    it("each step opens with a 'To close out' list: the rail's count, one plain line per item, each with Go to it", async () => {
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const page = await get(full(w.a.sharedSite, "site"), cookie);
+      const railCount = Number(/data-step="site"[^>]*data-open="(\d+)"|data-open="(\d+)"[^>]*data-step="site"/.exec(page.body)!.slice(1).find(Boolean));
+      expect(railCount).toBeGreaterThan(0);
+      const list = page.body.slice(page.body.indexOf('data-testid="close-out"'));
+      expect(list).toMatch(new RegExp(`^data-testid="close-out" data-count="${railCount}"`));
+      expect(text(list)).toContain(`To close out (${railCount})`);
+      expect(text(list)).toContain("— unconfirmed");
+      expect(list).toContain(`href="/sites/${w.a.sharedSite}/full/site#field-`);
+      expect(text(list)).toContain("Go to it");
+      // A step with nothing open says so.
+      const product = await get(full(w.a.sharedSite, "product"), cookie);
+      expect(text(product.body)).toContain("Nothing to close out on this step.");
+    });
+
+    it("the Viewer's read-only steps show the same list, to read", async () => {
+      const viewer = await get(full(w.a.sharedSite, "site"), await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain('data-testid="step-rail"');
+      expect(viewer.body).toContain('data-testid="close-out"');
+    });
+
     it("the Viewer gets the steps read-only, with the stage line but no moves or gate", async () => {
       const page = await get(full(w.a.sharedSite, "costs"), await cookieFor(w.users.aViewer));
       expect(page.body).toContain('data-testid="step-rail"');

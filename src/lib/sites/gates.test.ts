@@ -3,6 +3,7 @@ import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
 import { FIXTURES, replayFetch } from "../planning/test-fetch";
 import type { PathwayEvaluation, PathwayOption } from "../pathways/types";
+import { applyEdit, parseEdit } from "./edit";
 import { blockingItems, confirmedSalesInPrice, gateFor, isWaivable, parseWaiverReason, readWaivers, siteGates, WAIVABLE_ITEMS } from "./gates";
 import { pathwayAssessment, pathwayEvaluation } from "./pathways";
 import { planFill, planningProposals } from "./proposals";
@@ -74,6 +75,25 @@ describe("pathwayAssessment", () => {
     const b = benchmarkBundle(0);
     expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ key: "l", state: "not-checked", binding: [lmr] })]))).toEqual({ state: "couldnt", text: "Pathway not ranked: walking distance needed" });
     expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ state: "not-available", rankable: false })]))).toEqual({ state: "flag", text: "No two-dwelling option passes the planning tests" });
+  });
+});
+
+describe("the LMR viewer's answer", () => {
+  it("saving Inside lets the low and mid-rise option in, ranked first at Earlwood; Outside keeps it out", async () => {
+    const b = await earlwood();
+    const ranking = (x: SiteBundle) => {
+      const ev = pathwayEvaluation(x, TODAY);
+      return ev?.state === "evaluated" ? ev.ranking : null;
+    };
+    expect(ranking(b)).toEqual(["dual_occ_torrens:DA"]);
+    const answer = (value: "inside" | "outside") => {
+      const p = parseEdit("site", { facts: { lmr: { value, checkedOn: "2026-12-15" } } });
+      const a = applyEdit(b, p.ok ? p.value : {}, { userId: "u", at: "2026-12-14T20:30:00.000Z" });
+      expect(a.issues).toEqual([]);
+      return a.bundle;
+    };
+    expect(ranking(answer("inside"))).toEqual(["dual_occ_torrens:LMR", "dual_occ_torrens:DA"]);
+    expect(ranking(answer("outside"))).toEqual(["dual_occ_torrens:DA"]);
   });
 });
 
@@ -160,6 +180,16 @@ describe("the quick gate", () => {
     b.site = { ...b.site, field_meta: {} };
     b.scenario = { ...b.scenario!, mode: "quick" };
     expect(item(gatesOf(b), "quick", "quick.zone").href).toBe(`/sites/${b.site.id}/quick#q-permit`);
+  });
+
+  it("an open item carries the To resolve rows behind it (what the dialog lists); done and waived ones carry none", async () => {
+    const b = await earlwood();
+    const g = siteGates(b, evaluateSite(b, NOW), TODAY);
+    const af = item(g, "quick", "quick.areaFrontage");
+    expect(af.items.map((i) => i.short)).toEqual(["Site area — unconfirmed", "Frontage — unconfirmed"]);
+    // The very same items as the overview's To resolve list.
+    for (const i of af.items) expect(g.resolve.items).toContainEqual(i);
+    for (const k of ["quick", "full"] as const) for (const i of g.gates[k].items) if (i.state !== "open") expect(i.items).toEqual([]);
   });
 
   it("an address that's missing comes first", () => {

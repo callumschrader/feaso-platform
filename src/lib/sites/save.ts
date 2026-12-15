@@ -104,7 +104,8 @@ export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token
     const parsed = parseEdit(tab, raw, devTypeOf(bundle) ?? "duplex");
     if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
     const applied = applyEdit(bundle, parsed.value, { userId: actor.userId, at: now.toISOString() });
-    if (applied.issues.length) return { ok: false, error: CONFLICT, errors: applied.issues };
+    // Only a change someone else made is a conflict; anything else is a value to fix.
+    if (applied.issues.length) return { ok: false, error: applied.issues.some((i) => i.includes("someone else")) ? CONFLICT : "Some values need fixing.", errors: applied.issues };
 
     if (applied.scenarioPatch && bundle.scenario) {
       if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, applied.scenarioPatch))) return { ok: false, error: CONFLICT };

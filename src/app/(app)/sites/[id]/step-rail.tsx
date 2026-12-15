@@ -3,25 +3,27 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
-import { FULL_STEPS, fullHref, STEP_LABELS, type FullStep } from "@/lib/sites/routes";
+import { FULL_STEPS, fullHref, STEP_LABELS, stepCounts, type FullStep } from "@/lib/sites/routes";
+import { useLiveStage } from "./live-stage";
 
 /**
  * The full feasibility step rail (A2): every step clickable, a tick when it has
- * nothing to resolve, else its open count. On a phone it's a "Step 2 of 6"
+ * nothing to resolve, else its open count (the step's "To close out" list). On a phone it's a "Step 2 of 6"
  * selector. `onNavigate` lets the editor ask before unsaved changes are lost.
  */
 export function StepRail({
   siteId,
   step,
-  counts,
   onNavigate,
 }: {
   siteId: string;
   step: FullStep;
-  counts: Record<FullStep, number>;
   onNavigate?: (e: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const router = useRouter();
+  // The same To resolve items as the step lists, the overview and the gate (live while editing).
+  const live = useLiveStage();
+  const counts = stepCounts(live?.resolve.items ?? []);
   const n = FULL_STEPS.indexOf(step) + 1;
   const status = (s: FullStep) => (counts[s] ? `${counts[s]} to resolve` : "nothing to resolve");
   return (

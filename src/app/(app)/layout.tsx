@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { Menu } from "@/components/menu";
 import { SubmitButton } from "@/components/submit-button";
 import { requireUser } from "@/lib/auth/session";
 import { signOut } from "../auth/actions";
@@ -39,7 +40,7 @@ async function HeaderNav() {
         <NavLink href="/precedents">Precedents</NavLink>
         {user.membership.role === "admin" && <NavLink href="/admin/users">Admin</NavLink>}
       </nav>
-      {/* Wide screens: name, Password and Sign out in the bar. Phones: an Account menu (no JavaScript needed). */}
+      {/* Wide screens: name, Password and Sign out in the bar. Phones: an Account menu (opens without JavaScript; closes on outside tap and Escape). */}
       <div className="hidden items-center gap-1 text-sm sm:flex">
         <span className="text-cream/80">
           {name} · <span className="capitalize">{user.membership.role}</span>
@@ -47,10 +48,7 @@ async function HeaderNav() {
         <NavLink href="/auth/set-password">Password</NavLink>
         <SignOut />
       </div>
-      <details className="relative sm:hidden">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md px-3 font-medium hover:bg-cream/10 [&::-webkit-details-marker]:hidden">
-          Account
-        </summary>
+      <Menu className="relative sm:hidden" summaryClassName="inline-flex min-h-11 items-center rounded-md px-3 font-medium hover:bg-cream/10" label="Account" testId="account-menu">
         <div className="absolute right-0 z-20 mt-1 w-60 space-y-1 rounded-lg bg-cream p-3 text-olive shadow-lg">
           <p className="text-sm break-words text-olive/80">
             {name} · <span className="capitalize">{user.membership.role}</span>
@@ -64,7 +62,7 @@ async function HeaderNav() {
             </SubmitButton>
           </form>
         </div>
-      </details>
+      </Menu>
     </div>
   );
 }

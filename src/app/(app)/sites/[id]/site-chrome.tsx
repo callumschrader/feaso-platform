@@ -5,6 +5,7 @@ import { pathwayLabel } from "@/lib/sites/overview";
 import { researchHref, siteHref } from "@/lib/sites/routes";
 import type { SitePageData } from "./site-data";
 import { SiteNotFound } from "./site-not-found";
+import { LiveStage } from "./live-stage";
 import { StageTracker } from "./stage-tracker";
 
 export type SitePageKey = "overview" | "quick" | "full" | "prior" | "research";
@@ -66,6 +67,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
   ];
   const trail = current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : current === "quick" ? ["Quick screen"] : current === "research" ? ["Research"] : [];
   return (
+    <LiveStage resolve={data.stage.resolve} gates={data.stage.gates}>
     <article className="space-y-6">
       <div className="space-y-3">
         <SitesCrumb name={s.name} trail={trail} />
@@ -101,9 +103,10 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
-        <StageTracker siteId={s.id} token={data.token} status={s.status} gates={data.editable ? data.stage.gates : null} page={current} />
+        <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.editable} page={current} />
       </div>
       {children}
     </article>
+    </LiveStage>
   );
 }

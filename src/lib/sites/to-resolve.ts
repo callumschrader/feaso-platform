@@ -50,6 +50,8 @@ export type ResolveItem = {
   /** The site field, input or area it concerns (used to place it on a step in A2). */
   field: string;
   text: string;
+  /** One line in plain words for the step's "To close out" list, e.g. "Frontage — unconfirmed". */
+  short: string;
   status: StatusWord;
   href: string;
 };
@@ -95,8 +97,8 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   const devType = devTypeOf(bundle);
   const cfg = configFor(devType);
   const items: ResolveItem[] = [];
-  const add = (i: ResolveItem) => {
-    if (!items.some((x) => x.id === i.id)) items.push(i);
+  const add = (i: Omit<ResolveItem, "short"> & { short?: string }) => {
+    if (!items.some((x) => x.id === i.id)) items.push({ ...i, short: i.short ?? i.text });
   };
 
   // --- Differences: values waiting for Accept or Reject ---------------------
@@ -107,6 +109,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       group: "differences",
       field: p.field,
       text: `${p.label}: the lookup found ${p.display}${p.current ? `, the site has ${p.current}` : ""}`,
+      short: `${p.label} — differs from ${p.pack ? "the rule pack" : "the planning lookup"}`,
       status: "Differs",
       href: researchHref(id, "planning-differences"),
     });
@@ -118,6 +121,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       group: "differences",
       field: p.field,
       text: `${p.label}: research found ${p.display}${p.current ? `, the site has ${p.current}` : ""}`,
+      short: `${p.label} — differs from research`,
       status: "Differs",
       href: researchHref(id, "differences"),
     });
@@ -143,13 +147,14 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     if (c.value === null) {
       // Controls a site doesn't have (e.g. no minimum lot size) can be confirmed empty: only unconfirmed blanks are gaps.
       if (c.accepted && c.key !== "siteArea" && c.key !== "frontage") continue;
-      add({ id: `gaps:${c.key}`, group: "gaps", field: c.key, text: `${c.label}: not entered`, status: "Gap", href: fieldHref(id, mode, c.key) });
+      add({ id: `gaps:${c.key}`, group: "gaps", field: c.key, text: `${c.label}: not entered`, short: `${c.label} — not entered`, status: "Gap", href: fieldHref(id, mode, c.key) });
     } else if (!c.accepted) {
       add({
         id: `unconfirmed:${c.key}`,
         group: "unconfirmed",
         field: c.key,
         text: `${c.label} ${showValue(c.key, c.value)}: ${fromSource(c.source)}`,
+        short: `${c.label} — unconfirmed`,
         status: "Unconfirmed",
         href: fieldHref(id, mode, c.key),
       });
@@ -167,6 +172,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         group: "unconfirmed",
         field: k,
         text: `${META_LABELS[k]}${value ? ` ${value}` : ""}: ${fromSource(e.source)}`,
+        short: `${META_LABELS[k]} — unconfirmed`,
         status: "Unconfirmed",
         href: fieldHref(id, mode, k),
       });
@@ -179,6 +185,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         group: "unconfirmed",
         field: `check:${item}`,
         text: `${item}: ${fromSource(e.source)}`,
+        short: `${item} — unconfirmed`,
         status: "Unconfirmed",
         href: fieldHref(id, mode, `check:${item}`),
       });
@@ -191,7 +198,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   for (const k of unconfirmedFacts(s)) {
     const e = facts[k]!;
     const v = k === "lotSizeMap" && typeof e.value === "number" ? ` ${e.value.toLocaleString("en-AU")} m²` : k === "localProvisions" && typeof e.value === "string" ? ` ${e.value}` : "";
-    add({ id: `unconfirmed:fact:${k}`, group: "unconfirmed", field: k, text: `${FACT_LABELS[k]}${v}: ${fromSource(e.source)}`, status: "Unconfirmed", href: fieldHref(id, mode, k) });
+    add({ id: `unconfirmed:fact:${k}`, group: "unconfirmed", field: k, text: `${FACT_LABELS[k]}${v}: ${fromSource(e.source)}`, short: `${FACT_LABELS[k]} — unconfirmed`, status: "Unconfirmed", href: fieldHref(id, mode, k) });
   }
 
   // Sales found by research or pasted, not yet confirmed.
@@ -202,6 +209,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         group: "unconfirmed",
         field: "sales",
         text: `Sale ${sale.address}${sale.price ? ` ${money(sale.price)}` : ""}: from research, not yet confirmed`,
+        short: `Sale ${sale.address} — unconfirmed`,
         status: "Unconfirmed",
         href: fullHref(id, "sales", "sales"),
       });
@@ -213,20 +221,20 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   for (const t of results?.standards ?? []) {
     if (t.variation === "sought") {
       const clause = typeof variations[t.id]?.clause === "string" ? ` (${variations[t.id].clause as string})` : "";
-      add({ id: `flags:variation:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails, variation sought${clause}`, status: "Flag", href: fullHref(id, "site", "standards") });
+      add({ id: `flags:variation:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails, variation sought${clause}`, short: `${t.label} — fails, variation sought`, status: "Flag", href: fullHref(id, "site", "standards") });
     } else if (t.status === "fail") {
-      add({ id: `flags:fail:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails (${t.detail})`, status: "Flag", href: fullHref(id, "site", "standards") });
+      add({ id: `flags:fail:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails (${t.detail})`, short: `${t.label} — fails`, status: "Flag", href: fullHref(id, "site", "standards") });
     }
   }
   const checks = (s.checks && typeof s.checks === "object" && !Array.isArray(s.checks) ? s.checks : {}) as Record<string, { s?: unknown; n?: unknown }>;
   for (const [item, c] of Object.entries(checks)) {
     if (c?.s === "Issue") {
       const note = typeof c.n === "string" && c.n.trim() ? `: ${c.n.trim()}` : "";
-      add({ id: `flags:check:${item}`, group: "flags", field: `check:${item}`, text: `${item}: issue${note}`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) });
+      add({ id: `flags:check:${item}`, group: "flags", field: `check:${item}`, text: `${item}: issue${note}`, short: `${item} — issue`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) });
     }
   }
   if (s.permissibility === "Prohibited") {
-    add({ id: "flags:permissibility", group: "flags", field: "permissibility", text: `${cfg.useName}: prohibited in this zone`, status: "Flag", href: fieldHref(id, mode, "permissibility") });
+    add({ id: "flags:permissibility", group: "flags", field: "permissibility", text: `${cfg.useName}: prohibited in this zone`, short: `${cfg.useName} — prohibited in this zone`, status: "Flag", href: fieldHref(id, mode, "permissibility") });
   }
   const inputs = (bundle.scenario?.inputs && typeof bundle.scenario.inputs === "object" && !Array.isArray(bundle.scenario.inputs) ? bundle.scenario.inputs : {}) as Record<string, unknown>;
   for (const f of stillToResolve(s.research_status, results, inputs)) {
@@ -241,13 +249,13 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   }
 
   // --- Gaps and couldn't check ----------------------------------------------
-  if (!s.address?.trim()) add({ id: "gaps:address", group: "gaps", field: "address", text: "Address: not entered", status: "Gap", href: fieldHref(id, mode, "address") });
-  if (!s.zone?.trim()) add({ id: "gaps:zone", group: "gaps", field: "zone", text: "Zone: not entered", status: "Gap", href: fieldHref(id, mode, "zone") });
+  if (!s.address?.trim()) add({ id: "gaps:address", group: "gaps", field: "address", text: "Address: not entered", short: "Address — not entered", status: "Gap", href: fieldHref(id, mode, "address") });
+  if (!s.zone?.trim()) add({ id: "gaps:zone", group: "gaps", field: "zone", text: "Zone: not entered", short: "Zone — not entered", status: "Gap", href: fieldHref(id, mode, "zone") });
   if (!s.permissibility || s.permissibility === "Check") {
-    add({ id: "gaps:permissibility", group: "gaps", field: "permissibility", text: `${cfg.useName} permitted: not yet checked`, status: "Gap", href: fieldHref(id, mode, "permissibility") });
+    add({ id: "gaps:permissibility", group: "gaps", field: "permissibility", text: `${cfg.useName} permitted: not yet checked`, short: `${cfg.useName} permitted — not yet checked`, status: "Gap", href: fieldHref(id, mode, "permissibility") });
   }
   if (bundle.scenario && !(typeof inputs.purchase === "number" && inputs.purchase > 0)) {
-    add({ id: "gaps:purchase", group: "gaps", field: "purchase", text: "Purchase price: not entered", status: "Gap", href: fieldHref(id, mode, "purchase") });
+    add({ id: "gaps:purchase", group: "gaps", field: "purchase", text: "Purchase price: not entered", short: "Purchase price — not entered", status: "Gap", href: fieldHref(id, mode, "purchase") });
   }
   // A control with a confirmed value is settled: the map's "not on the map" or "couldn't check" no longer
   // needs action (the Research page's planning table still shows what the map said). Hazards always stay.
@@ -268,13 +276,13 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     // Most LEPs have no Clause Application map: nothing to do unless it couldn't be read.
     if (f.field === "localProvisions" && f.state === "unmapped") continue;
     if (f.field === "lmr" && f.state === "unmapped") {
-      add({ id: "gaps:map:lmr", group: "gaps", field: "lmr", text: "Low and mid-rise housing area: walking distance needed, check the LMR viewer and record the answer", status: "Couldn't check", href: fieldHref(id, mode, "lmr") });
+      add({ id: "gaps:map:lmr", group: "gaps", field: "lmr", text: "Low and mid-rise housing area: walking distance needed, check the LMR viewer and record the answer", short: "Low and mid-rise housing area — couldn't check: record the LMR viewer's answer", status: "Couldn't check", href: fieldHref(id, mode, "lmr") });
       continue;
     }
     if (f.state === "unread") {
-      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, status: "Couldn't check", href: researchHref(id, "planning-findings") });
+      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, short: `${f.label} — couldn't check, the map didn't load`, status: "Couldn't check", href: researchHref(id, "planning-findings") });
     } else if (f.state === "unmapped") {
-      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: not on the map, check the LEP/DCP or council`, status: "Gap", href: researchHref(id, "planning-findings") });
+      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: not on the map, check the LEP/DCP or council`, short: `${f.label} — not on the map`, status: "Gap", href: researchHref(id, "planning-findings") });
     }
   }
   // The engine's reasons usually repeat the gaps above: list them only when nothing else explains them.
@@ -311,6 +319,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         group: "duplicates",
         field: "sales",
         text: `${sale.address} may be the same sale as ${others.join(" and ")}`,
+        short: `${sale.address} — possible duplicate`,
         status: "Duplicate?",
         href: fullHref(id, "sales", "sales"),
       });

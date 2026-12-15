@@ -659,7 +659,8 @@ function factsAfterEdit(site: SiteBundle["site"], fe: FactsEdit, ctx: EditContex
     }
   }
   if (fe.lmr) {
-    if (ctx.at && fe.lmr.checkedOn > ctx.at.slice(0, 10)) issues.push("Low and mid-rise housing: the date checked can't be in the future");
+    // Compared with today in Sydney: the form offers Sydney's date, which is a day ahead of UTC each morning.
+    if (ctx.at && fe.lmr.checkedOn > sydneyDay(new Date(ctx.at))) issues.push("Low and mid-rise housing: the date checked can't be in the future");
     facts.lmr = {
       value: fe.lmr.value,
       source: `Department's low and mid-rise housing viewer: ${LMR_TEXT[fe.lmr.value]}, checked ${fe.lmr.checkedOn}`,

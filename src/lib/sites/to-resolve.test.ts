@@ -63,6 +63,21 @@ describe("toResolve", () => {
     expect(unconfirmed.every((i) => i.status === "Unconfirmed")).toBe(true);
   });
 
+  it("every item has a one-line plain-words version for the step's To close out list", () => {
+    const b = benchmarkBundle(1, {
+      site: { frontage_accepted: false, frontage_source: "Placeholder", controls: { ...CONTROLS, maxFSR: { value: 0.5, source: "Research", accepted: false } } },
+    });
+    b.planning = planningRow({ proposals: [{ ...pending("maxHt", "Max height", "9 m", "8.5 m"), pack: "cb-lep-2023" }] as never });
+    const t = toResolve(b, evaluateSite(b, NOW));
+    expect(t.items.map((i) => i.short)).toEqual(
+      expect.arrayContaining(["Frontage — unconfirmed", "Max FSR (dual occupancy, whole site) — unconfirmed", "Max height — differs from the rule pack"]),
+    );
+    for (const i of t.items) {
+      expect(i.short.length).toBeGreaterThan(0);
+      expect(i.short).not.toMatch(/https?:/);
+    }
+  });
+
   it("in quick mode, site area and frontage link to the quick screen; controls still to Site & planning", () => {
     const b = benchmarkBundle(1, { site: { site_area_accepted: false, controls: { ...CONTROLS, maxHt: { value: 9.5, source: null, accepted: false } } } });
     b.scenario!.mode = "quick";
