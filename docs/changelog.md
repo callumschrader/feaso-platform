@@ -4,7 +4,7 @@
 
 Fourth of P1 → P2 → P3 → **A2** → P4 → A3. Plan: `docs/plans/package-a2-stages.md` (approved 15 Dec 2026 with its five decisions). No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison, the pathway benchmarks and the pinned duplex hashes pass, and no stored result changes (neither new column, nor the mode, is in the request hash).
 
-- **Migration** `20261215104308_site_stages.sql` (staging 15 Dec 2026; production still to do, with the owner's approval, before merge):
+- **Migration** `20261215104308_site_stages.sql` (staging and production 15 Dec 2026, production with the owner's approval; production types identical to staging's):
   - `sites.status` gains `prior_to_offer`, between `full` and `offer` (`sites_status_check` dropped and re-added).
   - `sites.gate_waivers` (`{reason, by, at}` per item); its shape check allows only the waivable items, so "the result calculates" can't be waived even through the API.
 - **Stages** (`src/lib/sites/stages.ts`): Quick screen › Full feasibility › Prior to offer › Offer made › Acquired, and Not proceeding. A forward move passes every gate on the way (`gatesCrossed`); moving back, or to Not proceeding, never does; reopening a site that isn't proceeding passes the gates again. The mode follows the stage (Quick screen → quick, later → full). "Screening" now reads "Quick screen" everywhere, the Sites list included.
