@@ -20,6 +20,7 @@ import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-ty
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
 import { blockingItems, GATE_OPEN, hasPriceOverride, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
 import { loadSiteBundle } from "./load.ts";
+import { parseMergeRequest, planMerge } from "./merge-sales.ts";
 import { evaluateSite } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
@@ -163,6 +164,42 @@ export function setVariation(
       delete current[testId];
     }
     if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { variations: current }))) return { ok: false, error: CONFLICT };
+    await storeResults(db, siteId, now);
+    return { ok: true };
+  });
+}
+
+/**
+ * "Same sale – merge" on a Possible duplicate pair (A2b, merge-sales.ts): the
+ * kept row gains the links and empty details, the duplicate is deleted, then
+ * the address key and (only if the person accepted it) the other's price and
+ * date are written. Each step is guarded by the row's updated_at. The audit
+ * triggers record the kept row's update (with the changed fields) and the
+ * duplicate's delete, each with who did it.
+ */
+export function mergeSales(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const req = parseMergeRequest(raw);
+    if (!req) return { ok: false, error: "Choose which sale to keep." };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    const plan = planMerge(bundle.sales, req);
+    if (!plan.ok) return { ok: false, error: plan.error };
+
+    let seen = plan.keep.updated_at;
+    if (Object.keys(plan.before).length) {
+      const res = await db.from("sales_evidence").update(plan.before).eq("id", plan.keep.id).eq("updated_at", seen).select("updated_at");
+      if (res.error) throw new SaveError(FAILED, res.error.code);
+      if (!res.data?.length) return { ok: false, error: CONFLICT };
+      seen = res.data[0].updated_at as string;
+    }
+    const del = await db.from("sales_evidence").delete().eq("id", plan.remove.id).eq("site_id", siteId).eq("updated_at", plan.remove.updated_at).select("id");
+    if (del.error) throw new SaveError(FAILED, del.error.code);
+    if (!del.data?.length) return { ok: false, error: CONFLICT };
+    if (Object.keys(plan.after).length && !(await guardedUpdate(db, "sales_evidence", plan.keep.id, seen, plan.after))) {
+      return { ok: false, error: "The sales were merged, but the price couldn't be updated. Reload and check it." };
+    }
     await storeResults(db, siteId, now);
     return { ok: true };
   });

@@ -1074,9 +1074,15 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).not.toContain("Open: ");
       expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44 Bayview Avenue, Earlwood/);
       expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44A Bayview Ave, Earlwood/);
-      // Read-only Sales table: the same links and flag.
+      // A2b: the flagged pair side by side, with "Same sale – merge", for the editor only.
+      const pairs = page.body.slice(page.body.indexOf('data-testid="duplicate-pairs"'));
+      expect(page.body).toContain('data-testid="duplicate-pairs"');
+      expect(pairs).toContain("Same sale – merge");
+      expect(pairs).toContain('data-testid="merge-sales"');
+      // Read-only Sales rows: the same links and flag, and no merge.
       const viewer = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
       expect(viewer.body).toContain('data-testid="possible-duplicate"');
+      expect(viewer.body).not.toContain('data-testid="duplicate-pairs"');
       expect(viewer.body).toMatch(/data-testid="source-link"><span class="truncate">Raine &amp; Horne</);
       expect(viewer.body).not.toMatch(/>https?:\/\//);
       // Research panel sources are links too, never raw URLs as text.

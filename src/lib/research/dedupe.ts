@@ -112,15 +112,41 @@ export function mergeRecords<T extends Record<string, unknown> & { seenIn?: stri
   return { merged: merged as T, kept: ranked[0], urls };
 }
 
-/** Sales on a site that may be the same as another (unsure: not merged). Map of sale id → the other addresses. */
-export function possibleDuplicates(rows: { id: string; address: string; address_key?: string | null; sold_date: string | null; sold_date_precision?: string | null; price: number | null }[]): Map<string, string[]> {
-  const out = new Map<string, string[]>();
+type FlagRow = {
+  id: string;
+  address: string;
+  address_key?: string | null;
+  sold_date: string | null;
+  sold_date_precision?: string | null;
+  price: number | null;
+  /** Sales a person decided are not this one ("Not a duplicate – keep both"): never flagged with them again. */
+  distinct_from?: readonly string[] | null;
+};
+
+/**
+ * Pairs of sales on a site that may be the same sale (unsure: not merged; a
+ * person decides), each as [earlier row, later row] in the order given. A pair
+ * either side has marked "not a duplicate" is left out.
+ */
+export function duplicatePairs(rows: readonly FlagRow[]): [string, string][] {
   const v = rows.map((r) => ({ key: r.address_key || propertyKey(r.address, null), date: r.sold_date, precision: (r.sold_date_precision as "day" | "month" | null) ?? "day", price: r.price }));
+  const out: [string, string][] = [];
   for (let i = 0; i < rows.length; i++)
     for (let j = i + 1; j < rows.length; j++) {
       if (!relation(v[i], v[j])) continue; // "same" on file too: also flagged, a person decides
-      out.set(rows[i].id, [...(out.get(rows[i].id) ?? []), cleanAddress(rows[j].address)]);
-      out.set(rows[j].id, [...(out.get(rows[j].id) ?? []), cleanAddress(rows[i].address)]);
+      if (rows[i].distinct_from?.includes(rows[j].id) || rows[j].distinct_from?.includes(rows[i].id)) continue;
+      out.push([rows[i].id, rows[j].id]);
     }
+  return out;
+}
+
+/** Sales on a site that may be the same as another (unsure: not merged). Map of sale id → the other addresses. */
+export function possibleDuplicates(rows: readonly FlagRow[]): Map<string, string[]> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const out = new Map<string, string[]>();
+  for (const [a, b] of duplicatePairs(rows)) {
+    out.set(a, [...(out.get(a) ?? []), cleanAddress(byId.get(b)!.address)]);
+    out.set(b, [...(out.get(b) ?? []), cleanAddress(byId.get(a)!.address)]);
+  }
   return out;
 }

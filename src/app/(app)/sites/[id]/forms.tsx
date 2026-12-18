@@ -12,7 +12,7 @@ import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-re
 import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
 import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
-import { money, pct, sourceLabel } from "@/lib/sites/format";
+import { money, monthYear, pct, sourceLabel } from "@/lib/sites/format";
 import { SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
@@ -23,7 +23,7 @@ import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
 import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor } from "@/lib/sites/routes";
-import { draftValue } from "@/lib/sites/rows";
+import { draftValue, saleItemIds } from "@/lib/sites/rows";
 import { CONTROL_UNITS } from "./control-units";
 import { RowConfirm, RowGroup, RowNote, RowNumber, RowSelect, RowSource, RowText, ValueRow } from "./value-row";
 
@@ -76,16 +76,6 @@ function changedInputs(values: Record<string, string>, initial: Record<string, s
 }
 
 type Row = [key: string, label: string, unit?: string, hint?: string];
-
-function NumberRows({ rows, f, onChange, prefix }: { rows: Row[]; f: ReturnType<typeof useFields>; onChange: (k: string, v: string) => void; prefix: string }) {
-  return (
-    <InputList>
-      {rows.map(([k, label, unit, hint]) => (
-        <NumberInput key={k} id={`${prefix}-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} changed={f.changed(k)} onChange={(v) => onChange(k, v)} />
-      ))}
-    </InputList>
-  );
-}
 
 /* ---------------- Costs ---------------- */
 
@@ -384,7 +374,7 @@ function draftFrom(r: SaleRowState): SaleDraft {
   };
 }
 
-export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
+export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
   const cfg = configFor(devTypeOf(bundle));
   const exitKeys = cfg.devType === "townhouses" ? TOWNHOUSE_EXIT_KEYS : EXIT_KEYS;
   const startRows = rowsFrom(bundle);
@@ -420,34 +410,74 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
     report(next, f.values);
   };
   const cell = `${inputClass} min-w-0 px-2 text-sm`;
+  const saved = new Map(startRows.map((r) => [r.key, JSON.stringify(draftFrom(r))]));
+  const rowChanged = (r: SaleRowState) => saved.get(r.key) !== JSON.stringify(draftFrom(r));
+  const stats = results?.analysis?.comps ?? null;
+  const gfaEach = typeof inputs.gfaEach === "number" ? inputs.gfaEach : null;
+  const exitValue = (k: string, unit: string) => (f.values[k]?.trim() ? draftValue(f.values[k], unit) : <span className="font-normal text-olive/60">Default</span>);
+  const exitRow = (k: string, label: string, unit: string, hint?: string, value?: ReactNode) => (
+    <ValueRow key={k} label={label} value={value ?? exitValue(k, unit)} changed={f.changed(k)}>
+      <RowNumber id={`exit-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} onChange={(v) => report(rows, f.set(k, v))} />
+    </ValueRow>
+  );
+  const override = numberFromField(f.values.priceOverride ?? "") ?? 0;
 
   return (
     <div id="sales" className="scroll-mt-4 space-y-8">
-      <Section
-        title="Comparable sales"
-        intro={cfg.salesIntro}
-      >
-        {rows.length === 0 && <Note>No sales yet. Add the first one below.</Note>}
-        <ul className="space-y-3">
+      <p className="text-olive/80">{cfg.salesIntro}</p>
+      <div className="space-y-2">
+        <RowGroup title="Comparable sales">
+          {rows.length === 0 && <p className="px-3 py-2 text-sm text-olive/75">No sales yet. Add the first one below.</p>}
           {rows.map((r, i) => (
-            <li key={r.key} className="space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium">
-                  Sale {i + 1}
+            <ValueRow
+              key={r.key}
+              id={`sale-${r.key}`}
+              ids={r.id ? saleItemIds(r.id) : []}
+              label={
+                <>
+                  {r.address.trim() || `New sale ${i + 1}`}
                   {!r.id && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs">new</span>}
                   {r.source === "claude" && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">from research</span>}
-                  {confirmable(r) && !r.accepted && <span className="ml-2 rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
+                </>
+              }
+              value={`${draftValue(r.price, "$")} · ${r.sold_date ? monthYear(r.sold_date) : "no date"}`}
+              changed={rowChanged(r)}
+              fallback={r.included ? "Used" : "Not used"}
+            >
+              {r.possibleDuplicateOf?.length ? (
+                <p className="font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                  Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Compare them under Possible duplicates above.
                 </p>
-                <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
-                  Remove
-                </button>
-              </div>
+              ) : null}
+              {sourceLabel(r.source_url) || r.moreLinks?.length ? (
+                <div className="flex flex-wrap items-center gap-2" data-testid="sale-sources">
+                  <span>Sources:</span>
+                  <SourceLinks urls={[r.source_url, ...(r.moreLinks ?? [])]} />
+                </div>
+              ) : null}
+              {r.info && (
+                <div className="space-y-1 text-olive/80" data-testid="sale-research-info">
+                  {r.info.description && <p>{r.info.description}</p>}
+                  {r.info.reason && <p>Suggested adjustment: {r.info.reason}</p>}
+                  <p className="flex flex-wrap gap-x-3 text-xs">
+                    {r.info.newBuild === true && <span>New or near-new</span>}
+                    {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
+                    {r.info.monthOnly && <span>Sale month only</span>}
+                    {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
+                    {r.info.flags.map((t) => (
+                      <span key={t} className="font-medium text-[#8f3a25]">
+                        {t}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              )}
               <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
-                <label className="space-y-1 text-sm">
+                <label className="space-y-1">
                   <span>Address</span>
                   <input className={cell} value={r.address} onChange={(e) => updateRow(r.key, { address: e.target.value })} />
                 </label>
-                <label className="space-y-1 text-sm">
+                <label className="space-y-1">
                   <span>Sold</span>
                   <input type="date" className={cell} value={r.sold_date} onChange={(e) => updateRow(r.key, { sold_date: e.target.value })} />
                 </label>
@@ -464,43 +494,15 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                     ["adjustment_pct", "Adjust %"],
                   ] as const
                 ).map(([k, label]) => (
-                  <label key={k} className="space-y-1 text-sm">
+                  <label key={k} className="space-y-1">
                     <span>{label}</span>
                     <input inputMode="decimal" className={`${cell} text-right tabular-nums`} value={r[k]} onChange={(e) => updateRow(r.key, { [k]: e.target.value })} />
                   </label>
                 ))}
               </div>
-              {r.possibleDuplicateOf?.length ? (
-                <p className="text-sm font-medium text-[#8f3a25]" data-testid="possible-duplicate">
-                  Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Check both; if they&apos;re the same sale, remove one.
-                </p>
-              ) : null}
-              {sourceLabel(r.source_url) || r.moreLinks?.length ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="sale-sources">
-                  <span>Sources:</span>
-                  <SourceLinks urls={[r.source_url, ...(r.moreLinks ?? [])]} />
-                </div>
-              ) : null}
-              {r.info && (
-                <div className="space-y-1 text-sm text-olive/80" data-testid="sale-research-info">
-                  {r.info.description && <p>{r.info.description}</p>}
-                  {r.info.reason && <p>Suggested adjustment: {r.info.reason}</p>}
-                  <p className="flex flex-wrap gap-x-3 text-xs">
-                    {r.info.newBuild === true && <span>New or near-new</span>}
-                    {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
-                    {r.info.monthOnly && <span>Sale month only</span>}
-                    {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
-                    {r.info.flags.map((t) => (
-                      <span key={t} className="font-medium text-[#8f3a25]">
-                        {t}
-                      </span>
-                    ))}
-                  </p>
-                </div>
-              )}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                 {confirmable(r) && (
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 font-medium">
                     <input
                       type="checkbox"
                       className="size-5 accent-olive"
@@ -510,7 +512,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                     Confirmed (checked against the source)
                   </label>
                 )}
-                <label className="flex min-h-11 items-center gap-2 text-sm">
+                <label className="flex min-h-11 items-center gap-2">
                   <input
                     type="checkbox"
                     className="size-5 accent-olive"
@@ -520,7 +522,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   />
                   Use in the price{confirmable(r) && !r.accepted && <span className="text-olive/60"> (confirm it first)</span>}
                 </label>
-                <label className="flex min-h-11 items-center gap-2 text-sm">
+                <label className="flex min-h-11 items-center gap-2">
                   <input type="checkbox" className="size-5 accent-olive" checked={r.licensed} onChange={(e) => updateRow(r.key, { licensed: e.target.checked })} />
                   Licensed data (hidden from Viewers)
                 </label>
@@ -533,55 +535,63 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   <input className={cell} value={r.source_url} placeholder="https://…" onChange={(e) => updateRow(r.key, { source_url: e.target.value })} />
                 </label>
               </details>
-            </li>
+              <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
+                Remove this sale
+              </button>
+            </ValueRow>
           ))}
-        </ul>
+        </RowGroup>
         <button type="button" className={buttonClass.secondary} onClick={addRow}>
           Add a sale
         </button>
-      </Section>
-      <Section title="Exit">
-        <InputList>
-          <SelectInput
-            id="exit-scenario"
-            label="Exit strategy"
-            value={f.values.scenario}
-            changed={f.changed("scenario")}
-            options={cfg.exits}
-            onChange={(v) => report(rows, f.set("scenario", v))}
-          />
-          {cfg.devType === "townhouses" && f.values.scenario === KEEP_EXIT && (
-            <NumberInput id="exit-keep" label="Dwellings kept" hint="Valued at the sale price and counted as a return" value={f.values.keep} changed={f.changed("keep")} onChange={(v) => report(rows, f.set("keep", v))} />
-          )}
+      </div>
+
+      <RowGroup title="What the sales give">
+        <ValueRow label="Sales used" value={String(stats?.n ?? 0)} />
+        <ValueRow label="Median adjusted price" value={money(stats?.med)} />
+        <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
+        <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
+      </RowGroup>
+
+      <div className="space-y-2">
+        <RowGroup title="Exit">
+          <ValueRow label="Exit strategy" value={f.values.scenario || "—"} changed={f.changed("scenario")}>
+            <RowSelect id="exit-scenario" label="Exit strategy" value={f.values.scenario} options={cfg.exits} onChange={(v) => report(rows, f.set("scenario", v))} />
+          </ValueRow>
+          {cfg.devType === "townhouses" && f.values.scenario === KEEP_EXIT && exitRow("keep", "Dwellings kept", "", "Valued at the sale price and counted as a return")}
           {cfg.devType === "townhouses" && (
-            <SelectInput
-              id="exit-timing"
-              label="Sales timing"
-              value={f.values.salesTiming}
-              changed={f.changed("salesTiming")}
-              options={[
-                ["end", "At the end (all settle together)"],
-                ["staged", "Staged over the sales period"],
-              ]}
-              onChange={(v) => report(rows, f.set("salesTiming", v))}
-            />
+            <ValueRow label="Sales timing" value={f.values.salesTiming === "staged" ? "Staged" : "At the end"} changed={f.changed("salesTiming")}>
+              {f.values.salesTiming === "staged" && (
+                <RowNote>Staged: whole dwellings settle evenly across the sales months (any remainder in the last month). Each settlement repays the loan first, which saves interest.</RowNote>
+              )}
+              <RowSelect
+                id="exit-timing"
+                label="Sales timing"
+                value={f.values.salesTiming}
+                options={[
+                  ["end", "At the end (all settle together)"],
+                  ["staged", "Staged over the sales period"],
+                ]}
+                onChange={(v) => report(rows, f.set("salesTiming", v))}
+              />
+            </ValueRow>
           )}
-        </InputList>
-        {cfg.devType === "townhouses" && f.values.salesTiming === "staged" && (
-          <Note>Staged: whole dwellings settle evenly across the sales months (any remainder in the last month). Each settlement repays the loan first, which saves interest.</Note>
-        )}
-        <NumberRows
-          rows={[
-            ["priceOverride", "Sale price per dwelling (override)", "$", "0 = use the median of the sales"],
-            ["agentPct", "Agent commission", "%"],
-            ["marketing", "Marketing & styling", "$"],
-            ["saleLegal", "Sale legals per dwelling", "$"],
-          ]}
-          f={f}
-          onChange={(k, v) => report(rows, f.set(k, v))}
-          prefix="exit"
-        />
-      </Section>
+          {exitRow(
+            "priceOverride",
+            "Sale price per dwelling (override)",
+            "$",
+            "0 = use the median of the sales",
+            f.values.priceOverride?.trim() && override === 0 ? <span className="font-normal">None: median of the sales</span> : undefined,
+          )}
+          {exitRow("agentPct", "Agent commission", "%")}
+          {exitRow("marketing", "Marketing & styling", "$")}
+          {exitRow("saleLegal", "Sale legals per dwelling", "$")}
+        </RowGroup>
+        <Note>
+          The company is GST registered. GST on the new dwellings is calculated under the margin scheme: (sale price − purchase price share) ÷ 11. Costs are
+          entered ex-GST because input tax credits are claimed.
+        </Note>
+      </div>
     </div>
   );
 }

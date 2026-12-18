@@ -44,6 +44,8 @@ type RowProps = {
   changed?: boolean;
   /** A word of the row's own (a standards test's result), in place of the To resolve one. */
   word?: RowWord | null;
+  /** The word when To resolve has nothing for the row (a sale: Used or Not used). */
+  fallback?: RowWord;
   /** What opening the row shows. Without it (and nothing to resolve elsewhere) the row doesn't open. */
   children?: ReactNode;
   data?: Record<`data-${string}`, string>;
@@ -52,12 +54,12 @@ type RowProps = {
 const ROW = "block scroll-mt-4 px-3";
 const HEAD = "flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2";
 
-export function ValueRow({ id, fields = [], ids = [], label, value, confirmed, changed, word, children, data }: RowProps) {
+export function ValueRow({ id, fields = [], ids = [], label, value, confirmed, changed, word, fallback, children, data }: RowProps) {
   const live = useLiveStage();
   const pathname = usePathname();
   const open = useOpenRow();
   const items = rowItems(live?.resolve.items ?? [], fields, ids);
-  const shown = word !== undefined ? word : rowStatus({ items, confirmed });
+  const shown = word !== undefined ? word : (rowStatus({ items, confirmed }) ?? fallback ?? null);
   // Items whose place is another page (a difference to review on the Research page, say).
   const elsewhere = items.filter((i) => i.href && i.href.split("#")[0] !== pathname);
   const head = (chevron: boolean) => (

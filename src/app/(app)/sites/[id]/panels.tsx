@@ -11,7 +11,7 @@ import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
 import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
 import { checkAnchor } from "@/lib/sites/routes";
-import { testWord } from "@/lib/sites/rows";
+import { saleItemIds, testWord } from "@/lib/sites/rows";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
@@ -314,131 +314,80 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
   const priceOverride = n(inputs, "priceOverride") ?? 0;
   return (
     <div id="sales" className="scroll-mt-4 space-y-8">
-      <Section
-        title="Comparable sales"
-        intro={cfg.salesIntro}
-      >
-        {bundle.sales.length === 0 ? (
-          <Note>No sales on file.</Note>
-        ) : (
-          <>
-            <ul className="space-y-2 sm:hidden" data-testid="sales-cards" aria-label="Comparable sales">
-              {bundle.sales.map((c) => {
-                const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
-                const match = beds !== null && c.beds === beds;
-                return (
-                  <li key={c.id} className={`rounded-lg border-2 border-olive/10 p-3 text-sm ${match ? "bg-tan/10" : "bg-white/50"}`}>
-                    <p className="font-medium">
-                      {c.address}
-                      {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs font-normal">Licensed</span>}
-                    </p>
-                    <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
-                    {dups.has(c.id) && <p className="text-xs font-medium text-[#8f3a25]">Possible duplicate of {dups.get(c.id)!.join(" and ")}</p>}
-                    <p className="text-olive/80">
-                      {monthYear(c.sold_date)} · <strong className="text-olive tabular-nums">{money(c.price)}</strong>
-                      {match && " · same bedrooms"}
-                    </p>
-                    <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 tabular-nums">
-                      {(
-                        [
-                          ["Land", c.land_m2 === null ? "—" : `${quantity(c.land_m2)} m²`],
-                          ["GFA", c.gfa_m2 === null ? "—" : `${quantity(c.gfa_m2)} m²`],
-                          ["Beds", c.beds ?? "—"],
-                          ["Adj", c.adjustment_pct === null ? "—" : `${quantity(c.adjustment_pct)}%`],
-                          ["Adj. $/m²", adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"],
-                          ["Used", c.included ? "Yes" : "No"],
-                        ] as const
-                      ).map(([k, v]) => (
-                        <div key={k}>
-                          <dt className="text-xs text-olive/70">{k}</dt>
-                          <dd>{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </li>
-                );
-              })}
-            </ul>
-          <div className="hidden overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50 sm:block">
-            <table className="w-full min-w-[50rem] text-left text-sm">
-              <caption className="sr-only">Comparable sales. Rows with the same bedroom count as the product are marked.</caption>
-              <thead className="border-b-2 border-olive/10 text-olive/80">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Address</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Sold</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Price</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Land m²</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">GFA m²</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Beds</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Adj %</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Adj. $/m²</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Used</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Source</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-olive/10">
-                {bundle.sales.map((c) => {
-                  const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
-                  const match = beds !== null && c.beds === beds;
-                  return (
-                    <tr key={c.id} className={match ? "bg-tan/10" : undefined}>
-                      <td className="px-3 py-2">
-                        {match && <span className="sr-only">Same bedrooms: </span>}
-                        {c.address}
-                        {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">Licensed</span>}
-                        {dups.has(c.id) && <span className="block text-xs font-medium text-[#8f3a25]" data-testid="possible-duplicate">Possible duplicate of {dups.get(c.id)!.join(" and ")}</span>}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{monthYear(c.sold_date)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{money(c.price)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{quantity(c.land_m2)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{quantity(c.gfa_m2)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{c.beds ?? "—"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{quantity(c.adjustment_pct)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"}</td>
-                      <td className="px-3 py-2">{c.included ? "Yes" : "No"}</td>
-                      <td className="px-3 py-2">
-                        <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} fallback="—" />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
-        )}
+      <p className="text-olive/80">{cfg.salesIntro}</p>
+      <div className="space-y-2" data-testid="sales-cards">
+        <RowGroup title="Comparable sales">
+          {bundle.sales.length === 0 && <p className="px-3 py-2 text-sm text-olive/75">No sales on file.</p>}
+          {bundle.sales.map((c) => {
+            const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
+            const match = beds !== null && c.beds === beds;
+            return (
+              <ValueRow
+                key={c.id}
+                id={`sale-${c.id}`}
+                ids={saleItemIds(c.id)}
+                label={
+                  <>
+                    {c.address}
+                    {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">Licensed</span>}
+                  </>
+                }
+                value={`${money(c.price)} · ${monthYear(c.sold_date)}`}
+                fallback={c.included ? "Used" : "Not used"}
+              >
+                {dups.has(c.id) && (
+                  <p className="font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                    Possible duplicate of {dups.get(c.id)!.join(" and ")}
+                  </p>
+                )}
+                <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
+                {match && <RowNote>Same bedrooms as the product.</RowNote>}
+                <dl className="grid grid-cols-3 gap-x-3 gap-y-1 tabular-nums sm:grid-cols-6">
+                  {(
+                    [
+                      ["Land", c.land_m2 === null ? "—" : `${quantity(c.land_m2)} m²`],
+                      ["GFA", c.gfa_m2 === null ? "—" : `${quantity(c.gfa_m2)} m²`],
+                      ["Beds", c.beds ?? "—"],
+                      ["Adj", c.adjustment_pct === null ? "—" : `${quantity(c.adjustment_pct)}%`],
+                      ["Adj. $/m²", adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"],
+                      ["Used", c.included ? "Yes" : "No"],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-xs text-olive/70">{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </ValueRow>
+            );
+          })}
+        </RowGroup>
         {!canSeeLicensed && <Note>Licensed sales data isn&apos;t shown to Viewers.</Note>}
-        <Fields
-          rows={[
-            ["Sales used", stats?.n ?? 0],
-            ["Median adjusted price", money(stats?.med)],
-            ["Average adjusted $/m² GFA", money(stats?.rate)],
-            ["Implied by $/m² × your GFA", stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"],
-          ]}
-        />
-      </Section>
+      </div>
 
-      <Section title="Exit">
-        <Fields
-          rows={[
-            ["Exit strategy", String(inputs.scenario ?? "—")],
-            ...(cfg.devType === "townhouses"
-              ? ([
-                  ...(inputs.scenario === "Sell all but N, keep N" ? [["Dwellings kept", n(inputs, "keep") ?? "—"]] : []),
-                  ["Sales timing", salesTimingLabel(inputs.salesTiming)],
-                ] as [ReactNode, ReactNode][])
-              : []),
-            ["Sale price per dwelling (override)", priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"],
-            ["Agent commission", pctValue(n(inputs, "agentPct"))],
-            ["Marketing & styling", money(n(inputs, "marketing"))],
-            ["Sale legals per dwelling", money(n(inputs, "saleLegal"))],
-          ]}
-        />
+      <RowGroup title="What the sales give">
+        <ValueRow label="Sales used" value={String(stats?.n ?? 0)} />
+        <ValueRow label="Median adjusted price" value={money(stats?.med)} />
+        <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
+        <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
+      </RowGroup>
+
+      <div className="space-y-2">
+        <RowGroup title="Exit">
+          <ValueRow label="Exit strategy" value={String(inputs.scenario ?? "—")} />
+          {cfg.devType === "townhouses" && inputs.scenario === "Sell all but N, keep N" && <ValueRow label="Dwellings kept" value={String(n(inputs, "keep") ?? "—")} />}
+          {cfg.devType === "townhouses" && <ValueRow label="Sales timing" value={salesTimingLabel(inputs.salesTiming)} />}
+          <ValueRow label="Sale price per dwelling (override)" value={priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"} />
+          <ValueRow label="Agent commission" value={pctValue(n(inputs, "agentPct"))} />
+          <ValueRow label="Marketing & styling" value={money(n(inputs, "marketing"))} />
+          <ValueRow label="Sale legals per dwelling" value={money(n(inputs, "saleLegal"))} />
+        </RowGroup>
         <Note>
           The company is GST registered. GST on the new dwellings is calculated under the margin scheme: (sale price − purchase price share) ÷ 11. Costs
           are entered ex-GST because input tax credits are claimed.
         </Note>
-      </Section>
+      </div>
     </div>
   );
 }

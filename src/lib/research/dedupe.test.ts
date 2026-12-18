@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanAddress, daysApart, groupSame, mergeRecords, possibleDuplicates, propertyKey, relation, splitKey } from "./dedupe.ts";
+import { cleanAddress, daysApart, duplicatePairs, groupSame, mergeRecords, possibleDuplicates, propertyKey, relation, splitKey } from "./dedupe.ts";
 
 const sale = (address: string, date: string, price: number | null, precision: "day" | "month" = "day", official: string | null = null) => ({
   key: propertyKey(address, official),
@@ -97,5 +97,20 @@ describe("possibleDuplicates (the Sales tab flag)", () => {
     expect(d.get("m")).toEqual(["44 Bayview Avenue, Earlwood"]);
     expect(d.get("c")).toEqual(["44A Bayview Ave, Earlwood"]);
     expect(d.has("a") || d.has("b")).toBe(false);
+    expect(duplicatePairs(rows)).toEqual([["m", "c"]]);
+  });
+  it("a pair marked \"not a duplicate\" on either side is never flagged again; other pairs still are", () => {
+    const rows = [
+      { id: "x", address: "5 Main St, Earlwood", sold_date: "2026-01-10", price: 2_000_000, distinct_from: ["y"] },
+      { id: "y", address: "5 Main St, Earlwood", sold_date: "2026-05-20", price: 2_400_000 },
+      { id: "z", address: "5 Main St, Earlwood", sold_date: "2026-06-01", price: 2_400_000 },
+    ];
+    expect(duplicatePairs(rows)).toEqual([
+      ["x", "z"],
+      ["y", "z"],
+    ]);
+    expect(duplicatePairs([rows[0], { ...rows[1], distinct_from: ["x"] }])).toEqual([]);
+    expect(duplicatePairs([{ ...rows[0], distinct_from: [] }, rows[1]])).toEqual([["x", "y"]]);
+    expect(possibleDuplicates(rows.slice(0, 2)).size).toBe(0);
   });
 });
