@@ -1,6 +1,6 @@
 # Changelog
 
-## Package A2b: one row per value, Site and planning (18 Dec 2026, branch `package-a2b-rows`, for preview)
+## Package A2b: one row per value on every Full feasibility step (18 Dec 2026, branch `package-a2b-rows`)
 
 Plan: `docs/plans/package-a2b-rows.md` (approved 18 Dec 2026 with its four decisions). No change to what's saved or calculated: no engine change, no migration, no `ENGINE_VERSION` bump, request-hash pins unchanged.
 
@@ -8,7 +8,14 @@ Plan: `docs/plans/package-a2b-rows.md` (approved 18 Dec 2026 with its four decis
 - **Status word** from the live To resolve items only (`src/lib/sites/rows.ts`, tested), so it agrees with the rail, the step list and the gate; Confirmed only on a ticked confirmable row; standards tests show their result. "changed" while unsaved, and the collapsed value follows the draft.
 - **Site and planning** restyled for editors (`SiteForm`, the Standards test with Seek / Clear variation in the row) and Viewers (`SitePanel`): Site, Site facts, Development standards, Standards test, Site constraints, DCP controls, Due diligence. The Max FSR row holds the FSR options and pathway line.
 - `RowFlags` skips rows with their own word (`data-own-status`); "Go to it" opens the row and focuses its first field.
-- Product, Sales, Costs and Finance and review still use the old forms (next, after the owner's preview).
+- **Owner's preview of Site and planning (18 Dec 2026): good** (desktop and phone). Then, one commit each:
+  - **Product:** choices and what the product sets as rows; the front-and-back note in the dwelling type row, the FSR note in the GFA row.
+  - **Costs:** four groups of rows; an empty value reads Default; the duty override row explains the duty used (live with the preview).
+  - **Finance and review:** programme periods with a Total row holding "Use the standard split"; finance rows; the target margin read-only. Results unchanged.
+  - **Sales:** one row per sale (address, price and month; Unconfirmed, Duplicate?, else Used / Not used), every field inside; the stats and exit as rows; Viewers get rows instead of the table and cards.
+- **Possible duplicates** (owner request, 18 Dec 2026): each flagged pair side by side (address, date, price, sources).
+  - **"Same sale – merge"** (`src/lib/sites/merge-sales.ts`, `mergeSales` in `save.ts`, tested on staging): the row used in the price is kept and its values stand (else the person chooses); a different price or date is offered for Accept or Reject. The kept row gains every source link (at most 20 further) and fills its empty details, and becomes licensed if either was. Editors only, version token and `updated_at` guards; the audit triggers record the update and the delete with who did it. The page refreshes, so the row word, the step list, the rail, the overview and the gate follow at once.
+  - **"Not a duplicate – keep both"** needs somewhere to keep the decision: migration `sales_evidence_distinct_from` (proposed, staging dry run shown, **not applied**). `duplicatePairs` already leaves out a pair either side lists; the button follows once the migration is approved and applied.
 
 ## Package A2: stage tracker, gates and step view (15 Dec 2026, branch `package-a2-stages`)
 
