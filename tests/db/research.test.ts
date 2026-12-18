@@ -23,6 +23,8 @@ import { executeResearch, NO_ADDRESS, researchStatus, RUNNING_ALREADY, startRese
 import { PORTAL_DIFFERS } from "@/lib/sites/research-proposals";
 import { createSite, NOT_ALLOWED, saveEdit, type Actor } from "@/lib/sites/save";
 import { kindOf, type ClaudeFn } from "@/lib/research/call";
+import type { FetchFn } from "@/lib/planning/arcgis";
+import { applyDistanceBackfill, planDistanceBackfill } from "@/lib/sites/backfill-distances";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 
 let w: World;
@@ -387,5 +389,53 @@ describe("M5c-2 constraints", () => {
     const other = await newSite(w.users.aAnalyst1);
     const otherRun = must(await db.from("research_runs").insert({ org_id: w.orgA, site_id: other, kind: "research", status: "failed" }).select("id").single(), "run") as { id: string };
     expect((await db.from("sales_evidence").insert(sale(siteId, { address: "4 Other St, Earlwood", address_key: "4 OTHER STREET EARLWOOD", run_id: otherRun.id }))).error?.code).toBe("23503");
+  });
+});
+
+describe("distance backfill (research improvements)", () => {
+  it("places research sales with no distance and writes only distance, basis and key; guarded; manual sales untouched", async () => {
+    const siteId = await newSite(w.users.aAnalyst1);
+    ok(await w.admin.from("sites").update({ lat: -33.92, lng: 151.13 }).eq("id", siteId), "place the site");
+    const base = { org_id: w.orgA, site_id: siteId, sold_date: "2026-09-25", price: 2582500, licensed: true, accepted: false, included: false };
+    const rows = must(
+      await w.admin
+        .from("sales_evidence")
+        .insert([
+          { ...base, address: "37B Backfill Ave, Earlwood", address_key: "37B BACKFILL AVE EARLWOOD", source: "claude", description: "Keep me" },
+          { ...base, address: "9 Nowhere Rd, Earlwood", address_key: "9 NOWHERE ROAD EARLWOOD", source: "claude" },
+          { ...base, address: "1 Manual St, Earlwood", source: "manual", accepted: true },
+          { ...base, address: "3 Changed St, Earlwood", address_key: "3 CHANGED STREET EARLWOOD", source: "claude" },
+        ])
+        .select("id, address"),
+      "sales",
+    ) as { id: string; address: string }[];
+    const id = (a: string) => rows.find((r) => r.address.startsWith(a))!.id;
+    const point = { lng: 151.1305, lat: -33.9205 };
+    const locate = async (_f: unknown, address: string) =>
+      address.startsWith("37B")
+        ? { placed: { point, official: "37B BACKFILL AVENUE EARLWOOD" }, why: "exact" as const, basis: "address" as const }
+        : address.startsWith("3 Changed")
+          ? { placed: { point, official: null }, why: "parent lot" as const, basis: "parent_lot" as const }
+          : { placed: null, why: "no match" as const, basis: null };
+    const plan = await planDistanceBackfill(w.admin, w.orgA, (async () => ({ ok: false, status: 500, text: async () => "" })) as FetchFn, { locate: locate as never });
+    const mine = plan.rows.filter((r) => rows.some((x) => x.address === r.address));
+    expect(mine.map((r) => [r.address, r.outcome])).toEqual([
+      ["3 Changed St, Earlwood", "write"],
+      ["37B Backfill Ave, Earlwood", "write"],
+      ["9 Nowhere Rd, Earlwood", "not placed"],
+    ]);
+    // Someone edits one row after the plan was made: it's left alone.
+    ok(await w.admin.from("sales_evidence").update({ beds: 4 }).eq("id", id("3 Changed")), "edit meanwhile");
+    const ours = { ...plan, writes: plan.writes.filter((x) => rows.some((r) => r.id === x.id)) };
+    expect(await applyDistanceBackfill(w.admin, ours)).toEqual({ written: 1, changedMeanwhile: [id("3 Changed")] });
+    const after = (await salesOf(siteId)) as Record<string, unknown>[];
+    const row = (a: string) => after.find((r) => String(r.address).startsWith(a))!;
+    expect(row("37B")).toMatchObject({ distance_basis: "address", address_key: "37B BACKFILL AVENUE EARLWOOD", description: "Keep me", accepted: false, included: false });
+    expect(Number(row("37B").distance_m)).toBeGreaterThan(60);
+    expect(row("9 Nowhere")).toMatchObject({ distance_m: null, distance_basis: null });
+    expect(row("3 Changed")).toMatchObject({ distance_m: null, beds: 4 });
+    expect(row("1 Manual")).toMatchObject({ distance_m: null });
+    const audit = must(await w.admin.from("audit_log").select("action, detail").eq("entity", "sales_evidence").eq("entity_id", id("37B")).eq("action", "update"), "audit") as { detail: { changed?: string[] } }[];
+    expect(audit.at(-1)!.detail.changed?.sort()).toEqual(["address_key", "distance_basis", "distance_m"]);
   });
 });

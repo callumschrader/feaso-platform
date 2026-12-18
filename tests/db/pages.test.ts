@@ -487,6 +487,39 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(bad.body).not.toContain('data-testid="step-rail"');
     });
 
+    it("near misses (research improvements): listed on the Sales step with Add as sale… for the editor, and in the Research panel; Viewers see neither", async () => {
+      const run = must(
+        await w.admin
+          .from("research_runs")
+          .insert({
+            org_id: w.orgA,
+            site_id: w.a.sharedSite,
+            kind: "research",
+            status: "ok",
+            started_at: new Date().toISOString(),
+            step_claude: { output: { nearMisses: [{ address: "37B Pagetest Ave, Testville", reason: "price not published", note: "Price withheld", soldDate: "2026-09-25", url: "https://www.example.com/sold/37b" }] } },
+          })
+          .select("id")
+          .single(),
+        "run",
+      ) as { id: string };
+      try {
+        const cookie = await cookieFor(w.users.aAnalyst1);
+        const sales = await get(full(w.a.sharedSite, "sales"), cookie);
+        expect(sales.body).toContain('data-testid="near-misses"');
+        expect(text(sales.body)).toContain("37B Pagetest Ave, Testville");
+        expect(text(sales.body)).toContain("Price not published");
+        expect(text(sales.body)).toContain("Add as sale…");
+        const research = await get(`/sites/${w.a.sharedSite}/research`, cookie);
+        expect(research.body).toContain('data-testid="research-near-misses"');
+        expect(research.body).toContain(`/sites/${w.a.sharedSite}/full/sales#near-misses`);
+        const viewer = await get(full(w.a.sharedSite, "sales"), await cookieFor(w.users.aViewer));
+        expect(viewer.body).not.toContain("37B Pagetest Ave");
+      } finally {
+        await w.admin.from("research_runs").delete().eq("id", run.id);
+      }
+    });
+
     it("the rail counts To resolve items per step: Site and planning has the unconfirmed frontage control", async () => {
       const page = await get(full(w.a.sharedSite, "pathway"), await cookieFor(w.users.aAnalyst1));
       const link = page.body.slice(page.body.indexOf('data-step="site"')).split("</a>")[0];

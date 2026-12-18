@@ -1,5 +1,15 @@
 # Changelog
 
+## Research improvements: comparables (18–19 Dec 2026, branch `research-comps`)
+
+Plan: `docs/plans/research-improvements.md` (approved 18 Dec 2026, from the investigation of why 37B Earlwood Avenue wasn't suggested for 43 Prince Edward Avenue). No engine change, no `ENGINE_VERSION` bump, request hashes unchanged (the engine reads neither new column). One commit per part:
+- **Part 1, record and distances:** each search query and each page that wouldn't open is stored (`step_claude.queries`, `failedFetches`) and shown under "How the research searched"; `seen` keeps sales pages first, up to 400. **Bug fixed:** `planSales` asked the distance and register lookups about a copy of each sale, so every research sale was stored with no distance (on production too) and the register address never reached the de-duplication key. Placement retries once, accepts a single near match and records why a sale wasn't placed (`step_sales.located`).
+- **Part 2, near misses (prompt 5c-2.4):** the product in the prompt; ±1 bedroom (enforced) and about ±25% floor area (asked); broader product wording; near misses in the Research panel and on the Sales step with "Add as sale…" (`addNearMissSale`, editors only, refused if already on file). Changing a research or paste sale's price in the Sales editor records "Entered by hand" in `field_sources`. Sale rows show the distance, the bedroom difference and "Price entered by hand".
+- **Part 3, lettered addresses (prompt 5c-2.5):** parent lot, then Lot/DP placement; the key keeps the letter; "from the parent lot" on the row.
+- **Part 4, separate sales call (prompt 5c-2.6):** planning and sales calls side by side with their own budgets; recent months by name; adjoining suburbs nearest first; agents before portals; `steps.sales_research`.
+- **Backfill:** `npm run backfill:distances` (dry run unless `--apply`) places research sales with no distance and writes only `distance_m`, `distance_basis` and the address key. Staging: 1 sale written (19 Dec 2026). Production: dry run to show the owner, writes only with approval.
+- **Migration** `20261218115022_sales_evidence_research_fields` (`field_sources`, `distance_basis`; owner approval 18–19 Dec 2026): applied to **staging** (19 Dec 2026). Production: not yet (needs the owner's approval).
+
 ## Package A2b: one row per value on every Full feasibility step (18 Dec 2026, branch `package-a2b-rows`)
 
 Plan: `docs/plans/package-a2b-rows.md` (approved 18 Dec 2026 with its four decisions). No change to what's saved or calculated: no engine change, no migration, no `ENGINE_VERSION` bump, request-hash pins unchanged.
