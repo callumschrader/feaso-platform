@@ -4,17 +4,24 @@
  * (the same list as the rail, the close-out lists and the gate), so every place
  * agrees; "Confirmed" shows only on a row with a Confirmed box that is ticked.
  */
+import { money } from "./format.ts";
 import type { ResolveItem, StatusWord } from "./to-resolve.ts";
 
-export type RowWord = StatusWord | "Confirmed" | "Complies" | "Fails" | "Check" | "Fails: variation sought";
-export type RowTone = "good" | "warn" | "bad";
+export type RowWord = StatusWord | "Confirmed" | "Complies" | "Fails" | "Check" | "Fails: variation sought" | "Used" | "Not used";
+export type RowTone = "good" | "warn" | "bad" | "plain";
 
 /** Most pressing first. */
 export const ROW_STATUS_ORDER: readonly StatusWord[] = ["Flag", "Differs", "Couldn't check", "Gap", "Duplicate?", "Unconfirmed"];
 
-/** The items for a row: those naming one of its fields. */
-export function rowItems<T extends Pick<ResolveItem, "field">>(items: readonly T[], fields: readonly string[]): T[] {
-  return fields.length ? items.filter((i) => fields.includes(i.field)) : [];
+/** The items for a row: those naming one of its fields, or (a sale's row, where every item's field is "sales") one of its item ids. */
+export function rowItems<T extends Pick<ResolveItem, "field" | "id">>(items: readonly T[], fields: readonly string[], ids: readonly string[] = []): T[] {
+  if (!fields.length && !ids.length) return [];
+  return items.filter((i) => fields.includes(i.field) || ids.includes(i.id));
+}
+
+/** A sale's To resolve item ids (to-resolve.ts): unconfirmed, and possible duplicate. */
+export function saleItemIds(saleId: string): string[] {
+  return [`unconfirmed:sale:${saleId}`, `duplicates:${saleId}`];
 }
 
 /**
@@ -28,7 +35,8 @@ export function rowStatus({ items, confirmed }: { items: readonly Pick<ResolveIt
 
 /** Colour family for a word (always shown with the word itself, never colour alone). */
 export function rowTone(word: RowWord): RowTone {
-  if (word === "Confirmed" || word === "Complies") return "good";
+  if (word === "Confirmed" || word === "Complies" || word === "Used") return "good";
+  if (word === "Not used") return "plain";
   if (word === "Flag" || word === "Fails" || word === "Duplicate?") return "bad";
   return "warn";
 }
@@ -40,10 +48,16 @@ export function testWord(t: { status: "pass" | "fail" | "unresolved"; unconfirme
   return t.status === "pass" ? "Complies" : t.status === "fail" ? "Fails" : "Check";
 }
 
-/** A value typed into a row, as its collapsed line shows it: "—" when empty, else with its unit (":1" joins without a space). */
+/**
+ * A value typed into a row, as its collapsed line shows it: "—" when empty;
+ * "$" and "$/m²" as money; "%", "% p.a." and ":1" joined without a space;
+ * any other unit after a space. Text that isn't a number shows as typed.
+ */
 export function draftValue(v: string, unit = ""): string {
   const t = v.trim();
   if (!t) return "—";
   if (!unit) return t;
-  return unit === ":1" ? `${t}:1` : `${t} ${unit}`;
+  const n = Number(t.replace(/[\s,$]/g, ""));
+  if (unit === "$" || unit === "$/m²") return Number.isFinite(n) ? `${money(n)}${unit === "$/m²" ? "/m²" : ""}` : t;
+  return unit === ":1" || unit.startsWith("%") ? `${t}${unit}` : `${t} ${unit}`;
 }

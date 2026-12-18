@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { draftValue, rowItems, rowStatus, rowTone, testWord } from "./rows.ts";
+import { draftValue, rowItems, rowStatus, rowTone, saleItemIds, testWord } from "./rows.ts";
 import type { StatusWord } from "./to-resolve.ts";
 
-const item = (field: string, status: StatusWord) => ({ field, status });
+const item = (field: string, status: StatusWord, id = `${status}:${field}`) => ({ id, field, status });
 
 describe("rowItems", () => {
   it("keeps only the items naming the row's fields", () => {
     const items = [item("zone", "Unconfirmed"), item("maxFSR", "Gap"), item("check:Flood planning area", "Flag")];
     expect(rowItems(items, ["zone"])).toEqual([items[0]]);
     expect(rowItems(items, ["maxFSR", "check:Flood planning area"])).toEqual([items[1], items[2]]);
+  });
+  it("a sale's row picks its own items by id (every sale item's field is \"sales\")", () => {
+    const items = [item("sales", "Unconfirmed", "unconfirmed:sale:a"), item("sales", "Duplicate?", "duplicates:b"), item("sales", "Duplicate?", "duplicates:a")];
+    expect(rowItems(items, [], saleItemIds("a")).map((i) => i.id)).toEqual(["unconfirmed:sale:a", "duplicates:a"]);
+    expect(rowItems(items, [], saleItemIds("c"))).toEqual([]);
   });
   it("a row with no fields has no items", () => {
     expect(rowItems([item("zone", "Gap")], [])).toEqual([]);
@@ -39,6 +44,8 @@ describe("rowTone", () => {
     expect(rowTone("Flag")).toBe("bad");
     expect(rowTone("Fails")).toBe("bad");
     expect(rowTone("Duplicate?")).toBe("bad");
+    expect(rowTone("Used")).toBe("good");
+    expect(rowTone("Not used")).toBe("plain");
     for (const w of ["Unconfirmed", "Differs", "Gap", "Couldn't check", "Check", "Fails: variation sought"] as const) expect(rowTone(w)).toBe("warn");
   });
 });
@@ -60,5 +67,13 @@ describe("draftValue", () => {
     expect(draftValue("646", "m²")).toBe("646 m²");
     expect(draftValue("0.6", ":1")).toBe("0.6:1");
     expect(draftValue("R2")).toBe("R2");
+  });
+  it("money, percentages and months", () => {
+    expect(draftValue("1250000", "$")).toBe("$1,250,000");
+    expect(draftValue("3,400", "$/m²")).toBe("$3,400/m²");
+    expect(draftValue("abc", "$")).toBe("abc");
+    expect(draftValue("6.5", "%")).toBe("6.5%");
+    expect(draftValue("7.25", "% p.a.")).toBe("7.25% p.a.");
+    expect(draftValue("10", "months")).toBe("10 months");
   });
 });

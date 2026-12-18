@@ -241,41 +241,36 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
   }
   const lineValue = (key: string, kind: string) =>
     kind === "rate" ? `${money(lines![key])}/m²` : kind === "area" ? `${lines![key]} m²` : kind === "count" ? String(lines![key]) : money(lines![key]);
+  const noFsr = readControls(bundle.site.controls).maxFSR?.value == null;
+  const frontBack = f.values.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15;
   return (
     <div className="space-y-8">
-      <Section title="Product">
-        <InputList>
-          {cfg.productFields.map(({ key: k, label, options }) => (
-            <SelectInput
-              key={k}
+      <p className="text-olive/80">Open a row to change it. A changed product sets the lines below when you save; you can still adjust each one on the Costs step.</p>
+      <RowGroup title="Product">
+        {cfg.productFields.map(({ key: k, label, options }) => (
+          <ValueRow key={k} label={label} value={draftValue(f.values[k] ?? "")} changed={f.changed(k)}>
+            {k === "type" && frontBack && <RowNote>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</RowNote>}
+            <RowSelect
               id={`product-${k}`}
               label={label}
               value={f.values[k] ?? ""}
-              changed={f.changed(k)}
               options={f.values[k] && !options.includes(f.values[k]) ? [f.values[k], ...options] : options}
               onChange={(v) => change(k, v)}
             />
-          ))}
-        </InputList>
-      </Section>
-      <Section title="What the product sets" intro="Applied when you save a changed product. You can still adjust each line on the Costs tab afterwards.">
+          </ValueRow>
+        ))}
+      </RowGroup>
+      <RowGroup title="What the product sets">
         {lines ? (
-          <InputList>
-            {cfg.productLineRows.map(({ key, label, kind }) => [label, lineValue(key, kind)]).map(([l, v]) => (
-              <div key={l} className="flex justify-between gap-4 px-3 py-2 text-sm">
-                <span>{l}</span>
-                <span className="font-medium tabular-nums">{v}</span>
-              </div>
-            ))}
-          </InputList>
+          cfg.productLineRows.map(({ key, label, kind }) => (
+            <ValueRow key={key} label={label} value={lineValue(key, kind)}>
+              {key === "gfaEach" && noFsr ? <RowNote>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</RowNote> : undefined}
+            </ValueRow>
+          ))
         ) : (
-          <Note>Choose every option to see what the product sets.</Note>
+          <p className="px-3 py-2 text-sm text-olive/75">Choose every option to see what the product sets.</p>
         )}
-        {readControls(bundle.site.controls).maxFSR?.value == null && <Note>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</Note>}
-        {f.values.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15 && (
-          <Note>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</Note>
-        )}
-      </Section>
+      </RowGroup>
     </div>
   );
 }

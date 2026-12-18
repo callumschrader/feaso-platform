@@ -19,7 +19,7 @@ import { useLiveStage, useOpenRow } from "./live-stage";
  * gate. Rows carry data-own-status, so RowFlags doesn't add its pill as well.
  */
 
-const WORD_CLASS = { good: "text-[#2F5238]", warn: "text-[#7A4A0E]", bad: "text-[#A23B2A]" } as const;
+const WORD_CLASS = { good: "text-[#2F5238]", warn: "text-[#7A4A0E]", bad: "text-[#A23B2A]", plain: "text-olive/60" } as const;
 
 export function RowWordTag({ word }: { word: RowWord }) {
   return (
@@ -34,6 +34,8 @@ type RowProps = {
   id?: string;
   /** To resolve fields this row answers for (its status word). */
   fields?: readonly string[];
+  /** To resolve item ids this row answers for, where the field is shared (a sale's row). */
+  ids?: readonly string[];
   label: ReactNode;
   value: ReactNode;
   /** Rows with a Confirmed box: whether it's ticked. Leave out for rows without one. */
@@ -50,11 +52,11 @@ type RowProps = {
 const ROW = "block scroll-mt-4 px-3";
 const HEAD = "flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2";
 
-export function ValueRow({ id, fields = [], label, value, confirmed, changed, word, children, data }: RowProps) {
+export function ValueRow({ id, fields = [], ids = [], label, value, confirmed, changed, word, children, data }: RowProps) {
   const live = useLiveStage();
   const pathname = usePathname();
   const open = useOpenRow();
-  const items = rowItems(live?.resolve.items ?? [], fields);
+  const items = rowItems(live?.resolve.items ?? [], fields, ids);
   const shown = word !== undefined ? word : rowStatus({ items, confirmed });
   // Items whose place is another page (a difference to review on the Research page, say).
   const elsewhere = items.filter((i) => i.href && i.href.split("#")[0] !== pathname);

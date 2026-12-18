@@ -287,26 +287,29 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
   const lineValue = (key: string, kind: string): ReactNode =>
     kind === "money" ? money(n(inputs, key)) : kind === "count" ? (n(inputs, key) ?? "—") : quantity(n(inputs, key), "m²");
   const otherLines = cfg.productLineRows.filter((r) => !["buildRate", "gfaEach", "dwellings"].includes(r.key));
+  const frontBack = p.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15;
   return (
     <div className="space-y-8">
-      <Section title="Product">
-        <Fields rows={cfg.productFields.map((f): [ReactNode, ReactNode] => [f.label, p[f.key] || "—"])} />
-      </Section>
-      <Section title="What the product sets">
-        <Fields
-          rows={[
-            ...(cfg.devType === "duplex" ? [] : ([["Dwellings", dwellings ?? "—"]] as [ReactNode, ReactNode][])),
-            ["Build rate", buildRate === null ? "—" : `${money(buildRate)}/m²`],
-            ["GFA per dwelling", quantity(gfaEach, "m²")],
-            [cfg.devType === "duplex" ? "Max GFA per dwelling at the dual occupancy FSR" : "Max GFA per dwelling at FSR", area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"],
-            [`Construction (${dwellings ?? "?"} dwellings, before prelims)`, money(construction)],
-            ...otherLines.map((r): [ReactNode, ReactNode] => [r.label, lineValue(r.key, r.kind)]),
-          ]}
+      <RowGroup title="Product">
+        {cfg.productFields.map((f) => (
+          <ValueRow key={f.key} label={f.label} value={p[f.key] || "—"}>
+            {f.key === "type" && frontBack ? <RowNote>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</RowNote> : undefined}
+          </ValueRow>
+        ))}
+      </RowGroup>
+      <RowGroup title="What the product sets">
+        {cfg.devType !== "duplex" && <ValueRow label="Dwellings" value={dwellings ?? "—"} />}
+        <ValueRow label="Build rate" value={buildRate === null ? "—" : `${money(buildRate)}/m²`} />
+        <ValueRow label="GFA per dwelling" value={quantity(gfaEach, "m²")} />
+        <ValueRow
+          label={cfg.devType === "duplex" ? "Max GFA per dwelling at the dual occupancy FSR" : "Max GFA per dwelling at FSR"}
+          value={area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"}
         />
-        {p.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15 && (
-          <Note>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</Note>
-        )}
-      </Section>
+        <ValueRow label={`Construction (${dwellings ?? "?"} dwellings, before prelims)`} value={money(construction)} />
+        {otherLines.map((r) => (
+          <ValueRow key={r.key} label={r.label} value={lineValue(r.key, r.kind)} />
+        ))}
+      </RowGroup>
     </div>
   );
 }
