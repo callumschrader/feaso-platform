@@ -114,6 +114,21 @@ describe("a research run", () => {
     // The established house is context only (5c-2.3): never added to Sales.
     expect(sales.map((s) => s.address)).toEqual(["1/12 Banks St, Earlwood", "2/12 Banks St, Earlwood"]);
     for (const s of sales) expect(s).toMatchObject({ source: "claude", accepted: false, included: false, licensed: true, run_id: run.runId, distance_m: null });
+    // The register isn't in the replayed answers: the run records that none of the three finds was placed, and why.
+    const r = await runRow(run.runId);
+    expect(r.step_sales).toMatchObject({
+      located: {
+        placed: 0,
+        of: 3,
+        misses: [
+          { address: "2/12 Banks St, Earlwood", why: "error" },
+          { address: "2/12 Banks Street Earlwood NSW 2206", why: "error" },
+          { address: "1/12 Banks St, Earlwood", why: "error" },
+        ],
+      },
+    });
+    expect((r.step_claude as { queries: string[] }).queries).toContain("Earlwood new duplex sold 2026");
+    expect((r.step_claude as { failedFetches: unknown[] }).failedFetches).toEqual([]);
     expect(sales[0]).toMatchObject({ seen_in: "search_only", sold_date: "2026-07-01", sold_date_precision: "month", address_key: "1/12 BANKS STREET EARLWOOD" });
     expect(sales[1]).toMatchObject({ seen_in: "opened", adjustment_pct: 2, adj_reason: expect.any(String), new_build: true, gfa_m2: 230, description: expect.stringMatching(/^Duplex half, Torrens title, built 2025\. /) });
     // Nothing was used in the price, so the stored results didn't move.

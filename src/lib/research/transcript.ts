@@ -110,6 +110,64 @@ export function seenSources(messages: ClaudeMessage[]): { opened: Set<string>; s
   return { opened, searched, list };
 }
 
+export type FailedFetch = { url: string; error: string };
+
+/**
+ * What the run asked for: each web search's query, in order, and each web
+ * fetch that didn't return a page, with its error code (e.g.
+ * url_not_accessible). Searches run from code execution count the same.
+ */
+export function toolActivity(messages: ClaudeMessage[]): { queries: string[]; failedFetches: FailedFetch[] } {
+  const queries: string[] = [];
+  const failedFetches: FailedFetch[] = [];
+  const fetchUrl = new Map<string, string>();
+  for (const m of messages) {
+    for (const b of m.content) {
+      if (b.type === "server_tool_use" && isObj(b.input)) {
+        if (b.name === "web_search" && typeof b.input.query === "string") queries.push(b.input.query.slice(0, 200));
+        if (b.name === "web_fetch" && typeof b.input.url === "string" && typeof b.id === "string") fetchUrl.set(b.id, b.input.url);
+      }
+      if (b.type === "web_fetch_tool_result" && isObj(b.content) && b.content.type !== "web_fetch_result") {
+        const id = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
+        const error = typeof b.content.error_code === "string" ? b.content.error_code : String(b.content.type ?? "error");
+        failedFetches.push({ url: (fetchUrl.get(id) ?? "").slice(0, 500), error: error.slice(0, 60) });
+      }
+    }
+  }
+  return { queries, failedFetches };
+}
+
+/** At most this many pages seen are stored with a run (all of them are still checked). */
+export const SEEN_STORED = 400;
+
+const SALES_PAGE = /\bsold\b|for[- ]sale|\/sale\/|sold-listings|\/property|duplex|semi|townhouse|terrace|auction|\$\s?\d/i;
+const PLANNING_PAGE = /legislation\.nsw|austlii|planningportal|\.nsw\.gov\.au|council|\bLEP\b|\bDCP\b|SEPP/i;
+
+/** 0 sales pages, 1 planning pages, 2 anything else. */
+export function seenRank(s: SeenSource): number {
+  const t = `${s.url} ${s.title}`;
+  return SALES_PAGE.test(t) ? 0 : PLANNING_PAGE.test(t) ? 1 : 2;
+}
+
+/**
+ * The pages seen as stored with a run: one entry per page (an opened page
+ * replaces its search result), sales pages first, then planning, then the
+ * rest, each in the order seen; at most SEEN_STORED.
+ */
+export function seenForStore(list: readonly SeenSource[], max = SEEN_STORED): SeenSource[] {
+  const byKey = new Map<string, SeenSource>();
+  for (const s of list) {
+    const k = urlKey(s.url) ?? s.url;
+    const had = byKey.get(k);
+    if (!had || (had.how === "search" && s.how === "opened")) byKey.set(k, had ? { ...s, title: s.title || had.title } : s);
+  }
+  return [...byKey.values()]
+    .map((s, i) => ({ s, i, r: seenRank(s) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .slice(0, max)
+    .map((x) => x.s);
+}
+
 /** The final answer's text: the text blocks after the last tool result. */
 export function answerText(msg: ClaudeMessage): string {
   let start = 0;

@@ -36,6 +36,30 @@ const row = (over: Partial<ResearchRunRow> = {}): ResearchRunRow => ({
 });
 
 describe("readResearchRun", () => {
+  it("reads the searches, the pages it couldn't open and the sales placed (part 1)", () => {
+    const v = readResearchRun(
+      row({
+        step_claude: {
+          output: {},
+          queries: ["sold Earlwood duplex December 2026", 7, ""],
+          failedFetches: [{ url: "https://adrianwilliam.com.au/3307/37a", error: "url_not_accessible" }, { url: "javascript:x", error: "url_not_accessible" }, { url: "https://x.com/a", error: "new_code" }],
+        },
+        step_sales: { added: 1, located: { placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }, { address: "3 C St", why: "bogus" }] } },
+      }),
+    )!;
+    expect(v.queries).toEqual(["sold Earlwood duplex December 2026"]);
+    expect(v.failedFetches).toEqual([
+      { url: "https://adrianwilliam.com.au/3307/37a", error: "the site refused or didn't answer" },
+      { url: "https://x.com/a", error: "couldn't be opened" },
+    ]);
+    expect(v.placement).toEqual({ placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }] });
+  });
+
+  it("older runs have no searches, failed pages or placement", () => {
+    const v = readResearchRun(row())!;
+    expect(v).toMatchObject({ queries: [], failedFetches: [], placement: null });
+  });
+
   it("reads the stored run for the panel, keeping only http(s) links", () => {
     const v = readResearchRun(row())!;
     expect(v.status).toBe("partial");

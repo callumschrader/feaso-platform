@@ -36,6 +36,12 @@ export type ResearchRunView = {
   salesSkipped: number;
   /** Sales on file that got this run's links (merged duplicates). */
   salesMerged: number;
+  /** What the run searched for, in order (runs from research improvements part 1 on). */
+  queries: string[];
+  /** Pages the run tried to open and couldn't, in plain words. */
+  failedFetches: { url: string; error: string }[];
+  /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
+  placement: { placed: number; of: number; misses: { address: string; why: string }[] } | null;
   pending: Proposal[];
   decided: Proposal[];
   filled: Proposal[];
@@ -64,6 +70,29 @@ const LMR_TEXT = (l: Obj): string | null => {
   const conf = ["low", "medium", "high"].includes(String(l.confidence)) ? String(l.confidence) : "low";
   return `${inside} a low and mid-rise housing area (${conf} confidence).${note ? ` ${note}` : ""}`;
 };
+
+/** The web fetch tool's error codes, in plain words. */
+export const FETCH_ERRORS: Record<string, string> = {
+  url_not_accessible: "the site refused or didn't answer",
+  url_not_allowed: "not allowed",
+  url_not_in_prior_context: "not a link the research had seen",
+  too_many_requests: "too many requests",
+  unsupported_content_type: "not a page it can read",
+  max_uses_exceeded: "the fetch limit was reached",
+  invalid_tool_input: "not a valid link",
+  unavailable: "the fetch service was unavailable",
+};
+
+const PLACE_WHY = new Set(["no match", "several matches", "timeout", "error"]);
+
+function readPlacement(v: unknown): ResearchRunView["placement"] {
+  if (!isObj(v)) return null;
+  const placed = num(v.placed);
+  const of = num(v.of);
+  if (placed === null || of === null) return null;
+  const misses = list(v.misses).flatMap((m) => (isObj(m) && text(m.address) && PLACE_WHY.has(String(m.why)) ? [{ address: text(m.address, 200), why: String(m.why) }] : []));
+  return { placed, of, misses: misses.slice(0, 20) };
+}
 
 export function readResearchRun(row: ResearchRunRow | null | undefined): ResearchRunView | null {
   if (!row) return null;
@@ -120,6 +149,12 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
     salesAdded: num(sales.added) ?? 0,
     salesSkipped: list(sales.skipped).length,
     salesMerged: num(sales.merged) ?? 0,
+    queries: list(c.queries).map((q) => text(q, 200)).filter(Boolean).slice(0, 100),
+    failedFetches: list(c.failedFetches).flatMap((f) => {
+      const url = isObj(f) ? safeUrl(f.url) : null;
+      return url ? [{ url, error: FETCH_ERRORS[text((f as Obj).error, 60)] ?? "couldn't be opened" }] : [];
+    }).slice(0, 50),
+    placement: readPlacement(sales.located),
     pending: proposals.filter((p) => p.outcome === "pending"),
     decided: proposals.filter((p) => p.outcome === "accepted" || p.outcome === "rejected"),
     filled: proposals.filter((p) => p.outcome === "filled"),

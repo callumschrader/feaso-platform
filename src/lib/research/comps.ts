@@ -165,8 +165,11 @@ export function planSales(
   for (const group of groupSame(found, view)) {
     const { merged, kept, urls } = mergeRecords(group as (ResearchSale & Record<string, unknown>)[], (s) => [s.url]);
     const m = merged as ResearchSale;
+    // The callers look sales up by the objects they passed in: ask about the
+    // kept original, never the merged copy (same address, date and price).
+    const orig = kept as ResearchSale;
     for (const s of group) if (s !== kept) plan.skipped.push({ address: s.address, why: "repeat" });
-    const mv = view(m);
+    const mv = view(orig);
     const matches = rows.filter((r) => relation(mv, r.v) === "same").map((r) => r.e);
     if (matches.length) {
       // Prefer a row used in the price, then the most complete.
@@ -179,7 +182,7 @@ export function planSales(
       else plan.skipped.push({ address: m.address, why: "on file" });
       continue;
     }
-    plan.insert.push({ ...m, addressKey: mv.key, distanceM: located(m), urls: urls.filter((u) => u !== m.url) });
+    plan.insert.push({ ...m, addressKey: mv.key, distanceM: located(orig), urls: urls.filter((u) => u !== m.url) });
   }
   plan.update = [...updates.values()];
   return plan;

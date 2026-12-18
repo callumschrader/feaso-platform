@@ -42,6 +42,7 @@ const STEP_LABEL: [keyof Steps, string][] = [
   ["claude", "Web research (Claude)"],
   ["sales", "Comparable sales"],
 ];
+const PLACE_WORDS: Record<string, string> = { "no match": "not found", "several matches": "more than one match", timeout: "the register didn't answer in time", error: "the register lookup failed" };
 const STATE_TEXT: Record<StepState, string> = { waiting: "Waiting", running: "Running…", done: "Done", failed: "Failed", skipped: "Skipped" };
 const STATUS_TEXT: Record<ResearchRunView["status"], string> = {
   running: "Running. This takes a few minutes; you can leave the page and come back.",
@@ -345,6 +346,42 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                     <li key={i}>{g}</li>
                   ))}
                 </ul>
+              </details>
+            )}
+
+            {(v.queries.length > 0 || v.failedFetches.length > 0 || v.placement) && (
+              <details className="text-sm" data-testid="research-activity">
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">How the research searched</summary>
+                <div className="space-y-2 pb-2">
+                  {v.placement && (
+                    <p>
+                      Sales placed on the address register (for distances): {v.placement.placed} of {v.placement.of}.
+                      {v.placement.misses.length > 0 && <> Not placed: {v.placement.misses.map((m) => `${m.address} (${PLACE_WORDS[m.why] ?? m.why})`).join("; ")}.</>}
+                    </p>
+                  )}
+                  {v.queries.length > 0 && (
+                    <div>
+                      <h4 className="font-medium">Searches ({v.queries.length})</h4>
+                      <ol className="list-decimal space-y-0.5 pl-5">
+                        {v.queries.map((q, i) => (
+                          <li key={i}>{q}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                  {v.failedFetches.length > 0 && (
+                    <div>
+                      <h4 className="font-medium">Pages it couldn&rsquo;t open ({v.failedFetches.length})</h4>
+                      <ul className="space-y-1">
+                        {v.failedFetches.map((f, i) => (
+                          <li key={i}>
+                            <SourceLink url={f.url} /> <span className="text-olive/80">{f.error}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </details>
             )}
 
