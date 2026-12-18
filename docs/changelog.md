@@ -1,5 +1,15 @@
 # Changelog
 
+## Package A2b: one row per value, Site and planning (18 Dec 2026, branch `package-a2b-rows`, for preview)
+
+Plan: `docs/plans/package-a2b-rows.md` (approved 18 Dec 2026 with its four decisions). No change to what's saved or calculated: no engine change, no migration, no `ENGINE_VERSION` bump, request-hash pins unchanged.
+
+- **Rows** (`value-row.tsx`): label, value, status word and chevron; opening a row (native `<details>`) shows the source, the reasoning, the edit controls and the Confirmed box. Viewers get the same rows without controls.
+- **Status word** from the live To resolve items only (`src/lib/sites/rows.ts`, tested), so it agrees with the rail, the step list and the gate; Confirmed only on a ticked confirmable row; standards tests show their result. "changed" while unsaved, and the collapsed value follows the draft.
+- **Site and planning** restyled for editors (`SiteForm`, the Standards test with Seek / Clear variation in the row) and Viewers (`SitePanel`): Site, Site facts, Development standards, Standards test, Site constraints, DCP controls, Due diligence. The Max FSR row holds the FSR options and pathway line.
+- `RowFlags` skips rows with their own word (`data-own-status`); "Go to it" opens the row and focuses its first field.
+- Product, Sales, Costs and Finance and review still use the old forms (next, after the owner's preview).
+
 ## Package A2: stage tracker, gates and step view (15 Dec 2026, branch `package-a2-stages`)
 
 Fourth of P1 → P2 → P3 → **A2** → P4 → A3. Plan: `docs/plans/package-a2-stages.md` (approved 15 Dec 2026 with its five decisions). No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison, the pathway benchmarks and the pinned duplex hashes pass, and no stored result changes (neither new column, nor the mode, is in the request hash).

@@ -230,7 +230,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **To close out:** each step's list, the rail, the overview's To resolve and the gate all come from the same `toResolve` items (`short` is the one-line wording). "Go to it" uses `useOpenRow`; rows are found by their anchor (an input's row is its `[data-row]` or `li`), flagged with `data-flag` and outlined with `data-row-target` (styles in `globals.css`).
 - **Dropdowns and popovers** use `Menu` (`src/components/menu.tsx`): closes on outside click or tap, Escape and choosing an item. Don't add a bare `<details>` dropdown.
 - **Dates a user enters** ("checked on") compare with `sydneyDay`, never the UTC date.
-- Every form step still uses its existing form; the one-row-per-value restyle is still to do.
+- **Rows (A2b):** steps show one `ValueRow` per value (`value-row.tsx`): label, value, status word, chevron; opening it (native `<details>`, starts closed) shows source, reasoning, controls and Confirmed. The word comes only from `rowStatus(rowItems(liveItems, fields))` (`src/lib/sites/rows.ts`): never compute it any other way. Keep the existing ids on rows and inputs. Done: Site and planning; Product, Sales, Costs and Finance still use the old forms (after the owner's preview).
 - **Prior to offer** (`/sites/[id]/prior`) is a placeholder until Package C (checklist, s10.7 upload, its gate into Offer made).
 
 ## Editing sites (Phase 4b-2)

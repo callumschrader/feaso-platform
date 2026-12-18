@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
-import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
+import { Fields, Note, Section, UnconfirmedPill } from "@/components/feaso/bits";
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
@@ -8,6 +8,10 @@ import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
 import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
+import { CONTROL_UNITS } from "./control-units";
+import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
+import { checkAnchor } from "@/lib/sites/routes";
+import { testWord } from "@/lib/sites/rows";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
@@ -95,9 +99,6 @@ const LMR = {
   height: ruleNumber("STATE-LMR", "height_max"),
 };
 
-/** Unit for each planning control. */
-export const CONTROL_UNITS: Record<string, string> = { minLot: "m²", sitePerDwelling: "m²", minFront: "m", maxFSR: ":1", maxHt: "m", minSub: "m²" };
-
 const controlRows = (cfg: DevTypeConfig): [key: string, label: string, unit: string][] =>
   cfg.controlKeys.map((k) => [k, cfg.controlLabels[k] ?? k, CONTROL_UNITS[k] ?? ""]);
 
@@ -126,18 +127,6 @@ function FieldSource({ source, url, className = "" }: { source: string; url?: st
   );
 }
 
-/** A site value with its source (when it has one) and an Unconfirmed pill until someone confirms it (5a). */
-function sourced(label: string, value: ReactNode, e: MetaEntry | undefined): [ReactNode, ReactNode, ReactNode?] {
-  return [
-    <>
-      {label}
-      {e?.source && <FieldSource source={e.source} url={e.sourceUrl} />}
-    </>,
-    value,
-    e?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
-  ];
-}
-
 export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProps) {
   const s = bundle.site;
   const meta = readFieldMeta(s.field_meta);
@@ -151,87 +140,91 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const fsrByPathway = fsrOptions(bundle);
   const pathway = pathwayLines(pathwayEvaluation(bundle));
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
+  const notSet = (t = "—") => <span className="font-normal text-olive/60">{t}</span>;
+
+  /** A site value with its source (when it has one); Confirmed or Unconfirmed when it came from research (5a). */
+  const sourced = (label: string, value: string | null, field: string, e: MetaEntry | undefined) => (
+    <ValueRow key={field} fields={[field]} label={label} value={value || notSet()} confirmed={e ? e.accepted !== false : undefined}>
+      {e?.source ? <RowSource source={e.source} url={e.sourceUrl} /> : undefined}
+    </ValueRow>
+  );
+  /** Site area and frontage (4b-3): source, and Confirmed or Unconfirmed. */
+  const measure = (k: "siteArea" | "frontage", label: string, value: number | null, unit: string, source: string | null, accepted: boolean | null) => (
+    <ValueRow key={k} id={`field-${k}`} fields={[k]} label={label} value={quantity(value, unit)} confirmed={accepted !== false} data={{ "data-confirmable": k }}>
+      {source ? <RowSource source={source} /> : undefined}
+    </ValueRow>
+  );
+
   return (
     <div className="space-y-8">
-      <Section title="Site">
-        <Fields
-          rows={[
-            ["Site name", s.name],
-            ["Address", s.address ?? "—"],
-            sourced("Council / LEP", s.council ?? "—", meta.fields.council),
-            sourced("Lot / DP", s.lot_dp ?? "—", meta.fields.lotDp),
-            ...siteMeasureRows(s),
-            sourced("Zoning", s.zone ?? "—", meta.fields.zone),
-            sourced(`${cfg.useName} in land use table`, s.permissibility ?? "—", meta.fields.permissibility),
-            sourced("Approval pathway", s.pathway ?? "—", meta.fields.pathway),
-          ]}
-        />
-      </Section>
+      <RowGroup title="Site">
+        <ValueRow label="Site name" value={s.name} />
+        <ValueRow fields={["address"]} label="Address" value={s.address ?? notSet()} />
+        {sourced("Council / LEP", s.council, "council", meta.fields.council)}
+        {sourced("Lot / DP", s.lot_dp, "lotDp", meta.fields.lotDp)}
+        {sourced("Zoning", s.zone, "zone", meta.fields.zone)}
+        {sourced("Approval pathway", s.pathway, "pathway", meta.fields.pathway)}
+        {sourced(`${cfg.useName} in land use table`, s.permissibility, "permissibility", meta.fields.permissibility)}
+        {measure("siteArea", "Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted)}
+        {measure("frontage", "Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted)}
+      </RowGroup>
 
-      <Section title="Development standards">
-        <Fields
-          rows={[
-            ...controlRows(cfg).map(([key, label, unit]): [ReactNode, ReactNode, ReactNode?] => {
-              const c = controls[key];
-              const value = c?.value ?? null;
-              return [
+      <RowGroup title="Development standards">
+        {controlRows(cfg).map(([key, label, unit]) => {
+          const c = controls[key];
+          const value = c?.value ?? null;
+          const reason = key === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <FsrOptions options={fsrByPathway} pathway={pathway} /> : null;
+          return (
+            <ValueRow
+              key={key}
+              id={`field-${key}`}
+              fields={[key]}
+              label={label}
+              value={unit === ":1" ? (value === null ? notSet() : `${quantity(value)}:1`) : quantity(value, unit)}
+              confirmed={c ? c.accepted !== false : false}
+              data={{ "data-confirmable": key }}
+            >
+              {c?.source || reason ? (
                 <>
-                  {label}
-                  {c?.source && <FieldSource source={c.source} />}
-                  {key === "maxFSR" && <FsrOptions options={fsrByPathway} pathway={pathway} />}
-                </>,
-                unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
-                c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
-              ];
-            }),
-            ["Proposed GFA per dwelling", quantity(n(inputs, "gfaEach"), "m²")],
-            [
-              <>
-                Proposed height
-                <span className="block text-xs text-olive/60">Default 8.5 m unless set</span>
-              </>,
-              quantity(proposedHeight, "m"),
-            ],
-          ]}
-        />
-      </Section>
+                  {reason}
+                  {c?.source && <RowSource source={c.source} />}
+                </>
+              ) : undefined}
+            </ValueRow>
+          );
+        })}
+        <ValueRow label="Proposed GFA per dwelling" value={quantity(n(inputs, "gfaEach"), "m²")} />
+        <ValueRow label="Proposed height" value={quantity(proposedHeight, "m")}>
+          <RowNote>Default 8.5 m unless set.</RowNote>
+        </ValueRow>
+      </RowGroup>
 
-      <Section title="Standards test" id="standards">
+      <div className="space-y-2">
         {results?.standards ? (
-          <div className="overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Planning standards test</caption>
-              <thead className="hidden border-b-2 border-olive/10 text-olive/80 sm:table-header-group">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Test</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Result</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Site / control</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-olive/10">
-                {results.standards.map((t) => (
-                  <tr key={t.id} className="block px-3 py-2 sm:table-row sm:p-0">
-                    <td className="block font-medium sm:table-cell sm:px-3 sm:py-2 sm:font-normal">{t.label}</td>
-                    <td className="block py-1 sm:table-cell sm:px-3 sm:py-2">
-                      <TestPill status={t.status} unconfirmed={!!t.unconfirmed?.length} variation={t.variation} />
-                      {t.variation === "sought" && variations[t.id] && (
-                        <p className="mt-1 text-xs text-olive/80">
-                          {variations[t.id]!.clause}: {variations[t.id]!.note}
-                        </p>
+          <RowGroup title="Standards test" id="standards">
+            {results.standards.map((t) => {
+              const v = variations[t.id];
+              return (
+                <ValueRow key={t.id} id={`test-${t.id}`} fields={[`test:${t.id}`]} word={testWord(t)} label={t.label} value={<span className="font-normal text-olive/85">{t.detail}</span>}>
+                  {(t.variation && v) || t.unconfirmed?.length ? (
+                    <>
+                      {!!t.unconfirmed?.length && <RowNote>Relies on a value not yet confirmed, so it counts as unresolved.</RowNote>}
+                      {t.variation === "sought" && v && (
+                        <RowNote>
+                          {v.clause}: {v.note}
+                        </RowNote>
                       )}
-                      {t.variation === "not-needed" && <p className="mt-1 text-xs text-olive/70">Variation recorded but not needed: the test passes.</p>}
-                    </td>
-                    <td className="block text-olive/85 tabular-nums sm:table-cell sm:px-3 sm:py-2 sm:text-right sm:text-olive">
-                      <span className="sm:sr-only">Site / control: </span>
-                      {t.detail}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      {t.variation === "not-needed" && <RowNote>Variation recorded but not needed: the test passes.</RowNote>}
+                    </>
+                  ) : undefined}
+                </ValueRow>
+              );
+            })}
+          </RowGroup>
         ) : (
-          <Note>The standards can&apos;t be tested until the missing site values are filled in.</Note>
+          <Section title="Standards test" id="standards">
+            <Note>The standards can&apos;t be tested until the missing site values are filled in.</Note>
+          </Section>
         )}
         {fsrArea !== null && cfg.devType === "duplex" && (
           <Note>
@@ -246,38 +239,33 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             Torrens lots test applies only to Torrens title.
           </Note>
         )}
-      </Section>
+      </div>
 
-      <Section title="Constraints, DCP and due diligence">
-        {Object.entries(CHECKLIST).map(([group, items]) => (
-          <div key={group} className="space-y-2">
-            <h3 className="font-semibold">{group}</h3>
-            <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
-              {items.map((item) => {
-                const c = checks[item];
-                const m = meta.checks[item];
-                return (
-                  <li key={item} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[1fr_10rem]">
-                    <span>
-                      {item}
-                      {m?.accepted === false && (
-                        <span className="ml-2">
-                          <UnconfirmedPill />
-                        </span>
-                      )}
-                    </span>
-                    <span className={c?.s === "Issue" ? "font-semibold text-[#8f3a25]" : c?.s ? "font-medium" : "text-olive/60"}>
-                      {c?.s || "Not checked"}
-                    </span>
-                    {c?.n && <span className="text-olive/75 sm:col-span-2">{c.n}</span>}
-                    {m?.source && <FieldSource source={m.source} url={m.sourceUrl} className="sm:col-span-2" />}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </Section>
+      {Object.entries(CHECKLIST).map(([group, items]) => (
+        <RowGroup key={group} title={group}>
+          {items.map((item) => {
+            const c = checks[item];
+            const m = meta.checks[item];
+            return (
+              <ValueRow
+                key={item}
+                id={checkAnchor(item)}
+                fields={[`check:${item}`]}
+                label={item}
+                value={c?.s || notSet("Not checked")}
+                confirmed={m ? m.accepted !== false : undefined}
+              >
+                {c?.n || m?.source ? (
+                  <>
+                    {m?.source && <RowSource source={m.source} url={m.sourceUrl} />}
+                    {c?.n && <RowNote>{c.n}</RowNote>}
+                  </>
+                ) : undefined}
+              </ValueRow>
+            );
+          })}
+        </RowGroup>
+      ))}
     </div>
   );
 }
