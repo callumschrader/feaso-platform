@@ -74,7 +74,10 @@ function reveal(anchor: string): boolean {
   document.querySelectorAll(`[${TARGET}]`).forEach((e) => e.removeAttribute(TARGET));
   row.setAttribute(TARGET, "");
   row.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  const field = row.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, button:not([disabled])");
+  // A field first (inside an opened row too), else the row's summary or a button.
+  const field =
+    row.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])") ??
+    row.querySelector<HTMLElement>("summary, button:not([disabled])");
   (field ?? row).focus({ preventScroll: true });
   return true;
 }
@@ -114,7 +117,8 @@ function RowFlags({ items }: { items: readonly ResolveItem[] }) {
         const { path, anchor } = split(i.href);
         if (path !== pathname) continue;
         const row = rowOf(anchor);
-        if (row) words.set(row, [...(words.get(row) ?? []), i.status]);
+        // Rows (A2b) show their own status word: no pill on top.
+        if (row && !row.hasAttribute("data-own-status")) words.set(row, [...(words.get(row) ?? []), i.status]);
       }
       for (const r of marked) if (!words.has(r)) r.removeAttribute(FLAG);
       for (const [row, w] of words) {

@@ -1,5 +1,23 @@
 # Changelog
 
+## Package A2b: one row per value on every Full feasibility step (18 Dec 2026, branch `package-a2b-rows`)
+
+Plan: `docs/plans/package-a2b-rows.md` (approved 18 Dec 2026 with its four decisions). No change to what's saved or calculated: no engine change, no migration, no `ENGINE_VERSION` bump, request-hash pins unchanged.
+
+- **Rows** (`value-row.tsx`): label, value, status word and chevron; opening a row (native `<details>`) shows the source, the reasoning, the edit controls and the Confirmed box. Viewers get the same rows without controls.
+- **Status word** from the live To resolve items only (`src/lib/sites/rows.ts`, tested), so it agrees with the rail, the step list and the gate; Confirmed only on a ticked confirmable row; standards tests show their result. "changed" while unsaved, and the collapsed value follows the draft.
+- **Site and planning** restyled for editors (`SiteForm`, the Standards test with Seek / Clear variation in the row) and Viewers (`SitePanel`): Site, Site facts, Development standards, Standards test, Site constraints, DCP controls, Due diligence. The Max FSR row holds the FSR options and pathway line.
+- `RowFlags` skips rows with their own word (`data-own-status`); "Go to it" opens the row and focuses its first field.
+- **Owner's preview of Site and planning (18 Dec 2026): good** (desktop and phone). Then, one commit each:
+  - **Product:** choices and what the product sets as rows; the front-and-back note in the dwelling type row, the FSR note in the GFA row.
+  - **Costs:** four groups of rows; an empty value reads Default; the duty override row explains the duty used (live with the preview).
+  - **Finance and review:** programme periods with a Total row holding "Use the standard split"; finance rows; the target margin read-only. Results unchanged.
+  - **Sales:** one row per sale (address, price and month; Unconfirmed, Duplicate?, else Used / Not used), every field inside; the stats and exit as rows; Viewers get rows instead of the table and cards.
+- **Possible duplicates** (owner request, 18 Dec 2026): each flagged pair side by side (address, date, price, sources).
+  - **"Same sale – merge"** (`src/lib/sites/merge-sales.ts`, `mergeSales` in `save.ts`, tested on staging): the row used in the price is kept and its values stand (else the person chooses); a different price or date is offered for Accept or Reject. The kept row gains every source link (at most 20 further) and fills its empty details, and becomes licensed if either was. Editors only, version token and `updated_at` guards; the audit triggers record the update and the delete with who did it. The page refreshes, so the row word, the step list, the rail, the overview and the gate follow at once.
+  - **"Not a duplicate – keep both"** (`planKeepBoth`, `keepBothSales`, tested on staging): each row lists the other in `sales_evidence.distinct_from`, so `duplicatePairs` never flags the pair again; research runs and lookups patch only the fields they found and never touch the column. A merge carries the duplicate's decisions to the kept row. Editors only, guarded, audited by the triggers.
+- **Migration** `20261218073653_sales_evidence_distinct_from` (owner approval 18 Dec 2026): applied to **staging** and **production** (18 Dec 2026, production with the owner's approval after the preview passed on desktop and phone; production types identical to staging's). No recalculation (the engine doesn't read it).
+
 ## Package A2: stage tracker, gates and step view (15 Dec 2026, branch `package-a2-stages`)
 
 Fourth of P1 → P2 → P3 → **A2** → P4 → A3. Plan: `docs/plans/package-a2-stages.md` (approved 15 Dec 2026 with its five decisions). No engine change: no `ENGINE_VERSION` bump; benchmarks, the reference comparison, the pathway benchmarks and the pinned duplex hashes pass, and no stored result changes (neither new column, nor the mode, is in the request hash).

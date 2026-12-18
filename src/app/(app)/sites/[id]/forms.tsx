@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { InputList, NumberInput, SelectInput, TextInput } from "@/components/feaso/inputs";
+import { useMemo, useState, type ReactNode } from "react";
+import { InputList, NumberInput, SelectInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
@@ -9,11 +9,11 @@ import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
-import { readFieldMeta, type FieldMetaKey, type MetaEntry } from "@/lib/sites/field-meta";
+import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
 import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
-import { money, pct, sourceLabel, sourceText } from "@/lib/sites/format";
-import { SourceLink, SourceLinks } from "@/components/source-link";
+import { money, monthYear, pct, sourceLabel } from "@/lib/sites/format";
+import { SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
@@ -21,7 +21,11 @@ import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
+import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor } from "@/lib/sites/routes";
+import { draftValue, saleItemIds } from "@/lib/sites/rows";
+import { CONTROL_UNITS } from "./control-units";
+import { RowConfirm, RowGroup, RowNote, RowNumber, RowSelect, RowSource, RowText, ValueRow } from "./value-row";
 
 /**
  * Editing forms, one per tab (Phase 4b-2). Each keeps its own field values
@@ -35,6 +39,8 @@ export type FormProps = {
   /** Effective engine inputs for the saved site (defaults filled in). */
   inputs: Record<string, unknown>;
   onDraft: (edit: SiteEdit | null) => void;
+  /** The results on show (the preview while editing), for figures a row explains (the duty used). */
+  results?: StoredResults | null;
 };
 
 const str = (v: unknown): string => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" ? v : "");
@@ -70,16 +76,6 @@ function changedInputs(values: Record<string, string>, initial: Record<string, s
 }
 
 type Row = [key: string, label: string, unit?: string, hint?: string];
-
-function NumberRows({ rows, f, onChange, prefix }: { rows: Row[]; f: ReturnType<typeof useFields>; onChange: (k: string, v: string) => void; prefix: string }) {
-  return (
-    <InputList>
-      {rows.map(([k, label, unit, hint]) => (
-        <NumberInput key={k} id={`${prefix}-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} changed={f.changed(k)} onChange={(v) => onChange(k, v)} />
-      ))}
-    </InputList>
-  );
-}
 
 /* ---------------- Costs ---------------- */
 
@@ -131,7 +127,7 @@ const COST_GROUPS: [title: string, rows: Row[], note?: string][] = [
 ];
 const COST_KEYS = COST_GROUPS.flatMap(([, rows]) => rows.map(([k]) => k));
 
-export function CostsForm({ bundle, inputs, onDraft }: FormProps) {
+export function CostsForm({ bundle, inputs, onDraft, results }: FormProps) {
   const cfg = configFor(devTypeOf(bundle));
   /** The type's own label and note where it words a line differently. */
   const forType = (rows: Row[]): Row[] => rows.map(([k, label, unit, hint]) => [k, cfg.inputLabels[k] ?? label, unit, cfg.inputHints[k] ?? hint]);
@@ -141,15 +137,34 @@ export function CostsForm({ bundle, inputs, onDraft }: FormProps) {
     const edit: SiteEdit = { inputs: changedInputs(next, f.initial, COST_KEYS) };
     onDraft(isEmpty(edit) ? null : edit);
   };
+  const shown = (k: string, unit?: string): ReactNode => {
+    const v = f.values[k] ?? "";
+    if (!v.trim()) return <span className="font-normal text-olive/60">Default</span>;
+    if (k === "dutyOverride" && Number(v) === 0) return <span className="font-normal">Calculated</span>;
+    return draftValue(v, unit);
+  };
+  const dutyOverride = numberFromField(f.values.dutyOverride ?? "") ?? 0;
   return (
     <div className="space-y-8">
+      <p className="text-olive/80">Open a row to change it. Clear a value to go back to the organisation&apos;s default.</p>
       {COST_GROUPS.map(([title, rows, note]) => (
-        <Section key={title} title={title}>
-          <NumberRows rows={forType(rows)} f={f} onChange={change} prefix="cost" />
+        <div key={title} className="space-y-2">
+          <RowGroup title={title}>
+            {forType(rows).map(([k, label, unit, hint]) => (
+              <ValueRow key={k} fields={k === "purchase" ? ["purchase"] : []} label={label} value={shown(k, unit)} changed={f.changed(k)}>
+                {k === "dutyOverride" && (
+                  <RowNote>
+                    Transfer duty used: {money(results?.analysis?.transferDuty)}
+                    {dutyOverride > 0 ? " (override)" : " on the NSW general rates from 1 July 2026"}. Foreign purchaser surcharge is not included.
+                  </RowNote>
+                )}
+                <RowNumber id={`cost-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} onChange={(v) => change(k, v)} />
+              </ValueRow>
+            ))}
+          </RowGroup>
           {note && <Note>{note}</Note>}
-        </Section>
+        </div>
       ))}
-      <Note>Clear a field to go back to the organisation&apos;s default.</Note>
     </div>
   );
 }
@@ -172,47 +187,41 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
     const s = splitProgramme(t);
     report(f.setMany({ mApprove: String(s.approve), mBuild: String(s.build), mSell: String(s.sell) }));
   };
+  const period = (k: string, label: string) => (
+    <ValueRow key={k} label={label} value={draftValue(f.values[k] ?? "", "months")} changed={f.changed(k)}>
+      <RowNumber id={`fin-${k}`} label={label} unit="months" value={f.values[k] ?? ""} onChange={(v) => report(f.set(k, v))} />
+    </ValueRow>
+  );
+  const rate = (k: string, label: string, unit: string) => (
+    <ValueRow key={k} label={label} value={draftValue(f.values[k] ?? "", unit)} changed={f.changed(k)}>
+      <RowNumber id={`fin-${k}`} label={label} unit={unit} value={f.values[k] ?? ""} onChange={(v) => report(f.set(k, v))} />
+    </ValueRow>
+  );
   return (
     <div className="space-y-8">
-      <Section title="Programme">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <label htmlFor="fin-total" className="block text-sm font-medium">
-              Total months
-            </label>
-            <input id="fin-total" inputMode="numeric" className={`${inputClass} w-28 text-right`} value={total} onChange={(e) => setTotal(e.target.value)} />
+      <p className="text-olive/80">Open a row to change it. The full results are below.</p>
+      <RowGroup title="Programme">
+        {period("mApprove", "Purchase → approval")}
+        {period("mBuild", "Demolition & build")}
+        {period("mSell", "Sales period")}
+        <ValueRow label="Total" value={`${totalMonths(months)} months`}>
+          <RowNote>The standard split of 15 months is 3 / 10 / 2. Enter a total to split it the standard way, or change each period above.</RowNote>
+          <div className="flex flex-wrap items-end gap-3">
+            <RowNumber id="fin-total" label="Total months" value={total} onChange={setTotal} />
+            <button type="button" className={buttonClass.secondary} onClick={applyTotal}>
+              Use the standard split
+            </button>
           </div>
-          <button type="button" className={buttonClass.secondary} onClick={applyTotal}>
-            Use the standard split
-          </button>
-        </div>
-        <Note>The standard split of 15 months is 3 / 10 / 2. You can override each period below.</Note>
-        <NumberRows
-          rows={[
-            ["mApprove", "Purchase → approval", "months"],
-            ["mBuild", "Demolition & build", "months"],
-            ["mSell", "Sales period", "months"],
-          ]}
-          f={f}
-          onChange={(k, v) => report(f.set(k, v))}
-          prefix="fin"
-        />
-      </Section>
-      <Section title="Finance">
-        <NumberRows
-          rows={[
-            ["lvr", "Debt share of costs (LCR)", "%"],
-            ["rate", "Interest rate", "% p.a."],
-            ["estab", "Establishment & line fees", "%"],
-          ]}
-          f={f}
-          onChange={(k, v) => report(f.set(k, v))}
-          prefix="fin"
-        />
-        <Note>
-          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)) / 100, 0)}. This is an organisation setting, the same for every site of this type; Admins change it under Admin → Settings.
-        </Note>
-      </Section>
+        </ValueRow>
+      </RowGroup>
+      <RowGroup title="Finance">
+        {rate("lvr", "Debt share of costs (LCR)", "%")}
+        {rate("rate", "Interest rate", "% p.a.")}
+        {rate("estab", "Establishment & line fees", "%")}
+        <ValueRow label="Target margin on cost" value={pct(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)) / 100, 0)}>
+          <RowNote>An organisation setting, the same for every site of this type. Admins change it under Admin → Settings.</RowNote>
+        </ValueRow>
+      </RowGroup>
     </div>
   );
 }
@@ -238,41 +247,36 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
   }
   const lineValue = (key: string, kind: string) =>
     kind === "rate" ? `${money(lines![key])}/m²` : kind === "area" ? `${lines![key]} m²` : kind === "count" ? String(lines![key]) : money(lines![key]);
+  const noFsr = readControls(bundle.site.controls).maxFSR?.value == null;
+  const frontBack = f.values.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15;
   return (
     <div className="space-y-8">
-      <Section title="Product">
-        <InputList>
-          {cfg.productFields.map(({ key: k, label, options }) => (
-            <SelectInput
-              key={k}
+      <p className="text-olive/80">Open a row to change it. A changed product sets the lines below when you save; you can still adjust each one on the Costs step.</p>
+      <RowGroup title="Product">
+        {cfg.productFields.map(({ key: k, label, options }) => (
+          <ValueRow key={k} label={label} value={draftValue(f.values[k] ?? "")} changed={f.changed(k)}>
+            {k === "type" && frontBack && <RowNote>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</RowNote>}
+            <RowSelect
               id={`product-${k}`}
               label={label}
               value={f.values[k] ?? ""}
-              changed={f.changed(k)}
               options={f.values[k] && !options.includes(f.values[k]) ? [f.values[k], ...options] : options}
               onChange={(v) => change(k, v)}
             />
-          ))}
-        </InputList>
-      </Section>
-      <Section title="What the product sets" intro="Applied when you save a changed product. You can still adjust each line on the Costs tab afterwards.">
+          </ValueRow>
+        ))}
+      </RowGroup>
+      <RowGroup title="What the product sets">
         {lines ? (
-          <InputList>
-            {cfg.productLineRows.map(({ key, label, kind }) => [label, lineValue(key, kind)]).map(([l, v]) => (
-              <div key={l} className="flex justify-between gap-4 px-3 py-2 text-sm">
-                <span>{l}</span>
-                <span className="font-medium tabular-nums">{v}</span>
-              </div>
-            ))}
-          </InputList>
+          cfg.productLineRows.map(({ key, label, kind }) => (
+            <ValueRow key={key} label={label} value={lineValue(key, kind)}>
+              {key === "gfaEach" && noFsr ? <RowNote>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</RowNote> : undefined}
+            </ValueRow>
+          ))
         ) : (
-          <Note>Choose every option to see what the product sets.</Note>
+          <p className="px-3 py-2 text-sm text-olive/75">Choose every option to see what the product sets.</p>
         )}
-        {readControls(bundle.site.controls).maxFSR?.value == null && <Note>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</Note>}
-        {f.values.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15 && (
-          <Note>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</Note>
-        )}
-      </Section>
+      </RowGroup>
     </div>
   );
 }
@@ -370,7 +374,7 @@ function draftFrom(r: SaleRowState): SaleDraft {
   };
 }
 
-export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
+export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
   const cfg = configFor(devTypeOf(bundle));
   const exitKeys = cfg.devType === "townhouses" ? TOWNHOUSE_EXIT_KEYS : EXIT_KEYS;
   const startRows = rowsFrom(bundle);
@@ -406,34 +410,74 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
     report(next, f.values);
   };
   const cell = `${inputClass} min-w-0 px-2 text-sm`;
+  const saved = new Map(startRows.map((r) => [r.key, JSON.stringify(draftFrom(r))]));
+  const rowChanged = (r: SaleRowState) => saved.get(r.key) !== JSON.stringify(draftFrom(r));
+  const stats = results?.analysis?.comps ?? null;
+  const gfaEach = typeof inputs.gfaEach === "number" ? inputs.gfaEach : null;
+  const exitValue = (k: string, unit: string) => (f.values[k]?.trim() ? draftValue(f.values[k], unit) : <span className="font-normal text-olive/60">Default</span>);
+  const exitRow = (k: string, label: string, unit: string, hint?: string, value?: ReactNode) => (
+    <ValueRow key={k} label={label} value={value ?? exitValue(k, unit)} changed={f.changed(k)}>
+      <RowNumber id={`exit-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} onChange={(v) => report(rows, f.set(k, v))} />
+    </ValueRow>
+  );
+  const override = numberFromField(f.values.priceOverride ?? "") ?? 0;
 
   return (
     <div id="sales" className="scroll-mt-4 space-y-8">
-      <Section
-        title="Comparable sales"
-        intro={cfg.salesIntro}
-      >
-        {rows.length === 0 && <Note>No sales yet. Add the first one below.</Note>}
-        <ul className="space-y-3">
+      <p className="text-olive/80">{cfg.salesIntro}</p>
+      <div className="space-y-2">
+        <RowGroup title="Comparable sales">
+          {rows.length === 0 && <p className="px-3 py-2 text-sm text-olive/75">No sales yet. Add the first one below.</p>}
           {rows.map((r, i) => (
-            <li key={r.key} className="space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium">
-                  Sale {i + 1}
+            <ValueRow
+              key={r.key}
+              id={`sale-${r.key}`}
+              ids={r.id ? saleItemIds(r.id) : []}
+              label={
+                <>
+                  {r.address.trim() || `New sale ${i + 1}`}
                   {!r.id && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs">new</span>}
                   {r.source === "claude" && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">from research</span>}
-                  {confirmable(r) && !r.accepted && <span className="ml-2 rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
+                </>
+              }
+              value={`${draftValue(r.price, "$")} · ${r.sold_date ? monthYear(r.sold_date) : "no date"}`}
+              changed={rowChanged(r)}
+              fallback={r.included ? "Used" : "Not used"}
+            >
+              {r.possibleDuplicateOf?.length ? (
+                <p className="font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                  Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Compare them under Possible duplicates above.
                 </p>
-                <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
-                  Remove
-                </button>
-              </div>
+              ) : null}
+              {sourceLabel(r.source_url) || r.moreLinks?.length ? (
+                <div className="flex flex-wrap items-center gap-2" data-testid="sale-sources">
+                  <span>Sources:</span>
+                  <SourceLinks urls={[r.source_url, ...(r.moreLinks ?? [])]} />
+                </div>
+              ) : null}
+              {r.info && (
+                <div className="space-y-1 text-olive/80" data-testid="sale-research-info">
+                  {r.info.description && <p>{r.info.description}</p>}
+                  {r.info.reason && <p>Suggested adjustment: {r.info.reason}</p>}
+                  <p className="flex flex-wrap gap-x-3 text-xs">
+                    {r.info.newBuild === true && <span>New or near-new</span>}
+                    {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
+                    {r.info.monthOnly && <span>Sale month only</span>}
+                    {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
+                    {r.info.flags.map((t) => (
+                      <span key={t} className="font-medium text-[#8f3a25]">
+                        {t}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              )}
               <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
-                <label className="space-y-1 text-sm">
+                <label className="space-y-1">
                   <span>Address</span>
                   <input className={cell} value={r.address} onChange={(e) => updateRow(r.key, { address: e.target.value })} />
                 </label>
-                <label className="space-y-1 text-sm">
+                <label className="space-y-1">
                   <span>Sold</span>
                   <input type="date" className={cell} value={r.sold_date} onChange={(e) => updateRow(r.key, { sold_date: e.target.value })} />
                 </label>
@@ -450,43 +494,15 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                     ["adjustment_pct", "Adjust %"],
                   ] as const
                 ).map(([k, label]) => (
-                  <label key={k} className="space-y-1 text-sm">
+                  <label key={k} className="space-y-1">
                     <span>{label}</span>
                     <input inputMode="decimal" className={`${cell} text-right tabular-nums`} value={r[k]} onChange={(e) => updateRow(r.key, { [k]: e.target.value })} />
                   </label>
                 ))}
               </div>
-              {r.possibleDuplicateOf?.length ? (
-                <p className="text-sm font-medium text-[#8f3a25]" data-testid="possible-duplicate">
-                  Possible duplicate of {r.possibleDuplicateOf.join(" and ")}. Check both; if they&apos;re the same sale, remove one.
-                </p>
-              ) : null}
-              {sourceLabel(r.source_url) || r.moreLinks?.length ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="sale-sources">
-                  <span>Sources:</span>
-                  <SourceLinks urls={[r.source_url, ...(r.moreLinks ?? [])]} />
-                </div>
-              ) : null}
-              {r.info && (
-                <div className="space-y-1 text-sm text-olive/80" data-testid="sale-research-info">
-                  {r.info.description && <p>{r.info.description}</p>}
-                  {r.info.reason && <p>Suggested adjustment: {r.info.reason}</p>}
-                  <p className="flex flex-wrap gap-x-3 text-xs">
-                    {r.info.newBuild === true && <span>New or near-new</span>}
-                    {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
-                    {r.info.monthOnly && <span>Sale month only</span>}
-                    {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
-                    {r.info.flags.map((t) => (
-                      <span key={t} className="font-medium text-[#8f3a25]">
-                        {t}
-                      </span>
-                    ))}
-                  </p>
-                </div>
-              )}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
                 {confirmable(r) && (
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 font-medium">
                     <input
                       type="checkbox"
                       className="size-5 accent-olive"
@@ -496,7 +512,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                     Confirmed (checked against the source)
                   </label>
                 )}
-                <label className="flex min-h-11 items-center gap-2 text-sm">
+                <label className="flex min-h-11 items-center gap-2">
                   <input
                     type="checkbox"
                     className="size-5 accent-olive"
@@ -506,7 +522,7 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   />
                   Use in the price{confirmable(r) && !r.accepted && <span className="text-olive/60"> (confirm it first)</span>}
                 </label>
-                <label className="flex min-h-11 items-center gap-2 text-sm">
+                <label className="flex min-h-11 items-center gap-2">
                   <input type="checkbox" className="size-5 accent-olive" checked={r.licensed} onChange={(e) => updateRow(r.key, { licensed: e.target.checked })} />
                   Licensed data (hidden from Viewers)
                 </label>
@@ -519,55 +535,63 @@ export function SalesForm({ bundle, inputs, onDraft }: FormProps) {
                   <input className={cell} value={r.source_url} placeholder="https://…" onChange={(e) => updateRow(r.key, { source_url: e.target.value })} />
                 </label>
               </details>
-            </li>
+              <button type="button" className={buttonClass.quiet} onClick={() => removeRow(r.key)} aria-label={`Remove sale ${i + 1}${r.address ? `, ${r.address}` : ""}`}>
+                Remove this sale
+              </button>
+            </ValueRow>
           ))}
-        </ul>
+        </RowGroup>
         <button type="button" className={buttonClass.secondary} onClick={addRow}>
           Add a sale
         </button>
-      </Section>
-      <Section title="Exit">
-        <InputList>
-          <SelectInput
-            id="exit-scenario"
-            label="Exit strategy"
-            value={f.values.scenario}
-            changed={f.changed("scenario")}
-            options={cfg.exits}
-            onChange={(v) => report(rows, f.set("scenario", v))}
-          />
-          {cfg.devType === "townhouses" && f.values.scenario === KEEP_EXIT && (
-            <NumberInput id="exit-keep" label="Dwellings kept" hint="Valued at the sale price and counted as a return" value={f.values.keep} changed={f.changed("keep")} onChange={(v) => report(rows, f.set("keep", v))} />
-          )}
+      </div>
+
+      <RowGroup title="What the sales give">
+        <ValueRow label="Sales used" value={String(stats?.n ?? 0)} />
+        <ValueRow label="Median adjusted price" value={money(stats?.med)} />
+        <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
+        <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
+      </RowGroup>
+
+      <div className="space-y-2">
+        <RowGroup title="Exit">
+          <ValueRow label="Exit strategy" value={f.values.scenario || "—"} changed={f.changed("scenario")}>
+            <RowSelect id="exit-scenario" label="Exit strategy" value={f.values.scenario} options={cfg.exits} onChange={(v) => report(rows, f.set("scenario", v))} />
+          </ValueRow>
+          {cfg.devType === "townhouses" && f.values.scenario === KEEP_EXIT && exitRow("keep", "Dwellings kept", "", "Valued at the sale price and counted as a return")}
           {cfg.devType === "townhouses" && (
-            <SelectInput
-              id="exit-timing"
-              label="Sales timing"
-              value={f.values.salesTiming}
-              changed={f.changed("salesTiming")}
-              options={[
-                ["end", "At the end (all settle together)"],
-                ["staged", "Staged over the sales period"],
-              ]}
-              onChange={(v) => report(rows, f.set("salesTiming", v))}
-            />
+            <ValueRow label="Sales timing" value={f.values.salesTiming === "staged" ? "Staged" : "At the end"} changed={f.changed("salesTiming")}>
+              {f.values.salesTiming === "staged" && (
+                <RowNote>Staged: whole dwellings settle evenly across the sales months (any remainder in the last month). Each settlement repays the loan first, which saves interest.</RowNote>
+              )}
+              <RowSelect
+                id="exit-timing"
+                label="Sales timing"
+                value={f.values.salesTiming}
+                options={[
+                  ["end", "At the end (all settle together)"],
+                  ["staged", "Staged over the sales period"],
+                ]}
+                onChange={(v) => report(rows, f.set("salesTiming", v))}
+              />
+            </ValueRow>
           )}
-        </InputList>
-        {cfg.devType === "townhouses" && f.values.salesTiming === "staged" && (
-          <Note>Staged: whole dwellings settle evenly across the sales months (any remainder in the last month). Each settlement repays the loan first, which saves interest.</Note>
-        )}
-        <NumberRows
-          rows={[
-            ["priceOverride", "Sale price per dwelling (override)", "$", "0 = use the median of the sales"],
-            ["agentPct", "Agent commission", "%"],
-            ["marketing", "Marketing & styling", "$"],
-            ["saleLegal", "Sale legals per dwelling", "$"],
-          ]}
-          f={f}
-          onChange={(k, v) => report(rows, f.set(k, v))}
-          prefix="exit"
-        />
-      </Section>
+          {exitRow(
+            "priceOverride",
+            "Sale price per dwelling (override)",
+            "$",
+            "0 = use the median of the sales",
+            f.values.priceOverride?.trim() && override === 0 ? <span className="font-normal">None: median of the sales</span> : undefined,
+          )}
+          {exitRow("agentPct", "Agent commission", "%")}
+          {exitRow("marketing", "Marketing & styling", "$")}
+          {exitRow("saleLegal", "Sale legals per dwelling", "$")}
+        </RowGroup>
+        <Note>
+          The company is GST registered. GST on the new dwellings is calculated under the margin scheme: (sale price − purchase price share) ÷ 11. Costs are
+          entered ex-GST because input tax credits are claimed.
+        </Note>
+      </div>
     </div>
   );
 }
@@ -707,224 +731,216 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     onDraft(isEmpty(edit) ? null : edit);
   };
 
+  /** To resolve fields for the site text rows. */
+  const FIELDS_OF: Record<string, string[]> = { name: [], address: ["address"], council: ["council"], lot_dp: ["lotDp"], zone: ["zone"], pathway: ["pathway"] };
+  const ctrlChanged = (k: string) => [".value", ".source", ".accepted"].some((x) => ctrl.changed(k + x));
+
+  /** Site area, frontage or a planning control: value, source and Confirmed. */
+  const confirmableRow = (k: string, label: string, unit: string, opts: { reason?: ReactNode; extra?: ReactNode; confirmLabel?: string } = {}) => (
+    <ValueRow
+      key={k}
+      id={`field-${k}`}
+      fields={[k]}
+      label={label}
+      value={draftValue(ctrl.values[`${k}.value`], unit)}
+      confirmed={ctrl.values[`${k}.accepted`] === "yes"}
+      changed={ctrlChanged(k)}
+      data={{ "data-confirmable": k }}
+    >
+      {opts.reason}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <RowNumber id={`site-${k}-value`} label={`Value (${unit})`} value={ctrl.values[`${k}.value`]} onChange={(v) => setValue(k, v)} />
+        <RowText id={`site-${k}-source`} label="Source" value={ctrl.values[`${k}.source`]} onChange={(v) => build(undefined, ctrl.set(`${k}.source`, v))} />
+      </div>
+      {opts.extra}
+      <RowConfirm
+        id={`site-${k}-ok`}
+        label={opts.confirmLabel ?? "Confirmed"}
+        checked={ctrl.values[`${k}.accepted`] === "yes"}
+        onChange={(on) => build(undefined, ctrl.set(`${k}.accepted`, on ? "yes" : "no"))}
+      />
+    </ValueRow>
+  );
+
+  /** Where site area or frontage was measured from (P1). */
+  const measuredFrom = (k: "siteArea" | "frontage") => (
+    <RowSelect
+      id={`site-${k}-authority`}
+      label="Measured from"
+      value={fx.values[`a.${k}`]}
+      options={[
+        ...(fx.initial[`a.${k}`] === "cadastre" ? [["cadastre", AUTHORITY_TEXT.cadastre] as const] : []),
+        ...(fx.initial[`a.${k}`] === "s10.7" ? [["s10.7", AUTHORITY_TEXT["s10.7"]] as const] : []),
+        ["user", AUTHORITY_TEXT.user] as const,
+        ["plan", AUTHORITY_TEXT.plan] as const,
+      ]}
+      onChange={(v) => {
+        const next = fx.set(`a.${k}`, v);
+        // Picking the deposited plan also names it as the source, unless a source was typed.
+        if (v === "plan" && !ctrl.changed(`${k}.source`)) build(undefined, ctrl.set(`${k}.source`, AUTHORITY_TEXT.plan), undefined, undefined, undefined, next);
+        else build(undefined, undefined, undefined, undefined, undefined, next);
+      }}
+    />
+  );
+
+  /** A site fact from the lookup: value, source, detail and Confirmed. */
+  const factRow = (k: "localProvisions" | "lotSizeMap" | "siteType", label: string, value: string, entry: FactEntry, opts: { detail?: string; confirmLabel?: string; fields?: string[] } = {}) => (
+    <ValueRow
+      key={k}
+      id={`field-${k}`}
+      fields={opts.fields ?? [k]}
+      label={label}
+      value={value}
+      confirmed={fx.values[`c.${k}`] === "yes"}
+      changed={fx.changed(`c.${k}`)}
+      data={{ "data-fact": k }}
+    >
+      <RowSource source={entry.source} url={entry.sourceUrl} />
+      {opts.detail && <RowNote>{opts.detail}</RowNote>}
+      <RowConfirm id={`fact-${k}-ok`} label={opts.confirmLabel ?? "Confirmed"} checked={fx.values[`c.${k}`] === "yes"} onChange={(on) => setFx(`c.${k}`, on ? "yes" : "no")} />
+    </ValueRow>
+  );
+
+  const lmrDraft = fx.values["lmr.value"] as "" | "outside" | "inside";
+
   return (
     <div className="space-y-8">
-      <Section title="Site">
-        <InputList>
-          {SITE_TEXT.map(([k, label]) => {
-            const key = META_KEY_OF[k];
-            return (
-              <div key={k}>
-                <TextInput id={`site-${k}`} label={label} value={site.values[k]} changed={site.changed(k)} onChange={(v) => setSiteText(k, v)} />
-                {key && meta.fields[key] && (
-                  <MetaLine id={`site-${k}-ok`} entry={meta.fields[key]!} checked={ticks.values[`f.${key}`] === "yes"} onChange={(on) => tick(`f.${key}`, on)} />
-                )}
-              </div>
-            );
-          })}
-          <div>
-            <SelectInput
-              id="site-permit"
-              label={`${cfg.useName} in land use table`}
-              value={site.values.permissibility}
-              changed={site.changed("permissibility")}
-              options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
-              onChange={(v) => setSiteText("permissibility", v)}
-            />
-            {meta.fields.permissibility && (
-              <MetaLine id="site-permit-ok" entry={meta.fields.permissibility} checked={ticks.values["f.permissibility"] === "yes"} onChange={(on) => tick("f.permissibility", on)} />
-            )}
-          </div>
-        </InputList>
-        <ul className="space-y-3">
-          {(
-            [
-              ["siteArea", "Site area", "m²"],
-              ["frontage", "Frontage", "m"],
-            ] as const
-          ).map(([k, label, unit]) => (
-            <ConfirmableRow
+      <p className="text-olive/80">Check each value. Open a row only if you need the source or want to change it.</p>
+      <RowGroup title="Site">
+        {SITE_TEXT.map(([k, label]) => {
+          const key = META_KEY_OF[k];
+          const m = key ? meta.fields[key] : undefined;
+          return (
+            <ValueRow
               key={k}
-              k={k}
+              fields={FIELDS_OF[k]}
               label={label}
-              unit={unit}
-              ctrl={ctrl}
-              setValue={setValue}
-              build={(cv) => build(undefined, cv)}
-              extra={
-                <label className="space-y-1 text-sm sm:col-span-4">
-                  <span>Measured from</span>
-                  <select
-                    id={`site-${k}-authority`}
-                    className={inputClass}
-                    value={fx.values[`a.${k}`]}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      const next = fx.set(`a.${k}`, v);
-                      // Picking the deposited plan also names it as the source, unless a source was typed.
-                      if (v === "plan" && !ctrl.changed(`${k}.source`)) build(undefined, ctrl.set(`${k}.source`, AUTHORITY_TEXT.plan), undefined, undefined, undefined, next);
-                      else build(undefined, undefined, undefined, undefined, undefined, next);
-                    }}
-                  >
-                    {fx.initial[`a.${k}`] === "cadastre" && <option value="cadastre">{AUTHORITY_TEXT.cadastre}</option>}
-                    {fx.initial[`a.${k}`] === "s10.7" && <option value="s10.7">{AUTHORITY_TEXT["s10.7"]}</option>}
-                    <option value="user">{AUTHORITY_TEXT.user}</option>
-                    <option value="plan">{AUTHORITY_TEXT.plan}</option>
-                  </select>
-                </label>
-              }
-            />
-          ))}
-        </ul>
-      </Section>
+              value={draftValue(site.values[k])}
+              changed={site.changed(k) || (!!key && ticks.changed(`f.${key}`))}
+              confirmed={m ? ticks.values[`f.${key}`] === "yes" : undefined}
+            >
+              {m && <RowSource source={m.source} url={m.sourceUrl} />}
+              <RowText id={`site-${k}`} label={label} value={site.values[k]} onChange={(v) => setSiteText(k, v)} />
+              {m && <RowConfirm id={`site-${k}-ok`} checked={ticks.values[`f.${key}`] === "yes"} onChange={(on) => tick(`f.${key}`, on)} />}
+            </ValueRow>
+          );
+        })}
+        <ValueRow
+          fields={["permissibility"]}
+          label={`${cfg.useName} in land use table`}
+          value={site.values.permissibility || <span className="font-normal text-olive/60">Not set</span>}
+          changed={site.changed("permissibility") || (!!meta.fields.permissibility && ticks.changed("f.permissibility"))}
+          confirmed={meta.fields.permissibility ? ticks.values["f.permissibility"] === "yes" : undefined}
+        >
+          {meta.fields.permissibility && <RowSource source={meta.fields.permissibility.source} url={meta.fields.permissibility.sourceUrl} />}
+          <RowSelect
+            id="site-permit"
+            label={`${cfg.useName} in land use table`}
+            value={site.values.permissibility}
+            options={[["", "Not set"], ...PERMISSIBILITY.map((p) => [p, p] as const)]}
+            onChange={(v) => setSiteText("permissibility", v)}
+          />
+          {meta.fields.permissibility && <RowConfirm id="site-permit-ok" checked={ticks.values["f.permissibility"] === "yes"} onChange={(on) => tick("f.permissibility", on)} />}
+        </ValueRow>
+        {confirmableRow("siteArea", "Site area", "m²", { extra: measuredFrom("siteArea") })}
+        {confirmableRow("frontage", "Frontage", "m", { extra: measuredFrom("frontage") })}
+      </RowGroup>
 
       {(facts.localProvisions || facts.lotSizeMap || facts.siteType || facts.lmr) && (
-        <Section title="Site facts" intro="From the planning lookup. Tick Confirmed once you've checked them. Cadastre values are indicative: a deposited plan or survey outranks them.">
-          <ul className="space-y-3">
-            {facts.localProvisions && (
-              <FactRow id="localProvisions" label="Clause Application area" value={String(facts.localProvisions.value)} entry={facts.localProvisions} checked={fx.values["c.localProvisions"] === "yes"} onChange={(on) => setFx("c.localProvisions", on ? "yes" : "no")} />
-            )}
-            {facts.lotSizeMap && (
-              <FactRow id="lotSizeMap" label="Lot Size Map" value={`${Number(facts.lotSizeMap.value).toLocaleString("en-AU")} m²`} entry={facts.lotSizeMap} checked={fx.values["c.lotSizeMap"] === "yes"} onChange={(on) => setFx("c.lotSizeMap", on ? "yes" : "no")} />
-            )}
-            {facts.siteType && (
-              <FactRow
-                id="siteType"
-                label="Site type"
-                value={SITE_TYPE_TEXT[facts.siteType.value as SiteType] ?? String(facts.siteType.value)}
-                detail={factDetail(facts.frontages, facts.widthAtBuildingLine)}
-                entry={facts.siteType}
-                checked={fx.values["c.siteType"] === "yes"}
-                confirmLabel="Confirmed (I've checked which side is the street)"
-                onChange={(on) => setFx("c.siteType", on ? "yes" : "no")}
-              />
-            )}
-            {facts.lmr && (
-              <li id="field-lmr" className="scroll-mt-4 space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 text-sm" data-fact="lmr">
-                <p className="font-medium">
-                  Low and mid-rise housing area: <span className="font-semibold">{lmr ? LMR_TEXT[lmr.value] : String(facts.lmr.value)}</span>
-                </p>
-                <p className="text-xs text-olive/70">
-                  Source: {sourceText(facts.lmr.source, facts.lmr.sourceUrl)} <SourceLink url={facts.lmr.sourceUrl} />
-                  {facts.lmr.authority === "user" ? "" : facts.lmr.accepted ? " · Confirmed (a straight line can't be shorter than the walk)" : ""}
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <SelectInput
-                    id="site-lmr"
-                    label="Record the LMR viewer's answer"
-                    value={fx.values["lmr.value"]}
-                    changed={fx.changed("lmr.value")}
-                    options={[
-                      ["", "No change"],
-                      ["outside", "Outside"],
-                      ["inside", "Inside"],
-                    ]}
-                    onChange={(v) => setFx("lmr.value", v)}
-                  />
-                  <label className="space-y-1 text-sm">
-                    <span>Date checked</span>
-                    <input id="site-lmr-date" type="date" className={inputClass} value={fx.values["lmr.checkedOn"]} onChange={(e) => setFx("lmr.checkedOn", e.target.value)} />
-                  </label>
-                </div>
-              </li>
-            )}
-          </ul>
-        </Section>
+        <RowGroup title="Site facts" intro="From the planning lookup. A deposited plan or survey outranks the cadastre.">
+          {facts.localProvisions && factRow("localProvisions", "Clause Application area", String(facts.localProvisions.value), facts.localProvisions)}
+          {facts.lotSizeMap && factRow("lotSizeMap", "Lot Size Map", `${Number(facts.lotSizeMap.value).toLocaleString("en-AU")} m²`, facts.lotSizeMap)}
+          {facts.siteType &&
+            factRow("siteType", "Site type", SITE_TYPE_TEXT[facts.siteType.value as SiteType] ?? String(facts.siteType.value), facts.siteType, {
+              detail: factDetail(facts.frontages, facts.widthAtBuildingLine),
+              confirmLabel: "Confirmed (I've checked which side is the street)",
+              fields: ["siteType", "widthAtBuildingLine"],
+            })}
+          {facts.lmr && (
+            <ValueRow
+              id="field-lmr"
+              fields={["lmr"]}
+              label="Low and mid-rise housing area"
+              value={lmrDraft ? LMR_TEXT[lmrDraft] : lmr ? LMR_TEXT[lmr.value] : String(facts.lmr.value)}
+              changed={fx.changed("lmr.value")}
+              data={{ "data-fact": "lmr" }}
+            >
+              <RowSource source={facts.lmr.source} url={facts.lmr.sourceUrl} />
+              {facts.lmr.authority !== "user" && facts.lmr.accepted && <RowNote>Confirmed: a straight line can&apos;t be shorter than the walk.</RowNote>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <RowSelect
+                  id="site-lmr"
+                  label="Record the LMR viewer's answer"
+                  value={fx.values["lmr.value"]}
+                  options={[
+                    ["", "No change"],
+                    ["outside", "Outside"],
+                    ["inside", "Inside"],
+                  ]}
+                  onChange={(v) => setFx("lmr.value", v)}
+                />
+                <RowText id="site-lmr-date" type="date" label="Date checked" value={fx.values["lmr.checkedOn"]} onChange={(v) => setFx("lmr.checkedOn", v)} />
+              </div>
+            </ValueRow>
+          )}
+        </RowGroup>
       )}
 
-      <Section
-        title="Development standards"
-        intro="Tick Confirmed once you've checked a value against the LEP or DCP. Changing a value unticks it. Unconfirmed values hold the verdict at Marginal at best."
-      >
-        <ul className="space-y-3">
-          {CONTROL_KEYS.map((k) => (
-            <ConfirmableRow
-              key={k}
-              k={k}
-              label={cfg.controlLabels[k] ?? k}
-              unit={k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" ? "m" : "m²"}
-              ctrl={ctrl}
-              setValue={setValue}
-              build={(cv) => build(undefined, cv)}
-              extra={k === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <div className="sm:col-span-full"><FsrOptions options={fsrByPathway} pathway={pathway} /></div> : undefined}
-            />
-          ))}
-        </ul>
-        <InputList>
-          <NumberInput id="site-gfa" label="Proposed GFA per dwelling" unit="m²" value={scen.values.gfaEach} changed={scen.changed("gfaEach")} onChange={(v) => build(undefined, undefined, scen.set("gfaEach", v))} />
-          <NumberInput
+      <RowGroup title="Development standards" intro="Changing a value unticks Confirmed. Unconfirmed values hold the verdict at Marginal at best.">
+        {CONTROL_KEYS.map((k) =>
+          confirmableRow(k, cfg.controlLabels[k] ?? k, CONTROL_UNITS[k] ?? "", {
+            reason: k === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <FsrOptions options={fsrByPathway} pathway={pathway} /> : undefined,
+            confirmLabel: "Confirmed (checked against the LEP or DCP)",
+          }),
+        )}
+        <ValueRow label="Proposed GFA per dwelling" value={draftValue(scen.values.gfaEach, "m²")} changed={scen.changed("gfaEach")}>
+          <RowNumber id="site-gfa" label="Proposed GFA per dwelling" unit="m²" value={scen.values.gfaEach} onChange={(v) => build(undefined, undefined, scen.set("gfaEach", v))} />
+        </ValueRow>
+        <ValueRow label="Proposed height" value={draftValue(scen.values.proposedHeight, "m")} changed={scen.changed("proposedHeight")}>
+          <RowNumber
             id="site-height"
             label="Proposed height"
             hint="Default 8.5 m unless set"
             unit="m"
             value={scen.values.proposedHeight}
-            changed={scen.changed("proposedHeight")}
             onChange={(v) => build(undefined, undefined, scen.set("proposedHeight", v))}
           />
-        </InputList>
-      </Section>
+        </ValueRow>
+      </RowGroup>
 
-      <Section title="Constraints, DCP and due diligence">
-        {Object.entries(CHECKLIST).map(([group, items]) => (
-          <div key={group} className="space-y-2">
-            <h3 className="font-semibold">{group}</h3>
-            <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
-              {items.map((item, i) => {
-                const c = checks[item];
-                const id = `check-${group.length}-${i}`;
-                const m = meta.checks[item];
-                const setItem = (patch: { s?: string; n?: string }) => {
-                  const next = { ...checks, [item]: { s: c?.s ?? "", n: c?.n ?? "", ...patch } };
-                  if (!next[item]!.s && !next[item]!.n) delete next[item];
-                  setChecks(next);
-                  build(undefined, undefined, undefined, next, m ? ticks.set(`c.${item}`, "no") : undefined);
-                };
-                return (
-                  <li key={item} id={checkAnchor(item)} className="grid scroll-mt-4 gap-2 px-3 py-2 text-sm sm:grid-cols-[1fr_12rem]">
-                    <label htmlFor={id} className="self-center">
-                      {item}
-                    </label>
-                    <select id={id} className={inputClass} value={c?.s ?? ""} onChange={(e) => setItem({ s: e.target.value })}>
-                      {CHECK_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {st || "Not checked"}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      aria-label={`${item}: note`}
-                      className={`${inputClass} sm:col-span-2`}
-                      placeholder="Note"
-                      value={c?.n ?? ""}
-                      onChange={(e) => setItem({ n: e.target.value })}
-                    />
-                    {m && (
-                      <div className="sm:col-span-2">
-                        <MetaLine id={`${id}-ok`} entry={m} checked={ticks.values[`c.${item}`] === "yes"} onChange={(on) => tick(`c.${item}`, on)} flush />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </Section>
-    </div>
-  );
-}
-
-/** The source of a researched value and its Confirmed box (5a). */
-function MetaLine({ id, entry, checked, onChange, flush }: { id: string; entry: MetaEntry; checked: boolean; onChange: (on: boolean) => void; flush?: boolean }) {
-  return (
-    <div className={`flex flex-wrap items-center gap-x-4 text-sm ${flush ? "" : "px-3 pb-2"}`}>
-      <span className="text-xs text-olive/70">
-        Source: {sourceText(entry.source, entry.sourceUrl)} <SourceLink url={entry.sourceUrl} />
-      </span>
-      <label htmlFor={id} className="flex min-h-11 items-center gap-2">
-        <input id={id} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        Confirmed
-      </label>
+      {Object.entries(CHECKLIST).map(([group, items]) => (
+        <RowGroup key={group} title={group}>
+          {items.map((item, i) => {
+            const c = checks[item];
+            const id = `check-${group.length}-${i}`;
+            const m = meta.checks[item];
+            const setItem = (patch: { s?: string; n?: string }) => {
+              const next = { ...checks, [item]: { s: c?.s ?? "", n: c?.n ?? "", ...patch } };
+              if (!next[item]!.s && !next[item]!.n) delete next[item];
+              setChecks(next);
+              build(undefined, undefined, undefined, next, m ? ticks.set(`c.${item}`, "no") : undefined);
+            };
+            return (
+              <ValueRow
+                key={item}
+                id={checkAnchor(item)}
+                fields={[`check:${item}`]}
+                label={item}
+                value={c?.s || <span className="font-normal text-olive/60">Not checked</span>}
+                changed={JSON.stringify(c ?? null) !== JSON.stringify(startChecks[item] ?? null) || (!!m && ticks.changed(`c.${item}`))}
+                confirmed={m ? ticks.values[`c.${item}`] === "yes" : undefined}
+              >
+                {m && <RowSource source={m.source} url={m.sourceUrl} />}
+                <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                  <RowSelect id={id} label="Status" value={c?.s ?? ""} options={CHECK_STATUSES.map((st) => [st, st || "Not checked"] as const)} onChange={(v) => setItem({ s: v })} />
+                  <RowText id={`${id}-note`} label="Note" value={c?.n ?? ""} onChange={(v) => setItem({ n: v })} />
+                </div>
+                {m && <RowConfirm id={`${id}-ok`} checked={ticks.values[`c.${item}`] === "yes"} onChange={(on) => tick(`c.${item}`, on)} />}
+              </ValueRow>
+            );
+          })}
+        </RowGroup>
+      ))}
     </div>
   );
 }
@@ -937,69 +953,6 @@ function factDetail(frontages: FactEntry | undefined, widths: FactEntry | undefi
   const roads = fs.filter((f) => f.role !== "minor" && typeof f.road === "string" && typeof f.lengthM === "number").map((f) => `${title(f.road as string)} ${f.lengthM} m`);
   const width = ws.filter((w) => w.setbackM === 4.5 || w.setbackM === 6).filter((w) => typeof w.widthM === "number").map((w) => `${w.widthM} m at ${w.setbackM} m`);
   return [roads.length ? `Frontages: ${roads.join("; ")}.` : "", width.length ? `Width at the building line: ${width.join(", ")}.` : ""].filter(Boolean).join(" ") || undefined;
-}
-
-/** A site fact: value, source and its Confirmed box. */
-function FactRow({ id, label, value, detail, entry, checked, onChange, confirmLabel }: { id: string; label: string; value: string; detail?: string; entry: FactEntry; checked: boolean; onChange: (on: boolean) => void; confirmLabel?: string }) {
-  return (
-    <li id={`field-${id}`} className="scroll-mt-4 space-y-1 rounded-lg border-2 border-olive/10 bg-white/50 p-3 text-sm" data-fact={id}>
-      <p className="font-medium">
-        {label}: <span className="font-semibold">{value}</span>
-      </p>
-      {detail && <p className="text-olive/80">{detail}</p>}
-      <div className="flex flex-wrap items-center gap-x-4">
-        <span className="text-xs text-olive/70">
-          Source: {sourceText(entry.source, entry.sourceUrl)} <SourceLink url={entry.sourceUrl} />
-        </span>
-        <label htmlFor={`fact-${id}-ok`} className="flex min-h-11 items-center gap-2">
-          <input id={`fact-${id}-ok`} type="checkbox" className="size-5 accent-olive" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-          {confirmLabel ?? "Confirmed"}
-        </label>
-      </div>
-    </li>
-  );
-}
-
-/** One value with its source and an explicit Confirmed checkbox. */
-function ConfirmableRow({
-  k,
-  label,
-  unit,
-  ctrl,
-  setValue,
-  build,
-  extra,
-}: {
-  k: string;
-  label: string;
-  unit: string;
-  ctrl: ReturnType<typeof useFields>;
-  setValue: (k: string, v: string) => void;
-  build: (cv: Record<string, string>) => void;
-  extra?: React.ReactNode;
-}) {
-  const confirmed = ctrl.values[`${k}.accepted`] === "yes";
-  return (
-    <li id={`field-${k}`} className="grid scroll-mt-4 gap-2 rounded-lg border-2 border-olive/10 bg-white/50 p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end" data-confirmable={k}>
-      <p className="text-sm font-medium sm:self-center">
-        {label}
-        {ctrl.changed(`${k}.value`) && <span className="ml-2 rounded bg-tan/25 px-1.5 text-xs font-medium">changed</span>}
-      </p>
-      <label className="space-y-1 text-sm">
-        <span>Value ({unit})</span>
-        <input inputMode="decimal" className={`${inputClass} text-right tabular-nums`} value={ctrl.values[`${k}.value`]} onChange={(e) => setValue(k, e.target.value)} />
-      </label>
-      <label className="space-y-1 text-sm">
-        <span>Source</span>
-        <input className={inputClass} value={ctrl.values[`${k}.source`]} onChange={(e) => build(ctrl.set(`${k}.source`, e.target.value))} />
-      </label>
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" className="size-5 accent-olive" checked={confirmed} onChange={(e) => build(ctrl.set(`${k}.accepted`, e.target.checked ? "yes" : "no"))} />
-        Confirmed
-      </label>
-      {extra}
-    </li>
-  );
 }
 
 function ConfirmedBox({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (on: boolean) => void }) {

@@ -201,6 +201,10 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain(">Unconfirmed<");
       expect(page.body).toContain("Outside the flood map");
       expect(page.body).toContain("Proposed height");
+      // One row per value (A2b): each value is a row with its own status word, and "Go to it" anchors stay on the rows.
+      expect(page.body).toContain("data-own-status");
+      expect(page.body).toMatch(/<details[^>]*id="field-minFront"/);
+      expect(page.body).toContain(`id="standards"`);
     });
 
     it("Sales tab: the Analyst sees licensed sales, the Viewer doesn't", async () => {
@@ -609,15 +613,21 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       ok(await w.admin.from("sites").update({ frontage_accepted: false, frontage_source: "Placeholder frontage" }).eq("id", w.a.sharedSite), "unconfirm frontage");
       expect(await storeResults(w.admin, w.a.sharedSite)).toBe(true);
 
+      // One row per value (A2b): the status word in the row's line, the source inside it.
+      const rowOf = (html: string) => {
+        const at = html.indexOf('data-confirmable="frontage"');
+        expect(at).toBeGreaterThan(-1);
+        return html.slice(at, html.indexOf("</details>", at));
+      };
       const viewer = await get(site(w.a.sharedSite, "site"), await cookieFor(w.users.aViewer));
-      const at = viewer.body.indexOf("Placeholder frontage");
-      expect(at).toBeGreaterThan(-1);
-      expect(viewer.body.slice(at, at + 800)).toContain(">Unconfirmed<");
+      const viewerRow = rowOf(viewer.body);
+      expect(viewerRow).toContain("Placeholder frontage");
+      expect(viewerRow).toContain(">Unconfirmed<");
+      expect(viewerRow).not.toContain('type="checkbox"');
 
       const owner = await get(site(w.a.sharedSite, "site"), await cookieFor(w.users.aAnalyst1));
-      const row = owner.body.indexOf('data-confirmable="frontage"');
-      expect(row).toBeGreaterThan(-1);
-      const rowHtml = owner.body.slice(row, owner.body.indexOf("</li>", row));
+      const rowHtml = rowOf(owner.body);
+      expect(rowHtml).toContain(">Unconfirmed<");
       expect(rowHtml).toContain("Placeholder frontage");
       expect(rowHtml).toContain('type="checkbox"');
       expect(rowHtml).not.toMatch(/type="checkbox"[^>]*checked/);
@@ -1064,9 +1074,17 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).not.toContain("Open: ");
       expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44 Bayview Avenue, Earlwood/);
       expect(page.body).toMatch(/Possible duplicate of (<!-- -->)?44A Bayview Ave, Earlwood/);
-      // Read-only Sales table: the same links and flag.
+      // A2b: the flagged pair side by side, with "Same sale – merge", for the editor only.
+      const pairs = page.body.slice(page.body.indexOf('data-testid="duplicate-pairs"'));
+      expect(page.body).toContain('data-testid="duplicate-pairs"');
+      expect(pairs).toContain("Same sale – merge");
+      expect(pairs).toContain('data-testid="merge-sales"');
+      expect(pairs).toContain('data-testid="keep-both-sales"');
+      expect(pairs).toContain("Not a duplicate – keep both");
+      // Read-only Sales rows: the same links and flag, and no merge.
       const viewer = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
       expect(viewer.body).toContain('data-testid="possible-duplicate"');
+      expect(viewer.body).not.toContain('data-testid="duplicate-pairs"');
       expect(viewer.body).toMatch(/data-testid="source-link"><span class="truncate">Raine &amp; Horne</);
       expect(viewer.body).not.toMatch(/>https?:\/\//);
       // Research panel sources are links too, never raw URLs as text.

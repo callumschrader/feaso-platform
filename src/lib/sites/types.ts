@@ -102,11 +102,13 @@ export type SaleRow = {
   /** "opened" | "search_only" (research sales). */
   seen_in?: string | null;
   run_id?: string | null;
+  /** Sales on this site a person decided are a different sale ("Not a duplicate – keep both", A2b). */
+  distinct_from?: string[];
   updated_at: string;
 };
 
 export const SALE_COLUMNS =
-  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, accepted, new_build, description, adj_reason, distance_m, sold_date_precision, seen_in, run_id, source_urls, address_key, updated_at";
+  "id, address, sold_date, price, land_m2, gfa_m2, beds, baths, cars, adjustment_pct, source, source_url, licensed, included, accepted, new_build, description, adj_reason, distance_m, sold_date_precision, seen_in, run_id, source_urls, address_key, distinct_from, updated_at";
 
 /** One entry of sites.variations. */
 export type VariationEntry = { clause: string; note: string; setBy: string | null; setAt: string | null };

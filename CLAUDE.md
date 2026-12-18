@@ -230,7 +230,8 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **To close out:** each step's list, the rail, the overview's To resolve and the gate all come from the same `toResolve` items (`short` is the one-line wording). "Go to it" uses `useOpenRow`; rows are found by their anchor (an input's row is its `[data-row]` or `li`), flagged with `data-flag` and outlined with `data-row-target` (styles in `globals.css`).
 - **Dropdowns and popovers** use `Menu` (`src/components/menu.tsx`): closes on outside click or tap, Escape and choosing an item. Don't add a bare `<details>` dropdown.
 - **Dates a user enters** ("checked on") compare with `sydneyDay`, never the UTC date.
-- Every form step still uses its existing form; the one-row-per-value restyle is still to do.
+- **Rows (A2b):** every Full feasibility step shows one `ValueRow` per value (`value-row.tsx`): label, value, status word, chevron; opening it (native `<details>`, starts closed) shows source, reasoning, controls and Confirmed. The word comes only from `rowStatus(rowItems(liveItems, fields, ids))` (`src/lib/sites/rows.ts`; a sale's row matches its item ids, `saleItemIds`): never compute it any other way. Keep the existing ids on rows and inputs.
+- **Possible duplicates (A2b):** flagged pairs come only from `duplicatePairs` (`dedupe.ts`). "Same sale – merge" goes through `mergeSales` (`save.ts`, plan in `merge-sales.ts`): the row used in the price is kept and its values stand unless the person accepts the other's price and date. "Not a duplicate – keep both" goes through `keepBothSales`: both rows list each other in `sales_evidence.distinct_from`, which nothing else may write (research and lookups patch only their own fields). A merge carries the duplicate's decisions to the kept row.
 - **Prior to offer** (`/sites/[id]/prior`) is a placeholder until Package C (checklist, s10.7 upload, its gate into Offer made).
 
 ## Editing sites (Phase 4b-2)
@@ -300,6 +301,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **A2b deploy:** `sales_evidence_distinct_from` is applied to staging and production (18 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (the engine doesn't read it).
 - **A2 deploy:** `site_stages` (`prior_to_offer` status + `sites.gate_waivers`) is applied to staging and production (15 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes read neither column, nor the mode).
 - **Pathway P3 deploy:** no migration and no recalculation (nothing stored reads the evaluator).
 - **Pathway P2 deploy:** no migration and no recalculation (request hashes don't move). Existing sites change only when someone looks up again and accepts a difference.

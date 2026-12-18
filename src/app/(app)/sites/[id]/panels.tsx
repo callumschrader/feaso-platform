@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
-import { Fields, Note, Section, TestPill, UnconfirmedPill } from "@/components/feaso/bits";
+import { Fields, Note, Section, UnconfirmedPill } from "@/components/feaso/bits";
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
@@ -8,6 +8,10 @@ import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
 import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
+import { CONTROL_UNITS } from "./control-units";
+import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
+import { checkAnchor } from "@/lib/sites/routes";
+import { saleItemIds, testWord } from "@/lib/sites/rows";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
@@ -95,25 +99,11 @@ const LMR = {
   height: ruleNumber("STATE-LMR", "height_max"),
 };
 
-/** Unit for each planning control. */
-export const CONTROL_UNITS: Record<string, string> = { minLot: "m²", sitePerDwelling: "m²", minFront: "m", maxFSR: ":1", maxHt: "m", minSub: "m²" };
-
 const controlRows = (cfg: DevTypeConfig): [key: string, label: string, unit: string][] =>
   cfg.controlKeys.map((k) => [k, cfg.controlLabels[k] ?? k, CONTROL_UNITS[k] ?? ""]);
 
 /** The number of dwellings the engine used (2 for a duplex). */
 const dwellingsOf = (inputs: Record<string, unknown>, cfg: DevTypeConfig) => (cfg.devType === "duplex" ? 2 : n(inputs, "dwellings"));
-
-/** A label with a small note under it. */
-const withHint = (label: string, hint?: string): ReactNode =>
-  hint ? (
-    <>
-      {label}
-      <span className="block text-xs text-olive/60">{hint}</span>
-    </>
-  ) : (
-    label
-  );
 
 /** A value's source: its description (no raw URL) and, when it has a link, one source chip. */
 function FieldSource({ source, url, className = "" }: { source: string; url?: string | null; className?: string }) {
@@ -124,18 +114,6 @@ function FieldSource({ source, url, className = "" }: { source: string; url?: st
       <SourceLink url={url} />
     </span>
   );
-}
-
-/** A site value with its source (when it has one) and an Unconfirmed pill until someone confirms it (5a). */
-function sourced(label: string, value: ReactNode, e: MetaEntry | undefined): [ReactNode, ReactNode, ReactNode?] {
-  return [
-    <>
-      {label}
-      {e?.source && <FieldSource source={e.source} url={e.sourceUrl} />}
-    </>,
-    value,
-    e?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
-  ];
 }
 
 export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProps) {
@@ -151,87 +129,91 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const fsrByPathway = fsrOptions(bundle);
   const pathway = pathwayLines(pathwayEvaluation(bundle));
   const fsrArea = s.site_area_m2 !== null && fsr !== null ? s.site_area_m2 * fsr : null;
+  const notSet = (t = "—") => <span className="font-normal text-olive/60">{t}</span>;
+
+  /** A site value with its source (when it has one); Confirmed or Unconfirmed when it came from research (5a). */
+  const sourced = (label: string, value: string | null, field: string, e: MetaEntry | undefined) => (
+    <ValueRow key={field} fields={[field]} label={label} value={value || notSet()} confirmed={e ? e.accepted !== false : undefined}>
+      {e?.source ? <RowSource source={e.source} url={e.sourceUrl} /> : undefined}
+    </ValueRow>
+  );
+  /** Site area and frontage (4b-3): source, and Confirmed or Unconfirmed. */
+  const measure = (k: "siteArea" | "frontage", label: string, value: number | null, unit: string, source: string | null, accepted: boolean | null) => (
+    <ValueRow key={k} id={`field-${k}`} fields={[k]} label={label} value={quantity(value, unit)} confirmed={accepted !== false} data={{ "data-confirmable": k }}>
+      {source ? <RowSource source={source} /> : undefined}
+    </ValueRow>
+  );
+
   return (
     <div className="space-y-8">
-      <Section title="Site">
-        <Fields
-          rows={[
-            ["Site name", s.name],
-            ["Address", s.address ?? "—"],
-            sourced("Council / LEP", s.council ?? "—", meta.fields.council),
-            sourced("Lot / DP", s.lot_dp ?? "—", meta.fields.lotDp),
-            ...siteMeasureRows(s),
-            sourced("Zoning", s.zone ?? "—", meta.fields.zone),
-            sourced(`${cfg.useName} in land use table`, s.permissibility ?? "—", meta.fields.permissibility),
-            sourced("Approval pathway", s.pathway ?? "—", meta.fields.pathway),
-          ]}
-        />
-      </Section>
+      <RowGroup title="Site">
+        <ValueRow label="Site name" value={s.name} />
+        <ValueRow fields={["address"]} label="Address" value={s.address ?? notSet()} />
+        {sourced("Council / LEP", s.council, "council", meta.fields.council)}
+        {sourced("Lot / DP", s.lot_dp, "lotDp", meta.fields.lotDp)}
+        {sourced("Zoning", s.zone, "zone", meta.fields.zone)}
+        {sourced("Approval pathway", s.pathway, "pathway", meta.fields.pathway)}
+        {sourced(`${cfg.useName} in land use table`, s.permissibility, "permissibility", meta.fields.permissibility)}
+        {measure("siteArea", "Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted)}
+        {measure("frontage", "Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted)}
+      </RowGroup>
 
-      <Section title="Development standards">
-        <Fields
-          rows={[
-            ...controlRows(cfg).map(([key, label, unit]): [ReactNode, ReactNode, ReactNode?] => {
-              const c = controls[key];
-              const value = c?.value ?? null;
-              return [
+      <RowGroup title="Development standards">
+        {controlRows(cfg).map(([key, label, unit]) => {
+          const c = controls[key];
+          const value = c?.value ?? null;
+          const reason = key === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <FsrOptions options={fsrByPathway} pathway={pathway} /> : null;
+          return (
+            <ValueRow
+              key={key}
+              id={`field-${key}`}
+              fields={[key]}
+              label={label}
+              value={unit === ":1" ? (value === null ? notSet() : `${quantity(value)}:1`) : quantity(value, unit)}
+              confirmed={c ? c.accepted !== false : false}
+              data={{ "data-confirmable": key }}
+            >
+              {c?.source || reason ? (
                 <>
-                  {label}
-                  {c?.source && <FieldSource source={c.source} />}
-                  {key === "maxFSR" && <FsrOptions options={fsrByPathway} pathway={pathway} />}
-                </>,
-                unit === ":1" ? (value === null ? "—" : `${quantity(value)}:1`) : quantity(value, unit),
-                c?.accepted === false ? <UnconfirmedPill key="u" /> : undefined,
-              ];
-            }),
-            ["Proposed GFA per dwelling", quantity(n(inputs, "gfaEach"), "m²")],
-            [
-              <>
-                Proposed height
-                <span className="block text-xs text-olive/60">Default 8.5 m unless set</span>
-              </>,
-              quantity(proposedHeight, "m"),
-            ],
-          ]}
-        />
-      </Section>
+                  {reason}
+                  {c?.source && <RowSource source={c.source} />}
+                </>
+              ) : undefined}
+            </ValueRow>
+          );
+        })}
+        <ValueRow label="Proposed GFA per dwelling" value={quantity(n(inputs, "gfaEach"), "m²")} />
+        <ValueRow label="Proposed height" value={quantity(proposedHeight, "m")}>
+          <RowNote>Default 8.5 m unless set.</RowNote>
+        </ValueRow>
+      </RowGroup>
 
-      <Section title="Standards test" id="standards">
+      <div className="space-y-2">
         {results?.standards ? (
-          <div className="overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50">
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Planning standards test</caption>
-              <thead className="hidden border-b-2 border-olive/10 text-olive/80 sm:table-header-group">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Test</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Result</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Site / control</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-olive/10">
-                {results.standards.map((t) => (
-                  <tr key={t.id} className="block px-3 py-2 sm:table-row sm:p-0">
-                    <td className="block font-medium sm:table-cell sm:px-3 sm:py-2 sm:font-normal">{t.label}</td>
-                    <td className="block py-1 sm:table-cell sm:px-3 sm:py-2">
-                      <TestPill status={t.status} unconfirmed={!!t.unconfirmed?.length} variation={t.variation} />
-                      {t.variation === "sought" && variations[t.id] && (
-                        <p className="mt-1 text-xs text-olive/80">
-                          {variations[t.id]!.clause}: {variations[t.id]!.note}
-                        </p>
+          <RowGroup title="Standards test" id="standards">
+            {results.standards.map((t) => {
+              const v = variations[t.id];
+              return (
+                <ValueRow key={t.id} id={`test-${t.id}`} fields={[`test:${t.id}`]} word={testWord(t)} label={t.label} value={<span className="font-normal text-olive/85">{t.detail}</span>}>
+                  {(t.variation && v) || t.unconfirmed?.length ? (
+                    <>
+                      {!!t.unconfirmed?.length && <RowNote>Relies on a value not yet confirmed, so it counts as unresolved.</RowNote>}
+                      {t.variation === "sought" && v && (
+                        <RowNote>
+                          {v.clause}: {v.note}
+                        </RowNote>
                       )}
-                      {t.variation === "not-needed" && <p className="mt-1 text-xs text-olive/70">Variation recorded but not needed: the test passes.</p>}
-                    </td>
-                    <td className="block text-olive/85 tabular-nums sm:table-cell sm:px-3 sm:py-2 sm:text-right sm:text-olive">
-                      <span className="sm:sr-only">Site / control: </span>
-                      {t.detail}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      {t.variation === "not-needed" && <RowNote>Variation recorded but not needed: the test passes.</RowNote>}
+                    </>
+                  ) : undefined}
+                </ValueRow>
+              );
+            })}
+          </RowGroup>
         ) : (
-          <Note>The standards can&apos;t be tested until the missing site values are filled in.</Note>
+          <Section title="Standards test" id="standards">
+            <Note>The standards can&apos;t be tested until the missing site values are filled in.</Note>
+          </Section>
         )}
         {fsrArea !== null && cfg.devType === "duplex" && (
           <Note>
@@ -246,38 +228,33 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             Torrens lots test applies only to Torrens title.
           </Note>
         )}
-      </Section>
+      </div>
 
-      <Section title="Constraints, DCP and due diligence">
-        {Object.entries(CHECKLIST).map(([group, items]) => (
-          <div key={group} className="space-y-2">
-            <h3 className="font-semibold">{group}</h3>
-            <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
-              {items.map((item) => {
-                const c = checks[item];
-                const m = meta.checks[item];
-                return (
-                  <li key={item} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[1fr_10rem]">
-                    <span>
-                      {item}
-                      {m?.accepted === false && (
-                        <span className="ml-2">
-                          <UnconfirmedPill />
-                        </span>
-                      )}
-                    </span>
-                    <span className={c?.s === "Issue" ? "font-semibold text-[#8f3a25]" : c?.s ? "font-medium" : "text-olive/60"}>
-                      {c?.s || "Not checked"}
-                    </span>
-                    {c?.n && <span className="text-olive/75 sm:col-span-2">{c.n}</span>}
-                    {m?.source && <FieldSource source={m.source} url={m.sourceUrl} className="sm:col-span-2" />}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </Section>
+      {Object.entries(CHECKLIST).map(([group, items]) => (
+        <RowGroup key={group} title={group}>
+          {items.map((item) => {
+            const c = checks[item];
+            const m = meta.checks[item];
+            return (
+              <ValueRow
+                key={item}
+                id={checkAnchor(item)}
+                fields={[`check:${item}`]}
+                label={item}
+                value={c?.s || notSet("Not checked")}
+                confirmed={m ? m.accepted !== false : undefined}
+              >
+                {c?.n || m?.source ? (
+                  <>
+                    {m?.source && <RowSource source={m.source} url={m.sourceUrl} />}
+                    {c?.n && <RowNote>{c.n}</RowNote>}
+                  </>
+                ) : undefined}
+              </ValueRow>
+            );
+          })}
+        </RowGroup>
+      ))}
     </div>
   );
 }
@@ -299,26 +276,29 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
   const lineValue = (key: string, kind: string): ReactNode =>
     kind === "money" ? money(n(inputs, key)) : kind === "count" ? (n(inputs, key) ?? "—") : quantity(n(inputs, key), "m²");
   const otherLines = cfg.productLineRows.filter((r) => !["buildRate", "gfaEach", "dwellings"].includes(r.key));
+  const frontBack = p.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15;
   return (
     <div className="space-y-8">
-      <Section title="Product">
-        <Fields rows={cfg.productFields.map((f): [ReactNode, ReactNode] => [f.label, p[f.key] || "—"])} />
-      </Section>
-      <Section title="What the product sets">
-        <Fields
-          rows={[
-            ...(cfg.devType === "duplex" ? [] : ([["Dwellings", dwellings ?? "—"]] as [ReactNode, ReactNode][])),
-            ["Build rate", buildRate === null ? "—" : `${money(buildRate)}/m²`],
-            ["GFA per dwelling", quantity(gfaEach, "m²")],
-            [cfg.devType === "duplex" ? "Max GFA per dwelling at the dual occupancy FSR" : "Max GFA per dwelling at FSR", area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"],
-            [`Construction (${dwellings ?? "?"} dwellings, before prelims)`, money(construction)],
-            ...otherLines.map((r): [ReactNode, ReactNode] => [r.label, lineValue(r.key, r.kind)]),
-          ]}
+      <RowGroup title="Product">
+        {cfg.productFields.map((f) => (
+          <ValueRow key={f.key} label={f.label} value={p[f.key] || "—"}>
+            {f.key === "type" && frontBack ? <RowNote>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</RowNote> : undefined}
+          </ValueRow>
+        ))}
+      </RowGroup>
+      <RowGroup title="What the product sets">
+        {cfg.devType !== "duplex" && <ValueRow label="Dwellings" value={dwellings ?? "—"} />}
+        <ValueRow label="Build rate" value={buildRate === null ? "—" : `${money(buildRate)}/m²`} />
+        <ValueRow label="GFA per dwelling" value={quantity(gfaEach, "m²")} />
+        <ValueRow
+          label={cfg.devType === "duplex" ? "Max GFA per dwelling at the dual occupancy FSR" : "Max GFA per dwelling at FSR"}
+          value={area !== null && fsr !== null && dwellings ? quantity(Math.floor((area * fsr) / dwellings), "m²") : "—"}
         />
-        {p.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15 && (
-          <Note>Front-and-back layouts usually need room for a side driveway. Check the frontage and the DCP access controls.</Note>
-        )}
-      </Section>
+        <ValueRow label={`Construction (${dwellings ?? "?"} dwellings, before prelims)`} value={money(construction)} />
+        {otherLines.map((r) => (
+          <ValueRow key={r.key} label={r.label} value={lineValue(r.key, r.kind)} />
+        ))}
+      </RowGroup>
     </div>
   );
 }
@@ -334,131 +314,80 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
   const priceOverride = n(inputs, "priceOverride") ?? 0;
   return (
     <div id="sales" className="scroll-mt-4 space-y-8">
-      <Section
-        title="Comparable sales"
-        intro={cfg.salesIntro}
-      >
-        {bundle.sales.length === 0 ? (
-          <Note>No sales on file.</Note>
-        ) : (
-          <>
-            <ul className="space-y-2 sm:hidden" data-testid="sales-cards" aria-label="Comparable sales">
-              {bundle.sales.map((c) => {
-                const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
-                const match = beds !== null && c.beds === beds;
-                return (
-                  <li key={c.id} className={`rounded-lg border-2 border-olive/10 p-3 text-sm ${match ? "bg-tan/10" : "bg-white/50"}`}>
-                    <p className="font-medium">
-                      {c.address}
-                      {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs font-normal">Licensed</span>}
-                    </p>
-                    <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
-                    {dups.has(c.id) && <p className="text-xs font-medium text-[#8f3a25]">Possible duplicate of {dups.get(c.id)!.join(" and ")}</p>}
-                    <p className="text-olive/80">
-                      {monthYear(c.sold_date)} · <strong className="text-olive tabular-nums">{money(c.price)}</strong>
-                      {match && " · same bedrooms"}
-                    </p>
-                    <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 tabular-nums">
-                      {(
-                        [
-                          ["Land", c.land_m2 === null ? "—" : `${quantity(c.land_m2)} m²`],
-                          ["GFA", c.gfa_m2 === null ? "—" : `${quantity(c.gfa_m2)} m²`],
-                          ["Beds", c.beds ?? "—"],
-                          ["Adj", c.adjustment_pct === null ? "—" : `${quantity(c.adjustment_pct)}%`],
-                          ["Adj. $/m²", adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"],
-                          ["Used", c.included ? "Yes" : "No"],
-                        ] as const
-                      ).map(([k, v]) => (
-                        <div key={k}>
-                          <dt className="text-xs text-olive/70">{k}</dt>
-                          <dd>{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </li>
-                );
-              })}
-            </ul>
-          <div className="hidden overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50 sm:block">
-            <table className="w-full min-w-[50rem] text-left text-sm">
-              <caption className="sr-only">Comparable sales. Rows with the same bedroom count as the product are marked.</caption>
-              <thead className="border-b-2 border-olive/10 text-olive/80">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Address</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Sold</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Price</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Land m²</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">GFA m²</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Beds</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Adj %</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Adj. $/m²</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Used</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Source</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-olive/10">
-                {bundle.sales.map((c) => {
-                  const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
-                  const match = beds !== null && c.beds === beds;
-                  return (
-                    <tr key={c.id} className={match ? "bg-tan/10" : undefined}>
-                      <td className="px-3 py-2">
-                        {match && <span className="sr-only">Same bedrooms: </span>}
-                        {c.address}
-                        {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">Licensed</span>}
-                        {dups.has(c.id) && <span className="block text-xs font-medium text-[#8f3a25]" data-testid="possible-duplicate">Possible duplicate of {dups.get(c.id)!.join(" and ")}</span>}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{monthYear(c.sold_date)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{money(c.price)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{quantity(c.land_m2)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{quantity(c.gfa_m2)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{c.beds ?? "—"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{quantity(c.adjustment_pct)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"}</td>
-                      <td className="px-3 py-2">{c.included ? "Yes" : "No"}</td>
-                      <td className="px-3 py-2">
-                        <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} fallback="—" />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
-        )}
+      <p className="text-olive/80">{cfg.salesIntro}</p>
+      <div className="space-y-2" data-testid="sales-cards">
+        <RowGroup title="Comparable sales">
+          {bundle.sales.length === 0 && <p className="px-3 py-2 text-sm text-olive/75">No sales on file.</p>}
+          {bundle.sales.map((c) => {
+            const adjusted = c.price !== null ? c.price * (1 + (c.adjustment_pct ?? 0) / 100) : null;
+            const match = beds !== null && c.beds === beds;
+            return (
+              <ValueRow
+                key={c.id}
+                id={`sale-${c.id}`}
+                ids={saleItemIds(c.id)}
+                label={
+                  <>
+                    {c.address}
+                    {c.licensed && <span className="ml-2 rounded bg-olive/10 px-1.5 text-xs">Licensed</span>}
+                  </>
+                }
+                value={`${money(c.price)} · ${monthYear(c.sold_date)}`}
+                fallback={c.included ? "Used" : "Not used"}
+              >
+                {dups.has(c.id) && (
+                  <p className="font-medium text-[#8f3a25]" data-testid="possible-duplicate">
+                    Possible duplicate of {dups.get(c.id)!.join(" and ")}
+                  </p>
+                )}
+                <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
+                {match && <RowNote>Same bedrooms as the product.</RowNote>}
+                <dl className="grid grid-cols-3 gap-x-3 gap-y-1 tabular-nums sm:grid-cols-6">
+                  {(
+                    [
+                      ["Land", c.land_m2 === null ? "—" : `${quantity(c.land_m2)} m²`],
+                      ["GFA", c.gfa_m2 === null ? "—" : `${quantity(c.gfa_m2)} m²`],
+                      ["Beds", c.beds ?? "—"],
+                      ["Adj", c.adjustment_pct === null ? "—" : `${quantity(c.adjustment_pct)}%`],
+                      ["Adj. $/m²", adjusted !== null && c.gfa_m2 ? money(adjusted / c.gfa_m2) : "—"],
+                      ["Used", c.included ? "Yes" : "No"],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-xs text-olive/70">{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </ValueRow>
+            );
+          })}
+        </RowGroup>
         {!canSeeLicensed && <Note>Licensed sales data isn&apos;t shown to Viewers.</Note>}
-        <Fields
-          rows={[
-            ["Sales used", stats?.n ?? 0],
-            ["Median adjusted price", money(stats?.med)],
-            ["Average adjusted $/m² GFA", money(stats?.rate)],
-            ["Implied by $/m² × your GFA", stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"],
-          ]}
-        />
-      </Section>
+      </div>
 
-      <Section title="Exit">
-        <Fields
-          rows={[
-            ["Exit strategy", String(inputs.scenario ?? "—")],
-            ...(cfg.devType === "townhouses"
-              ? ([
-                  ...(inputs.scenario === "Sell all but N, keep N" ? [["Dwellings kept", n(inputs, "keep") ?? "—"]] : []),
-                  ["Sales timing", salesTimingLabel(inputs.salesTiming)],
-                ] as [ReactNode, ReactNode][])
-              : []),
-            ["Sale price per dwelling (override)", priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"],
-            ["Agent commission", pctValue(n(inputs, "agentPct"))],
-            ["Marketing & styling", money(n(inputs, "marketing"))],
-            ["Sale legals per dwelling", money(n(inputs, "saleLegal"))],
-          ]}
-        />
+      <RowGroup title="What the sales give">
+        <ValueRow label="Sales used" value={String(stats?.n ?? 0)} />
+        <ValueRow label="Median adjusted price" value={money(stats?.med)} />
+        <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
+        <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
+      </RowGroup>
+
+      <div className="space-y-2">
+        <RowGroup title="Exit">
+          <ValueRow label="Exit strategy" value={String(inputs.scenario ?? "—")} />
+          {cfg.devType === "townhouses" && inputs.scenario === "Sell all but N, keep N" && <ValueRow label="Dwellings kept" value={String(n(inputs, "keep") ?? "—")} />}
+          {cfg.devType === "townhouses" && <ValueRow label="Sales timing" value={salesTimingLabel(inputs.salesTiming)} />}
+          <ValueRow label="Sale price per dwelling (override)" value={priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"} />
+          <ValueRow label="Agent commission" value={pctValue(n(inputs, "agentPct"))} />
+          <ValueRow label="Marketing & styling" value={money(n(inputs, "marketing"))} />
+          <ValueRow label="Sale legals per dwelling" value={money(n(inputs, "saleLegal"))} />
+        </RowGroup>
         <Note>
           The company is GST registered. GST on the new dwellings is calculated under the margin scheme: (sale price − purchase price share) ÷ 11. Costs
           are entered ex-GST because input tax credits are claimed.
         </Note>
-      </Section>
+      </div>
     </div>
   );
 }
@@ -467,65 +396,62 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
 
 export function CostsPanel({ bundle, inputs, results }: PanelProps) {
   const cfg = configFor(devTypeOf(bundle));
-  /** The duplex wording, unless the type words it differently, plus the type's note. */
-  const l = (k: string, duplexLabel: string) => withHint(cfg.inputLabels[k] ?? duplexLabel, cfg.inputHints[k]);
   const m = (k: string) => money(n(inputs, k));
   const p = (k: string) => pctValue(n(inputs, k));
   const dutyOverride = n(inputs, "dutyOverride") ?? 0;
+  /** One cost: the type's wording where it differs, and its note inside the row. */
+  const row = (k: string, label: string, value: ReactNode, note?: ReactNode) => {
+    const hint = note ?? cfg.inputHints[k];
+    return (
+      <ValueRow key={k} fields={k === "purchase" ? ["purchase"] : []} label={cfg.inputLabels[k] ?? label} value={value}>
+        {hint ? <RowNote>{hint}</RowNote> : undefined}
+      </ValueRow>
+    );
+  };
   return (
     <div className="space-y-8">
-      <Section title="Acquisition">
-        <Fields
-          rows={[
-            ["Purchase price", m("purchase")],
-            ["Transfer duty (override)", dutyOverride > 0 ? money(dutyOverride) : "None: calculated"],
-            ["Purchase legals & conveyancing", m("purchLegal")],
-            ["Due diligence (s10.7, survey, B&P, asbestos)", m("dd")],
-          ]}
-        />
-        <Note>
-          Transfer duty used: {money(results?.analysis?.transferDuty)}
-          {dutyOverride > 0 ? " (override)" : " on the NSW general rates from 1 July 2026"}. Foreign purchaser surcharge is not included.
-        </Note>
-      </Section>
-      <Section title="Consultants & authorities">
-        <Fields
-          rows={[
-            ["Architect & design", m("architect")],
-            ["Structural / civil / hydraulic", m("engineers")],
-            ["Survey (detail & ID)", m("surveyor")],
-            ["BASIX, arborist, geotech, acoustic, landscape", m("reports")],
-            ["DA / CDC fees, PCA & certification", m("approval")],
-            [l("contrib", "Section 7.11 / 7.12 contributions"), m("contrib")],
-            ["Sydney Water s73, Ausgrid, NBN", m("services")],
-            [l("subdiv", "Subdivision (plans, council, registration)"), m("subdiv")],
-          ]}
-        />
-      </Section>
-      <Section title="Construction">
-        <Fields
-          rows={[
-            ["Demolition incl. asbestos removal", m("demo")],
-            ["Build rate on GFA (trade cost)", n(inputs, "buildRate") === null ? "—" : `${m("buildRate")}/m²`],
-            [l("external", "External works, driveways, fences, landscape"), m("external")],
-            [l("extras", "Pools & extras"), m("extras")],
-            ["Site preliminaries", p("prelims")],
-            ["Home warranty (HBCF)", p("hbcf")],
-            ["Long service levy", p("lsl")],
-            ["Contingency", p("cont")],
-          ]}
-        />
+      <RowGroup title="Acquisition">
+        {row("purchase", "Purchase price", m("purchase"))}
+        {row(
+          "dutyOverride",
+          "Transfer duty (override)",
+          dutyOverride > 0 ? money(dutyOverride) : "None: calculated",
+          <>
+            Transfer duty used: {money(results?.analysis?.transferDuty)}
+            {dutyOverride > 0 ? " (override)" : " on the NSW general rates from 1 July 2026"}. Foreign purchaser surcharge is not included.
+          </>,
+        )}
+        {row("purchLegal", "Purchase legals & conveyancing", m("purchLegal"))}
+        {row("dd", "Due diligence (s10.7, survey, B&P, asbestos)", m("dd"))}
+      </RowGroup>
+      <RowGroup title="Consultants & authorities">
+        {row("architect", "Architect & design", m("architect"))}
+        {row("engineers", "Structural / civil / hydraulic", m("engineers"))}
+        {row("surveyor", "Survey (detail & ID)", m("surveyor"))}
+        {row("reports", "BASIX, arborist, geotech, acoustic, landscape", m("reports"))}
+        {row("approval", "DA / CDC fees, PCA & certification", m("approval"))}
+        {row("contrib", "Section 7.11 / 7.12 contributions", m("contrib"))}
+        {row("services", "Sydney Water s73, Ausgrid, NBN", m("services"))}
+        {row("subdiv", "Subdivision (plans, council, registration)", m("subdiv"))}
+      </RowGroup>
+      <div className="space-y-2">
+        <RowGroup title="Construction">
+          {row("demo", "Demolition incl. asbestos removal", m("demo"))}
+          {row("buildRate", "Build rate on GFA (trade cost)", n(inputs, "buildRate") === null ? "—" : `${m("buildRate")}/m²`)}
+          {row("external", "External works, driveways, fences, landscape", m("external"))}
+          {row("extras", "Pools & extras", m("extras"))}
+          {row("prelims", "Site preliminaries", p("prelims"))}
+          {row("hbcf", "Home warranty (HBCF)", p("hbcf"))}
+          {row("lsl", "Long service levy", p("lsl"))}
+          {row("cont", "Contingency", p("cont"))}
+        </RowGroup>
         <Note>No builder margin: your company builds it, so the margin shows up as profit.</Note>
-      </Section>
-      <Section title="Holding costs (per year)">
-        <Fields
-          rows={[
-            ["Council & water rates", m("rates")],
-            [l("landTax", "Land tax"), m("landTax")],
-            ["Insurance (incl. construction works)", m("insur")],
-          ]}
-        />
-      </Section>
+      </div>
+      <RowGroup title="Holding costs (per year)">
+        {row("rates", "Council & water rates", m("rates"))}
+        {row("landTax", "Land tax", m("landTax"))}
+        {row("insur", "Insurance (incl. construction works)", m("insur"))}
+      </RowGroup>
     </div>
   );
 }
@@ -536,41 +462,33 @@ export function FinancePanel({ bundle, inputs }: PanelProps) {
   const prog = { approve: n(inputs, "mApprove") ?? 0, build: n(inputs, "mBuild") ?? 0, sell: n(inputs, "mSell") ?? 0 };
   return (
     <div className="space-y-8">
-      <Section title="Programme">
-        <Fields
-          rows={[
-            ["Purchase → approval", quantity(prog.approve, "months")],
-            ["Demolition & build", quantity(prog.build, "months")],
-            ["Sales period", quantity(prog.sell, "months")],
-            ["Total", quantity(totalMonths(prog), "months")],
-          ]}
-        />
-        <Note>
-          {isStandardSplit(prog)
-            ? "Standard split of the total (15 months is 3 / 10 / 2; 19 months is 4 / 12 / 3)."
-            : "Override: the months differ from the standard split of the total."}
-        </Note>
-      </Section>
-      <Section title="Finance">
-        <Fields
-          rows={[
-            ["Debt share of costs (LCR)", pctValue(n(inputs, "lvr"))],
-            ["Interest rate", `${pctValue(n(inputs, "rate"))} p.a.`],
-            ["Establishment & line fees", pctValue(n(inputs, "estab"))],
-            [
-              "Target margin on cost",
-              <>
-                {pctValue(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)))} <span className="text-sm font-normal text-olive/70">(organisation setting)</span>
-              </>,
-            ],
-          ]}
-        />
+      <RowGroup title="Programme">
+        <ValueRow label="Purchase → approval" value={quantity(prog.approve, "months")} />
+        <ValueRow label="Demolition & build" value={quantity(prog.build, "months")} />
+        <ValueRow label="Sales period" value={quantity(prog.sell, "months")} />
+        <ValueRow label="Total" value={quantity(totalMonths(prog), "months")}>
+          <RowNote>
+            {isStandardSplit(prog)
+              ? "Standard split of the total (15 months is 3 / 10 / 2; 19 months is 4 / 12 / 3)."
+              : "Override: the months differ from the standard split of the total."}
+          </RowNote>
+        </ValueRow>
+      </RowGroup>
+      <div className="space-y-2">
+        <RowGroup title="Finance">
+          <ValueRow label="Debt share of costs (LCR)" value={pctValue(n(inputs, "lvr"))} />
+          <ValueRow label="Interest rate" value={`${pctValue(n(inputs, "rate"))} p.a.`} />
+          <ValueRow label="Establishment & line fees" value={pctValue(n(inputs, "estab"))} />
+          <ValueRow label="Target margin on cost" value={pctValue(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)))}>
+            <RowNote>An organisation setting, the same for every site of this type.</RowNote>
+          </ValueRow>
+        </RowGroup>
         <Note>
           Equity goes in first: land, then soft costs, then construction. Debt interest is capitalised. IRR is worked out from monthly cash flows: land
           at month 0, soft costs spread across approval, construction across the build, and sale proceeds at the end
           {inputs.salesTiming === "staged" ? " or, with staged sales, as each dwelling settles (proceeds repay the loan first)" : ""}.
         </Note>
-      </Section>
+      </div>
     </div>
   );
 }

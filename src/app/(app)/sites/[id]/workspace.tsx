@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
-import { Note, Section, TestPill } from "@/components/feaso/bits";
+import { Note, Section } from "@/components/feaso/bits";
 import { FullResults, PhoneSummary, QuickResults, SummaryBar, type ResultsSource } from "@/components/feaso/results";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { configFor, devTypeOf } from "@/lib/sites/dev-types";
@@ -17,6 +17,9 @@ import type { SiteBundle } from "@/lib/sites/types";
 import { saveTabAction, setVariationAction } from "./actions";
 import { QuickCloseOut, StepCloseOut, usePublishLive } from "./live-stage";
 import { StepRail } from "./step-rail";
+import { RowGroup, RowNote, ValueRow } from "./value-row";
+import { DuplicatePairs } from "./duplicates";
+import { testWord } from "@/lib/sites/rows";
 import { CostsForm, FinanceForm, ProductForm, QuickForm, SalesForm, SiteForm, type FormProps } from "./forms";
 
 /**
@@ -134,7 +137,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
   };
 
   const Form = editTab === "quick" ? QuickForm : editTab === "pathway" ? null : FORMS[editTab];
-  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />;
+  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} results={shown} />;
   const saveBar = (nav?: StepNavProps) => (
     <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} hasForm={!!Form} nav={nav} guard={guard} />
   );
@@ -170,6 +173,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
         <div className="min-w-0 space-y-6">
           <h2 className="text-2xl font-semibold">{STEP_LABELS[step]}</h2>
           <StepCloseOut step={step} />
+          {step === "sales" && <DuplicatePairs bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
           {step === "pathway" ? pathway : form}
           {step === "site" && (
             <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
@@ -297,78 +301,81 @@ function Standards({ bundle, token, results, dirty, pending, startTransition, af
   }
   const variable = (t: string) => configFor(devType).variableTests.includes(t);
   return (
-    <Section title="Standards test" id="standards" intro={dirty ? "Shows the saved site. Save your changes to update it." : undefined}>
-      <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
-        {results.standards.map((t) => (
-          <li key={t.id} className="space-y-2 px-3 py-2 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{t.label}</span>
-              <span className="flex flex-wrap items-center gap-3">
-                <span className="tabular-nums text-olive/80">{t.detail}</span>
-                <TestPill status={t.status} unconfirmed={!!t.unconfirmed?.length} variation={t.variation} />
-              </span>
-            </div>
-            {t.variation && variations[t.id] && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-tan/10 px-2 py-1">
-                <p className="text-olive/85">
-                  {t.variation === "not-needed" ? "Variation recorded but not needed: the test passes. " : ""}
-                  {variations[t.id]!.clause}: {variations[t.id]!.note}
-                </p>
-                <button
-                  type="button"
-                  className={buttonClass.quiet}
-                  disabled={dirty || pending}
-                  onClick={() => startTransition(async () => after(await setVariationAction(id, token, t.id, null)))}
-                >
-                  Clear variation
-                </button>
-              </div>
-            )}
-            {variable(t.id) && t.status !== "pass" && !t.variation && open !== t.id && (
-              <button type="button" className={buttonClass.secondary} disabled={dirty || pending} onClick={() => setOpen(t.id)}>
-                Seek variation
-              </button>
-            )}
-            {open === t.id && (
-              <form
-                className="space-y-2 rounded-md border-2 border-tan bg-white/70 p-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  startTransition(async () => {
-                    const r = await setVariationAction(id, token, t.id, { clause, note });
-                    after(r);
-                    if (r.ok) {
-                      setOpen(null);
-                      setNote("");
-                    }
-                  });
-                }}
-              >
-                <p className="font-medium" role="note">
-                  {VARIATION_REMINDER}
-                </p>
-                <label className="block space-y-1">
-                  <span>Clause</span>
-                  <input className={inputClass} value={clause} onChange={(e) => setClause(e.target.value)} />
-                </label>
-                <label className="block space-y-1">
-                  <span>Why a variation is justified (required)</span>
-                  <textarea className={`${inputClass} min-h-24 py-2`} value={note} onChange={(e) => setNote(e.target.value)} required />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" className={buttonClass.primary} disabled={pending}>
-                    Record variation sought
-                  </button>
-                  <button type="button" className={buttonClass.quiet} onClick={() => setOpen(null)}>
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-2">
+      <RowGroup title="Standards test" id="standards" intro={dirty ? "Shows the saved site. Save your changes to update it." : undefined}>
+        {results.standards.map((t) => {
+          const v = variations[t.id];
+          const canSeek = variable(t.id) && t.status !== "pass" && !t.variation;
+          const body = (t.variation && v) || canSeek || open === t.id || !!t.unconfirmed?.length;
+          return (
+            <ValueRow key={t.id} id={`test-${t.id}`} fields={[`test:${t.id}`]} word={testWord(t)} label={t.label} value={<span className="font-normal text-olive/85">{t.detail}</span>}>
+              {body ? (
+                <>
+                  {!!t.unconfirmed?.length && <RowNote>Relies on a value not yet confirmed, so it counts as unresolved.</RowNote>}
+                  {t.variation && v && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-olive/85">
+                        {t.variation === "not-needed" ? "Variation recorded but not needed: the test passes. " : ""}
+                        {v.clause}: {v.note}
+                      </p>
+                      <button
+                        type="button"
+                        className={buttonClass.quiet}
+                        disabled={dirty || pending}
+                        onClick={() => startTransition(async () => after(await setVariationAction(id, token, t.id, null)))}
+                      >
+                        Clear variation
+                      </button>
+                    </div>
+                  )}
+                  {canSeek && open !== t.id && (
+                    <button type="button" className={buttonClass.secondary} disabled={dirty || pending} onClick={() => setOpen(t.id)}>
+                      Seek variation
+                    </button>
+                  )}
+                  {open === t.id && (
+                    <form
+                      className="space-y-2 rounded-md border-2 border-tan bg-white/70 p-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        startTransition(async () => {
+                          const r = await setVariationAction(id, token, t.id, { clause, note });
+                          after(r);
+                          if (r.ok) {
+                            setOpen(null);
+                            setNote("");
+                          }
+                        });
+                      }}
+                    >
+                      <p className="font-medium" role="note">
+                        {VARIATION_REMINDER}
+                      </p>
+                      <label className="block space-y-1">
+                        <span>Clause</span>
+                        <input className={inputClass} value={clause} onChange={(e) => setClause(e.target.value)} />
+                      </label>
+                      <label className="block space-y-1">
+                        <span>Why a variation is justified (required)</span>
+                        <textarea className={`${inputClass} min-h-24 py-2`} value={note} onChange={(e) => setNote(e.target.value)} required />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="submit" className={buttonClass.primary} disabled={pending}>
+                          Record variation sought
+                        </button>
+                        <button type="button" className={buttonClass.quiet} onClick={() => setOpen(null)}>
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </>
+              ) : undefined}
+            </ValueRow>
+          );
+        })}
+      </RowGroup>
       <Note>A failed standard with a variation sought counts as unresolved, so the verdict is Marginal at best instead of No-go.</Note>
-    </Section>
+    </div>
   );
 }
