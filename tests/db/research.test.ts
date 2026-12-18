@@ -22,7 +22,7 @@ import { readProposals } from "@/lib/sites/proposals";
 import { executeResearch, NO_ADDRESS, researchStatus, RUNNING_ALREADY, startResearch, STALE_ERROR } from "@/lib/sites/research-run";
 import { PORTAL_DIFFERS } from "@/lib/sites/research-proposals";
 import { createSite, NOT_ALLOWED, saveEdit, type Actor } from "@/lib/sites/save";
-import type { ClaudeFn } from "@/lib/research/call";
+import { kindOf, type ClaudeFn } from "@/lib/research/call";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 
 let w: World;
@@ -74,18 +74,23 @@ describe("a research run", () => {
   it("reserves A$12 before the call, then settles at the actual cost", async () => {
     expect(run.reservedRow).toMatchObject({ status: "reserved", reserved_aud: 12, kind: "research", run_id: run.runId, site_id: siteId });
     const u = await usageRow(run.usageId);
-    expect(u).toMatchObject({ status: "settled", model: "claude-opus-5-5", cost_usd: 0.4256, usd_aud_rate: 1.55 });
-    expect(Number(u.cost_aud)).toBeCloseTo(0.6597, 4);
-    expect(run.result).toMatchObject({ status: "partial", salesAdded: 2, costUsd: 0.4256, error: null });
+    // Two calls side by side (part 4), each replaying the fixture: one settlement for both.
+    expect(u).toMatchObject({ status: "settled", model: "claude-opus-5-5", cost_usd: 0.8512, usd_aud_rate: 1.55 });
+    expect(Number(u.cost_aud)).toBeCloseTo(1.3194, 4);
+    expect(run.result).toMatchObject({ status: "partial", salesAdded: 2, costUsd: 0.8512, error: null });
   });
 
   it("ran the planning lookup first and gave Claude the Portal's values as the authority", async () => {
     const r = await runRow(run.runId);
     expect(r).toMatchObject({ kind: "research", status: "partial", run_by: w.users.aAnalyst1.id, model: "claude-opus-5-5", cost_aud: 0, searches: 0 });
-    expect(r.steps).toMatchObject({ planning: { status: "done", reused: false }, claude: { status: "done" }, sales: { status: "done", added: 2 } });
+    expect(r.steps).toMatchObject({ planning: { status: "done", reused: false }, claude: { status: "done" }, sales_research: { status: "done" }, sales: { status: "done", added: 2 } });
     expect(r.inputs).toMatchObject({ kind: "research", address: EARLWOOD, devType: "duplex", promptVersion: expect.stringMatching(/^5c-2/), model: "claude-opus-5-5", effort: "medium" });
-    expect(claude.requests).toHaveLength(2);
-    expect(claude.requests[0].messages[0].content).toContain('"value":"R2 Low Density Residential"');
+    // Planning and sales: a request and its continuation each.
+    expect(claude.requests.map(kindOf).sort()).toEqual(["planning", "planning", "sales", "sales"]);
+    const first = (k: string) => claude.requests.find((q) => kindOf(q) === k)!.messages[0].content as string;
+    expect(first("planning")).toContain('"value":"R2 Low Density Residential"');
+    expect(first("sales")).not.toContain("Planning Portal lookup");
+    expect(first("sales")).toContain("Recent months to search by name: December 2026");
     const planningRuns = must(await w.admin.from("research_runs").select("id, kind").eq("site_id", siteId).eq("kind", "planning"), "planning") as unknown[];
     expect(planningRuns).toHaveLength(1);
   });
@@ -324,19 +329,22 @@ describe("when the call goes wrong", () => {
       throw new Error("overloaded");
     };
     const r = await research(w.users.aAnalyst1, siteId, failing);
-    expect(r.result).toMatchObject({ status: "failed", error: "The research run failed.", costUsd: 0 });
+    expect(r.result).toMatchObject({ status: "failed", costUsd: 0 });
+    expect(r.result.error).toMatch(/The planning research didn't finish: overloaded.*The sales research didn't finish: overloaded/);
     expect(await usageRow(r.usageId)).toMatchObject({ status: "released" });
-    expect(await runRow(r.runId)).toMatchObject({ status: "failed", steps: { planning: { status: "done" }, claude: { status: "failed" }, sales: { status: "skipped" } } });
+    expect(await runRow(r.runId)).toMatchObject({ status: "failed", steps: { planning: { status: "done" }, claude: { status: "failed" }, sales_research: { status: "failed" }, sales: { status: "skipped" } } });
     expect((await siteRow(siteId)).research_status).toBe("failed");
   });
 
   it("a refusal is settled at what it used, and nothing reaches the site", async () => {
     const siteId = await newSite(w.users.aAnalyst1);
     const r = await research(w.users.aAnalyst1, siteId, replayClaude([answerMessage("", { stop_reason: "refusal" })]));
-    expect(r.result).toMatchObject({ status: "failed", error: "Claude declined the request.", salesAdded: 0 });
+    expect(r.result).toMatchObject({ status: "failed", salesAdded: 0 });
+    expect(r.result.error).toMatch(/Claude declined the request/);
     const u = await usageRow(r.usageId);
     expect(u).toMatchObject({ status: "settled" });
-    expect(Number(u.cost_usd)).toBeCloseTo(0.008, 6);
+    // Both calls were refused: each used a little.
+    expect(Number(u.cost_usd)).toBeCloseTo(0.016, 6);
     expect(await salesOf(siteId)).toHaveLength(0);
   });
 

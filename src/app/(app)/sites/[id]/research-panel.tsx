@@ -42,7 +42,8 @@ type Props = {
 
 const STEP_LABEL: [keyof Steps, string][] = [
   ["planning", "Planning lookup"],
-  ["claude", "Web research (Claude)"],
+  ["claude", "Planning research (Claude)"],
+  ["sales_research", "Sales research (Claude)"],
   ["sales", "Comparable sales"],
 ];
 const PLACE_WORDS: Record<string, string> = { "no match": "not found", "several matches": "more than one match", timeout: "the register didn't answer in time", error: "the register lookup failed" };
@@ -61,14 +62,19 @@ const when = (iso: string | null) =>
 function StepList({ steps }: { steps: Steps }) {
   return (
     <ol className="space-y-1 text-sm" data-testid="research-steps">
-      {STEP_LABEL.map(([k, label]) => (
-        <li key={k} className="flex flex-wrap gap-2" data-step={k} data-state={steps[k].status}>
-          <span className="font-medium">{label}:</span>
-          <span>{STATE_TEXT[steps[k].status]}</span>
-          {k === "planning" && steps.planning.reused && <span className="text-olive/70">(reused a lookup from the last 7 days)</span>}
-          {k === "sales" && steps.sales.status === "done" && <span className="text-olive/70">({steps.sales.added ?? 0} added, unconfirmed)</span>}
-        </li>
-      ))}
+      {STEP_LABEL.map(([k, label]) => {
+        const st = steps[k];
+        // Older runs made one call: no separate sales research, and the call was "Web research".
+        if (!st) return null;
+        return (
+          <li key={k} className="flex flex-wrap gap-2" data-step={k} data-state={st.status}>
+            <span className="font-medium">{k === "claude" && !steps.sales_research ? "Web research (Claude)" : label}:</span>
+            <span>{STATE_TEXT[st.status]}</span>
+            {k === "planning" && steps.planning.reused && <span className="text-olive/70">(reused a lookup from the last 7 days)</span>}
+            {k === "sales" && steps.sales.status === "done" && <span className="text-olive/70">({steps.sales.added ?? 0} added, unconfirmed)</span>}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -381,16 +387,26 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                       {v.placement.approx.length > 0 && <> Measured from {v.placement.approx.map((m) => `the ${m.why === "lot" ? "lot" : "parent lot"} for ${m.address}`).join("; ")} (the address isn&apos;t on the register yet).</>}
                     </p>
                   )}
-                  {v.queries.length > 0 && (
-                    <div>
-                      <h4 className="font-medium">Searches ({v.queries.length})</h4>
-                      <ol className="list-decimal space-y-0.5 pl-5">
-                        {v.queries.map((q, i) => (
-                          <li key={i}>{q}</li>
-                        ))}
-                      </ol>
-                    </div>
+                  {(
+                    [
+                      [v.salesQueries.length ? "Planning searches" : "Searches", v.queries],
+                      ["Sales searches", v.salesQueries],
+                    ] as const
+                  ).map(([title, qs]) =>
+                    qs.length > 0 ? (
+                      <div key={title}>
+                        <h4 className="font-medium">
+                          {title} ({qs.length})
+                        </h4>
+                        <ol className="list-decimal space-y-0.5 pl-5">
+                          {qs.map((q, i) => (
+                            <li key={i}>{q}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    ) : null,
                   )}
+                  {v.suburbs.length > 0 && <p>Suburbs searched for sales, nearest first: {v.suburbs.join(", ")}.</p>}
                   {v.failedFetches.length > 0 && (
                     <div>
                       <h4 className="font-medium">Pages it couldn&rsquo;t open ({v.failedFetches.length})</h4>

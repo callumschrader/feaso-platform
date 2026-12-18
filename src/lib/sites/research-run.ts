@@ -23,7 +23,9 @@ import type { PlanningLookup } from "../planning/lookup.ts";
 import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { costUsd, NO_USAGE, RESERVE_AUD, type CallUsage } from "../spend/pricing.ts";
-import { CallError, researchRequest, runCall, RESEARCH_MODEL, type CallSettings, type ClaudeFn } from "../research/call.ts";
+import { RESEARCH_MODEL, type CallSettings, type ClaudeFn } from "../research/call.ts";
+import { runResearchCalls, type CallResult } from "../research/split.ts";
+import { nearbySuburbs } from "../research/suburbs.ts";
 import { distanceM, planSales, saleRow, type ExistingSale } from "../research/comps.ts";
 import { locateSale, placementSummary, type Located } from "../research/locate.ts";
 
@@ -191,50 +193,58 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const planning = await planningStep(db, actor, siteId, deps.fetchFn, refresh, deps.now ?? new Date());
     steps.planning = { status: planning.step ? "done" : "failed", ...(planning.runId ? { runId: planning.runId } : {}), reused: planning.reused };
 
-    // 2. Claude (paid; the reservation covers it).
+    // 2. Claude (paid; the reservation covers it): planning and sales side by side (part 4).
     steps.claude.status = "running";
+    steps.sales_research = { status: "running" };
     await save();
     const rate = await orgRate(secret, actor.orgId);
     const limitUsd = RESERVE_AUD.research / rate;
     const product = productSpec(bundle.scenario, devType);
-    const req = researchRequest({ address, devType, today, planning: planningForPrompt(planning.step), product }, deps.settings);
+    const sitePoint = planning.step?.lookup?.address.point ?? (await sitePointOf(db, siteId));
+    const suburbs = sitePoint ? await nearbySuburbs(deps.fetchFn, sitePoint, planning.step?.lookup?.address.matched ?? null) : null;
+    const input = { address, devType, today, planning: planningForPrompt(planning.step), product, suburbs };
     called = true;
-    let outcome;
-    try {
-      outcome = await runCall(deps.claude, req, limitUsd);
-    } catch (e) {
-      if (e instanceof CallError) {
-        usage = e.usage;
-        model = e.model;
-        if (!e.usage.byModel.length) called = false;
-      }
-      throw e;
-    }
-    usage = outcome.usage;
-    model = outcome.model;
+    const split = await runResearchCalls(deps.claude, input, deps.settings, limitUsd);
+    usage = split.usage;
+    model = split.model;
+    called = split.planning.called || split.sales.called;
     await settle();
 
-    const seen = seenSources(outcome.messages);
+    const seen = seenSources(split.messages);
     const found = (planning.step?.found ?? null) as PortalValues;
     const portalFacts = found ? { zone: found.zone?.value ?? null, maxFSR: found.maxFSR?.value ?? null, maxHt: found.maxHt?.value ?? null, minSub: found.minSub?.value ?? null } : null;
-    const checked = outcome.answer ? validateOutput(outcome.answer, seen, today, portalFacts, product) : null;
+    const checked = split.answer ? validateOutput(split.answer, seen, today, portalFacts, product) : null;
+    if (checked) checked.issues.unshift(...split.issues);
+    const meta = (c: CallResult) => ({
+      model: c.model,
+      fallbackModel: c.outcome?.fallbackModel ?? null,
+      stopReason: c.outcome?.stopReason ?? null,
+      error: c.error,
+      ...(c.outcome ? toolActivity(c.outcome.messages) : { queries: [], failedFetches: [] }),
+    });
+    const calls = { planning: meta(split.planning), sales: meta(split.sales) };
     const stepClaude = {
-      schema: 2,
+      schema: 3,
       promptVersion: PROMPT_VERSION,
-      model: outcome.model,
-      fallbackModel: outcome.fallbackModel,
-      stopReason: outcome.stopReason,
-      error: outcome.error,
+      model: split.model,
+      fallbackModel: calls.planning.fallbackModel ?? calls.sales.fallbackModel,
+      stopReason: calls.planning.stopReason,
+      error: split.answer ? null : split.issues.join(" "),
       date: today,
       output: checked?.output ?? null,
-      issues: checked?.issues ?? [],
+      issues: checked?.issues ?? split.issues,
       seen: seenForStore(seen.list),
-      ...toolActivity(outcome.messages),
+      suburbs,
+      calls,
+      // The searches of both calls (planning first) and every page that wouldn't open.
+      queries: [...calls.planning.queries, ...calls.sales.queries],
+      failedFetches: [...calls.planning.failedFetches, ...calls.sales.failedFetches],
     };
-    steps.claude.status = checked ? "done" : "failed";
-    await save({ step_claude: stepClaude as unknown as Json, model: outcome.model });
+    steps.claude.status = split.planning.error ? "failed" : "done";
+    steps.sales_research = { status: split.sales.error ? "failed" : "done" };
+    await save({ step_claude: stepClaude as unknown as Json, model: split.model });
     if (!checked) {
-      result.error = outcome.error ?? "No usable answer.";
+      result.error = split.issues.join(" ") || "No usable answer.";
       return await finish(db, actor, siteId, runId, steps, result, [], bundle.site.research_status);
     }
 
@@ -308,7 +318,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
   } catch (e) {
     console.error("research run failed:", e instanceof Error ? e.message : "unknown");
     result.error = "The research run failed.";
-    for (const k of ["planning", "claude", "sales"] as const) if (steps[k].status === "running") steps[k].status = "failed";
+    for (const k of ["planning", "claude", "sales_research", "sales"] as const) if (steps[k]?.status === "running") steps[k]!.status = "failed";
     return await finish(db, actor, siteId, runId, steps, result, [], null);
   } finally {
     await settle();
@@ -325,7 +335,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     priorResearchStatus: string | null,
     extra: Record<string, unknown> = {},
   ): Promise<Execution> {
-    for (const k of ["planning", "claude", "sales"] as const) if (st[k].status === "waiting") st[k].status = "skipped";
+    for (const k of ["planning", "claude", "sales_research", "sales"] as const) if (st[k]?.status === "waiting") st[k]!.status = "skipped";
     const status = r.error ? "failed" : r.status;
     r.status = status;
     r.filled = proposals.filter((p) => p.outcome === "filled").length;
@@ -343,6 +353,14 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     if (audit.error) console.error("research audit failed:", audit.error.code);
     return r;
   }
+}
+
+/** The site's point (set by the planning lookup), for the suburbs near it. */
+async function sitePointOf(db: SupabaseClient, siteId: string): Promise<{ lat: number; lng: number } | null> {
+  const r = await db.from("sites").select("lat, lng").eq("id", siteId).maybeSingle();
+  const lat = r.data?.lat as number | null | undefined;
+  const lng = r.data?.lng as number | null | undefined;
+  return typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null;
 }
 
 async function orgRate(secret: SupabaseClient, orgId: string): Promise<number> {

@@ -102,6 +102,17 @@ describe("parseSaleDate", () => {
   });
 });
 
+describe("shapeProblems per call (part 4)", () => {
+  it("a planning answer needs no sales; a sales answer needs no controls, and neither checks the other's keys", () => {
+    const planning = { listing: null, controls: {}, lmr: {}, dcp: [], constraints: [], summary: "", gaps: [], sources: [], sales: ["junk"] };
+    const sales = { sales: [], summary: "", gaps: [], sources: [], controls: { zone: "junk" } };
+    expect(shapeProblems(planning, "planning")).toEqual([]);
+    expect(shapeProblems(sales, "sales")).toEqual([]);
+    expect(shapeProblems(sales, "planning")).toContain('"listing" is missing');
+    expect(shapeProblems({ summary: "", gaps: [], sources: [] }, "sales")).toEqual(['"sales" is missing']);
+  });
+});
+
 describe("shapeProblems", () => {
   it("accepts the fixture's answer and names what's wrong otherwise", () => {
     expect(shapeProblems(raw)).toEqual([]);

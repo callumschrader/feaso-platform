@@ -39,6 +39,10 @@ export type ResearchRunView = {
   salesMerged: number;
   /** What the run searched for, in order (runs from research improvements part 1 on). */
   queries: string[];
+  /** The sales call's searches, when the run made two calls (part 4); its searches are then not in `queries`. */
+  salesQueries: string[];
+  /** The suburbs the sales call was told to search, nearest first (part 4). */
+  suburbs: string[];
   /** Pages the run tried to open and couldn't, in plain words. */
   failedFetches: { url: string; error: string }[];
   /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
@@ -97,6 +101,16 @@ function readPlacement(v: unknown): ResearchRunView["placement"] {
   return { placed, of, misses: read(v.misses), approx: read(v.approx) };
 }
 
+/** The run's searches: per call when it made two (part 4), else as one list. */
+function queriesOf(c: Obj): { queries: string[]; salesQueries: string[]; suburbs: string[] } {
+  const read = (v: unknown) => list(v).map((q) => text(q, 200)).filter(Boolean).slice(0, 100);
+  const calls = isObj(c.calls) ? c.calls : null;
+  const sub = isObj(c.suburbs) ? c.suburbs : {};
+  const suburbs = [text(sub.own, 60), ...list(sub.nearby).map((n) => text(n, 60))].filter(Boolean).slice(0, 10);
+  if (calls && isObj(calls.planning) && isObj(calls.sales)) return { queries: read(calls.planning.queries), salesQueries: read(calls.sales.queries), suburbs };
+  return { queries: read(c.queries), salesQueries: [], suburbs };
+}
+
 export function readResearchRun(row: ResearchRunRow | null | undefined): ResearchRunView | null {
   if (!row) return null;
   const c = isObj(row.step_claude) ? row.step_claude : {};
@@ -152,7 +166,7 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
     salesAdded: num(sales.added) ?? 0,
     salesSkipped: list(sales.skipped).length,
     salesMerged: num(sales.merged) ?? 0,
-    queries: list(c.queries).map((q) => text(q, 200)).filter(Boolean).slice(0, 100),
+    ...queriesOf(c),
     failedFetches: list(c.failedFetches).flatMap((f) => {
       const url = isObj(f) ? safeUrl(f.url) : null;
       return url ? [{ url, error: FETCH_ERRORS[text((f as Obj).error, 60)] ?? "couldn't be opened" }] : [];

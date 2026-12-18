@@ -463,7 +463,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
  * one repair attempt; individual bad values are left to validateOutput,
  * which drops them. Returns the problems, empty when the shape is right.
  */
-export function shapeProblems(raw: unknown): string[] {
+export function shapeProblems(raw: unknown, call: "planning" | "sales" | "merged" = "merged"): string[] {
   if (!isObj(raw)) return ["the answer isn't a JSON object"];
   const p: string[] = [];
   const kind = (v: unknown) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
@@ -471,21 +471,23 @@ export function shapeProblems(raw: unknown): string[] {
     if (!(key in raw)) p.push(`"${key}" is missing`);
     else if (!ok.includes(kind(raw[key]))) p.push(`"${key}" should be ${ok.join(" or ")}, not ${kind(raw[key])}`);
   };
-  want("listing", ["object", "null"]);
-  want("controls", ["object"]);
-  want("lmr", ["object"]);
-  want("dcp", ["array"]);
-  want("constraints", ["array"]);
-  want("sales", ["array"]);
+  if (call !== "sales") {
+    want("listing", ["object", "null"]);
+    want("controls", ["object"]);
+    want("lmr", ["object"]);
+    want("dcp", ["array"]);
+    want("constraints", ["array"]);
+  }
+  if (call !== "planning") want("sales", ["array"]);
   want("summary", ["string"]);
   want("gaps", ["array"]);
   want("sources", ["array"]);
-  if (isObj(raw.controls)) {
+  if (call !== "sales" && isObj(raw.controls)) {
     for (const f of CONTROL_FIELDS) {
       const e = raw.controls[f];
       if (e !== undefined && e !== null && !(isObj(e) && "value" in e && "sourceUrl" in e)) p.push(`controls.${f} should be {value, clause, sourceUrl, placeholder} or null`);
     }
   }
-  if (Array.isArray(raw.sales) && raw.sales.some((s) => !isObj(s))) p.push("every sale should be an object");
+  if (call !== "planning" && Array.isArray(raw.sales) && raw.sales.some((s) => !isObj(s))) p.push("every sale should be an object");
   return p;
 }
