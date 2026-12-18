@@ -197,47 +197,41 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
     const s = splitProgramme(t);
     report(f.setMany({ mApprove: String(s.approve), mBuild: String(s.build), mSell: String(s.sell) }));
   };
+  const period = (k: string, label: string) => (
+    <ValueRow key={k} label={label} value={draftValue(f.values[k] ?? "", "months")} changed={f.changed(k)}>
+      <RowNumber id={`fin-${k}`} label={label} unit="months" value={f.values[k] ?? ""} onChange={(v) => report(f.set(k, v))} />
+    </ValueRow>
+  );
+  const rate = (k: string, label: string, unit: string) => (
+    <ValueRow key={k} label={label} value={draftValue(f.values[k] ?? "", unit)} changed={f.changed(k)}>
+      <RowNumber id={`fin-${k}`} label={label} unit={unit} value={f.values[k] ?? ""} onChange={(v) => report(f.set(k, v))} />
+    </ValueRow>
+  );
   return (
     <div className="space-y-8">
-      <Section title="Programme">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <label htmlFor="fin-total" className="block text-sm font-medium">
-              Total months
-            </label>
-            <input id="fin-total" inputMode="numeric" className={`${inputClass} w-28 text-right`} value={total} onChange={(e) => setTotal(e.target.value)} />
+      <p className="text-olive/80">Open a row to change it. The full results are below.</p>
+      <RowGroup title="Programme">
+        {period("mApprove", "Purchase → approval")}
+        {period("mBuild", "Demolition & build")}
+        {period("mSell", "Sales period")}
+        <ValueRow label="Total" value={`${totalMonths(months)} months`}>
+          <RowNote>The standard split of 15 months is 3 / 10 / 2. Enter a total to split it the standard way, or change each period above.</RowNote>
+          <div className="flex flex-wrap items-end gap-3">
+            <RowNumber id="fin-total" label="Total months" value={total} onChange={setTotal} />
+            <button type="button" className={buttonClass.secondary} onClick={applyTotal}>
+              Use the standard split
+            </button>
           </div>
-          <button type="button" className={buttonClass.secondary} onClick={applyTotal}>
-            Use the standard split
-          </button>
-        </div>
-        <Note>The standard split of 15 months is 3 / 10 / 2. You can override each period below.</Note>
-        <NumberRows
-          rows={[
-            ["mApprove", "Purchase → approval", "months"],
-            ["mBuild", "Demolition & build", "months"],
-            ["mSell", "Sales period", "months"],
-          ]}
-          f={f}
-          onChange={(k, v) => report(f.set(k, v))}
-          prefix="fin"
-        />
-      </Section>
-      <Section title="Finance">
-        <NumberRows
-          rows={[
-            ["lvr", "Debt share of costs (LCR)", "%"],
-            ["rate", "Interest rate", "% p.a."],
-            ["estab", "Establishment & line fees", "%"],
-          ]}
-          f={f}
-          onChange={(k, v) => report(f.set(k, v))}
-          prefix="fin"
-        />
-        <Note>
-          Target margin on cost: {pct(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)) / 100, 0)}. This is an organisation setting, the same for every site of this type; Admins change it under Admin → Settings.
-        </Note>
-      </Section>
+        </ValueRow>
+      </RowGroup>
+      <RowGroup title="Finance">
+        {rate("lvr", "Debt share of costs (LCR)", "%")}
+        {rate("rate", "Interest rate", "% p.a.")}
+        {rate("estab", "Establishment & line fees", "%")}
+        <ValueRow label="Target margin on cost" value={pct(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)) / 100, 0)}>
+          <RowNote>An organisation setting, the same for every site of this type. Admins change it under Admin → Settings.</RowNote>
+        </ValueRow>
+      </RowGroup>
     </div>
   );
 }

@@ -513,41 +513,33 @@ export function FinancePanel({ bundle, inputs }: PanelProps) {
   const prog = { approve: n(inputs, "mApprove") ?? 0, build: n(inputs, "mBuild") ?? 0, sell: n(inputs, "mSell") ?? 0 };
   return (
     <div className="space-y-8">
-      <Section title="Programme">
-        <Fields
-          rows={[
-            ["Purchase → approval", quantity(prog.approve, "months")],
-            ["Demolition & build", quantity(prog.build, "months")],
-            ["Sales period", quantity(prog.sell, "months")],
-            ["Total", quantity(totalMonths(prog), "months")],
-          ]}
-        />
-        <Note>
-          {isStandardSplit(prog)
-            ? "Standard split of the total (15 months is 3 / 10 / 2; 19 months is 4 / 12 / 3)."
-            : "Override: the months differ from the standard split of the total."}
-        </Note>
-      </Section>
-      <Section title="Finance">
-        <Fields
-          rows={[
-            ["Debt share of costs (LCR)", pctValue(n(inputs, "lvr"))],
-            ["Interest rate", `${pctValue(n(inputs, "rate"))} p.a.`],
-            ["Establishment & line fees", pctValue(n(inputs, "estab"))],
-            [
-              "Target margin on cost",
-              <>
-                {pctValue(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)))} <span className="text-sm font-normal text-olive/70">(organisation setting)</span>
-              </>,
-            ],
-          ]}
-        />
+      <RowGroup title="Programme">
+        <ValueRow label="Purchase → approval" value={quantity(prog.approve, "months")} />
+        <ValueRow label="Demolition & build" value={quantity(prog.build, "months")} />
+        <ValueRow label="Sales period" value={quantity(prog.sell, "months")} />
+        <ValueRow label="Total" value={quantity(totalMonths(prog), "months")}>
+          <RowNote>
+            {isStandardSplit(prog)
+              ? "Standard split of the total (15 months is 3 / 10 / 2; 19 months is 4 / 12 / 3)."
+              : "Override: the months differ from the standard split of the total."}
+          </RowNote>
+        </ValueRow>
+      </RowGroup>
+      <div className="space-y-2">
+        <RowGroup title="Finance">
+          <ValueRow label="Debt share of costs (LCR)" value={pctValue(n(inputs, "lvr"))} />
+          <ValueRow label="Interest rate" value={`${pctValue(n(inputs, "rate"))} p.a.`} />
+          <ValueRow label="Establishment & line fees" value={pctValue(n(inputs, "estab"))} />
+          <ValueRow label="Target margin on cost" value={pctValue(targetMarginPct(bundle.orgDefaults, devTypeOf(bundle)))}>
+            <RowNote>An organisation setting, the same for every site of this type.</RowNote>
+          </ValueRow>
+        </RowGroup>
         <Note>
           Equity goes in first: land, then soft costs, then construction. Debt interest is capitalised. IRR is worked out from monthly cash flows: land
           at month 0, soft costs spread across approval, construction across the build, and sale proceeds at the end
           {inputs.salesTiming === "staged" ? " or, with staged sales, as each dwelling settles (proceeds repay the loan first)" : ""}.
         </Note>
-      </Section>
+      </div>
     </div>
   );
 }
