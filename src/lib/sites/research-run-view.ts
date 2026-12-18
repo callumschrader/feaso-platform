@@ -42,7 +42,7 @@ export type ResearchRunView = {
   /** Pages the run tried to open and couldn't, in plain words. */
   failedFetches: { url: string; error: string }[];
   /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
-  placement: { placed: number; of: number; misses: { address: string; why: string }[] } | null;
+  placement: { placed: number; of: number; misses: { address: string; why: string }[]; approx: { address: string; why: string }[] } | null;
   /** Sales just outside what a comparable needs, for a person to add (part 2). */
   nearMisses: NearMissView[];
   pending: Proposal[];
@@ -86,15 +86,15 @@ export const FETCH_ERRORS: Record<string, string> = {
   unavailable: "the fetch service was unavailable",
 };
 
-const PLACE_WHY = new Set(["no match", "several matches", "timeout", "error"]);
+const PLACE_WHY = new Set(["no match", "several matches", "timeout", "error", "parent lot", "lot"]);
 
 function readPlacement(v: unknown): ResearchRunView["placement"] {
   if (!isObj(v)) return null;
   const placed = num(v.placed);
   const of = num(v.of);
   if (placed === null || of === null) return null;
-  const misses = list(v.misses).flatMap((m) => (isObj(m) && text(m.address) && PLACE_WHY.has(String(m.why)) ? [{ address: text(m.address, 200), why: String(m.why) }] : []));
-  return { placed, of, misses: misses.slice(0, 20) };
+  const read = (l: unknown) => list(l).flatMap((m) => (isObj(m) && text(m.address) && PLACE_WHY.has(String(m.why)) ? [{ address: text(m.address, 200), why: String(m.why) }] : [])).slice(0, 20);
+  return { placed, of, misses: read(v.misses), approx: read(v.approx) };
 }
 
 export function readResearchRun(row: ResearchRunRow | null | undefined): ResearchRunView | null {

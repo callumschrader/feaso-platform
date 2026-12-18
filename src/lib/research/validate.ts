@@ -50,6 +50,8 @@ export type ResearchSale = {
   adjReason: string;
   url: string;
   seenIn: "opened" | "search_only";
+  /** "Lot 15 DP 13843" where the listing shows it (5c-2.5): places a new lettered address not yet on the register. Optional so older fixtures still type-check. */
+  lotDp?: string | null;
 };
 
 /** Why a sale found isn't a comparable but may be worth adding by hand (research improvements part 2). */
@@ -81,6 +83,13 @@ export type NearMiss = {
   description: string;
   url: string;
   seenIn: "opened" | "search_only";
+  lotDp?: string | null;
+};
+
+/** A Lot/DP as the listing gives it ("Lot 15 DP 13843"), or null. */
+export const lotDpOf = (v: unknown): string | null => {
+  const t = typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, 60) : "";
+  return /^lot\s*[0-9a-z]+\s*(?:,?\s*sec(?:tion)?\s*[0-9a-z]+)?\s*,?\s*(?:dp|sp)\s*\d+$/i.test(t) ? t : null;
 };
 
 /** The product being modelled (bedrooms, bathrooms, floor area per dwelling), as the research is told it. */
@@ -334,6 +343,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
       description: text(s.description, 280),
       url,
       seenIn: h === "opened" ? "opened" : "search_only",
+      lotDp: lotDpOf(s.lotDp),
     });
   };
   const thisYear = Number(today.slice(0, 4));
@@ -398,6 +408,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
       adjReason: text(s.adjReason, 200),
       url: String(s.url).trim(),
       seenIn: h === "opened" ? "opened" : "search_only",
+      lotDp: lotDpOf(s.lotDp),
     });
   });
   // Prefer sales whose page was opened (stable: newest-first order kept within each group).

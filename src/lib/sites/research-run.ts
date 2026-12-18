@@ -250,10 +250,10 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const points = new Map<ResearchSale, Located>();
     const rowOfficial = new Map<string, string | null>();
     await Promise.all([
-      ...out.sales.map(async (s) => points.set(s, await locateSale(deps.fetchFn, s.address))),
+      ...out.sales.map(async (s) => points.set(s, await locateSale(deps.fetchFn, s.address, { lotDp: s.lotDp }))),
       ...onFile.filter((e) => !e.address_key).map(async (e) => rowOfficial.set(e.id, (await locateSale(deps.fetchFn, e.address)).placed?.official ?? null)),
     ]);
-    const located = placementSummary(out.sales.map((s) => ({ address: s.address, located: points.get(s) ?? { placed: null, why: "error" } })));
+    const located = placementSummary(out.sales.map((s) => ({ address: s.address, located: points.get(s) ?? { placed: null, why: "error", basis: null } })));
     const origin = site.lat !== null && site.lng !== null ? { lat: site.lat, lng: site.lng } : null;
     const plan = planSales(
       out.sales,
@@ -262,7 +262,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
         const p = points.get(s)?.placed?.point;
         return p && origin ? distanceM(origin, p) : null;
       },
-      { sale: (s) => points.get(s)?.placed?.official ?? null, row: (e) => rowOfficial.get(e.id) ?? null },
+      { sale: (s) => points.get(s)?.placed?.official ?? null, row: (e) => rowOfficial.get(e.id) ?? null, basis: (s) => points.get(s)?.basis ?? null },
     );
     // Links (and gaps, on rows not used in the price) added to sales on file; guarded by updated_at.
     let merged = 0;

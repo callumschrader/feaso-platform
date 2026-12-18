@@ -378,6 +378,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                     <p>
                       Sales placed on the address register (for distances): {v.placement.placed} of {v.placement.of}.
                       {v.placement.misses.length > 0 && <> Not placed: {v.placement.misses.map((m) => `${m.address} (${PLACE_WORDS[m.why] ?? m.why})`).join("; ")}.</>}
+                      {v.placement.approx.length > 0 && <> Measured from {v.placement.approx.map((m) => `the ${m.why === "lot" ? "lot" : "parent lot"} for ${m.address}`).join("; ")} (the address isn&apos;t on the register yet).</>}
                     </p>
                   )}
                   {v.queries.length > 0 && (

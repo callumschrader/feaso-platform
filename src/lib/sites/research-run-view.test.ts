@@ -44,7 +44,7 @@ describe("readResearchRun", () => {
           queries: ["sold Earlwood duplex December 2026", 7, ""],
           failedFetches: [{ url: "https://adrianwilliam.com.au/3307/37a", error: "url_not_accessible" }, { url: "javascript:x", error: "url_not_accessible" }, { url: "https://x.com/a", error: "new_code" }],
         },
-        step_sales: { added: 1, located: { placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }, { address: "3 C St", why: "bogus" }] } },
+        step_sales: { added: 1, located: { placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }, { address: "3 C St", why: "bogus" }], approx: [{ address: "37B Earlwood Ave", why: "parent lot" }] } },
       }),
     )!;
     expect(v.queries).toEqual(["sold Earlwood duplex December 2026"]);
@@ -52,7 +52,7 @@ describe("readResearchRun", () => {
       { url: "https://adrianwilliam.com.au/3307/37a", error: "the site refused or didn't answer" },
       { url: "https://x.com/a", error: "couldn't be opened" },
     ]);
-    expect(v.placement).toEqual({ placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }] });
+    expect(v.placement).toEqual({ placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }], approx: [{ address: "37B Earlwood Ave", why: "parent lot" }] });
   });
 
   it("older runs have no searches, failed pages or placement", () => {

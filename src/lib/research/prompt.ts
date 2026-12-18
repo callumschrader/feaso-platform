@@ -19,9 +19,11 @@
  * checks), with the difference and an adjustment;
  * broader product wording ("semi", "attached", "brand new"…); "nearMisses"
  * for sales just outside (price not published, distance, date, type…).
+ * 5c-2.5 (part 3): "lotDp" on sales and near misses where the listing shows
+ * it, so a new lettered address not yet on the register can be placed.
  */
 
-export const PROMPT_VERSION = "5c-2.4";
+export const PROMPT_VERSION = "5c-2.5";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -166,6 +168,7 @@ export const OUTPUT_SCHEMA = {
           suggestedAdjPct: { ...num, description: "-30 to 30" },
           adjReason: { type: "string" },
           url: { type: "string" },
+          lotDp: strOrNull,
         },
       },
     },
@@ -188,6 +191,7 @@ export const OUTPUT_SCHEMA = {
           land: numOrNull,
           description: { type: "string" },
           url: { type: "string" },
+          lotDp: strOrNull,
         },
       },
     },
@@ -218,9 +222,9 @@ export const ANSWER_FORMAT = `Answer format (JSON). "S" means a sourced value: {
   "lmr": {"likelyInside": true|false|null, "confidence": "low"|"medium"|"high", "note": "..."},
   "dcp": [{"control": "...", "value": "...", "sourceUrl": "..."}],
   "constraints": [{"item": ${CONSTRAINT_KEYS.map((k) => `"${k}"`).join("|")}, "status": "found"|"not found"|"not checked", "note": "...", "sourceUrl": "..." or ""}],
-  "sales": [{"address": "12 Smith St, Earlwood", "date": "YYYY-MM-DD" or "YYYY-MM", "price": number, "product": "duplex half"|"semi-detached"|"townhouse"|"terrace"|"villa", "title": "Torrens"|"strata"|"community" or null, "buildYear": number or null, "land": m² or null, "gfa": m² or null, "beds": number or null, "baths": number or null, "cars": number or null, "newBuild": true|false|null, "description": "at most 200 characters, your own words", "suggestedAdjPct": number from -30 to 30, "adjReason": "...", "url": "..."}],
+  "sales": [{"address": "12 Smith St, Earlwood", "date": "YYYY-MM-DD" or "YYYY-MM", "price": number, "product": "duplex half"|"semi-detached"|"townhouse"|"terrace"|"villa", "title": "Torrens"|"strata"|"community" or null, "buildYear": number or null, "land": m² or null, "gfa": m² or null, "beds": number or null, "baths": number or null, "cars": number or null, "newBuild": true|false|null, "description": "at most 200 characters, your own words", "suggestedAdjPct": number from -30 to 30, "adjReason": "...", "url": "...", "lotDp": "Lot 2 DP 1234567" or null}],
   "context": [{"address": "...", "date": "YYYY-MM-DD" or "YYYY-MM", "price": number, "product": "house"|"duplex half"|..., "buildYear": number or null, "description": "your own words", "why": "e.g. established house, shows land value", "url": "..."}],
-  "nearMisses": [{"address": "...", "reason": "price not published"|"outside distance"|"outside date range"|"unclear type"|"bedrooms differ"|"floor area differs"|"address not on register", "note": "one line: what's missing or different", "date": "YYYY-MM-DD" or "YYYY-MM" or null, "price": number or null, "product": "..." or null, "beds": number or null, "gfa": m² or null, "land": m² or null, "description": "your own words", "url": "..."}],
+  "nearMisses": [{"address": "...", "reason": "price not published"|"outside distance"|"outside date range"|"unclear type"|"bedrooms differ"|"floor area differs"|"address not on register", "note": "one line: what's missing or different", "date": "YYYY-MM-DD" or "YYYY-MM" or null, "price": number or null, "product": "..." or null, "beds": number or null, "gfa": m² or null, "land": m² or null, "description": "your own words", "url": "...", "lotDp": "Lot 2 DP 1234567" or null}],
   "summary": "three short paragraphs",
   "gaps": ["..."],
   "sources": [{"title": "...", "url": "..."}]
@@ -239,7 +243,7 @@ Method, in order:
    The proposed product is in the user message. Include sales within one bedroom and about 25% of its floor area either way; give the difference in adjReason (e.g. "5 bedrooms against 4; larger") and suggest an adjustment % (-30 to 30) for it, with any others (size, age, lot, views, date), as one line.
    Listings describe this product in many ways: "duplex", "semi", "semi-detached", "attached", "dual occ", "torrens title duplex", "new home", "brand new", "near new", "townhouse", "terrace". Treat each as a candidate and decide what it is from the listing, not from the search words.
    Never put a clearly different product in "sales": no established or older houses, no large houses, no apartments or units. An established house that helps (e.g. as a land value guide) may go in "context", labelled with why; apartments go nowhere.
-   Near misses ("nearMisses", at most 10): a sale of the right kind of product you found but can't use as a comparable, so a person can check and add it: its price isn't published (give the date and anything else you found), it is just outside 1.5 km or 24 months, its type is unclear, it differs by more than one bedroom or 25% floor area, or its address (e.g. a new lettered address such as 37B) may not be registered yet. Give the reason and one line saying what's missing or different. Never list the same sale in both "sales" and "nearMisses".
+   Near misses ("nearMisses", at most 10): a sale of the right kind of product you found but can't use as a comparable, so a person can check and add it: its price isn't published (give the date and anything else you found), it is just outside 1.5 km or 24 months, its type is unclear, it differs by more than one bedroom or 25% floor area, or its address (e.g. a new lettered address such as 37B) may not be registered yet. Give the Lot/DP ("lotDp") of any sale or near miss whose listing shows it; new subdivisions often have one before their address is registered. Give the reason and one line saying what's missing or different. Never list the same sale in both "sales" and "nearMisses".
 7) Gaps: what you couldn't confirm and how to confirm it (s10.7 certificate, survey, LMR map, agent appraisal).
 
 Rules:

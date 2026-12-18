@@ -260,7 +260,7 @@ export function addNearMissSale(db: SupabaseClient, actor: Actor, siteId: string
     const nm = run.data ? readNearMisses(run.data.step_claude as Json)[add.index] : undefined;
     if (!nm || nm.address !== add.address) return { ok: false, error: NEAR_MISS_GONE };
 
-    const located = await locateSale(fetchFn, nm.address);
+    const located = await locateSale(fetchFn, nm.address, { lotDp: nm.lotDp });
     const key = propertyKey(nm.address, located.placed?.official ?? null);
     const mine = { key, date: add.soldDate, precision: add.precision, price: add.price };
     const same = bundle.sales.find((s) => relation(mine, { key: s.address_key || propertyKey(s.address, null), date: s.sold_date, precision: (s.sold_date_precision as "day" | "month" | undefined) ?? "day", price: s.price }) === "same");
@@ -269,7 +269,7 @@ export function addNearMissSale(db: SupabaseClient, actor: Actor, siteId: string
     const site = bundle.site;
     const point = located.placed?.point;
     const distance = point && site.lat !== null && site.lng !== null ? distanceM({ lat: site.lat, lng: site.lng }, point) : null;
-    const row = nearMissRow(nm, add, { addressKey: key, distanceM: distance, distanceBasis: "address" }, { orgId: site.org_id, siteId, userId: actor.userId, at: now.toISOString() });
+    const row = nearMissRow(nm, add, { addressKey: key, distanceM: distance, distanceBasis: located.basis }, { orgId: site.org_id, siteId, userId: actor.userId, at: now.toISOString() });
     const res = await db.from("sales_evidence").insert(row).select("id");
     if (res.error) throw new SaveError(res.error.code === "23505" ? "A sale at that address and date is already listed." : FAILED, res.error.code);
     // Not used in the price, so the results don't change; stored again to keep them current.

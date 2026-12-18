@@ -113,7 +113,7 @@ describe("a research run", () => {
     const sales = await salesOf(siteId);
     // The established house is context only (5c-2.3): never added to Sales.
     expect(sales.map((s) => s.address)).toEqual(["1/12 Banks St, Earlwood", "2/12 Banks St, Earlwood"]);
-    for (const s of sales) expect(s).toMatchObject({ source: "claude", accepted: false, included: false, licensed: true, run_id: run.runId, distance_m: null });
+    for (const s of sales) expect(s).toMatchObject({ source: "claude", accepted: false, included: false, licensed: true, run_id: run.runId, distance_m: null, distance_basis: null });
     // The register isn't in the replayed answers: the run records that none of the three finds was placed, and why.
     const r = await runRow(run.runId);
     expect(r.step_sales).toMatchObject({

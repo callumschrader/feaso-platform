@@ -8,7 +8,7 @@
  * area per dwelling) and the bedroom difference shown on a sale's row.
  * Pure, tested.
  */
-import { NEAR_MISS_REASONS, type NearMissReason, type ProductSpec } from "../research/validate.ts";
+import { lotDpOf, NEAR_MISS_REASONS, type NearMissReason, type ProductSpec } from "../research/validate.ts";
 import { productFromJson, type AppDevType } from "./dev-types.ts";
 import { BY_HAND } from "./edit.ts";
 import { safeUrl } from "./format.ts";
@@ -29,6 +29,7 @@ export type NearMissView = {
   description: string;
   url: string | null;
   seenIn: "opened" | "search_only";
+  lotDp: string | null;
 };
 
 export const NEAR_MISS_TEXT: Record<NearMissReason, string> = {
@@ -70,6 +71,7 @@ export function readNearMisses(stepClaude: Json | null | undefined): NearMissVie
           description: text(m.description, 280),
           url: safeUrl(m.url),
           seenIn: m.seenIn === "opened" ? "opened" : "search_only",
+          lotDp: lotDpOf(m.lotDp),
         },
       ];
     })
