@@ -32,6 +32,7 @@ import { PROMPT_VERSION, type DevTypeName } from "../research/prompt.ts";
 import { seenForStore, seenSources, toolActivity } from "../research/transcript.ts";
 import { validateOutput, type ResearchOutput, type ResearchSale } from "../research/validate.ts";
 import { devTypeOf } from "./dev-types.ts";
+import { productSpec } from "./near-misses.ts";
 import { loadSiteBundle } from "./load.ts";
 import { runPlanningLookup } from "./planning-run.ts";
 import { planFill, type Proposal } from "./proposals.ts";
@@ -195,7 +196,8 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     await save();
     const rate = await orgRate(secret, actor.orgId);
     const limitUsd = RESERVE_AUD.research / rate;
-    const req = researchRequest({ address, devType, today, planning: planningForPrompt(planning.step) }, deps.settings);
+    const product = productSpec(bundle.scenario, devType);
+    const req = researchRequest({ address, devType, today, planning: planningForPrompt(planning.step), product }, deps.settings);
     called = true;
     let outcome;
     try {
@@ -215,7 +217,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const seen = seenSources(outcome.messages);
     const found = (planning.step?.found ?? null) as PortalValues;
     const portalFacts = found ? { zone: found.zone?.value ?? null, maxFSR: found.maxFSR?.value ?? null, maxHt: found.maxHt?.value ?? null, minSub: found.minSub?.value ?? null } : null;
-    const checked = outcome.answer ? validateOutput(outcome.answer, seen, today, portalFacts) : null;
+    const checked = outcome.answer ? validateOutput(outcome.answer, seen, today, portalFacts, product) : null;
     const stepClaude = {
       schema: 2,
       promptVersion: PROMPT_VERSION,

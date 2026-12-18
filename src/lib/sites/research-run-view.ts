@@ -5,6 +5,7 @@
  * http(s) links are kept as links. No costs, prompts or tokens are here:
  * those live in api_usage, which only Admins can read. Pure, tested.
  */
+import { readNearMisses, type NearMissView } from "./near-misses.ts";
 import { CONSTRAINT_ITEMS, type ConstraintKey } from "../research/prompt.ts";
 import { safeUrl } from "./format.ts";
 import { readProposals, type Proposal } from "./proposals.ts";
@@ -42,6 +43,8 @@ export type ResearchRunView = {
   failedFetches: { url: string; error: string }[];
   /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
   placement: { placed: number; of: number; misses: { address: string; why: string }[] } | null;
+  /** Sales just outside what a comparable needs, for a person to add (part 2). */
+  nearMisses: NearMissView[];
   pending: Proposal[];
   decided: Proposal[];
   filled: Proposal[];
@@ -155,6 +158,7 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
       return url ? [{ url, error: FETCH_ERRORS[text((f as Obj).error, 60)] ?? "couldn't be opened" }] : [];
     }).slice(0, 50),
     placement: readPlacement(sales.located),
+    nearMisses: readNearMisses(row.step_claude),
     pending: proposals.filter((p) => p.outcome === "pending"),
     decided: proposals.filter((p) => p.outcome === "accepted" || p.outcome === "rejected"),
     filled: proposals.filter((p) => p.outcome === "filled"),

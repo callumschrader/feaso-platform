@@ -24,6 +24,11 @@ import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from
 import { evaluateSite } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
+import { nearMissRow, parseNearMissAdd, readNearMisses } from "./near-misses.ts";
+import type { FetchFn } from "../planning/arcgis.ts";
+import { distanceM } from "../research/comps.ts";
+import { propertyKey, relation } from "../research/dedupe.ts";
+import { locateSale } from "../research/locate.ts";
 import { type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
 export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
@@ -226,6 +231,48 @@ export function keepBothSales(db: SupabaseClient, actor: Actor, siteId: string, 
     if (!(await guardedUpdate(db, "sales_evidence", second.sale.id, second.sale.updated_at, { distinct_from: second.distinct_from }))) {
       return { ok: false, error: "Recorded on one of the two sales only. Reload and check." };
     }
+    await storeResults(db, siteId, now);
+    return { ok: true };
+  });
+}
+
+export const NEAR_MISS_GONE = "This near miss has changed. Reload the page.";
+
+/**
+ * "Add as sale…" on a research near miss (research improvements part 2). The
+ * person completes the price (and date); the sale arrives as a research sale
+ * (source 'claude', licensed, unconfirmed, not used in the price) with its
+ * link as the source and the price recorded as entered by hand
+ * (field_sources). Editors only; the near miss is read again from the stored
+ * run, a sale already on file is refused, and the address is placed on the
+ * register for its distance and de-duplication key. Audited by the insert trigger.
+ */
+export function addNearMissSale(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, fetchFn: FetchFn, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const parsed = parseNearMissAdd(raw, sydneyDay(now));
+    if (!parsed.ok) return { ok: false, error: "Some values need fixing.", errors: parsed.errors };
+    const add = parsed.value;
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    const run = await db.from("research_runs").select("id, step_claude").eq("id", add.runId).eq("site_id", siteId).eq("kind", "research").maybeSingle();
+    if (run.error) throw new SaveError(FAILED, run.error.code);
+    const nm = run.data ? readNearMisses(run.data.step_claude as Json)[add.index] : undefined;
+    if (!nm || nm.address !== add.address) return { ok: false, error: NEAR_MISS_GONE };
+
+    const located = await locateSale(fetchFn, nm.address);
+    const key = propertyKey(nm.address, located.placed?.official ?? null);
+    const mine = { key, date: add.soldDate, precision: add.precision, price: add.price };
+    const same = bundle.sales.find((s) => relation(mine, { key: s.address_key || propertyKey(s.address, null), date: s.sold_date, precision: (s.sold_date_precision as "day" | "month" | undefined) ?? "day", price: s.price }) === "same");
+    if (same) return { ok: false, error: `This sale is already on file: ${same.address}.` };
+
+    const site = bundle.site;
+    const point = located.placed?.point;
+    const distance = point && site.lat !== null && site.lng !== null ? distanceM({ lat: site.lat, lng: site.lng }, point) : null;
+    const row = nearMissRow(nm, add, { addressKey: key, distanceM: distance, distanceBasis: "address" }, { orgId: site.org_id, siteId, userId: actor.userId, at: now.toISOString() });
+    const res = await db.from("sales_evidence").insert(row).select("id");
+    if (res.error) throw new SaveError(res.error.code === "23505" ? "A sale at that address and date is already listed." : FAILED, res.error.code);
+    // Not used in the price, so the results don't change; stored again to keep them current.
     await storeResults(db, siteId, now);
     return { ok: true };
   });

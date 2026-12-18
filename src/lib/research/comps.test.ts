@@ -39,6 +39,15 @@ describe("planSales asks about the sales it was given", () => {
     ]);
   });
 
+  it("records what a distance is measured from: the address unless told otherwise; none without a distance", () => {
+    const a = sale({ address: "37B Earlwood Avenue, Earlwood", url: "https://a.example/1" });
+    const b = sale({ address: "5 Karool Avenue, Earlwood", soldDate: "2026-04-29", url: "https://a.example/2" });
+    const c = sale({ address: "9 Nowhere St, Earlwood", soldDate: "2026-03-29", url: "https://a.example/3" });
+    const p = planSales([a, b, c], [], (s) => (s === c ? null : 500), { basis: (s) => (s === a ? "parent_lot" : null) });
+    expect(p.insert.map((s) => s.distanceBasis)).toEqual(["parent_lot", "address", null]);
+    expect(p.insert.map((s) => saleRow(s, { orgId: "o", siteId: "s", runId: "r" }).distance_basis)).toEqual(["parent_lot", "address", null]);
+  });
+
   it("asks about the kept sale when two finds are the same sale", () => {
     const opened = sale({ url: "https://a.example/1", seenIn: "opened" });
     const repeat = sale({ url: "https://a.example/2", gfa: null, land: null, seenIn: "search_only" });

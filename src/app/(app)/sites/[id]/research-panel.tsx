@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { sourceText } from "@/lib/sites/format";
+import { NEAR_MISS_TEXT } from "@/lib/sites/near-misses";
+import { fullHref } from "@/lib/sites/routes";
 import type { Proposal } from "@/lib/sites/proposals";
 import type { ResearchRunView } from "@/lib/sites/research-run-view";
 import type { StepState, Steps } from "@/lib/sites/research-steps";
@@ -289,6 +292,24 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                   ))}
                 </ul>
                 <Note>Established or older stock: not comparables, not added to Sales, never used in the price.</Note>
+              </div>
+            )}
+
+            {v.nearMisses.length > 0 && (
+              <div className="space-y-1 text-sm" data-testid="research-near-misses">
+                <h3 className="font-semibold">Near misses ({v.nearMisses.length})</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.nearMisses.map((m, i) => (
+                    <li key={i}>
+                      {m.address}
+                      <span className="text-olive/70"> ({NEAR_MISS_TEXT[m.reason]}{m.note && m.note !== NEAR_MISS_TEXT[m.reason] ? `: ${m.note}` : ""})</span>
+                      {m.url && <> <SourceLink url={m.url} /></>}
+                    </li>
+                  ))}
+                </ul>
+                <Note>
+                  Just outside what a comparable needs, so not added to Sales. {editable ? <Link className="font-medium underline" href={fullHref(siteId, "sales", "near-misses")}>Add one as a sale on the Sales step</Link> : "An editor can add one as a sale on the Sales step"} once you have its price.
+                </Note>
               </div>
             )}
 

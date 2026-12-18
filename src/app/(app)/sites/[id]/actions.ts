@@ -6,7 +6,7 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
-import { keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, type Actor, type SaveResult } from "@/lib/sites/save";
+import { addNearMissSale, keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, type Actor, type SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -47,6 +47,12 @@ export async function mergeSalesAction(siteId: string, token: string, request: u
 export async function keepBothSalesAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return keepBothSales(db, actor, str(siteId), str(token), request);
+}
+
+/** "Add as sale…" on a research near miss (research improvements part 2): placed on the NSW address register (free). */
+export async function addNearMissSaleAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return addNearMissSale(db, actor, str(siteId), str(token), request, serverFetch);
 }
 
 /** Moves the site to a stage (A2): forward moves pass the gates; the mode follows the stage. */

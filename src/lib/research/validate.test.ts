@@ -150,3 +150,65 @@ describe("planning values that match the Portal", () => {
     expect(matchesPortal("minLot", 460, portal)).toBe(false);
   });
 });
+
+describe("near misses (research improvements part 2)", () => {
+  const url = "https://www.domain.com.au/2-12-banks-street-earlwood-nsw-2206-2019876543";
+  const base = { address: "37B Earlwood Ave, Earlwood", date: "2026-09-25", price: 2_582_500, product: "duplex half", newBuild: true, buildYear: 2025, beds: 4, gfa: 160, url };
+  const spec = { beds: 4, baths: 3, gfaEach: 154 };
+  const run = (s: Record<string, unknown>, extra: Record<string, unknown> = {}) => validateOutput({ sales: [{ ...base, ...s }], ...extra }, seen, TODAY, undefined, spec);
+
+  it("a comparable without a published price becomes a near miss, not dropped, and isn't an issue", () => {
+    const r = run({ price: null, note: "Sold, price withheld" });
+    expect(r.output.sales).toEqual([]);
+    expect(r.output.nearMisses).toEqual([expect.objectContaining({ address: "37B Earlwood Ave, Earlwood", reason: "price not published", note: "Sold, price withheld", price: null, soldDate: "2026-09-25", seenIn: "opened", url })]);
+    expect(r.issues).toEqual([]);
+  });
+
+  it("a missing (not null) price is still dropped", () => {
+    const r = run({ price: undefined });
+    expect(r.output.nearMisses).toEqual([]);
+    expect(r.issues.join("\n")).toMatch(/price missing or out of range/);
+  });
+
+  it("±1 bedroom is a comparable; further out is a near miss; floor area is never a filter", () => {
+    expect(run({ beds: 5 }).output.sales).toHaveLength(1);
+    expect(run({ beds: 3 }).output.sales).toHaveLength(1);
+    expect(run({ gfa: 400 }).output.sales).toHaveLength(1);
+    const beds = run({ beds: 6 }).output;
+    expect(beds.sales).toEqual([]);
+    expect(beds.nearMisses[0]).toMatchObject({ reason: "bedrooms differ", note: "6 bedrooms against your 4", price: 2_582_500 });
+  });
+
+  it("with no product given, bedrooms don't filter", () => {
+    expect(validateOutput({ sales: [{ ...base, beds: 7 }] }, seen, TODAY).output.sales).toHaveLength(1);
+  });
+
+  it("an older sale stays a sale (flagged on the Sales step), not a near miss", () => {
+    expect(run({ date: "2024-10-01" }).output.sales).toHaveLength(1);
+  });
+
+  it("the researcher's own near misses need a seen link and a known reason; repeats are skipped", () => {
+    const r = run({}, {
+      nearMisses: [
+        { address: "40 Earlwood Ave, Earlwood", reason: "outside distance", note: "1.7 km", url },
+        { address: "41 Earlwood Ave, Earlwood", reason: "too pretty", url },
+        { address: "42 Earlwood Ave, Earlwood", reason: "unclear type", url: "https://example.com/never-seen" },
+        { address: "37B Earlwood Ave, Earlwood", reason: "unclear type", url },
+      ],
+    });
+    expect(r.output.nearMisses.map((n) => [n.address, n.reason])).toEqual([["40 Earlwood Ave, Earlwood", "outside distance"]]);
+    expect(r.issues.join("\n")).toMatch(/Near miss 2.*no known reason/);
+    expect(r.issues.join("\n")).toMatch(/Near miss 3.*wasn't a page the research saw/);
+  });
+
+  it("keeps at most 15", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ address: `${i + 1} B St, Earlwood`, reason: "unclear type", url }));
+    const r = validateOutput({ nearMisses: many }, seen, TODAY);
+    expect(r.output.nearMisses).toHaveLength(15);
+    expect(r.issues).toContain("Only the first 15 near misses were kept.");
+  });
+
+  it("older answers without near misses give an empty list", () => {
+    expect(output.nearMisses).toEqual([]);
+  });
+});

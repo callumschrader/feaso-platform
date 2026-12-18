@@ -13,9 +13,15 @@
  * 5c-2.3: tighter comparables (new or near-new duplex halves, semis and
  * townhouses; established houses only as labelled context; product, title
  * and build year), and planning values that match the Portal are kept.
+ * 5c-2.4 (research improvements part 2): the proposed product (bedrooms,
+ * bathrooms, floor area) is in the user message; comparables within ±1
+ * bedroom and about ±25% floor area (only bedrooms are enforced, by the
+ * checks), with the difference and an adjustment;
+ * broader product wording ("semi", "attached", "brand new"…); "nearMisses"
+ * for sales just outside (price not published, distance, date, type…).
  */
 
-export const PROMPT_VERSION = "5c-2.3";
+export const PROMPT_VERSION = "5c-2.4";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -163,6 +169,28 @@ export const OUTPUT_SCHEMA = {
         },
       },
     },
+    nearMisses: {
+      type: "array",
+      description: "Sales just outside what a comparable needs, for a person to check and add",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["address", "reason", "note", "date", "price", "product", "beds", "gfa", "land", "description", "url"],
+        properties: {
+          address: { type: "string" },
+          reason: { type: "string", enum: ["price not published", "outside distance", "outside date range", "unclear type", "bedrooms differ", "floor area differs", "address not on register"] },
+          note: { type: "string" },
+          date: strOrNull,
+          price: numOrNull,
+          product: strOrNull,
+          beds: numOrNull,
+          gfa: numOrNull,
+          land: numOrNull,
+          description: { type: "string" },
+          url: { type: "string" },
+        },
+      },
+    },
     context: {
       type: "array",
       description: "Established or older sales, context only, never comparables",
@@ -192,6 +220,7 @@ export const ANSWER_FORMAT = `Answer format (JSON). "S" means a sourced value: {
   "constraints": [{"item": ${CONSTRAINT_KEYS.map((k) => `"${k}"`).join("|")}, "status": "found"|"not found"|"not checked", "note": "...", "sourceUrl": "..." or ""}],
   "sales": [{"address": "12 Smith St, Earlwood", "date": "YYYY-MM-DD" or "YYYY-MM", "price": number, "product": "duplex half"|"semi-detached"|"townhouse"|"terrace"|"villa", "title": "Torrens"|"strata"|"community" or null, "buildYear": number or null, "land": m² or null, "gfa": m² or null, "beds": number or null, "baths": number or null, "cars": number or null, "newBuild": true|false|null, "description": "at most 200 characters, your own words", "suggestedAdjPct": number from -30 to 30, "adjReason": "...", "url": "..."}],
   "context": [{"address": "...", "date": "YYYY-MM-DD" or "YYYY-MM", "price": number, "product": "house"|"duplex half"|..., "buildYear": number or null, "description": "your own words", "why": "e.g. established house, shows land value", "url": "..."}],
+  "nearMisses": [{"address": "...", "reason": "price not published"|"outside distance"|"outside date range"|"unclear type"|"bedrooms differ"|"floor area differs"|"address not on register", "note": "one line: what's missing or different", "date": "YYYY-MM-DD" or "YYYY-MM" or null, "price": number or null, "product": "..." or null, "beds": number or null, "gfa": m² or null, "land": m² or null, "description": "your own words", "url": "..."}],
   "summary": "three short paragraphs",
   "gaps": ["..."],
   "sources": [{"title": "...", "url": "..."}]
@@ -206,8 +235,11 @@ Method, in order:
 3) State overrides: the Housing SEPP low-rise stage 1 (dual occupancies permitted in R2 across NSW from 1 July 2024); whether the site is likely inside a low and mid-rise housing area (within 800 m of listed stations and town centres: 450 m², 12 m, 0.65:1 FSR and 9.5 m for dual occupancy) and how confident you are; council alternatives (e.g. Inner West's "Our Fairer Future").
 4) DCP: the relevant chapter's frontage, setbacks, landscaping, private open space, parking and stormwater/OSD controls.
 5) Constraints: heritage or conservation area, flood, bushfire, aircraft noise (ANEF), acid sulfate soils, easements, trees, slope, contamination, classified roads. Mark each found, not found or not checked.
-6) Comparable sales ("sales"): aim for 5 to 8 sales from the last 24 months, newest first, of new or near-new product (built in roughly the last 5 years): duplex halves, semi-detached dwellings and townhouses (terraces and villas where that is the product). Search the same suburb first, then adjoining suburbs, staying within about 1.5 km of the site. For each, give the build year and whether it's one half of a duplex, and Torrens, strata or community title, where the listing shows them. Prefer sales whose listing or sold page you opened with web fetch over ones seen only in search results. Suggest an adjustment % (-30 to 30) for each with a one-line reason (size, age, lot, views, date). If you find fewer than 5, say so in gaps; never pad the list.
+6) Comparable sales ("sales"): aim for 5 to 8 sales from the last 24 months, newest first, of new or near-new product (built in roughly the last 5 years): duplex halves, semi-detached dwellings and townhouses (terraces and villas where that is the product). Search the same suburb first, then adjoining suburbs, staying within about 1.5 km of the site. Look for the most recent months specifically (e.g. "sold <suburb> duplex <month> <year>"): new sales take time to reach general search results. For each, give the build year and whether it's one half of a duplex, and Torrens, strata or community title, where the listing shows them. Prefer sales whose listing or sold page you opened with web fetch over ones seen only in search results. If you find fewer than 5, say so in gaps; never pad the list.
+   The proposed product is in the user message. Include sales within one bedroom and about 25% of its floor area either way; give the difference in adjReason (e.g. "5 bedrooms against 4; larger") and suggest an adjustment % (-30 to 30) for it, with any others (size, age, lot, views, date), as one line.
+   Listings describe this product in many ways: "duplex", "semi", "semi-detached", "attached", "dual occ", "torrens title duplex", "new home", "brand new", "near new", "townhouse", "terrace". Treat each as a candidate and decide what it is from the listing, not from the search words.
    Never put a clearly different product in "sales": no established or older houses, no large houses, no apartments or units. An established house that helps (e.g. as a land value guide) may go in "context", labelled with why; apartments go nowhere.
+   Near misses ("nearMisses", at most 10): a sale of the right kind of product you found but can't use as a comparable, so a person can check and add it: its price isn't published (give the date and anything else you found), it is just outside 1.5 km or 24 months, its type is unclear, it differs by more than one bedroom or 25% floor area, or its address (e.g. a new lettered address such as 37B) may not be registered yet. Give the reason and one line saying what's missing or different. Never list the same sale in both "sales" and "nearMisses".
 7) Gaps: what you couldn't confirm and how to confirm it (s10.7 certificate, survey, LMR map, agent appraisal).
 
 Rules:
@@ -222,16 +254,32 @@ Rules:
 
 ${ANSWER_FORMAT}`;
 
-export type PromptInput = { address: string; devType: DevTypeName; today: string; planning: unknown };
+/** The product being modelled, per dwelling (part 2). */
+export type PromptProduct = { beds: number | null; baths: number | null; gfaEach: number | null };
+
+export type PromptInput = { address: string; devType: DevTypeName; today: string; planning: unknown; product?: PromptProduct | null };
+
+/** "4 bedrooms, 3 bathrooms, about 154 m² internal floor area each", or null when nothing is known. */
+export function productLine(p: PromptProduct | null | undefined): string | null {
+  if (!p) return null;
+  const parts = [
+    p.beds !== null ? `${p.beds} bedrooms` : null,
+    p.baths !== null ? `${p.baths} bathrooms` : null,
+    p.gfaEach !== null && p.gfaEach > 0 ? `about ${Math.round(p.gfaEach)} m² internal floor area` : null,
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(", ")} each` : null;
+}
 
 export function userMessage(input: PromptInput): string {
   const w = PRODUCT_WORDS[input.devType];
+  const product = productLine(input.product);
   return [
     `Address: ${input.address}`,
     `Development type: ${w.name}`,
     `Today's date: ${input.today}`,
     `LEP clauses to find: ${w.lep}.`,
     `Comparable sales wanted: ${w.comps}.`,
+    ...(product ? [`Proposed product: ${product}.`] : []),
     "",
     "Planning Portal lookup (authoritative where present):",
     JSON.stringify(input.planning ?? null),

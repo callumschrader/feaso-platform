@@ -101,6 +101,9 @@ export type EditContext = { userId: string | null; at: string | null };
 /** Source recorded when someone changes a researched value by hand. */
 export const BY_HAND = "Entered by hand";
 
+/** A field_sources entry for a value someone typed in. */
+export const handSource = (ctx: EditContext): Json => ({ source: BY_HAND, at: ctx.at, by: ctx.userId });
+
 /* ------------------------------------------------------------------ */
 /* What each tab may change                                             */
 /* ------------------------------------------------------------------ */
@@ -536,7 +539,7 @@ export const PRODUCT_OPTIONS = { type: DUPLEX_TYPES, title: DUPLEX_TITLES, quali
 
 export type SalesChanges = {
   insert: SaleDraft[];
-  update: { id: string; seenUpdatedAt: string; patch: Partial<SaleDraft> }[];
+  update: { id: string; seenUpdatedAt: string; patch: Partial<SaleDraft> & { field_sources?: Json } }[];
   remove: string[];
 };
 
@@ -621,8 +624,10 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
           return;
         }
         wanted.add(d.id);
-        const patch: Partial<SaleDraft> = {};
+        const patch: Partial<SaleDraft> & { field_sources?: Json } = {};
         for (const f of SALE_FIELDS) if (d[f] !== undefined && !sameValue(old[f], d[f])) (patch as Record<string, unknown>)[f] = d[f];
+        // A research or paste sale's price changed by hand records where the new price came from.
+        if (patch.price !== undefined && old.source !== "manual") patch.field_sources = { ...(isObj(old.field_sources) ? (old.field_sources as Record<string, Json>) : {}), price: handSource(ctx) };
         if (Object.keys(patch).length) changes!.update.push({ id: d.id, seenUpdatedAt: old.updated_at, patch });
         next.push({ ...old, ...patch } as SaleRow);
       } else {

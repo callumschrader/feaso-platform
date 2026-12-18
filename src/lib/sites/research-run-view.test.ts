@@ -93,3 +93,11 @@ describe("readResearchRun", () => {
     expect(readResearchRun(row({ status: "weird" }))!.status).toBe("failed");
   });
 });
+
+describe("readResearchRun near misses (part 2)", () => {
+  it("lists the run's near misses; older runs have none", () => {
+    const row = { id: "r", status: "ok", started_at: null, finished_at: null, error: null, steps: {}, step_sales: {}, proposals: [], updated_at: "", step_claude: { output: { nearMisses: [{ address: "37B Earlwood Ave", reason: "price not published", url: "https://a.example/1" }] } } };
+    expect(readResearchRun(row)!.nearMisses).toEqual([expect.objectContaining({ address: "37B Earlwood Ave", reason: "price not published" })]);
+    expect(readResearchRun({ ...row, step_claude: {} })!.nearMisses).toEqual([]);
+  });
+});

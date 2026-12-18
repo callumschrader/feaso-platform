@@ -19,6 +19,7 @@ import { QuickCloseOut, StepCloseOut, usePublishLive } from "./live-stage";
 import { StepRail } from "./step-rail";
 import { RowGroup, RowNote, ValueRow } from "./value-row";
 import { DuplicatePairs } from "./duplicates";
+import { NearMisses } from "./near-misses";
 import { testWord } from "@/lib/sites/rows";
 import { CostsForm, FinanceForm, ProductForm, QuickForm, SalesForm, SiteForm, type FormProps } from "./forms";
 
@@ -174,6 +175,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
           <h2 className="text-2xl font-semibold">{STEP_LABELS[step]}</h2>
           <StepCloseOut step={step} />
           {step === "sales" && <DuplicatePairs bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
+          {step === "sales" && <NearMisses bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
           {step === "pathway" ? pathway : form}
           {step === "site" && (
             <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />

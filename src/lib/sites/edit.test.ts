@@ -138,6 +138,24 @@ describe("parseEdit: what each tab may change", () => {
   });
 });
 
+describe("applyEdit: a research sale's price changed by hand (research improvements part 2)", () => {
+  const research = (over: Partial<SaleRow> = {}): SaleRow => ({ ...withSales().sales[0], source: "claude", accepted: false, included: false, field_sources: { gfa: { source: "x" } }, ...over });
+  const ctx = { userId: "u1", at: "2026-12-19T00:00:00.000Z" };
+
+  it("records Entered by hand for the price, keeping other entries", () => {
+    const s = research();
+    const a = applyEdit(benchmarkBundle(1, { sales: [s] }), { sales: [{ ...draftOf(s), price: 3100000 }] }, ctx);
+    expect(a.sales!.update[0].patch).toEqual({ price: 3100000, field_sources: { gfa: { source: "x" }, price: { source: "Entered by hand", at: ctx.at, by: "u1" } } });
+  });
+
+  it("not when the price is unchanged, nor for a sale entered by hand", () => {
+    const s = research();
+    expect(applyEdit(benchmarkBundle(1, { sales: [s] }), { sales: [{ ...draftOf(s), beds: 5 }] }, ctx).sales!.update[0].patch).toEqual({ beds: 5 });
+    const m = withSales().sales[0];
+    expect(applyEdit(withSales(), { sales: [{ ...draftOf(m), price: 3100000 }] }, ctx).sales!.update[0].patch).toEqual({ price: 3100000 });
+  });
+});
+
 describe("applyEdit", () => {
   it("merges inputs and clears with null; the preview calculates from the edit", () => {
     const b = benchmarkBundle(1);

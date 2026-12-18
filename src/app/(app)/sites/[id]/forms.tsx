@@ -15,6 +15,7 @@ import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
 import { money, monthYear, pct, sourceLabel } from "@/lib/sites/format";
 import { SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
+import { bedDifference, distanceText, priceEnteredByHand, productSpec } from "@/lib/sites/near-misses";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
 import { fsrOptions } from "@/lib/sites/planning-view";
@@ -301,7 +302,7 @@ type SaleRowState = {
   accepted: boolean;
   /** Research details, shown read-only (5c-2). */
   source?: string;
-  info?: { description: string | null; reason: string | null; searchOnly: boolean; newBuild: boolean | null; monthOnly: boolean; flags: string[] };
+  info?: { description: string | null; reason: string | null; searchOnly: boolean; newBuild: boolean | null; monthOnly: boolean; flags: string[]; beds: string | null; distance: string | null; priceByHand: boolean };
   /** Further links kept from merged duplicates (read-only). */
   moreLinks?: string[];
   /** Other sales on the site that may be the same one (not merged: a person decides). */
@@ -318,6 +319,7 @@ const KEEP_EXIT = "Sell all but N, keep N";
 
 function rowsFrom(bundle: SiteBundle): SaleRowState[] {
   const dups = possibleDuplicates(bundle.sales);
+  const productBeds = productSpec(bundle.scenario, devTypeOf(bundle) ?? "duplex")?.beds ?? null;
   return bundle.sales.map((s) => ({
     moreLinks: s.source_urls ?? [],
     possibleDuplicateOf: dups.get(s.id) ?? [],
@@ -350,6 +352,9 @@ function rowsFrom(bundle: SiteBundle): SaleRowState[] {
               new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }),
               bundle.site.lat !== null && bundle.site.lng !== null,
             ).map((f) => FLAG_TEXT[f]),
+            beds: bedDifference(s.beds, productBeds),
+            distance: distanceText(s.distance_m, s.distance_basis),
+            priceByHand: priceEnteredByHand(s.field_sources),
           }
         : undefined,
   }));
@@ -462,6 +467,9 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
                   <p className="flex flex-wrap gap-x-3 text-xs">
                     {r.info.newBuild === true && <span>New or near-new</span>}
                     {r.info.newBuild === false && <span>Established (context, not like-for-like)</span>}
+                    {r.info.distance && <span>{r.info.distance}</span>}
+                    {r.info.beds && <span data-testid="sale-bed-difference">{r.info.beds}</span>}
+                    {r.info.priceByHand && <span>Price entered by hand</span>}
                     {r.info.monthOnly && <span>Sale month only</span>}
                     {r.info.searchOnly && <span>Seen in search only (page not opened)</span>}
                     {r.info.flags.map((t) => (
