@@ -29,6 +29,6 @@ Branch `package-a2b-rows`. Follows `docs/decisions/ux-principles-and-stages.md` 
 ## Possible duplicates (owner request, 18 Dec 2026)
 Each flagged pair shows side by side with two actions:
 1. **Same sale – merge** (built): `planMerge` / `mergeSales`. The row used in the price is kept and its values don't change; when both or neither are used the person picks. A different price or date is offered for Accept or Reject at the merge. Links move to the kept row (`source_urls`, at most 20), empty details are filled, and the row becomes licensed if either was. Writes: links and details, delete the duplicate, then the address key and any accepted price/date (these could clash with the duplicate's unique keys).
-2. **Not a duplicate – keep both** (waiting on the migration): `sales_evidence.distinct_from uuid[]` on both rows of the pair; `duplicatePairs` skips a pair either side lists, so the flag doesn't come back after later research runs or lookups (they merge into rows on file by id and never touch the column).
+2. **Not a duplicate – keep both** (built; migration on staging 18 Dec 2026, production after preview): `sales_evidence.distinct_from uuid[]` on both rows of the pair; `duplicatePairs` skips a pair either side lists, so the flag doesn't come back after later research runs or lookups (they merge into rows on file by id and never touch the column).
 
 Both need edit rights (page, `canEdit`, RLS) and are audited by the triggers. After either, the page refreshes and every count follows.

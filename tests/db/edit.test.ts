@@ -9,10 +9,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { siteGates } from "@/lib/sites/gates";
+import { toResolve } from "@/lib/sites/to-resolve";
+import { duplicatePairs } from "@/lib/research/dedupe";
 import { evaluateSite, isCurrent, readStoredResults } from "@/lib/sites/results";
-import { CONFLICT, createSite, GATE_OPEN, mergeSales, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
+import { CONFLICT, createSite, GATE_OPEN, keepBothSales, mergeSales, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
 import { resultsCurrent } from "@/lib/sites/staleness";
-import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { MARRICKVILLE, PRODUCT, seedFeasoSites } from "./feaso-fixtures";
 
 let w: World;
@@ -153,7 +155,7 @@ describe("saving a tab", () => {
 });
 
 describe("possible duplicates: Same sale – merge (A2b)", () => {
-  type Sale = { id: string; price: number; sold_date: string; source_url: string | null; source_urls: string[]; beds: number | null; description: string | null; licensed: boolean; included: boolean };
+  type Sale = { id: string; price: number; sold_date: string; source_url: string | null; source_urls: string[]; distinct_from: string[]; beds: number | null; description: string | null; licensed: boolean; included: boolean };
   const pair = async (tag: string) => {
     const base = { org_id: w.orgA, site_id: w.a.sharedSite, address: `${tag} Pair St, Testville` };
     const rows = must(
@@ -240,6 +242,38 @@ describe("possible duplicates: Same sale – merge (A2b)", () => {
     const r = await mergeSales(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), { keep: inPrice, remove: other.id, price: "keep" });
     expect(r).toEqual({ ok: false, error: "These two sales aren't flagged as a possible duplicate." });
     await w.admin.from("sales_evidence").delete().in("id", [inPrice, research, other.id]);
+  });
+
+  it("Not a duplicate – keep both: editors only; the flag clears from To resolve and stays cleared after a later research update; audited", async () => {
+    const { inPrice, research } = await pair("15");
+    const db = w.users.aAnalyst1.client;
+    const req = { a: inPrice, b: research };
+    const t = await token(db, w.a.sharedSite);
+    expect(await keepBothSales(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, t, req)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect(await keepBothSales(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), w.a.sharedSite, t, req)).toEqual({ ok: false, error: NOT_ALLOWED });
+
+    const flagged = (await loadSiteBundle(db, w.a.sharedSite, { includeResearch: false }))!;
+    expect(duplicatePairs(flagged.sales)).toContainEqual([expect.any(String), expect.any(String)]);
+    expect(toResolve(flagged, null).items.some((i) => i.id === `duplicates:${research}`)).toBe(true);
+
+    expect(await keepBothSales(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), req)).toEqual({ ok: true });
+    expect((await saleRow(inPrice))!.distinct_from).toEqual([research]);
+    expect((await saleRow(research))!.distinct_from).toEqual([inPrice]);
+    const cleared = (await loadSiteBundle(db, w.a.sharedSite, { includeResearch: false }))!;
+    const ours = (p: [string, string]) => p.includes(inPrice) || p.includes(research);
+    expect(duplicatePairs(cleared.sales).filter(ours)).toEqual([]);
+    expect(toResolve(cleared, null).items.some((i) => i.id === `duplicates:${research}` || i.id === `duplicates:${inPrice}`)).toBe(false);
+    for (const id of [inPrice, research]) {
+      expect((await audit("sales_evidence", id)).some((x) => x.action === "update" && x.user_id === w.users.aAnalyst1.id && x.detail.changed?.includes("distinct_from"))).toBe(true);
+    }
+
+    // A later research run patches only the fields it found (research-run.ts): the decision stands.
+    ok(await w.admin.from("sales_evidence").update({ price: 2060000, source_urls: ["https://example.com/d"] }).eq("id", research), "research-style update");
+    const later = (await loadSiteBundle(db, w.a.sharedSite, { includeResearch: false }))!;
+    expect(duplicatePairs(later.sales).filter(ours)).toEqual([]);
+    // Asking again is refused: the pair is no longer flagged.
+    expect((await keepBothSales(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), req)).ok).toBe(false);
+    await w.admin.from("sales_evidence").delete().in("id", [inPrice, research]);
   });
 });
 

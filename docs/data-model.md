@@ -119,7 +119,7 @@ Unique (org_id, user_id).
 | sold_date_precision | text not null default 'day' | 5c-2. 'day' or 'month' (a month-only date is stored as the 1st) |
 | address_key | text null (1–300) | 5c-2. Property key for de-duplication: the official NSW address register address where found, else the normalised text (`src/lib/research/dedupe.ts`) |
 | source_urls | text[] not null default '{}' (at most 20) | 5c-2 follow-up (migration `sales_evidence_source_urls`). Further links for the same sale, kept when duplicates are merged; `source_url` stays the main one. Not read by the engine. |
-| distinct_from | uuid[] not null default '{}' (at most 50, never its own id) | **Proposed (A2b), not yet applied.** Sales on the same site a person decided are a different sale ("Not a duplicate – keep both"), written on both rows; never flagged with them again (`duplicatePairs`). Not read by the engine |
+| distinct_from | uuid[] not null default '{}' (at most 50, never its own id) | A2b (migration `sales_evidence_distinct_from`; staging 18 Dec 2026, production pending). Sales on the same site a person decided are a different sale ("Not a duplicate – keep both"), written on both rows; never flagged with them again (`duplicatePairs`). Not read by the engine |
 | seen_in | text null | 5c-2. 'opened' or 'search_only' (research sales) |
 | run_id | uuid null | 5c-2. The research run that added it; FK (run_id, site_id) → research_runs (id, site_id), set null on delete |
 

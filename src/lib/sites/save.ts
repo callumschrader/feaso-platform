@@ -20,7 +20,7 @@ import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-ty
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
 import { blockingItems, GATE_OPEN, hasPriceOverride, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
 import { loadSiteBundle } from "./load.ts";
-import { parseMergeRequest, planMerge } from "./merge-sales.ts";
+import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
 import { evaluateSite } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
@@ -199,6 +199,32 @@ export function mergeSales(db: SupabaseClient, actor: Actor, siteId: string, tok
     if (!del.data?.length) return { ok: false, error: CONFLICT };
     if (Object.keys(plan.after).length && !(await guardedUpdate(db, "sales_evidence", plan.keep.id, seen, plan.after))) {
       return { ok: false, error: "The sales were merged, but the price couldn't be updated. Reload and check it." };
+    }
+    await storeResults(db, siteId, now);
+    return { ok: true };
+  });
+}
+
+/**
+ * "Not a duplicate – keep both" on a Possible duplicate pair (A2b): each row
+ * lists the other in `distinct_from`, so the flag clears and never comes back
+ * for that pair (research and lookups never write the column). Both writes are
+ * guarded by updated_at and audited by the triggers. Results don't change (the
+ * engine doesn't read the column); they're stored again only to keep them current.
+ */
+export function keepBothSales(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const req = parseKeepBothRequest(raw);
+    if (!req) return { ok: false, error: "Choose the two sales to keep apart." };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const plan = planKeepBoth(loaded.bundle.sales, req);
+    if (!plan.ok) return { ok: false, error: plan.error };
+    const [first, second] = plan.writes;
+    if (!(await guardedUpdate(db, "sales_evidence", first.sale.id, first.sale.updated_at, { distinct_from: first.distinct_from }))) return { ok: false, error: CONFLICT };
+    // The first write already clears the flag; the second records the decision on the other row too.
+    if (!(await guardedUpdate(db, "sales_evidence", second.sale.id, second.sale.updated_at, { distinct_from: second.distinct_from }))) {
+      return { ok: false, error: "Recorded on one of the two sales only. Reload and check." };
     }
     await storeResults(db, siteId, now);
     return { ok: true };

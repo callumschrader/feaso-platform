@@ -1079,6 +1079,8 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-testid="duplicate-pairs"');
       expect(pairs).toContain("Same sale – merge");
       expect(pairs).toContain('data-testid="merge-sales"');
+      expect(pairs).toContain('data-testid="keep-both-sales"');
+      expect(pairs).toContain("Not a duplicate – keep both");
       // Read-only Sales rows: the same links and flag, and no merge.
       const viewer = await get(site(rs, "sales"), await cookieFor(w.users.aViewer));
       expect(viewer.body).toContain('data-testid="possible-duplicate"');

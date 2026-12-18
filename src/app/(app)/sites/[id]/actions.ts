@@ -6,7 +6,7 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
-import { mergeSales, moveStage, saveEdit, setVariation, setWaiver, type Actor, type SaveResult } from "@/lib/sites/save";
+import { keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, type Actor, type SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -41,6 +41,12 @@ export async function setVariationAction(siteId: string, token: string, testId: 
 export async function mergeSalesAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return mergeSales(db, actor, str(siteId), str(token), request);
+}
+
+/** "Not a duplicate – keep both" on a Possible duplicate pair (A2b). */
+export async function keepBothSalesAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return keepBothSales(db, actor, str(siteId), str(token), request);
 }
 
 /** Moves the site to a stage (A2): forward moves pass the gates; the mode follows the stage. */

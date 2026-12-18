@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LINKS, mergeChoice, parseMergeRequest, planMerge } from "./merge-sales.ts";
+import { MAX_DISTINCT, MAX_LINKS, mergeChoice, parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
 import type { SaleRow } from "./types.ts";
 
 const sale = (id: string, patch: Partial<SaleRow> = {}): SaleRow => ({
@@ -98,6 +98,35 @@ describe("planMerge", () => {
     expect(planMerge([sale("a", { included: true }), sale("b")], { keep: "b", remove: "a", price: "keep" })).toEqual({ ok: false, error: "Keep the sale used in the price." });
     expect(planMerge([sale("a"), sale("b", { address: "12B Banks St, Earlwood", sold_date: "2020-01-01" })], { keep: "a", remove: "b", price: "keep" }).ok).toBe(false);
     expect(planMerge([sale("a")], { keep: "a", remove: "b", price: "keep" }).ok).toBe(false);
-    expect(planMerge([sale("a", { distinct_from: ["b"] } as Partial<SaleRow>), sale("b")], { keep: "a", remove: "b", price: "keep" }).ok).toBe(false);
+    expect(planMerge([sale("a", { distinct_from: ["b"] }), sale("b")], { keep: "a", remove: "b", price: "keep" }).ok).toBe(false);
+  });
+
+  it("the kept row takes the duplicate's \"not a duplicate\" decisions", () => {
+    const p = planMerge([sale("a", { distinct_from: ["x"] }), sale("b", { distinct_from: ["y", "x"] })], { keep: "a", remove: "b", price: "keep" });
+    if (!p.ok) throw new Error(p.error);
+    expect(p.before.distinct_from).toEqual(["x", "y"]);
+  });
+});
+
+describe("planKeepBoth", () => {
+  it("each row lists the other, keeping earlier decisions", () => {
+    const p = planKeepBoth([sale("a", { distinct_from: ["x"] }), sale("b")], { a: "a", b: "b" });
+    if (!p.ok) throw new Error(p.error);
+    expect(p.writes.map((w) => [w.sale.id, w.distinct_from])).toEqual([
+      ["a", ["x", "b"]],
+      ["b", ["a"]],
+    ]);
+  });
+  it("refuses a pair that isn't flagged (already kept apart, or not alike), a missing sale, or too many decisions", () => {
+    expect(planKeepBoth([sale("a", { distinct_from: ["b"] }), sale("b")], { a: "a", b: "b" }).ok).toBe(false);
+    expect(planKeepBoth([sale("a"), sale("b", { address: "12B Banks St, Earlwood", sold_date: "2020-01-01" })], { a: "a", b: "b" }).ok).toBe(false);
+    expect(planKeepBoth([sale("a")], { a: "a", b: "b" }).ok).toBe(false);
+    const full = Array.from({ length: MAX_DISTINCT }, (_, i) => `z${i}`);
+    expect(planKeepBoth([sale("a", { distinct_from: full }), sale("b")], { a: "a", b: "b" }).ok).toBe(false);
+  });
+  it("parses a well-formed request only", () => {
+    expect(parseKeepBothRequest({ a: "a", b: "b" })).toEqual({ a: "a", b: "b" });
+    expect(parseKeepBothRequest({ a: "a", b: "a" })).toBeNull();
+    expect(parseKeepBothRequest({ a: 1, b: "b" })).toBeNull();
   });
 });

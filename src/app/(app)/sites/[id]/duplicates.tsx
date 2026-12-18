@@ -7,11 +7,12 @@ import { duplicatePairs } from "@/lib/research/dedupe";
 import { money } from "@/lib/sites/format";
 import { mergeChoice } from "@/lib/sites/merge-sales";
 import type { SaleRow, SiteBundle } from "@/lib/sites/types";
-import { mergeSalesAction } from "./actions";
+import { keepBothSalesAction, mergeSalesAction } from "./actions";
 
 /**
  * Possible duplicates on the Sales step (A2b): each flagged pair side by side
- * (address, date, price, sources) with "Same sale – merge". Editors only; the
+ * (address, date, price, sources) with "Same sale – merge" and "Not a
+ * duplicate – keep both" (remembered, so the flag doesn't come back). Editors only; the
  * server checks everything again (mergeSales). After a merge the page
  * refreshes, so the row words, the step list, the rail, the overview and the
  * gate all follow.
@@ -42,7 +43,7 @@ export function DuplicatePairs(props: Props) {
   return (
     <section id="duplicates" aria-label="Possible duplicates" className="scroll-mt-20 space-y-3 rounded-xl border-2 border-tan/60 bg-white/60 p-3" data-testid="duplicate-pairs">
       <h3 className="text-lg font-semibold">Possible duplicates ({pairs.length})</h3>
-      <p className="text-sm text-olive/80">Check each pair against its sources. If they&apos;re the same sale, merge them into one row.</p>
+      <p className="text-sm text-olive/80">Check each pair against its sources. If they&apos;re the same sale, merge them into one row; if not, keep both and the flag won&apos;t come back.</p>
       {props.dirty && <p className="text-sm font-medium">Save or discard your changes first.</p>}
       <ul className="space-y-3">
         {pairs.map(([a, b]) => (
@@ -107,6 +108,15 @@ function Pair({ a, b, bundle, token, dirty, pending, startTransition, after }: P
           data-testid="merge-sales"
         >
           Same sale – merge
+        </button>
+        <button
+          type="button"
+          className={buttonClass.secondary}
+          disabled={dirty || pending}
+          onClick={() => startTransition(async () => after(await keepBothSalesAction(bundle.site.id, token, { a: a.id, b: b.id })))}
+          data-testid="keep-both-sales"
+        >
+          Not a duplicate – keep both
         </button>
       </div>
     </li>

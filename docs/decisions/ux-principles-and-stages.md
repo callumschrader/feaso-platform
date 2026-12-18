@@ -66,4 +66,4 @@ Keep the current JAC colours: cream ground, dark olive header, Jost type. Verdic
 - Site and planning is one row per value: label, value, status word, chevron; the row opens (native `<details>`) for the source, reasoning, edit controls and Confirmed. Rows start closed; "Go to it" opens them.
 - The status word comes only from To resolve, so the row, the rail, the step list and the gate agree. Plain assumptions show no word unless something is open.
 - Product, Sales, Costs and Finance and review followed the same pattern after the owner's preview of Site and planning.
-- Possible duplicate sales show side by side on the Sales step with "Same sale – merge"; "Not a duplicate – keep both" follows once its migration is approved.
+- Possible duplicate sales show side by side on the Sales step with "Same sale – merge" and "Not a duplicate – keep both" (remembered for the pair).
