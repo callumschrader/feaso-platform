@@ -136,7 +136,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
   };
 
   const Form = editTab === "quick" ? QuickForm : editTab === "pathway" ? null : FORMS[editTab];
-  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} />;
+  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} results={shown} />;
   const saveBar = (nav?: StepNavProps) => (
     <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} hasForm={!!Form} nav={nav} guard={guard} />
   );

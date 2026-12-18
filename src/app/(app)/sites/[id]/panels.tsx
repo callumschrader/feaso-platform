@@ -105,17 +105,6 @@ const controlRows = (cfg: DevTypeConfig): [key: string, label: string, unit: str
 /** The number of dwellings the engine used (2 for a duplex). */
 const dwellingsOf = (inputs: Record<string, unknown>, cfg: DevTypeConfig) => (cfg.devType === "duplex" ? 2 : n(inputs, "dwellings"));
 
-/** A label with a small note under it. */
-const withHint = (label: string, hint?: string): ReactNode =>
-  hint ? (
-    <>
-      {label}
-      <span className="block text-xs text-olive/60">{hint}</span>
-    </>
-  ) : (
-    label
-  );
-
 /** A value's source: its description (no raw URL) and, when it has a link, one source chip. */
 function FieldSource({ source, url, className = "" }: { source: string; url?: string | null; className?: string }) {
   const text = sourceText(source, url);
@@ -458,65 +447,62 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
 
 export function CostsPanel({ bundle, inputs, results }: PanelProps) {
   const cfg = configFor(devTypeOf(bundle));
-  /** The duplex wording, unless the type words it differently, plus the type's note. */
-  const l = (k: string, duplexLabel: string) => withHint(cfg.inputLabels[k] ?? duplexLabel, cfg.inputHints[k]);
   const m = (k: string) => money(n(inputs, k));
   const p = (k: string) => pctValue(n(inputs, k));
   const dutyOverride = n(inputs, "dutyOverride") ?? 0;
+  /** One cost: the type's wording where it differs, and its note inside the row. */
+  const row = (k: string, label: string, value: ReactNode, note?: ReactNode) => {
+    const hint = note ?? cfg.inputHints[k];
+    return (
+      <ValueRow key={k} fields={k === "purchase" ? ["purchase"] : []} label={cfg.inputLabels[k] ?? label} value={value}>
+        {hint ? <RowNote>{hint}</RowNote> : undefined}
+      </ValueRow>
+    );
+  };
   return (
     <div className="space-y-8">
-      <Section title="Acquisition">
-        <Fields
-          rows={[
-            ["Purchase price", m("purchase")],
-            ["Transfer duty (override)", dutyOverride > 0 ? money(dutyOverride) : "None: calculated"],
-            ["Purchase legals & conveyancing", m("purchLegal")],
-            ["Due diligence (s10.7, survey, B&P, asbestos)", m("dd")],
-          ]}
-        />
-        <Note>
-          Transfer duty used: {money(results?.analysis?.transferDuty)}
-          {dutyOverride > 0 ? " (override)" : " on the NSW general rates from 1 July 2026"}. Foreign purchaser surcharge is not included.
-        </Note>
-      </Section>
-      <Section title="Consultants & authorities">
-        <Fields
-          rows={[
-            ["Architect & design", m("architect")],
-            ["Structural / civil / hydraulic", m("engineers")],
-            ["Survey (detail & ID)", m("surveyor")],
-            ["BASIX, arborist, geotech, acoustic, landscape", m("reports")],
-            ["DA / CDC fees, PCA & certification", m("approval")],
-            [l("contrib", "Section 7.11 / 7.12 contributions"), m("contrib")],
-            ["Sydney Water s73, Ausgrid, NBN", m("services")],
-            [l("subdiv", "Subdivision (plans, council, registration)"), m("subdiv")],
-          ]}
-        />
-      </Section>
-      <Section title="Construction">
-        <Fields
-          rows={[
-            ["Demolition incl. asbestos removal", m("demo")],
-            ["Build rate on GFA (trade cost)", n(inputs, "buildRate") === null ? "—" : `${m("buildRate")}/m²`],
-            [l("external", "External works, driveways, fences, landscape"), m("external")],
-            [l("extras", "Pools & extras"), m("extras")],
-            ["Site preliminaries", p("prelims")],
-            ["Home warranty (HBCF)", p("hbcf")],
-            ["Long service levy", p("lsl")],
-            ["Contingency", p("cont")],
-          ]}
-        />
+      <RowGroup title="Acquisition">
+        {row("purchase", "Purchase price", m("purchase"))}
+        {row(
+          "dutyOverride",
+          "Transfer duty (override)",
+          dutyOverride > 0 ? money(dutyOverride) : "None: calculated",
+          <>
+            Transfer duty used: {money(results?.analysis?.transferDuty)}
+            {dutyOverride > 0 ? " (override)" : " on the NSW general rates from 1 July 2026"}. Foreign purchaser surcharge is not included.
+          </>,
+        )}
+        {row("purchLegal", "Purchase legals & conveyancing", m("purchLegal"))}
+        {row("dd", "Due diligence (s10.7, survey, B&P, asbestos)", m("dd"))}
+      </RowGroup>
+      <RowGroup title="Consultants & authorities">
+        {row("architect", "Architect & design", m("architect"))}
+        {row("engineers", "Structural / civil / hydraulic", m("engineers"))}
+        {row("surveyor", "Survey (detail & ID)", m("surveyor"))}
+        {row("reports", "BASIX, arborist, geotech, acoustic, landscape", m("reports"))}
+        {row("approval", "DA / CDC fees, PCA & certification", m("approval"))}
+        {row("contrib", "Section 7.11 / 7.12 contributions", m("contrib"))}
+        {row("services", "Sydney Water s73, Ausgrid, NBN", m("services"))}
+        {row("subdiv", "Subdivision (plans, council, registration)", m("subdiv"))}
+      </RowGroup>
+      <div className="space-y-2">
+        <RowGroup title="Construction">
+          {row("demo", "Demolition incl. asbestos removal", m("demo"))}
+          {row("buildRate", "Build rate on GFA (trade cost)", n(inputs, "buildRate") === null ? "—" : `${m("buildRate")}/m²`)}
+          {row("external", "External works, driveways, fences, landscape", m("external"))}
+          {row("extras", "Pools & extras", m("extras"))}
+          {row("prelims", "Site preliminaries", p("prelims"))}
+          {row("hbcf", "Home warranty (HBCF)", p("hbcf"))}
+          {row("lsl", "Long service levy", p("lsl"))}
+          {row("cont", "Contingency", p("cont"))}
+        </RowGroup>
         <Note>No builder margin: your company builds it, so the margin shows up as profit.</Note>
-      </Section>
-      <Section title="Holding costs (per year)">
-        <Fields
-          rows={[
-            ["Council & water rates", m("rates")],
-            [l("landTax", "Land tax"), m("landTax")],
-            ["Insurance (incl. construction works)", m("insur")],
-          ]}
-        />
-      </Section>
+      </div>
+      <RowGroup title="Holding costs (per year)">
+        {row("rates", "Council & water rates", m("rates"))}
+        {row("landTax", "Land tax", m("landTax"))}
+        {row("insur", "Insurance (incl. construction works)", m("insur"))}
+      </RowGroup>
     </div>
   );
 }

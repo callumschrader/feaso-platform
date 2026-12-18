@@ -21,6 +21,7 @@ import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
+import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor } from "@/lib/sites/routes";
 import { draftValue } from "@/lib/sites/rows";
 import { CONTROL_UNITS } from "./control-units";
@@ -38,6 +39,8 @@ export type FormProps = {
   /** Effective engine inputs for the saved site (defaults filled in). */
   inputs: Record<string, unknown>;
   onDraft: (edit: SiteEdit | null) => void;
+  /** The results on show (the preview while editing), for figures a row explains (the duty used). */
+  results?: StoredResults | null;
 };
 
 const str = (v: unknown): string => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" ? v : "");
@@ -134,7 +137,7 @@ const COST_GROUPS: [title: string, rows: Row[], note?: string][] = [
 ];
 const COST_KEYS = COST_GROUPS.flatMap(([, rows]) => rows.map(([k]) => k));
 
-export function CostsForm({ bundle, inputs, onDraft }: FormProps) {
+export function CostsForm({ bundle, inputs, onDraft, results }: FormProps) {
   const cfg = configFor(devTypeOf(bundle));
   /** The type's own label and note where it words a line differently. */
   const forType = (rows: Row[]): Row[] => rows.map(([k, label, unit, hint]) => [k, cfg.inputLabels[k] ?? label, unit, cfg.inputHints[k] ?? hint]);
@@ -144,15 +147,34 @@ export function CostsForm({ bundle, inputs, onDraft }: FormProps) {
     const edit: SiteEdit = { inputs: changedInputs(next, f.initial, COST_KEYS) };
     onDraft(isEmpty(edit) ? null : edit);
   };
+  const shown = (k: string, unit?: string): ReactNode => {
+    const v = f.values[k] ?? "";
+    if (!v.trim()) return <span className="font-normal text-olive/60">Default</span>;
+    if (k === "dutyOverride" && Number(v) === 0) return <span className="font-normal">Calculated</span>;
+    return draftValue(v, unit);
+  };
+  const dutyOverride = numberFromField(f.values.dutyOverride ?? "") ?? 0;
   return (
     <div className="space-y-8">
+      <p className="text-olive/80">Open a row to change it. Clear a value to go back to the organisation&apos;s default.</p>
       {COST_GROUPS.map(([title, rows, note]) => (
-        <Section key={title} title={title}>
-          <NumberRows rows={forType(rows)} f={f} onChange={change} prefix="cost" />
+        <div key={title} className="space-y-2">
+          <RowGroup title={title}>
+            {forType(rows).map(([k, label, unit, hint]) => (
+              <ValueRow key={k} fields={k === "purchase" ? ["purchase"] : []} label={label} value={shown(k, unit)} changed={f.changed(k)}>
+                {k === "dutyOverride" && (
+                  <RowNote>
+                    Transfer duty used: {money(results?.analysis?.transferDuty)}
+                    {dutyOverride > 0 ? " (override)" : " on the NSW general rates from 1 July 2026"}. Foreign purchaser surcharge is not included.
+                  </RowNote>
+                )}
+                <RowNumber id={`cost-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} onChange={(v) => change(k, v)} />
+              </ValueRow>
+            ))}
+          </RowGroup>
           {note && <Note>{note}</Note>}
-        </Section>
+        </div>
       ))}
-      <Note>Clear a field to go back to the organisation&apos;s default.</Note>
     </div>
   );
 }
