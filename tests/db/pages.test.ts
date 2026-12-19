@@ -920,6 +920,9 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const planningStep = await get(site(r.siteId, "site"), await cookieFor(w.users.aAnalyst1));
       expect(text(planningStep.body)).toContain("Max FSR (semi-detached, per lot)");
       expect(planningStep.body).toContain('id="site-gfa-ok"');
+      // Permissibility from the pack, with its clause.
+      expect(text(planningStep.body)).toContain("Semi-detached in land use table");
+      expect(planningStep.body).toMatch(/From rule pack IW: [^<]*Land Use Table, Zone R2/);
       // A Viewer sees what's adopted, without the recommendation or any button.
       const seen = await get(site(r.siteId), await cookieFor(w.users.aViewer));
       expect(text(seen.body)).toContain("Adopted: Semi-detached (DA)");

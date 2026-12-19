@@ -124,12 +124,50 @@ describe("adopting semi-detached: 59 Neville St", () => {
     expect(configForSite(b).controlLabels.maxFSR).toBe("Max FSR (dual occupancy, whole site)");
   });
 
-  it("a permissibility answer given for the dual occupancy is asked again, and Undo restores it", async () => {
+  const permitMeta = (b: SiteBundle) => (b.site.field_meta as Record<string, Record<string, unknown>>).permissibility;
+
+  it("permissibility comes from the pack, confirmed and with its clause; Undo restores the dual occupancy's answer", async () => {
+    for (const was of ["Permitted", "Prohibited", "Check"] as const) {
+      const b = await neville();
+      b.site = { ...b.site, permissibility: was };
+      const p = adopt(b);
+      expect(p.sitePatch.permissibility).toBe("Permitted");
+      expect(permitMeta(p.bundle)).toMatchObject({ source: expect.stringMatching(/^From rule pack IW: .*Land Use Table, Zone R2, checked 14 Dec 2026$/), accepted: true });
+      expect(evaluateSite(p.bundle).standards!.find((t) => t.id === "permissibility")!.status).toBe("pass");
+      const u = planUndo(p.bundle)!;
+      expect(u.sitePatch.permissibility).toBe(was);
+      expect(permitMeta(u.bundle)).toEqual(permitMeta(b));
+    }
+  });
+
+  it("where the pack is silent, it's asked again, and Undo restores it", async () => {
     const b = await neville();
     b.site = { ...b.site, permissibility: "Permitted" };
-    const p = adopt(b);
+    const ev = evalOf(b);
+    const silent = { ...ev, options: ev.options.map((o) => ({ ...o, rules: { ...o.rules, permission: null } })) };
+    const p = planAdopt(b, silent, "semi_torrens:DA", null, CTX)!;
     expect(p.sitePatch.permissibility).toBe("Check");
     expect(planUndo(p.bundle)!.sitePatch.permissibility).toBe("Permitted");
+  });
+
+  it("dual occupancy: filled when unanswered, a person's own answer stands, and Undo keeps one entered since", async () => {
+    const b = await earlwood();
+    b.site = { ...b.site, permissibility: "Check" };
+    const p = adopt(b).bundle;
+    expect(p.site.permissibility).toBe("Permitted");
+    expect(permitMeta(p).source).toMatch(/^From rule pack CB-Area2: .*Land Use Table, Zone R2/);
+    expect(planUndo(p)!.sitePatch.permissibility).toBe("Check");
+    const edited = applyEdit(p, { site: { permissibility: "Prohibited" } }, CTX).bundle;
+    expect(planUndo(edited)!.sitePatch.permissibility).toBe("Prohibited");
+    expect(adopt({ ...b, site: { ...b.site, permissibility: "Prohibited" } }).bundle.site.permissibility).toBe("Prohibited");
+  });
+
+  it("an Inner West dual occupancy relies on Housing SEPP s 166, so the pack's LEP answer is never written", async () => {
+    const b = await neville();
+    b.site = { ...b.site, permissibility: "Check" };
+    const p = adopt(b, "dual_occ_torrens:DA", "Simpler");
+    expect(evalOf(b).options.find((o) => o.key === "dual_occ_torrens:DA")!.rules.permission).toBeNull();
+    expect(p.sitePatch.permissibility).toBe("Check");
   });
 
   it("a later lookup doesn't offer the dual occupancy's controls back", async () => {

@@ -30,7 +30,7 @@ export type Snapshot = {
 };
 
 export type Wrote = Snapshot & {
-  rules: Omit<OptionRules, "controls"> & { values: Partial<Record<OptionControlKey, number>> };
+  rules: Omit<OptionRules, "controls" | "permission"> & { values: Partial<Record<OptionControlKey, number>> };
   /** Whether a person has confirmed the floor area. */
   gfaAccepted: boolean;
 };

@@ -91,8 +91,11 @@ function reverted(bundle: SiteBundle, all = false): SiteBundle {
   for (const [k, w] of Object.entries(wrote.variations)) if (same(variations[k], w)) put(variations, k, before.variations[k]);
   const meta = rec(bundle.site.field_meta);
   let { permissibility, pathway } = bundle.site;
-  // The land use table answer was about the other dwelling type: the earlier one comes back, whatever was entered since.
-  if (wrote.permissibility !== before.permissibility) {
+  // Semi-detached: the answer was about the other dwelling type, so the earlier one comes back, whatever was entered since.
+  // Dual occupancy: the same question, so an answer entered since stays.
+  const filled = wrote.meta.permissibility;
+  const untouched = permissibility === wrote.permissibility && isObj(filled) && (rec(meta.permissibility).source ?? null) === filled.source;
+  if (a.pathway === "semi_torrens" ? wrote.permissibility !== before.permissibility || !!filled : untouched) {
     permissibility = before.permissibility;
     put(meta, "permissibility", before.meta.permissibility);
   }
@@ -207,7 +210,8 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   const meta = rec(base.site.field_meta);
   const route = ROUTE_TEXT[o.route];
   if (meta.pathway && base.site.pathway !== route) meta.pathway = { source: ADOPTED_SOURCE, sourceUrl: null, accepted: true, runId: null, at: ctx.at };
-  // "Dual occupancy permitted" says nothing about semi-detached: it's asked again (never filled from a pack).
+  // "Dual occupancy permitted" says nothing about semi-detached. The rule pack answers where it confirms the pathway is
+  // permitted (owner, 19 Dec 2026); where it doesn't, the question is asked again.
   let permissibility = base.site.permissibility;
   if (pathway === "semi_torrens") {
     if (prior?.pathway === "semi_torrens") {
@@ -218,11 +222,22 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
       delete meta.permissibility;
     }
   }
+  const stated = o.rules.permission;
+  const unanswered = !permissibility || permissibility === "Check";
+  // A person's own answer on the same dwelling type stands; an unconfirmed one that agrees is settled by the pack.
+  const settles = stated && permissibility === stated.value && isObj(meta.permissibility) && meta.permissibility.accepted === false;
+  let filled: Json | null = null;
+  if (stated && (unanswered || settles)) {
+    permissibility = stated.value;
+    filled = { source: stated.source, sourceUrl: null, accepted: stated.confirmed, runId: null, at: ctx.at };
+    meta.permissibility = filled;
+  }
   const waivers = rec(base.site.gate_waivers);
   const priceWaiver = waivers["full.sales"];
   delete waivers["full.sales"];
 
-  const { controls: ruleControls, ...rules } = o.rules;
+  const { controls: ruleControls, permission: _permission, ...rules } = o.rules;
+  void _permission;
   const before: Snapshot = {
     inputs: Object.fromEntries(Object.keys(inputs).map((k) => [k, num(was[k])])),
     controls: Object.fromEntries(Object.keys(wroteControls).map((k) => [k, rec(base.site.controls)[k] ?? null])),
@@ -238,8 +253,8 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
     controls: wroteControls,
     variations: wroteVariations,
     route,
-    permissibility: pathway === "semi_torrens" && base.site.permissibility ? "Check" : base.site.permissibility,
-    meta: {},
+    permissibility,
+    meta: filled ? { permissibility: filled } : {},
     title: "Torrens",
     rules: { ...rules, values: Object.fromEntries(Object.entries(ruleControls).map(([k, c]) => [k, c.value])) },
     // A floor area the site already had is the person's own number.

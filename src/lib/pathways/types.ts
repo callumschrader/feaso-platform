@@ -85,6 +85,8 @@ export type OptionRules = {
   /** What the frontage minimum is measured on; "width" at `setbackM` from the street. */
   frontageBasis: "whole" | "each" | "width" | null;
   setbackM: number | null;
+  /** The pack's answer on whether the pathway is permitted, only where it confirms that it is; null where it's silent, unverified, or relies on Housing SEPP s 166. */
+  permission: { value: "Permitted"; source: string; confirmed: boolean } | null;
   /** A floor area formula in place of an FSR (complying development). */
   floorFormula: { perM2: number; plus: number; maxLot: number | null; above: number | null; carSpace: number } | null;
 };

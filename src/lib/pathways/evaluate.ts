@@ -12,7 +12,7 @@
  */
 import { calc } from "../engine/core/calc.ts";
 import { residualLandValue } from "../engine/core/solvers.ts";
-import { packExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
+import { dayText, packExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { packById, ruleOf } from "../rules/packs.ts";
 import { routeRules, ruleApplies } from "../rules/resolve.ts";
 import type { Exclusion, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
@@ -306,7 +306,16 @@ export function contributionsOf(pack: RulePack): { total: number; confirmed: boo
  * before each lot's share of it.
  */
 function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: readonly PathwayTest[], y: Yield, today: string): OptionRules {
-  const out: OptionRules = { controls: {}, frontageBasis: null, setbackM: null, floorFormula: null };
+  const out: OptionRules = { controls: {}, frontageBasis: null, setbackM: null, permission: null, floorFormula: null };
+  const council = site.jurisdiction.pack;
+  const perm = council?.pathways[pathway]?.permission;
+  if (council && perm?.value === "Permitted" && perm.status === "Confirmed") {
+    out.permission = {
+      value: "Permitted",
+      source: `From rule pack ${council.id}: ${council.applies!.lep} ${perm.clause}, checked ${dayText(council.checked)}`,
+      confirmed: site.jurisdiction.fromMap && !packExpired(council, today),
+    };
+  }
   const pick = (key: OptionControlKey, measure: PathwayTest["measure"]): boolean => {
     const t = tests.filter((x) => x.measure === measure && typeof x.limit === "number").sort((a, b) => b.limit! - a.limit!)[0];
     if (!t) return false;
