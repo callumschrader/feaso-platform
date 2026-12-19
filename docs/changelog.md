@@ -1,5 +1,16 @@
 # Changelog
 
+## Planning research call: no LEP research where a rule pack covers the site (19 Dec 2026, branch `research-planning-efficiency`)
+
+Prompt 5c-2.8. No schema change, migration, engine change or recalculation.
+- **Rule pack sites** (a duplex in R2, Canterbury-Bankstown or Inner West): the planning call does no LEP research. It's told the pack's rules and spends 10 searches and 8 fetches (was 15 and 10) on DCP topics the pack lacks, contributions, constraints and the listing. LEP values it returns anyway are dropped. Permissibility, and controls neither the pack nor the map gives, are listed as gaps to confirm (owner's decision).
+- **No pack** (townhouses, other zones, other councils; owner's decision): council and Planning Portal pages first; LEP values from opened pages still count.
+- **legislation.nsw.gov.au and AustLII** are blocked on the search and fetch tools of both calls. A try is recorded and shown as "Skipped".
+- The planning call is told which hazard maps the Portal lookup already read, so it doesn't look for them again.
+- The live check script passes the Portal's values and the rule pack, as the app does, and has `--limit-usd` and `--out`. Without the Portal's values, the 19 Dec check on 5c-2.6 wrongly reported that no planning values were kept: the app would have kept zone, height and subdivision lot size as "Matches Portal".
+- **Live check** (43 Prince Edward Avenue, Opus 5.5, staging key, once): US$1.56 / A$2.42, against US$1.45 / A$2.26 on 5c-2.6. Planning US$0.71 (was 0.64), sales US$0.86 (was 0.81). No legislation or AustLII page tried; 5 planning pages opened (was 4); new DCP topics: OSD, stormwater disposal, footway crossings, driveways, basements, cut and fill. One constraint checked (contamination, against the EPA list); roads, easements and trees not.
+- **Known limit:** with 2 fetches left, Claude asked for 4 pages in one batch (parking, landscaping, trees, contributions) and the API refused the whole batch, so none opened. The call isn't told its budget. Not fixed here: a prompt change needs its own live check.
+
 ## Research improvements: comparables (18–19 Dec 2026, branch `research-comps`)
 
 Plan: `docs/plans/research-improvements.md` (approved 18 Dec 2026, from the investigation of why 37B Earlwood Avenue wasn't suggested for 43 Prince Edward Avenue). No engine change, no `ENGINE_VERSION` bump, request hashes unchanged (the engine reads neither new column). One commit per part:

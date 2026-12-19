@@ -220,7 +220,7 @@ export function matchesPortal(f: ControlField, value: string | number, portal: P
   return false;
 }
 
-export function validateOutput(raw: unknown, seen: Seen, today: string, portal?: PortalFacts, spec?: ProductSpec | null): { output: ResearchOutput; issues: string[] } {
+export function validateOutput(raw: unknown, seen: Seen, today: string, portal?: PortalFacts, spec?: ProductSpec | null, packCovers = false): { output: ResearchOutput; issues: string[] } {
   const issues: string[] = [];
   const r = isObj(raw) ? raw : {};
   if (!isObj(raw)) issues.push("The answer wasn't a JSON object.");
@@ -240,6 +240,10 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
   for (const f of CONTROL_FIELDS) {
     const e = c[f];
     if (!isObj(e) || e.value === null || e.value === undefined) continue;
+    if (packCovers) {
+      issues.push(`${LABEL[f]}: dropped, the rule pack and the Planning Portal set the LEP standards here.`);
+      continue;
+    }
     const url = typeof e.sourceUrl === "string" ? e.sourceUrl.trim() : "";
     const clause = text(e.clause, 80);
     let value: string | number;

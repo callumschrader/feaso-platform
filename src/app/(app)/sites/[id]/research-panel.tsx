@@ -138,7 +138,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
   return (
     <Section
       title="Research"
-      intro="Claude searches the web for the listing, the LEP and DCP controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
+      intro="Claude searches the web for the listing, planning controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
     >
       <div data-testid="research-panel" className="space-y-4">
         {notice}
@@ -339,7 +339,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
 
             {v.dcp.length > 0 && (
               <div className="space-y-1 text-sm">
-                <h3 className="font-semibold">DCP controls</h3>
+                <h3 className="font-semibold">DCP controls and contributions</h3>
                 <ul className="list-disc space-y-1 pl-5">
                   {v.dcp.map((d, i) => (
                     <li key={i}>
@@ -387,7 +387,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
               </details>
             )}
 
-            {(v.queries.length > 0 || v.failedFetches.length > 0 || v.placement) && (
+            {(v.queries.length > 0 || v.failedFetches.length > 0 || v.skippedFetches.length > 0 || v.pack || v.placement) && (
               <details className="text-sm" data-testid="research-activity">
                 <summary className="min-h-11 cursor-pointer py-2 font-medium">How the research searched</summary>
                 <div className="space-y-2 pb-2">
@@ -417,7 +417,21 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                       </div>
                     ) : null,
                   )}
+                  {v.pack && <p>LEP standards weren&rsquo;t researched: they come from rule pack {v.pack} and the Planning Portal.</p>}
                   {v.suburbs.length > 0 && <p>Suburbs searched for sales, nearest first: {v.suburbs.join(", ")}.</p>}
+                  {v.skippedFetches.length > 0 && (
+                    <div>
+                      <h4 className="font-medium">Skipped ({v.skippedFetches.length})</h4>
+                      <p>The research never opens the NSW legislation site or AustLII, because both refuse it.</p>
+                      <ul className="space-y-1">
+                        {v.skippedFetches.map((url, i) => (
+                          <li key={i}>
+                            <SourceLink url={url} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {v.failedFetches.length > 0 && (
                     <div>
                       <h4 className="font-medium">Pages it couldn&rsquo;t open ({v.failedFetches.length})</h4>

@@ -7,6 +7,7 @@
  */
 import { contextOnFile, nearMissSale, readNearMisses, storedLinks, type NearMissView } from "./near-misses.ts";
 import { CONSTRAINT_ITEMS, type ConstraintKey } from "../research/prompt.ts";
+import { SKIPPED } from "../research/transcript.ts";
 import { safeUrl } from "./format.ts";
 import { readProposals, type Proposal } from "./proposals.ts";
 import { readSteps, type Steps } from "./research-steps.ts";
@@ -45,6 +46,10 @@ export type ResearchRunView = {
   suburbs: string[];
   /** Pages the run tried to open and couldn't, in plain words. */
   failedFetches: { url: string; error: string }[];
+  /** Tries at sites the research never opens (5c-2.8). */
+  skippedFetches: string[];
+  /** The rule pack that set the LEP standards, so they weren't researched (5c-2.8); null if none. */
+  pack: string | null;
   /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
   placement: { placed: number; of: number; misses: { address: string; why: string }[]; approx: { address: string; why: string }[] } | null;
   /** Sales just outside what a comparable needs, for a person to add (part 2). */
@@ -172,9 +177,14 @@ export function readResearchRun(row: ResearchRunRow | null | undefined, onFile: 
     salesMerged: num(sales.merged) ?? 0,
     ...queriesOf(c),
     failedFetches: list(c.failedFetches).flatMap((f) => {
-      const url = isObj(f) ? safeUrl(f.url) : null;
+      const url = isObj(f) && f.error !== SKIPPED ? safeUrl(f.url) : null;
       return url ? [{ url, error: FETCH_ERRORS[text((f as Obj).error, 60)] ?? "couldn't be opened" }] : [];
     }).slice(0, 50),
+    skippedFetches: list(c.failedFetches).flatMap((f) => {
+      const url = isObj(f) && f.error === SKIPPED ? safeUrl(f.url) : null;
+      return url ? [url] : [];
+    }).slice(0, 50),
+    pack: text(c.pack, 40) || null,
     placement: readPlacement(sales.located),
     nearMisses: readNearMisses(row.step_claude).map((nm) => ({ ...nm, sale: nearMissSale(nm, row.id, onFile) })),
     pending: proposals.filter((p) => p.outcome === "pending"),

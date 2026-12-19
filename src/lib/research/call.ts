@@ -20,8 +20,8 @@
  * the run is settled at its actual cost.
  */
 import { costUsd, NO_USAGE, addUsage, type CallUsage } from "../spend/pricing.ts";
-import { schemaFor, SYSTEM_PROMPTS, userMessage, type CallKind, type PromptInput } from "./prompt.ts";
-import { answerText, extractJson, usageOf, usedFallback, type ClaudeMessage } from "./transcript.ts";
+import { schemaFor, systemPrompt, SYSTEM_PROMPTS, userMessage, type CallKind, type PromptInput } from "./prompt.ts";
+import { answerText, extractJson, SKIPPED_DOMAINS, usageOf, usedFallback, type ClaudeMessage } from "./transcript.ts";
 import { shapeProblems } from "./validate.ts";
 
 export const RESEARCH_MODEL = "claude-opus-5-5";
@@ -32,6 +32,8 @@ export const CALL_LIMITS: Record<CallKind, { searches: number; fetches: number }
   planning: { searches: 15, fetches: 10 },
   sales: { searches: 20, fetches: 15 },
 };
+/** The planning call's budget where a rule pack covers the site: no LEP research to do (5c-2.8). */
+export const PACK_PLANNING_LIMITS = { searches: 10, fetches: 8 };
 export const MAX_FETCH_TOKENS = 20_000;
 export const MAX_CONTINUATIONS = 3;
 export const MAX_TOKENS = 32_000;
@@ -50,23 +52,24 @@ export type CallSettings = {
 };
 
 export function researchRequest(input: PromptInput, s: CallSettings = {}, kind: CallKind = "planning"): ClaudeRequest {
-  const limits = CALL_LIMITS[kind];
+  const limits = kind === "planning" && input.pack ? PACK_PLANNING_LIMITS : CALL_LIMITS[kind];
   return {
     model: s.model ?? RESEARCH_MODEL,
     max_tokens: MAX_TOKENS,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     // Fixed system prompt (with the answer format), cached across runs.
-    system: [{ type: "text", text: SYSTEM_PROMPTS[kind], cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: systemPrompt(kind, !!input.pack), cache_control: { type: "ephemeral" } }],
     output_config: { effort: s.effort ?? "medium", ...(s.structured ? { format: { type: "json_schema", schema: schemaFor(kind) } } : {}) },
     tools: [
       {
         type: "web_search_20260318",
         name: "web_search",
         max_uses: limits.searches,
+        blocked_domains: [...SKIPPED_DOMAINS],
         user_location: { type: "approximate", country: "AU", region: "New South Wales", city: "Sydney", timezone: "Australia/Sydney" },
       },
-      { type: "web_fetch_20260318", name: "web_fetch", max_uses: limits.fetches, max_content_tokens: MAX_FETCH_TOKENS },
+      { type: "web_fetch_20260318", name: "web_fetch", max_uses: limits.fetches, blocked_domains: [...SKIPPED_DOMAINS], max_content_tokens: MAX_FETCH_TOKENS },
     ],
     messages: [{ role: "user", content: userMessage(input, kind) }],
   };

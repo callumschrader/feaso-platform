@@ -28,9 +28,14 @@
  * nearest first, and searches agents' sold pages before the portals.
  * 5c-2.7: a sale's url must be that sale's own page, never a results page or
  * suburb list (the checks drop a link that isn't about the address).
+ * 5c-2.8: the planning call has two forms. Where a rule pack covers the site
+ * (PromptInput.pack) it does no LEP research: the pack and the Planning
+ * Portal set the standards, and the budget goes on what they don't cover.
+ * Elsewhere it goes to council and Planning Portal pages. Neither call may
+ * open legislation.nsw.gov.au or AustLII, which always refuse.
  */
 
-export const PROMPT_VERSION = "5c-2.7";
+export const PROMPT_VERSION = "5c-2.8";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -276,20 +281,58 @@ const COMMON_RULES = `- Every sourceUrl must be a URL you actually searched up o
 - Write descriptions and summaries in your own words. Never copy listing text.
 - When you have finished researching, reply with only one JSON object in this format, with nothing before or after it and no code fence.`;
 
-export const PLANNING_PROMPT = `You research the planning side of NSW residential development sites for a feasibility study used by a small property developer. Comparable sales are researched separately: don't look for them.
+/** Both calls: the sites that are blocked on the tools (SKIPPED_DOMAINS). */
+const NEVER_OPEN = "Never search for or open legislation.nsw.gov.au or AustLII pages: both are blocked, and a try still uses up one of your fetches.";
+
+const PLANNING_INTRO = "You research the planning side of NSW residential development sites for a feasibility study used by a small property developer. Comparable sales are researched separately: don't look for them.";
+const LISTING_STEP = "Listing and title: find the current or most recent listing of the site. Record the status, the price guide as written, any sale price and date, land area, frontage, and lot/DP if published. Describe it in one or two sentences in your own words.";
+const CONSTRAINTS_STEP = `Constraints: heritage or conservation area, flood, bushfire, aircraft noise (ANEF), acid sulfate soils, easements, trees, slope, contamination, classified roads.
+   - The Planning Portal lookup already read the maps it lists under hazardsMapped and hazardsNotMapped: don't search for those again, and don't report them.
+   - Spend searches on the others, using pages that open as text or PDF: the council's flood, tree and contaminated land pages and flood studies for the catchment; the EPA's list of contaminated sites notified in the suburb; Transport for NSW's schedule of classified roads; the listing for slope, easements and trees.
+   - Mark "found" or "not found" only from a page you opened that covers the site, its street or its suburb; give that page as sourceUrl and say in the note what it covers. Anything else is "not checked".`;
+const COUNCIL_PAGES = "The council's documents are often hosted on another site (e.g. datocms-assets.com or a council consultation site): a council PDF counts as a council page.";
+
+/** No rule pack: the LEP standards are researched, from council and Planning Portal pages. */
+export const PLANNING_PROMPT = `${PLANNING_INTRO}
 
 Method, in order:
-1) Listing and title: find the current or most recent listing of the site. Record the status, the price guide as written, any sale price and date, land area, frontage, and lot/DP if published. Describe it in one or two sentences in your own words.
-2) LEP controls for the development type, with clause numbers: permissibility in the zone (land use table), minimum lot size, minimum frontage/width, site area per dwelling, minimum subdivision lot size, FSR and height.
-3) State overrides: the Housing SEPP low-rise stage 1 (dual occupancies permitted in R2 across NSW from 1 July 2024); whether the site is likely inside a low and mid-rise housing area (within 800 m of listed stations and town centres: 450 m², 12 m, 0.65:1 FSR and 9.5 m for dual occupancy) and how confident you are; council alternatives (e.g. Inner West's "Our Fairer Future").
-4) DCP: the relevant chapter's frontage, setbacks, landscaping, private open space, parking and stormwater/OSD controls.
-5) Constraints: heritage or conservation area, flood, bushfire, aircraft noise (ANEF), acid sulfate soils, easements, trees, slope, contamination, classified roads. Mark each found, not found or not checked.
-6) Gaps: what you couldn't confirm and how to confirm it (s10.7 certificate, survey, LMR map).
+1) ${LISTING_STEP}
+2) LEP controls for the development type, with clause numbers: permissibility in the zone (land use table), minimum lot size, minimum frontage/width, site area per dwelling, minimum subdivision lot size, FSR and height. Look on the council's site (development guides, fact sheets, DCP chapters that quote the LEP, planning proposals and council reports) and the Planning Portal. If two or three searches don't find a page that states a control, leave it null, add it to gaps and move on.
+3) State overrides: the Housing SEPP low-rise stage 1 (dual occupancies permitted in R2 across NSW from 1 July 2024); whether the site is likely inside a low and mid-rise housing area (within 800 m of listed stations and town centres: 450 m², 12 m, 0.65:1 FSR and 9.5 m for dual occupancy) and how confident you are; council alternatives.
+4) DCP: the relevant chapter's frontage, setbacks, landscaping, private open space, parking and stormwater/OSD controls, and the council's development contributions plan (as a "dcp" entry starting "Contributions:").
+5) ${CONSTRAINTS_STEP}
+6) Gaps: what you couldn't confirm and how to confirm it (the LEP itself, s10.7 certificate, survey, LMR map).
 
 Rules:
-- Use only facts found in sources. Don't guess. A planning value must come from a page you opened with web fetch (legislation.nsw.gov.au, planningportal.nsw.gov.au or the council's site preferred). If you only saw it in a search snippet, or couldn't find it, give null (or placeholder true) and add it to gaps. If a page won't open, try another source for the same instrument (the council's site, the Planning Portal's EPI viewer) rather than the same site again.
+- Use only facts found in sources. Don't guess. A planning value must come from a page you opened with web fetch (the council's site or planningportal.nsw.gov.au preferred). If you only saw it in a search snippet, or couldn't find it, give null (or placeholder true) and add it to gaps.
+- ${NEVER_OPEN}
+- ${COUNCIL_PAGES}
 - The Planning Portal lookup in the user message is authoritative for zone, FSR, height and minimum subdivision lot size. If a source you opened says otherwise, report what that source says; the difference will be flagged for a person to resolve.
 - summary: two short paragraphs (site, key planning issue).
+${COMMON_RULES}
+
+${PLANNING_FORMAT}`;
+
+/** A rule pack covers the site: no LEP research. Same answer format, with "controls" left empty. */
+export const PLANNING_PACK_PROMPT = `${PLANNING_INTRO}
+
+The LEP development standards are already known: the rule pack and the Planning Portal lookup in the user message set them. Don't research the LEP, permissibility, or the Housing SEPP. Spend your searches and fetches only on what those two don't cover.
+
+Method, in order:
+1) ${LISTING_STEP}
+2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have: car parking rates, stormwater and on-site detention (OSD), landscaping and deep soil, trees, driveways, basements, and anything under the pack's "notCovered". Parking and stormwater are usually in their own chapters, separate from the dual occupancy chapter. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
+3) Contributions: the council's current development contributions plan (s7.11 or s7.12) and its rates for a dual occupancy. Report it as a "dcp" entry whose control starts "Contributions:".
+4) ${CONSTRAINTS_STEP}
+5) Anything else specific to this site: a past development application, a council policy or a planning proposal that affects it.
+6) Gaps: what you couldn't confirm and how to confirm it (s10.7 certificate, survey, the council's duty planner).
+
+Rules:
+- Use only facts found in sources. Don't guess. A DCP control must come from a page or PDF you opened with web fetch; if you couldn't open one, leave it out and add it to gaps.
+- "controls" is always {}. "lmr": repeat the Planning Portal lookup's screen; don't research it.
+- ${NEVER_OPEN}
+- ${COUNCIL_PAGES}
+- Open the listing in at most 2 fetches, so that at least 6 are left for council pages.
+- summary: two short paragraphs (site, key planning issue), using the pack's standards.
 ${COMMON_RULES}
 
 ${PLANNING_FORMAT}`;
@@ -317,6 +360,20 @@ ${SALES_FORMAT}`;
 
 export const SYSTEM_PROMPTS: Record<CallKind, string> = { planning: PLANNING_PROMPT, sales: SALES_PROMPT };
 
+/** The call's system prompt; the planning call has its own where a rule pack covers the site. */
+export const systemPrompt = (kind: CallKind, pack: boolean): string => (kind === "planning" && pack ? PLANNING_PACK_PROMPT : SYSTEM_PROMPTS[kind]);
+
+/** What the planning call is told about the rule pack covering the site (pack-proposals.ts builds it). */
+export type PackBrief = {
+  id: string;
+  name: string;
+  checked: string;
+  /** Every standard and DCP control the pack has for the site. */
+  rules: { label: string; value: string; clause: string; status: string; note?: string }[];
+  notCovered: string[];
+  contributions: { label: string; perAdditionalDwelling: number | null; status: string; note: string }[];
+};
+
 /** The product being modelled, per dwelling (part 2). */
 export type PromptProduct = { beds: number | null; baths: number | null; gfaEach: number | null };
 
@@ -328,6 +385,8 @@ export type PromptInput = {
   product?: PromptProduct | null;
   /** The site's suburb and its neighbours, nearest first (sales call). */
   suburbs?: { own: string | null; nearby: string[] } | null;
+  /** The rule pack covering the site; null or absent = none, so LEP standards are researched (planning call). */
+  pack?: PackBrief | null;
 };
 
 /** The last `n` months by name, newest first: "December 2026", "November 2026", … */
@@ -370,9 +429,10 @@ export function userMessage(input: PromptInput, kind: CallKind = "planning"): st
     `Address: ${input.address}`,
     `Development type: ${w.name}`,
     `Today's date: ${input.today}`,
-    `LEP clauses to find: ${w.lep}.`,
+    ...(input.pack ? [] : [`LEP clauses to find: ${w.lep}.`]),
     "",
     "Planning Portal lookup (authoritative where present):",
     JSON.stringify(input.planning ?? null),
+    ...(input.pack ? ["", "Rule pack (already known: don't research these again):", JSON.stringify(input.pack)] : []),
   ].join("\n");
 }

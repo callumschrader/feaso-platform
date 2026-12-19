@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { costUsd } from "../spend/pricing.ts";
 import fixture from "./fixtures/earlwood.json" with { type: "json" };
-import { answerText, extractJson, seenForStore, seenRank, seenSources, toolActivity, urlKey, usageOf, usedFallback, type ClaudeMessage, type SeenSource } from "./transcript.ts";
+import { answerText, extractJson, seenForStore, seenRank, seenSources, isSkippedSite, toolActivity, urlKey, usageOf, usedFallback, type ClaudeMessage, type SeenSource } from "./transcript.ts";
 
 const msgs = fixture.responses as unknown as ClaudeMessage[];
 
@@ -117,6 +117,35 @@ describe("toolActivity", () => {
         { url: "", error: "web_fetch_tool_result_error" },
       ],
     });
+  });
+});
+
+describe("sites the research never opens (5c-2.8)", () => {
+  it("matches the sites and their subdomains only", () => {
+    expect(isSkippedSite("https://legislation.nsw.gov.au/view/x")).toBe(true);
+    expect(isSkippedSite("https://classic.austlii.edu.au/au/legis")).toBe(true);
+    expect(isSkippedSite("https://www.planningportal.nsw.gov.au/?from=legislation.nsw.gov.au")).toBe(false);
+    expect(isSkippedSite("https://notaustlii.edu.au/")).toBe(false);
+    expect(isSkippedSite("not a url")).toBe(false);
+  });
+
+  it("records a try as skipped, whatever came back, or nothing did", () => {
+    const use = (id: string, url: string) => ({ type: "server_tool_use", id, name: "web_fetch", input: { url } });
+    const m: ClaudeMessage = {
+      model: "claude-opus-5-5",
+      stop_reason: "end_turn",
+      usage: {},
+      content: [
+        use("a", "https://legislation.nsw.gov.au/a"),
+        { type: "web_fetch_tool_result", tool_use_id: "a", content: { type: "web_fetch_tool_result_error", error_code: "url_not_allowed" } },
+        use("b", "https://www6.austlii.edu.au/b"),
+        use("c", "https://council.example/c"),
+      ],
+    };
+    expect(toolActivity([m]).failedFetches).toEqual([
+      { url: "https://legislation.nsw.gov.au/a", error: "skipped" },
+      { url: "https://www6.austlii.edu.au/b", error: "skipped" },
+    ]);
   });
 });
 

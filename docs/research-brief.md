@@ -93,6 +93,13 @@ Code is in `src/lib/research/` (pure, tested on fixtures) and `src/lib/sites/res
 - **Flags on research sales** (context only): more than 1.5 km away, sold more than 24 months ago, address not found on the NSW register.
 - **Runs after the response:** the server action reserves and returns, `after()` runs the rest (up to the page's `maxDuration` of 300 s), and the page polls the step states every 3 seconds. A run with no update for 6 minutes is marked failed when polled, and its reservation is released.
 
+### Planning call (prompt 5c-2.8, 19 Dec 2026, branch `research-planning-efficiency`)
+
+- **A rule pack covers the site** (a duplex in R2 in Canterbury-Bankstown or Inner West): no LEP research. The pack and the Planning Portal set the standards. The call is told the pack's rules and spends its budget (10 searches, 8 fetches) on the listing, DCP topics the pack lacks (parking, stormwater/OSD, landscaping, trees, basements), contributions plans and constraints. LEP values it returns anyway are dropped. Permissibility and controls missing from both the pack and the map are listed as gaps.
+- **No pack** (townhouses, other zones, other councils): council and Planning Portal pages first; LEP values found on opened pages still count (15 searches, 10 fetches).
+- **legislation.nsw.gov.au and AustLII are never opened**, by either call (blocked on the tools). Tries are recorded as skipped.
+- Constraints the Planning Portal lookup already read (`hazardsMapped`, `hazardsNotMapped`) aren't searched for again.
+
 ### Research improvements (prompts 5c-2.4 to 5c-2.7, 18–19 Dec 2026, branch `research-comps`)
 Plan and decisions: `docs/plans/research-improvements.md`. Changes to the as-built description above:
 - **Two calls side by side (5c-2.6):** planning (listing, controls, LMR, DCP, constraints; web search ≤15, fetch ≤10) and sales (comparables, context, near misses; ≤20, ≤15), each with its own cached system prompt and answer format and half of the run's limit (`src/lib/research/split.ts`). One A$12 reservation and one settlement cover both. The answers are merged and checked together. If one call fails, the other's answer is used and the run is partial.
