@@ -7,7 +7,7 @@ import { valueOf } from "../rules/value";
 import { applyEdit } from "./edit";
 import { readControls, unconfirmedKeys } from "./engine-request";
 import { formOf, jurisdictionOf, packForResearch, packValues } from "./pack-proposals";
-import { fsrOptions, fsrText, readPlanningRun, type SiteArea } from "./planning-view";
+import { duplexBeds, fsrOptions, fsrText, readPlanningRun, type SiteArea } from "./planning-view";
 import { acceptPatch, planFill, planningProposals } from "./proposals";
 import { researchProposals } from "./research-proposals";
 import { sectionSummaries } from "./overview";
@@ -74,7 +74,8 @@ describe("packForResearch (5c-2.8)", () => {
     const by = Object.fromEntries(r.brief.rules.map((x) => [x.label, x.value]));
     expect(by).toMatchObject({ "Min frontage": "15 m", "Front setback": "6 m", "Max building depth": "25 m" });
     expect(r.brief.rules.some((x) => x.clause.includes("LEP 2023 cl 4.1A"))).toBe(true);
-    expect(r.brief.notCovered).toEqual(["DCP basement controls (Ch 5.2 s3.16)"]);
+    expect(by).toMatchObject({ "Car spaces, dual occupancy or semi, each dwelling": "Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces", "Canopy trees": expect.stringContaining("12 m") });
+    expect(r.brief.notCovered).toEqual(["DCP basement controls (Ch 5.2 s3.16)", expect.stringContaining("(Ch 5.2)")]);
     expect(r.brief.contributions.length).toBeGreaterThan(0);
     expect(r.gaps).toEqual([expect.stringMatching(/^Permissibility: never filled/)]);
   });
@@ -248,6 +249,27 @@ describe("the Research page", () => {
     expect(rule(v, "IW:pos_min")!.confirmed).toBe(false);
     expect(rule(v, "IW:hpc")!.confirmed).toBe(false);
     expect(v.findings.find((f) => f.field === "fsrArea")!.value).toBe("cl 4.4 2D, cl 4.4 2C");
+  });
+
+  it("parking and landscaping: one open list, with the spaces for the product's bedrooms (information only)", async () => {
+    const v = await view("earlwood");
+    const at = (beds: number | null) => {
+      const p = readPlanningRun(v.row, TODAY, undefined, beds)!.pack!;
+      if (p.name === null) throw new Error("no pack");
+      return p.groups;
+    };
+    const groups = at(duplexBeds(blank()));
+    expect(groups.filter((g) => g.open).map((g) => g.title)).toEqual(["Parking and landscaping (DCP, information only)"]);
+    const here = (gs: typeof groups) => gs[0].rows.filter((r) => r.here).map((r) => [r.id, r.here]);
+    expect(here(groups)).toEqual([["CB-Area2:parking_spaces", "This product, 4 bedrooms each: 2 spaces per dwelling"]]);
+    expect(here(at(2))[0][1]).toBe("This product, 2 bedrooms each: 1 space per dwelling");
+    // Listed once, never repeated under a pathway.
+    expect(groups.slice(1).flatMap((g) => g.rows).some((r) => /^CB-Area2:(parking_|driveway_|canopy_|deep_soil)/.test(r.id))).toBe(false);
+    // Townhouses have another rate, which the packs don't hold.
+    expect(duplexBeds(townhouseBundle())).toBeNull();
+    expect(here(at(null))).toEqual([]);
+    const iw = (await view("neville")).pack!;
+    expect(iw.name !== null && iw.groups.some((g) => g.open)).toBe(false);
   });
 
   it("59 Neville St: semi-detached FSR is worked out per lot, dual occupancy on the whole site", async () => {

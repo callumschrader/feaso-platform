@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PhoneSummary, QuickResults } from "@/components/feaso/results";
 import { stillToResolve } from "@/lib/sites/flags";
-import { readPlanningRun, siteAreaOf } from "@/lib/sites/planning-view";
+import { duplexBeds, readPlanningRun, siteAreaOf } from "@/lib/sites/planning-view";
 import { PlanningPanel } from "../planning-panel";
 import { QuickInputs } from "../panels";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
@@ -39,7 +39,7 @@ async function QuickContent({ params }: Props) {
   const s = d.bundle.site;
   // Viewers can't read research runs (RLS), so they get no lookup panel.
   const planning = d.author ? (
-    <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, undefined, siteAreaOf(d.bundle.site))} editable={d.editable} hasAddress={!!s.address?.trim()} />
+    <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, undefined, siteAreaOf(d.bundle.site), duplexBeds(d.bundle))} editable={d.editable} hasAddress={!!s.address?.trim()} />
   ) : null;
   const flags = stillToResolve(s.research_status, d.results, d.inputs);
   return (

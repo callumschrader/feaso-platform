@@ -1112,6 +1112,9 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // The rule pack covers this site: no LEP values from research, and what it lacks is listed to confirm (5c-2.8).
       expect(page.body).toMatch(/LEP standards weren’t researched: they come from rule pack (<!-- -->)?CB-Area2/);
       expect(page.body).toContain('data-testid="research-document-checks"');
+      expect(page.body).toContain("Council flood and overland flow mapping (not on the Planning Portal)");
+      expect(page.body).toContain("Parking and landscaping (DCP, information only)");
+      expect(page.body).toContain("This product, 4 bedrooms each: 2 spaces per dwelling");
       expect(page.body).toContain("Not found on the maps (confirm via s10.7)");
       expect(page.body).toContain("The NSW road network classes Prince Edward Ave as a local road");
       expect(page.body).toContain("Permissibility: never filled from a rule pack.");

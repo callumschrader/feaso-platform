@@ -1,6 +1,6 @@
 {
   "id": "CB-Area1",
-  "version": 2,
+  "version": 3,
   "kind": "council",
   "name": "Canterbury-Bankstown, Area 1 (former Bankstown)",
   "checked": "2026-12-12",
@@ -204,6 +204,131 @@
       "checked": "2026-12-12",
       "status": "Confirmed",
       "note": "R2 in Area 1: dwelling houses and dual occupancies."
+    },
+    {
+      "id": "parking_spaces",
+      "label": "Car spaces, dual occupancy or semi, each dwelling",
+      "value": {
+        "type": "bands",
+        "basis": "bedrooms",
+        "bands": [
+          {
+            "upTo": 2,
+            "value": 1
+          },
+          {
+            "value": 2
+          }
+        ]
+      },
+      "unit": "spaces",
+      "kind": "dcp",
+      "clause": "Ch 3.2 s2",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.2, amended Aug 2025)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking",
+      "note": "Read as per dwelling, like the schedule's attached and multi dwelling rows. Check the reading with the council if a DA turns on it."
+    },
+    {
+      "id": "parking_spaces_house",
+      "label": "Car spaces, single house (knockdown rebuild)",
+      "value": {
+        "type": "number",
+        "value": 2
+      },
+      "unit": "spaces",
+      "kind": "dcp",
+      "clause": "Ch 3.2 s2",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.2, amended Aug 2025)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "parking_count",
+      "label": "How parking is counted",
+      "value": {
+        "type": "text",
+        "text": "A room that could become a bedroom, such as a study or guest room, counts as a bedroom"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 3.2 s2.2",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.2, amended Aug 2025)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking",
+      "note": "Fractions under 0.5 round down; 0.5 and over round up."
+    },
+    {
+      "id": "parking_excess",
+      "label": "Parking above the rate",
+      "value": {
+        "type": "text",
+        "text": "Counts as gross floor area"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 3.2 s2.4",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.2, amended Aug 2025)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking",
+      "note": "So an extra garage space uses up FSR. Not tested here."
+    },
+    {
+      "id": "driveway_one_way",
+      "label": "Driveway clear width, one-way",
+      "value": {
+        "type": "number",
+        "value": 3
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 3.2 s3.11",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.2, amended Aug 2025)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "driveway_two_way",
+      "label": "Driveway clear width, two-way",
+      "value": {
+        "type": "number",
+        "value": 5.5
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 3.2 s3.11",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.2, amended Aug 2025)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "canopy_trees",
+      "label": "Canopy trees",
+      "value": {
+        "type": "text",
+        "text": "At least 1 for every 12 m of front boundary and of rear boundary, in pots of at least 75 L"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 3.7 s2.7",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-parking-landscape-extract.md (CB DCP 2023 Ch 3.7, amended Aug 2024)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "landscaping",
+      "note": "Whether a part width rounds up isn't confirmed. Check with the council."
     }
   ],
   "pathways": {
@@ -213,7 +338,13 @@
           "rules": [
             "fsr_map",
             "height_max",
-            "wall_height_max"
+            "wall_height_max",
+            "parking_spaces_house",
+            "parking_count",
+            "parking_excess",
+            "driveway_one_way",
+            "driveway_two_way",
+            "canopy_trees"
           ],
           "programme": {
             "approve": 6,
@@ -239,7 +370,13 @@
             "frontage_min_detached",
             "fsr_map",
             "height_max",
-            "wall_height_max"
+            "wall_height_max",
+            "parking_spaces",
+            "parking_count",
+            "parking_excess",
+            "driveway_one_way",
+            "driveway_two_way",
+            "canopy_trees"
           ],
           "programme": {
             "approve": 6,
@@ -277,7 +414,13 @@
             "height_max",
             "wall_height_max",
             "subdiv_lot_min_attached",
-            "subdiv_lot_min_detached"
+            "subdiv_lot_min_detached",
+            "parking_spaces",
+            "parking_count",
+            "parking_excess",
+            "driveway_one_way",
+            "driveway_two_way",
+            "canopy_trees"
           ],
           "programme": {
             "approve": 6,
@@ -310,7 +453,13 @@
           "rules": [
             "lot_min",
             "fsr_map",
-            "height_max"
+            "height_max",
+            "parking_spaces",
+            "parking_count",
+            "parking_excess",
+            "driveway_one_way",
+            "driveway_two_way",
+            "canopy_trees"
           ],
           "programme": {
             "approve": 6,

@@ -100,7 +100,7 @@ function RulePackSection({ pack }: { pack: PackView }) {
       </p>
       {pack.note && <Notice tone="info">{pack.note}</Notice>}
       {pack.groups.map((g) => (
-        <details key={g.title} className="rounded-lg border-2 border-olive/10 bg-white/50 px-3 text-sm">
+        <details key={g.title} open={g.open} className="rounded-lg border-2 border-olive/10 bg-white/50 px-3 text-sm">
           <summary className="min-h-11 cursor-pointer py-2 font-medium">{g.title}</summary>
           <ul className="divide-y divide-olive/10 pb-2">
             {g.rows.map((r) => (

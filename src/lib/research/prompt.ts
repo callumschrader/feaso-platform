@@ -37,9 +37,11 @@
  * batch over the limit is refused whole); only constraints that are online
  * are researched (WEB_CONSTRAINTS). Easements and trees are checks for before
  * an offer, and roads come from the planning lookup.
+ * 5c-2.10: topics the rule pack already has (Canterbury-Bankstown parking and
+ * landscaping) aren't looked for again.
  */
 
-export const PROMPT_VERSION = "5c-2.9";
+export const PROMPT_VERSION = "5c-2.10";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -328,7 +330,7 @@ The LEP development standards are already known: the rule pack and the Planning 
 
 Method, in order:
 1) ${LISTING_STEP}
-2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have, in this order: car parking rates, landscaping and deep soil, tree management (which trees need a permit), stormwater and on-site detention (OSD), then driveways, basements and anything under the pack's "notCovered". These are usually separate chapters from the dual occupancy chapter: open the council's DCP index page early for their links. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
+2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have. If the pack has rules for car parking, driveways or landscaping, don't look for those chapters. Otherwise open, in this order and leaving out what the pack has: car parking rates, landscaping and deep soil, tree management (which trees need a permit), stormwater and on-site detention (OSD), then driveways, basements and anything under the pack's "notCovered". These are usually separate chapters from the dual occupancy chapter: open the council's DCP index page early for their links. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
 3) Contributions: the council's current development contributions plan (s7.11 or s7.12) and its rates for a dual occupancy. Report it as a "dcp" entry whose control starts "Contributions:".
 4) ${CONSTRAINTS_STEP}
 5) Anything else specific to this site: a past development application, a council policy or a planning proposal that affects it.

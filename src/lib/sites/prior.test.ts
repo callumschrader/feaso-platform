@@ -12,7 +12,7 @@ describe("prior to offer", () => {
     expect(PRIOR_ITEMS[0]).toMatch(/^s10\.7/);
   });
   it("names the document that answers each constraint the web can't (5c-2.9)", () => {
-    expect(DOCUMENT_CHECKS.map((c) => c.answeredBy)).toEqual([expect.stringContaining("88B instrument"), expect.stringMatching(/Site visit.*tree register/)]);
+    expect(DOCUMENT_CHECKS.map((c) => c.answeredBy)).toEqual([expect.stringContaining("88B instrument"), expect.stringMatching(/Site visit.*tree register/), expect.stringMatching(/s10\.7 certificate or a council flood certificate/), expect.stringContaining("vegetation mapping")]);
   });
   it("the best ranked option's checks; none when nothing is ranked", () => {
     expect(pathwayChecks(ev(["b", "a"]))).toEqual({ option: "b", checks: ["Easement"] });
