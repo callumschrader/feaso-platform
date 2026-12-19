@@ -225,7 +225,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Misses** (`judge.ts`): LEP standard up to 10% → variation, more → No-go; DCP → variation; CDC or non-refusal → No-go, or "Could unlock" within 10% on an unconfirmed measurement. Inner West lot pattern: against the street's lots if surveyed, else the smallest approved precedent; within 10% Marginal, more No-go.
 - An LMR area not yet checked is "Couldn't check": it shows its RLV but is never ranked.
 - **Price:** the median of 3 or more comparables with a floor area, else the site's own price at its modelled floor area. Every RLV is labelled unconfirmed.
-- `docs/benchmarks-pathways.json` pins states, binding constraints, floor areas and ranking, **never RLV dollars**. Change it only with the owner's approval.
+- `docs/benchmarks-pathways.json` pins states, binding constraints, floor areas and ranking (the Randwick case: tests and contributions, no ranking), **never RLV dollars**. Change it only with the owner's approval.
 - Unequal lots (`lots`) and a street lot survey (`streetLots`) are evaluator inputs only. Storing them needs a schema change.
 
 ## Adopting a pathway (Pathway engine P4)

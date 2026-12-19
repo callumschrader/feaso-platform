@@ -2,7 +2,7 @@
 
 ## Council packs: Canterbury-Bankstown Ch 5.2 and Randwick (20 Dec 2026, branch `council-packs-cb52-randwick`)
 
-Plan approved 20 Dec 2026. No schema change, migration, `ENGINE_VERSION` bump or recalculation; request hashes and both benchmark sets unchanged.
+Plan approved 20 Dec 2026. No schema change, migration, `ENGINE_VERSION` bump or recalculation; request hashes and the existing benchmarks unchanged.
 - **CB-Area2 (version 4)**, from `docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md`. The Ch 5.2 gap is closed: no percentage for a dual occupancy or semi, deep soil is the front and rear setbacks, private open space 50 m² (40 m² for a semi lot under 7.5 m). Semis use Table 7 (5.5 m front, 0.9 m side) where each lot is under 12.5 m wide, VERIFY. The other Section 3 controls are information rows ("Building form"). The house tables (site coverage, deep soil) are left out.
 - **Major roads:** 36 streets, 7 in part. A match on the primary frontage uses a 9 m front setback and asks for the street section to be confirmed; a side or rear street is only noted.
 - **RANDWICK (version 1)**, from `docs/research/randwick-rule-pack-extract.md`: R2 only, chosen by the LEP's name.
@@ -15,6 +15,7 @@ Plan approved 20 Dec 2026. No schema change, migration, `ENGINE_VERSION` bump or
 - **Research (prompt 5c-2.11):** the pack names the chapters and plans it already holds ("covered"), and the planning call doesn't look for them. Not checked live.
 - **Before/after (read-only, staging and production):** every stored result is still current. Pathway results change on one site only, Randwick's, from "no rule pack" to assessed. 44 Bayview Ave and 24C Wardell Rd (live lookups, benchmark costs): no change, because the FSR limits the floor area before a 9 m setback does.
 - **Fixture:** `maroubra.json`, a recorded lookup of a public Randwick address.
+- **Benchmark (owner's approval, 20 Dec 2026):** a Randwick case in `docs/benchmarks-pathways.json`, on that fixture's maps with a 600 m² test lot. It pins each option's state, tests, floor areas and contributions; no RLV, price or ranking. The five existing cases are unchanged.
 
 ## Pathway engine P4: recommendation and adopt (19 Dec 2026, branch `pathway-4-recommendation`)
 

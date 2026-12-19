@@ -79,6 +79,23 @@
       },
       "ranking": ["semi_torrens:DA", "dual_occ_torrens:LMR", "dual_occ_torrens:CDC", "dual_occ_torrens:DA"],
       "unlocks": {}
+    },
+    {
+      "name": "Randwick R2, 600 m² test lot",
+      "lookup": "maroubra",
+      "siteNote": "Added with the owner's approval, 20 Dec 2026. The planning maps are the recorded lookup of a public address in Maroubra; the lot is a test size (the extract's worked comparison), not that address's own. No ranking is pinned, because it rests on prices. Contributions are $13,000 plus 1% of the building cost with GST, so they follow buildRate and the costs in docs/benchmarks.json, site 0.",
+      "site": { "area": { "value": 600, "confirmed": true }, "frontage": { "value": 15.5, "confirmed": true }, "widths": [{ "setbackM": 4.5, "widthM": 15.5 }], "widthConfirmed": true },
+      "price": { "priceOverride": 0, "gfaEach": 154, "buildRate": 3500, "basis": "None given: no pinned value depends on a price" },
+      "options": {
+        "dual_occ_torrens:DA": {"state": "marginal", "binding": ["floor_area", "lot_min", "height_max"], "gfa": [180, 180], "contributions": 29119, "tests": {"permission": "pass", "parent_lot_min": "pass", "lot_min": "unconfirmed", "height_max": "unconfirmed", "frontage_min": "pass", "pos_min": "pass", "floor_area": "unconfirmed"}},
+        "dual_occ_torrens:CDC": {"state": "go", "binding": [], "gfa": [225, 225], "contributions": 32792, "tests": {"permission": "pass", "parent_lot_min": "pass", "width_min": "pass", "height_max": "pass", "landscaped_min": "pass", "excluded_land": "pass", "torrens_lot_min": "pass", "torrens_lot_width": "pass", "hazard_standards": "pass", "floor_area": "pass"}},
+        "dual_occ_torrens:LMR": {"state": "not-available", "binding": ["lmr_area"], "gfa": [195, 195], "contributions": 30344, "tests": {"lmr_area": "fail", "lot_min": "pass", "width_min": "pass", "height_max": "pass", "torrens_lot_min": "pass", "torrens_lot_width": "pass", "excluded_land": "pass", "floor_area": "pass"}},
+        "semi_torrens:DA": {"state": "marginal", "binding": ["lot_min", "height_max"], "gfa": [195, 195], "contributions": 30344, "tests": {"permission": "pass", "lot_min": "unconfirmed", "height_max": "unconfirmed", "frontage_semi": "pass", "frontage_per_dwelling": "pass", "pos_min_semi": "pass", "floor_area": "pass"}},
+        "dual_occ:DA": {"state": "marginal", "binding": ["floor_area", "height_max"], "gfa": [180, 180], "contributions": 29119, "tests": {"permission": "pass", "parent_lot_min": "pass", "height_max": "unconfirmed", "frontage_min": "pass", "pos_min": "pass", "floor_area": "unconfirmed"}},
+        "dual_occ:CDC": {"state": "go", "binding": [], "gfa": [225, 225], "contributions": 32792, "tests": {"permission": "pass", "parent_lot_min": "pass", "width_min": "pass", "height_max": "pass", "landscaped_min": "pass", "excluded_land": "pass", "hazard_standards": "pass", "floor_area": "pass"}},
+        "dual_occ:LMR": {"state": "not-available", "binding": ["lmr_area"], "gfa": [195, 195], "contributions": 30344, "tests": {"lmr_area": "fail", "lot_min": "pass", "width_min": "pass", "height_max": "pass", "excluded_land": "pass", "floor_area": "pass"}},
+        "kdr:DA": {"state": "marginal", "binding": ["floor_area", "height_max"], "gfa": [390], "contributions": 17344, "tests": {"permission": "pass", "height_max": "unconfirmed", "floor_area": "unconfirmed"}}
+      }
     }
   ]
 }
