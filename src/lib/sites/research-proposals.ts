@@ -116,6 +116,14 @@ export function researchProposals(out: ResearchOutput, portal: PortalValues, bun
   for (const c of out.constraints) {
     if (c.status === "not checked") continue;
     const item = CONSTRAINT_ITEMS[c.item];
+    if (c.from === "lookup") {
+      // The lookup proposed its mapped hazards itself; its road class only reaches the checklist here.
+      if (c.item === "roads") {
+        const value = c.status === "found" ? { s: "Needs review", n: c.note } : { s: "", n: `${c.note} Confirm via s10.7.` };
+        add({ field: `check:${item}`, label: item, value, display: [value.s, value.n].filter(Boolean).join(": "), source: `NSW road network (Spatial Services), ${on}`, sourceUrl: c.sourceUrl });
+      }
+      continue;
+    }
     const value = c.status === "found" ? { s: "Needs review", n: c.note || "Found by web research." } : { s: "", n: c.note ? `${NOT_FOUND_NOTE}: ${c.note}` : NOT_FOUND_NOTE };
     add({
       field: `check:${item}`,

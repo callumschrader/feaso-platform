@@ -38,8 +38,9 @@ import { productSpec } from "./near-misses.ts";
 import { loadSiteBundle } from "./load.ts";
 import { runPlanningLookup } from "./planning-run.ts";
 import { planFill, type Proposal } from "./proposals.ts";
-import { packValues } from "./pack-proposals.ts";
+import { packForResearch, packValues } from "./pack-proposals.ts";
 import { researchProposals, saleDifference, type PortalValues } from "./research-proposals.ts";
+import { settleConstraints } from "./lookup-constraints.ts";
 import { NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, storeResults, type Actor } from "./save.ts";
 import { readSteps, WAITING, type Steps } from "./research-steps.ts";
 import type { Json } from "./types.ts";
@@ -122,6 +123,7 @@ export function planningForPrompt(step: { lookup?: PlanningLookup; found?: Inter
     minSub: v(found.minSub),
     notOnMap: found.gaps.map((g) => `${g.field}: ${g.note}`),
     hazardsMapped: found.checklist.filter((c) => c.status === "Needs review").map((c) => c.item),
+    hazardsNotMapped: found.checklist.filter((c) => c.status === "").map((c) => c.item),
     lmrIndicative: found.lmr.note,
   };
 }
@@ -202,7 +204,9 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const product = productSpec(bundle.scenario, devType);
     const sitePoint = planning.step?.lookup?.address.point ?? (await sitePointOf(db, siteId));
     const suburbs = sitePoint ? await nearbySuburbs(deps.fetchFn, sitePoint, planning.step?.lookup?.address.matched ?? null) : null;
-    const input = { address, devType, today, planning: planningForPrompt(planning.step), product, suburbs };
+    // A rule pack covering the site sets its LEP standards, so the planning call doesn't research them (5c-2.8).
+    const pack = packForResearch(planning.step?.found, bundle, planning.step?.lookup?.property?.areaM2 ?? null, today);
+    const input = { address, devType, today, planning: planningForPrompt(planning.step), product, suburbs, pack: pack?.brief ?? null };
     called = true;
     const split = await runResearchCalls(deps.claude, input, deps.settings, limitUsd);
     usage = split.usage;
@@ -213,7 +217,11 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const seen = seenSources(split.messages);
     const found = (planning.step?.found ?? null) as PortalValues;
     const portalFacts = found ? { zone: found.zone?.value ?? null, maxFSR: found.maxFSR?.value ?? null, maxHt: found.maxHt?.value ?? null, minSub: found.minSub?.value ?? null } : null;
-    const checked = split.answer ? validateOutput(split.answer, seen, today, portalFacts, product) : null;
+    const checked = split.answer ? validateOutput(split.answer, seen, today, portalFacts, product, !!pack) : null;
+    // The lookup's maps and road network complete the constraints (5c-2.9).
+    if (checked) checked.output.constraints = settleConstraints(checked.output.constraints, planning.step?.lookup, planning.step?.found);
+    // What neither the pack nor the map gives, for a person to confirm.
+    if (checked && pack) checked.output.gaps = [...pack.gaps, ...checked.output.gaps];
     if (checked) checked.issues.unshift(...split.issues);
     const meta = (c: CallResult) => ({
       model: c.model,
@@ -235,6 +243,8 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
       issues: checked?.issues ?? split.issues,
       seen: seenForStore(seen.list),
       suburbs,
+      /** The rule pack that covered the site (no LEP research), or null. */
+      pack: pack?.brief.id ?? null,
       calls,
       // The searches of both calls (planning first) and every page that wouldn't open.
       queries: [...calls.planning.queries, ...calls.sales.queries],

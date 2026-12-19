@@ -7,6 +7,7 @@
  */
 import { contextOnFile, nearMissSale, readNearMisses, storedLinks, type NearMissView } from "./near-misses.ts";
 import { CONSTRAINT_ITEMS, type ConstraintKey } from "../research/prompt.ts";
+import { SKIPPED } from "../research/transcript.ts";
 import { safeUrl } from "./format.ts";
 import { readProposals, type Proposal } from "./proposals.ts";
 import { readSteps, type Steps } from "./research-steps.ts";
@@ -29,7 +30,7 @@ export type ResearchRunView = {
   context: { address: string; date: string; price: number; buildYear: number | null; why: string; description: string; url: string | null; linkDropped: boolean }[];
   lmr: string | null;
   dcp: { control: string; value: string; url: string | null }[];
-  constraints: { item: string; status: string; note: string; url: string | null }[];
+  constraints: { item: string; status: string; note: string; url: string | null; /** Settled by the planning lookup, not the web (5c-2.9). */ from?: "lookup" }[];
   gaps: string[];
   issues: string[];
   sources: { title: string; url: string }[];
@@ -45,6 +46,10 @@ export type ResearchRunView = {
   suburbs: string[];
   /** Pages the run tried to open and couldn't, in plain words. */
   failedFetches: { url: string; error: string }[];
+  /** Tries at sites the research never opens (5c-2.8). */
+  skippedFetches: string[];
+  /** The rule pack that set the LEP standards, so they weren't researched (5c-2.8); null if none. */
+  pack: string | null;
   /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
   placement: { placed: number; of: number; misses: { address: string; why: string }[]; approx: { address: string; why: string }[] } | null;
   /** Sales just outside what a comparable needs, for a person to add (part 2). */
@@ -159,7 +164,9 @@ export function readResearchRun(row: ResearchRunRow | null | undefined, onFile: 
     constraints: list(out.constraints).flatMap((x) => {
       if (!isObj(x) || !(String(x.item) in CONSTRAINT_ITEMS)) return [];
       const st = ["found", "not found", "not checked"].includes(String(x.status)) ? String(x.status) : "not checked";
-      return [{ item: CONSTRAINT_ITEMS[x.item as ConstraintKey], status: st, note: text(x.note, 300), url: safeUrl(x.sourceUrl) }];
+      // Easements and trees are checks for before an offer (5c-2.9), also on older runs.
+      if (st !== "found" && (x.item === "easements" || x.item === "trees")) return [];
+      return [{ ...(x.from === "lookup" ? { from: "lookup" as const } : {}), item: CONSTRAINT_ITEMS[x.item as ConstraintKey], status: st, note: text(x.note, 300), url: safeUrl(x.sourceUrl) }];
     }),
     gaps: list(out.gaps).map((g) => text(g, 300)).filter(Boolean),
     issues: list(c.issues).map((g) => text(g, 300)).filter(Boolean),
@@ -172,9 +179,14 @@ export function readResearchRun(row: ResearchRunRow | null | undefined, onFile: 
     salesMerged: num(sales.merged) ?? 0,
     ...queriesOf(c),
     failedFetches: list(c.failedFetches).flatMap((f) => {
-      const url = isObj(f) ? safeUrl(f.url) : null;
+      const url = isObj(f) && f.error !== SKIPPED ? safeUrl(f.url) : null;
       return url ? [{ url, error: FETCH_ERRORS[text((f as Obj).error, 60)] ?? "couldn't be opened" }] : [];
     }).slice(0, 50),
+    skippedFetches: list(c.failedFetches).flatMap((f) => {
+      const url = isObj(f) && f.error === SKIPPED ? safeUrl(f.url) : null;
+      return url ? [url] : [];
+    }).slice(0, 50),
+    pack: text(c.pack, 40) || null,
     placement: readPlacement(sales.located),
     nearMisses: readNearMisses(row.step_claude).map((nm) => ({ ...nm, sale: nearMissSale(nm, row.id, onFile) })),
     pending: proposals.filter((p) => p.outcome === "pending"),

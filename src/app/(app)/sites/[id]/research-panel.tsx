@@ -11,6 +11,7 @@ import { sourceText } from "@/lib/sites/format";
 import { NEAR_MISS_TEXT } from "@/lib/sites/near-misses";
 import { fullHref } from "@/lib/sites/routes";
 import type { Proposal } from "@/lib/sites/proposals";
+import { DOCUMENT_CHECKS } from "@/lib/sites/prior";
 import type { ResearchRunView } from "@/lib/sites/research-run-view";
 import type { StepState, Steps } from "@/lib/sites/research-steps";
 import { decidePlanningAction, researchStatusAction, startResearchAction } from "./actions";
@@ -138,7 +139,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
   return (
     <Section
       title="Research"
-      intro="Claude searches the web for the listing, the LEP and DCP controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
+      intro="Claude searches the web for the listing, planning controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
     >
       <div data-testid="research-panel" className="space-y-4">
         {notice}
@@ -339,7 +340,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
 
             {v.dcp.length > 0 && (
               <div className="space-y-1 text-sm">
-                <h3 className="font-semibold">DCP controls</h3>
+                <h3 className="font-semibold">DCP controls and contributions</h3>
                 <ul className="list-disc space-y-1 pl-5">
                   {v.dcp.map((d, i) => (
                     <li key={i}>
@@ -357,13 +358,24 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                   {v.constraints.map((c) => (
                     <li key={c.item}>
                       <span className="font-medium">{c.item}:</span>{" "}
-                      {c.status === "found" ? "Found — needs review" : c.status === "not found" ? "Not found by web research (confirm via s10.7)" : "Not checked"}
+                      {c.status === "found" ? "Found — needs review" : c.status === "not found" ? (c.from === "lookup" ? "Not found on the maps (confirm via s10.7)" : "Not found by web research (confirm via s10.7)") : "Not checked"}
                       {c.note && <span className="text-olive/80"> · {c.note}</span>} <SourceLink url={c.url} />
                     </li>
                   ))}
                 </ul>
               </div>
             )}
+
+            <div className="space-y-1 text-sm" data-testid="research-document-checks">
+              <h3 className="font-semibold">To check before an offer</h3>
+              <ul className="list-disc space-y-1 pl-5">
+                {DOCUMENT_CHECKS.map((c) => (
+                  <li key={c.item}>
+                    {c.item}: {c.answeredBy}.
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             {v.gaps.length > 0 && (
               <div className="space-y-1 text-sm">
@@ -387,7 +399,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
               </details>
             )}
 
-            {(v.queries.length > 0 || v.failedFetches.length > 0 || v.placement) && (
+            {(v.queries.length > 0 || v.failedFetches.length > 0 || v.skippedFetches.length > 0 || v.pack || v.placement) && (
               <details className="text-sm" data-testid="research-activity">
                 <summary className="min-h-11 cursor-pointer py-2 font-medium">How the research searched</summary>
                 <div className="space-y-2 pb-2">
@@ -417,7 +429,21 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                       </div>
                     ) : null,
                   )}
+                  {v.pack && <p>LEP standards weren&rsquo;t researched: they come from rule pack {v.pack} and the Planning Portal.</p>}
                   {v.suburbs.length > 0 && <p>Suburbs searched for sales, nearest first: {v.suburbs.join(", ")}.</p>}
+                  {v.skippedFetches.length > 0 && (
+                    <div>
+                      <h4 className="font-medium">Skipped ({v.skippedFetches.length})</h4>
+                      <p>The research never opens the NSW legislation site or AustLII, because both refuse it.</p>
+                      <ul className="space-y-1">
+                        {v.skippedFetches.map((url, i) => (
+                          <li key={i}>
+                            <SourceLink url={url} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {v.failedFetches.length > 0 && (
                     <div>
                       <h4 className="font-medium">Pages it couldn&rsquo;t open ({v.failedFetches.length})</h4>

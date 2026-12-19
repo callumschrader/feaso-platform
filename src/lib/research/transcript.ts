@@ -123,24 +123,45 @@ export function seenSources(messages: ClaudeMessage[]): { opened: Set<string>; s
 export type FailedFetch = { url: string; error: string };
 
 /**
+ * Sites the research never opens: both always refuse the fetch tool, and a
+ * refused fetch still uses up the budget (live checks, Dec 2026). Blocked on
+ * the search and fetch tools of both calls (call.ts); subdomains included.
+ */
+export const SKIPPED_DOMAINS: readonly string[] = ["legislation.nsw.gov.au", "austlii.edu.au"];
+/** The error recorded for a fetch of one of them. */
+export const SKIPPED = "skipped";
+
+export function isSkippedSite(url: string): boolean {
+  const host = URL.canParse(url) ? new URL(url).hostname.toLowerCase() : "";
+  return SKIPPED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/**
  * What the run asked for: each web search's query, in order, and each web
  * fetch that didn't return a page, with its error code (e.g.
- * url_not_accessible). Searches run from code execution count the same.
+ * url_not_accessible). Searches run from code execution count the same. A
+ * try at a site the research never opens is recorded as "skipped", whatever
+ * error came back, or none (the try stopped the code that made it).
  */
 export function toolActivity(messages: ClaudeMessage[]): { queries: string[]; failedFetches: FailedFetch[] } {
   const queries: string[] = [];
   const failedFetches: FailedFetch[] = [];
   const fetchUrl = new Map<string, string>();
+  const answered = new Set(messages.flatMap((m) => m.content).filter((b) => b.type === "web_fetch_tool_result").map((b) => b.tool_use_id));
   for (const m of messages) {
     for (const b of m.content) {
       if (b.type === "server_tool_use" && isObj(b.input)) {
         if (b.name === "web_search" && typeof b.input.query === "string") queries.push(b.input.query.slice(0, 200));
-        if (b.name === "web_fetch" && typeof b.input.url === "string" && typeof b.id === "string") fetchUrl.set(b.id, b.input.url);
+        if (b.name === "web_fetch" && typeof b.input.url === "string" && typeof b.id === "string") {
+          fetchUrl.set(b.id, b.input.url);
+          if (!answered.has(b.id) && isSkippedSite(b.input.url)) failedFetches.push({ url: b.input.url.slice(0, 500), error: SKIPPED });
+        }
       }
       if (b.type === "web_fetch_tool_result" && isObj(b.content) && b.content.type !== "web_fetch_result") {
         const id = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
         const error = typeof b.content.error_code === "string" ? b.content.error_code : String(b.content.type ?? "error");
-        failedFetches.push({ url: (fetchUrl.get(id) ?? "").slice(0, 500), error: error.slice(0, 60) });
+        const url = fetchUrl.get(id) ?? "";
+        failedFetches.push({ url: url.slice(0, 500), error: isSkippedSite(url) ? SKIPPED : error.slice(0, 60) });
       }
     }
   }

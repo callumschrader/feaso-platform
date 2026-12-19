@@ -262,3 +262,18 @@ describe("links must be about the address (owner, 19 Dec 2026)", () => {
     expect(good.output.linksChecked).toBe(true);
   });
 });
+
+describe("a rule pack covers the site (5c-2.8)", () => {
+  it("drops every LEP value, even one equal to the Portal's, and says so; empty controls are no issue", () => {
+    const url = "https://council.example/dcp";
+    const seen = { opened: new Set([url]), searched: new Set<string>() };
+    const raw = { controls: { maxHt: { value: 8.5, clause: "cl 4.3", sourceUrl: url, placeholder: false }, minLot: null }, dcp: [{ control: "Parking", value: "2 spaces", sourceUrl: url }] };
+    const portal = { zone: null, maxFSR: null, maxHt: 8.5, minSub: null };
+    const r = validateOutput(raw, seen, "2026-12-19", portal, null, true);
+    expect(r.output.controls).toEqual({});
+    expect(r.issues).toEqual(["Height: dropped, the rule pack and the Planning Portal set the LEP standards here."]);
+    expect(r.output.dcp).toHaveLength(1);
+    expect(validateOutput({ ...raw, controls: {} }, seen, "2026-12-19", portal, null, true).issues).toEqual([]);
+    expect(validateOutput(raw, seen, "2026-12-19", portal).output.controls.maxHt).toMatchObject({ value: 8.5, matchesPortal: true });
+  });
+});

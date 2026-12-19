@@ -6,7 +6,7 @@ import { ruleOf } from "../rules/packs";
 import { valueOf } from "../rules/value";
 import { applyEdit } from "./edit";
 import { readControls, unconfirmedKeys } from "./engine-request";
-import { formOf, jurisdictionOf, packValues } from "./pack-proposals";
+import { formOf, jurisdictionOf, packForResearch, packValues } from "./pack-proposals";
 import { fsrOptions, fsrText, readPlanningRun, type SiteArea } from "./planning-view";
 import { acceptPatch, planFill, planningProposals } from "./proposals";
 import { researchProposals } from "./research-proposals";
@@ -63,6 +63,44 @@ describe("packValues on the recorded sites", () => {
     expect(Math.round(2 * lot * 0.8)).toBe(441);
     // Not on the Lot Size Map: no LEP minimum, so the street's lot pattern is the test.
     expect(found.minSub).toBeUndefined();
+  });
+});
+
+describe("packForResearch (5c-2.8)", () => {
+  it("Earlwood: the pack's LEP and DCP rules, what it doesn't cover, and permissibility left to confirm", async () => {
+    const { found } = await lookup("earlwood");
+    const r = packForResearch(found, blank(), 624, TODAY)!;
+    expect(r.brief.id).toBe("CB-Area2");
+    const by = Object.fromEntries(r.brief.rules.map((x) => [x.label, x.value]));
+    expect(by).toMatchObject({ "Min frontage": "15 m", "Front setback": "6 m", "Max building depth": "25 m" });
+    expect(r.brief.rules.some((x) => x.clause.includes("LEP 2023 cl 4.1A"))).toBe(true);
+    expect(r.brief.notCovered).toEqual(["DCP basement controls (Ch 5.2 s3.16)"]);
+    expect(r.brief.contributions.length).toBeGreaterThan(0);
+    expect(r.gaps).toEqual([expect.stringMatching(/^Permissibility: never filled/)]);
+  });
+
+  it("no pack for townhouses, other zones, other councils or a lookup that failed: the LEP is researched", async () => {
+    const { found } = await lookup("earlwood");
+    expect(packForResearch(found, townhouseBundle(), 624, TODAY)).toBeNull();
+    expect(packForResearch({ ...found, zone: { ...found.zone!, value: "R4 High Density Residential" } }, blank(), 624, TODAY)).toBeNull();
+    expect(packForResearch((await lookup("gerringong")).found, blank(), 1014, TODAY)).toBeNull();
+    expect(packForResearch(null, blank(), 624, TODAY)).toBeNull();
+  });
+
+  it("Inner West: lot size and frontage are listed to confirm; no subdivision gap where the pack says the map decides", async () => {
+    const { found } = await lookup("marrickville");
+    const gaps = packForResearch(found, blank(), 646, TODAY)!.gaps;
+    expect(gaps).toContainEqual(expect.stringMatching(/^Minimum lot size: isn't in the rule pack \(IW\)/));
+    expect(gaps).toContainEqual(expect.stringMatching(/^Minimum frontage: isn't in the rule pack \(IW\)/));
+    expect(gaps.some((g) => g.startsWith("Minimum subdivision lot size"))).toBe(false);
+  });
+
+  it("Area 1: only the rules for the product's form; front and back leaves them to confirm", async () => {
+    const { found } = await lookup("earlwood");
+    const area1 = { ...found, localProvisions: { ...found.localProvisions!, value: "Area 1" } };
+    const ids = (type: string) => packForResearch(area1, blank({ type }), 624, TODAY)!;
+    expect(ids("Attached side-by-side").brief.rules.some((r) => /detached/i.test(r.label) && !/attached/i.test(r.label.replace(/detached/gi, "")))).toBe(false);
+    expect(ids("Front & back").gaps).toContainEqual(expect.stringMatching(/^Minimum lot size:/));
   });
 });
 

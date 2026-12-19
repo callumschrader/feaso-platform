@@ -97,7 +97,7 @@ describe("a research run", () => {
     expect(planningRuns).toHaveLength(1);
   });
 
-  it("fills empty fields unconfirmed with sources, leaves the rule pack's controls alone; holds the height that differs from the Portal", async () => {
+  it("fills empty fields unconfirmed with sources; the rule pack covers the site, so LEP values from research are dropped (5c-2.8)", async () => {
     const s = await siteRow(siteId);
     const controls = s.controls as Record<string, { value: number | null; accepted: boolean; source: string }>;
     expect(controls.maxHt).toMatchObject({ value: 8.5, source: expect.stringContaining("Height of Building") }); // the Portal's
@@ -105,15 +105,20 @@ describe("a research run", () => {
     for (const [k, value] of [["maxFSR", 0.5], ["minLot", 600], ["minFront", 15]] as const) {
       expect(controls[k]).toMatchObject({ value, accepted: true, source: expect.stringContaining("From rule pack CB-Area2") });
     }
-    expect(s).toMatchObject({ permissibility: "Permitted", frontage_m: 14.02, frontage_accepted: false, research_status: "done" });
-    expect(readFieldMeta(s.field_meta as never).fields.permissibility).toMatchObject({ accepted: false, runId: run.runId });
+    expect(s).toMatchObject({ permissibility: "Check", frontage_m: 14.02, frontage_accepted: false, research_status: "done" });
     expect(readFieldMeta(s.field_meta as never).checks["Significant trees / tree controls"].accepted).toBe(false);
 
     const proposals = readProposals((await runRow(run.runId)).proposals as never);
     const by = Object.fromEntries(proposals.map((p) => [p.field, p]));
-    expect(by.maxHt).toMatchObject({ outcome: "pending", hold: true, note: expect.stringContaining(PORTAL_DIFFERS) });
     expect(by.siteArea).toMatchObject({ outcome: "pending", value: 619 }); // the cadastre's 624 m² stays
-    for (const k of ["zone", "maxFSR", "minLot", "minFront"]) expect(by[k]).toBeUndefined();
+    for (const k of ["zone", "permissibility", "maxHt", "maxFSR", "minLot", "minFront"]) expect(by[k]).toBeUndefined();
+    const c = (await runRow(run.runId)).step_claude as { pack: string; issues: string[]; output: { controls: object; gaps: string[] } };
+    expect(c.pack).toBe("CB-Area2");
+    expect(c.output.controls).toEqual({});
+    expect(c.output.gaps[0]).toMatch(/^Permissibility: never filled from a rule pack/);
+    expect(c.issues).toContainEqual(expect.stringMatching(/^Height: dropped, the rule pack/));
+    const sent = claude.requests.find((q) => kindOf(q) === "planning")!.messages[0].content as string;
+    expect(sent).toContain("Rule pack (already known");
   });
 
   it("adds sales unconfirmed, not used in the price, licensed, de-duplicated, with distance unknown when not located", async () => {
@@ -161,6 +166,22 @@ describe("a research run", () => {
     expect(b!.sales).toHaveLength(0);
     expect(must(await w.users.aViewer.client.from("research_runs").select("id").eq("site_id", siteId), "v")).toHaveLength(0);
     expect(must(await w.users.aViewer.client.from("api_usage").select("id"), "v")).toHaveLength(0);
+  });
+});
+
+describe("a site no rule pack covers (townhouses)", () => {
+  it("researches the LEP: empty fields filled unconfirmed, the height that differs from the Portal held", async () => {
+    const siteId = await newSite(w.users.aAnalyst1, { devType: "townhouses", dwellings: 4 });
+    const claude = replayClaude("earlwood");
+    const run = await research(w.users.aAnalyst1, siteId, claude);
+    expect(claude.requests.find((q) => kindOf(q) === "planning")!.messages[0].content).toContain("LEP clauses to find");
+    const s = await siteRow(siteId);
+    expect(s).toMatchObject({ permissibility: "Permitted" });
+    expect(readFieldMeta(s.field_meta as never).fields.permissibility).toMatchObject({ accepted: false, runId: run.runId });
+    const r = await runRow(run.runId);
+    expect((r.step_claude as { pack: unknown }).pack).toBeNull();
+    const by = Object.fromEntries(readProposals(r.proposals as never).map((p) => [p.field, p]));
+    expect(by.maxHt).toMatchObject({ outcome: "pending", hold: true, note: expect.stringContaining(PORTAL_DIFFERS) });
   });
 });
 

@@ -37,7 +37,7 @@ export type BoundaryKind = "road" | "lot" | "other";
 export type Boundary = { kind: BoundaryKind; lengthM: number; road?: string; neighbour?: string; a: Pt; b: Pt };
 
 export type FrontageRole = "primary" | "corner" | "rear" | "minor";
-export type Frontage = { road: string; lengthM: number; role: FrontageRole; lane: boolean; majorRoad: boolean; a: Pt; b: Pt };
+export type Frontage = { road: string; lengthM: number; role: FrontageRole; lane: boolean; majorRoad: boolean; /** The road network's function class (1 motorway … 6 local, 7 lane); null when no line was matched, absent on older lookups. */ hierarchy?: number | null; a: Pt; b: Pt };
 
 export type SiteType = "mid_block" | "corner" | "rear_lane" | "rear_road" | "no_road";
 
@@ -168,7 +168,7 @@ export function analyseBoundaries(input: {
       const [vx, vy] = dir(r);
       role = Math.abs(ux * vx + uy * vy) >= Math.SQRT1_2 ? "rear" : "corner";
     }
-    return { road: r.road!, lengthM: r.lengthM, role, lane, majorRoad, a: r.a, b: r.b };
+    return { road: r.road!, lengthM: r.lengthM, role, lane, majorRoad, hierarchy: line?.hierarchy ?? null, a: r.a, b: r.b };
   });
   for (const f of frontages.filter((x) => x.role === "minor")) notes.push(`A ${f.lengthM} m boundary touches ${f.road}: too short to count as a frontage.`);
 

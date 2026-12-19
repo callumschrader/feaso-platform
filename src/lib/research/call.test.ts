@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CALL_LIMITS, kindOf, MAX_CONTINUATIONS, researchRequest, runCall, CallError, repairMessage, isFormatRefusal, type ClaudeFn } from "./call.ts";
+import { CALL_LIMITS, kindOf, PACK_PLANNING_LIMITS, MAX_CONTINUATIONS, researchRequest, runCall, CallError, repairMessage, isFormatRefusal, type ClaudeFn } from "./call.ts";
 import fixture from "./fixtures/earlwood.json" with { type: "json" };
-import { ANSWER_FORMAT, PLANNING_FORMAT, PLANNING_PROMPT, productLine, PROMPT_VERSION, recentMonths, SALES_FORMAT, SALES_PROMPT, schemaFor } from "./prompt.ts";
+import { ANSWER_FORMAT, PLANNING_FORMAT, PLANNING_PACK_PROMPT, PLANNING_PROMPT, productLine, PROMPT_VERSION, recentMonths, SALES_FORMAT, SALES_PROMPT, schemaFor, WEB_CONSTRAINTS } from "./prompt.ts";
 import { answerMessage, replayClaude } from "./test-claude.ts";
 import type { ClaudeMessage } from "./transcript.ts";
 
@@ -34,7 +34,7 @@ describe("researchRequest", () => {
     expect(PLANNING_PROMPT).toContain(PLANNING_FORMAT);
     expect(PLANNING_FORMAT).toContain('"aircraftNoise"');
     expect(PLANNING_FORMAT).not.toContain('"sales"');
-    expect(PROMPT_VERSION).toBe("5c-2.7");
+    expect(PROMPT_VERSION).toBe("5c-2.9");
     expect(ANSWER_FORMAT).toContain('"nearMisses"');
     expect(kindOf(req)).toBe("planning");
   });
@@ -58,6 +58,47 @@ describe("researchRequest", () => {
     expect(SALES_PROMPT).toMatch(/Local agents before portals/);
     expect(productLine({ beds: null, baths: null, gfaEach: null })).toBeNull();
     expect(productLine({ beds: 5, baths: null, gfaEach: null })).toBe("5 bedrooms each");
+  });
+
+  it("a rule pack covering the site: no LEP research, the pack's rules in the user message, a smaller budget (5c-2.8)", () => {
+    const pack = { id: "CB-Area2", name: "Area 2", checked: "2026-12-12", rules: [{ label: "Min frontage", value: "15 m", clause: "DCP Ch 5.2 s3.1 C2", status: "Confirmed" }], notCovered: ["DCP basement controls"], contributions: [] };
+    const r = researchRequest({ ...input, pack });
+    expect(r.system).toEqual([{ type: "text", text: PLANNING_PACK_PROMPT, cache_control: { type: "ephemeral" } }]);
+    expect(kindOf(r)).toBe("planning");
+    expect(PACK_PLANNING_LIMITS).toEqual({ searches: 10, fetches: 12 });
+    expect(r.tools).toEqual([expect.objectContaining({ max_uses: 10 }), expect.objectContaining({ max_uses: 12 })]);
+    const user = r.messages[0].content as string;
+    expect(user).not.toContain("LEP clauses to find");
+    expect(user).toContain('"value":"15 m"');
+    expect(user).toContain("DCP basement controls");
+    expect(PLANNING_PACK_PROMPT).toContain("Don't research the LEP");
+    expect(PLANNING_PACK_PROMPT).toContain(PLANNING_FORMAT);
+    // The sales call is the same either way; without a pack the LEP is still researched.
+    expect(researchRequest({ ...input, pack }, {}, "sales")).toEqual(researchRequest(input, {}, "sales"));
+    expect(researchRequest(input).messages[0].content).toContain("LEP clauses to find");
+  });
+
+  it("each call is told its own budget, how to keep count, and that a batch over it opens nothing (5c-2.9)", () => {
+    const of = (kind: "planning" | "sales") => researchRequest(input, {}, kind).messages[0].content as string;
+    expect(of("planning")).toContain("15 web searches and 10 web fetches");
+    expect(of("sales")).toContain("20 web searches and 15 web fetches");
+    expect(of("planning")).toContain('left = {"search": 15, "fetch": 10}');
+    expect(of("planning")).toContain("the whole batch is refused");
+  });
+
+  it("researches only the constraints that are online; easements, trees and roads are left out (5c-2.9)", () => {
+    expect(WEB_CONSTRAINTS).toEqual(["flood", "contamination", "heritage", "bushfire", "aircraftNoise", "acidSulfate", "slope"]);
+    for (const p of [PLANNING_PROMPT, PLANNING_PACK_PROMPT]) expect(p).toContain("Don't research easements, trees on the site or street, or classified roads");
+    expect(PLANNING_FORMAT).not.toContain('"roads"');
+  });
+
+  it("neither call can search or open the legislation site or AustLII", () => {
+    for (const kind of ["planning", "sales"] as const)
+      for (const t of researchRequest(input, {}, kind).tools as Record<string, unknown>[]) {
+        expect(t.blocked_domains).toEqual(["legislation.nsw.gov.au", "austlii.edu.au"]);
+        expect(t).not.toHaveProperty("allowed_domains"); // the API refuses both together
+      }
+    for (const p of [PLANNING_PROMPT, PLANNING_PACK_PROMPT]) expect(p).toContain("Never search for or open legislation.nsw.gov.au or AustLII");
   });
 
   it("recentMonths crosses the year", () => {

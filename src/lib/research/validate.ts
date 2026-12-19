@@ -13,7 +13,7 @@
  * - Text is trimmed and cut to length; descriptions are Claude's own words
  *   (owner decision 5c Q2), at most 280 characters.
  */
-import { CONSTRAINT_KEYS, CONTROL_FIELDS, type ConstraintKey, type ControlField } from "./prompt.ts";
+import { CONSTRAINT_KEYS, WEB_CONSTRAINTS, CONTROL_FIELDS, type ConstraintKey, type ControlField } from "./prompt.ts";
 import { LINK_MISMATCH, linkMatches, type SeenPage } from "./link-match.ts";
 import { urlKey } from "./transcript.ts";
 
@@ -132,7 +132,7 @@ export type ResearchOutput = {
   controls: Partial<{ zone: Sourced<string>; permissibility: Sourced<"Permitted" | "Prohibited" | "Check"> } & Record<Exclude<ControlField, "zone" | "permissibility">, Sourced<number>>>;
   lmr: { likelyInside: boolean | null; confidence: "low" | "medium" | "high"; note: string };
   dcp: { control: string; value: string; sourceUrl: string }[];
-  constraints: { item: ConstraintKey; status: "found" | "not found" | "not checked"; note: string; sourceUrl: string | null }[];
+  constraints: { item: ConstraintKey; status: "found" | "not found" | "not checked"; note: string; sourceUrl: string | null; /** Settled by the planning lookup, not the web (lookup-constraints.ts). */ from?: "lookup" }[];
   sales: ResearchSale[];
   /** Established or older sales: context only (5c-2.3). */
   context: ContextSale[];
@@ -220,7 +220,7 @@ export function matchesPortal(f: ControlField, value: string | number, portal: P
   return false;
 }
 
-export function validateOutput(raw: unknown, seen: Seen, today: string, portal?: PortalFacts, spec?: ProductSpec | null): { output: ResearchOutput; issues: string[] } {
+export function validateOutput(raw: unknown, seen: Seen, today: string, portal?: PortalFacts, spec?: ProductSpec | null, packCovers = false): { output: ResearchOutput; issues: string[] } {
   const issues: string[] = [];
   const r = isObj(raw) ? raw : {};
   if (!isObj(raw)) issues.push("The answer wasn't a JSON object.");
@@ -240,6 +240,10 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
   for (const f of CONTROL_FIELDS) {
     const e = c[f];
     if (!isObj(e) || e.value === null || e.value === undefined) continue;
+    if (packCovers) {
+      issues.push(`${LABEL[f]}: dropped, the rule pack and the Planning Portal set the LEP standards here.`);
+      continue;
+    }
     const url = typeof e.sourceUrl === "string" ? e.sourceUrl.trim() : "";
     const clause = text(e.clause, 80);
     let value: string | number;
@@ -327,6 +331,8 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
     let status: "found" | "not found" | "not checked" = x.status === "found" || x.status === "not found" ? x.status : "not checked";
     if (status === "found" && !h) status = "not checked";
     if (status === "not found" && h !== "opened") status = "not checked";
+    // Easements, trees and roads aren't researched (5c-2.9): kept only if a page showed one.
+    if (status !== "found" && !WEB_CONSTRAINTS.includes(x.item as ConstraintKey)) continue;
     constraints.push({ item: x.item as ConstraintKey, status, note: text(x.note, 300), sourceUrl: h ? String(x.sourceUrl).trim() : null });
   }
 

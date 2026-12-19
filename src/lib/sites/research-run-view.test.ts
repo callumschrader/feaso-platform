@@ -55,6 +55,14 @@ describe("readResearchRun", () => {
     expect(v.placement).toEqual({ placed: 1, of: 3, misses: [{ address: "2 B St", why: "timeout" }], approx: [{ address: "37B Earlwood Ave", why: "parent lot" }] });
   });
 
+  it("tries at sites it never opens are listed as skipped, apart from pages it couldn't open (5c-2.8)", () => {
+    const v = readResearchRun(row({ step_claude: { output: {}, pack: "CB-Area2", failedFetches: [{ url: "https://legislation.nsw.gov.au/a", error: "skipped" }, { url: "https://x.com/a", error: "url_not_accessible" }, { url: "javascript:x", error: "skipped" }] } }))!;
+    expect(v.skippedFetches).toEqual(["https://legislation.nsw.gov.au/a"]);
+    expect(v.failedFetches.map((f) => f.url)).toEqual(["https://x.com/a"]);
+    expect(v.pack).toBe("CB-Area2");
+    expect(readResearchRun(row())!).toMatchObject({ skippedFetches: [], pack: null });
+  });
+
   it("older runs have no searches, failed pages or placement", () => {
     const v = readResearchRun(row())!;
     expect(v).toMatchObject({ queries: [], failedFetches: [], placement: null });

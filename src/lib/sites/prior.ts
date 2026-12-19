@@ -17,6 +17,12 @@ export const PRIOR_ITEMS: readonly string[] = [
   "Reports the DA is likely to need",
 ];
 
+/** Constraints no website settles, and what answers them (5c-2.9): shown here and on the Research page, never researched. */
+export const DOCUMENT_CHECKS: readonly { item: string; answeredBy: string }[] = [
+  { item: "Easements, covenants and restrictions on title", answeredBy: "Title search, deposited plan and 88B instrument (in the vendor's contract), and the Sydney Water sewer diagram" },
+  { item: "Street trees, and trees on or next to the site", answeredBy: "Site visit, the council's tree register and the survey" },
+];
+
 /** The best ranked option's own checks (unmapped CDC exclusions, s10.7, rear parking); none when nothing is ranked. */
 export function pathwayChecks(ev: PathwayEvaluation | null): { option: string; checks: string[] } | null {
   if (!ev || ev.state !== "evaluated" || !ev.ranking.length) return null;

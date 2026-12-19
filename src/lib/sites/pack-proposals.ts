@@ -14,9 +14,10 @@
  */
 import type { Interpreted } from "../planning/interpret.ts";
 import { packSource, ruleConfirmed } from "../rules/label.ts";
-import { resolvePack, ruleApplies, type Form, type Jurisdiction } from "../rules/resolve.ts";
+import type { PackBrief } from "../research/prompt.ts";
+import { resolvePack, routeRules, ruleApplies, type Form, type Jurisdiction, type Resolved } from "../rules/resolve.ts";
 import type { PackControl, PathwayId, Rule, RulePack } from "../rules/types.ts";
-import { valueOf } from "../rules/value.ts";
+import { ruleText, valueOf } from "../rules/value.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -41,22 +42,32 @@ export function jurisdictionOf(found: Found, address: string | null): Jurisdicti
   });
 }
 
+/**
+ * The rule pack covering the site, with the pathway its product follows: only
+ * a two-dwelling site in a zone the pack has (R2 so far). Townhouses, other
+ * zones and other councils have none, so research looks for their LEP
+ * standards (owner's decision, 19 Dec 2026).
+ */
+function covering(found: Found, bundle: Pick<SiteBundle, "scenario" | "site">): { j: Resolved; pathway: PathwayId; form: Form } | null {
+  if (devTypeOf(bundle) !== "duplex") return null;
+  const j = jurisdictionOf(found, bundle.site.address);
+  if (!j.pack || !j.pack.applies!.zones.includes(zoneCode(found.zone?.value ?? bundle.site.zone))) return null;
+  const product = productFromJson(bundle.scenario?.product, "duplex").stored;
+  return { j, pathway: product.title === "Torrens" ? "dual_occ_torrens" : "dual_occ", form: formOf(product.type) };
+}
+
 /** What the packs say about the site's controls, given a planning lookup. Empty when no pack covers it. */
 export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "site">, cadastreArea: number | null, today: string): PackValue[] {
-  if (devTypeOf(bundle) !== "duplex") return [];
-  const j = jurisdictionOf(found, bundle.site.address);
-  if (!j.pack) return [];
+  const c = covering(found, bundle);
+  if (!c) return [];
+  const { j, pathway, form } = c;
   const { pack } = j;
-  if (!pack.applies!.zones.includes(zoneCode(found.zone?.value ?? bundle.site.zone))) return [];
-
-  const product = productFromJson(bundle.scenario?.product, "duplex").stored;
-  const pathway: PathwayId = product.title === "Torrens" ? "dual_occ_torrens" : "dual_occ";
   const siteArea = bundle.site.site_area_m2 ?? cadastreArea;
   const areaConfirmed = bundle.site.site_area_m2 !== null && bundle.site.site_area_accepted !== false;
   const out: PackValue[] = [];
   for (const id of pack.pathways[pathway]?.routes.DA?.rules ?? []) {
     const rule = pack.rules.find((r) => r.id === id)!;
-    if (!rule.control || out.some((x) => x.control === rule.control) || !ruleApplies(rule, j, formOf(product.type))) continue;
+    if (!rule.control || out.some((x) => x.control === rule.control) || !ruleApplies(rule, j, form)) continue;
     const value = valueOf(rule, { siteArea });
     if (value === null) continue;
     const byArea = rule.value.type === "bands";
@@ -77,4 +88,49 @@ export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "
     });
   }
   return out;
+}
+
+const GAP_LABEL: Record<PackControl, string> = { minLot: "Minimum lot size", minFront: "Minimum frontage", maxFSR: "FSR", minSub: "Minimum subdivision lot size" };
+
+/**
+ * For research (5c-2.8): what the pack covering the site already has, so the
+ * planning call doesn't look for it, and what a person still has to confirm
+ * because neither the pack nor the map gives it. Null when no pack covers it.
+ */
+export function packForResearch(
+  found: (Found & Partial<Pick<Interpreted, "maxFSR">>) | null | undefined,
+  bundle: Pick<SiteBundle, "scenario" | "site">,
+  cadastreArea: number | null,
+  today: string,
+): { brief: PackBrief; gaps: string[] } | null {
+  const c = found ? covering(found, bundle) : null;
+  if (!found || !c) return null;
+  const { j, pathway, form } = c;
+  const { pack } = j;
+  const rules = routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j).filter((r) => !r.when?.form || !form || r.when.form === form);
+  const values = packValues(found, bundle, cadastreArea, today);
+  const confirm = `isn't in the rule pack (${pack.id}) or on the map. Confirm it in the LEP or with the council.`;
+  const missing = (["minLot", "minFront", "maxFSR", "minSub"] as const).filter((k) => {
+    if (values.some((v) => v.control === k)) return false;
+    if (k === "maxFSR") return !found.maxFSR;
+    // The subdivision minimum matters for Torrens only, and a pack may say land off the map has none.
+    if (k === "minSub") return pathway === "dual_occ_torrens" && !found.minSub && !rules.some((r) => r.measure === "lot");
+    return true;
+  });
+  return {
+    brief: {
+      id: pack.id,
+      name: pack.name,
+      checked: pack.checked,
+      rules: rules.map((r) => ({ label: r.label, value: ruleText(r), clause: `${r.instrument} ${r.clause}`, status: r.status, ...(r.note ? { note: r.note } : {}) })),
+      notCovered: pack.gaps.filter((g) => !/^Zones other than/.test(g)),
+      contributions: pack.contributions.map(({ label, perAdditionalDwelling, status, note }) => ({ label, perAdditionalDwelling, status, note })),
+    },
+    gaps: [
+      "Permissibility: never filled from a rule pack. Confirm it in the LEP's land use table.",
+      ...missing.map((k) => `${GAP_LABEL[k]}: ${confirm}`),
+      ...rules.filter((r) => r.status === "VERIFY").map((r) => `${r.label}: unconfirmed in the rule pack (${pack.id}, ${r.instrument} ${r.clause}). Check it.`),
+      ...(j.note ? [j.note] : []),
+    ],
+  };
 }

@@ -896,6 +896,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const prior = await get(`/sites/${r.siteId}/prior`, await cookieFor(w.users.aAnalyst1));
       expect(prior.body).toContain('data-testid="prior-items"');
       expect(prior.body).not.toContain('data-testid="pathway-checks"');
+      expect(prior.body).toContain('data-testid="document-checks"');
       // Viewers can't read the lookup, so they get no pathway line.
       const viewer = await get(site(r.siteId), await cookieFor(w.users.aViewer));
       expect(text(viewer.body)).not.toContain("Best on planning tests");
@@ -1064,6 +1065,8 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   describe("Claude research (5c-2)", () => {
     const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     let rs: string;
+    /** Townhouses: no rule pack covers them, so research looks for the LEP standards (5c-2.8). */
+    let noPack: string;
 
     beforeAll(async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
@@ -1084,21 +1087,40 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       if (!s.ok) throw new Error(`start research: ${s.error}`);
       await executeResearch(w.users.aAnalyst1.client, w.admin, a, rs, s.runId, s.usageId, { claude: replayClaude("earlwood"), fetchFn: replayFetch(["earlwood"]) });
       ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", rs), "full mode");
+
+      const t = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Research no pack`, address: "43 Prince Edward Ave, Earlwood", share: true, devType: "townhouses", dwellings: 4 });
+      if (!t.ok) throw new Error(`create no-pack site: ${t.error}`);
+      noPack = t.siteId;
+      const ts = await startResearch(w.users.aAnalyst1.client, w.admin, a, noPack);
+      if (!ts.ok) throw new Error(`start no-pack research: ${ts.error}`);
+      await executeResearch(w.users.aAnalyst1.client, w.admin, a, noPack, ts.runId, ts.usageId, { claude: replayClaude("earlwood"), fetchFn: replayFetch(["earlwood"]) });
     });
 
-    it("owner Analyst: the run, the Portal difference, what was filled, the listing (context only) and no costs", async () => {
+    it("no rule pack: LEP values from research, with the Portal difference and what matches it (5c-2.8)", async () => {
+      const page = await get(site(noPack, "research"), await cookieFor(w.users.aAnalyst1));
+      expect(page.body).toContain("Differs from the Planning Portal (Portal: 8.5 m)");
+      expect(page.body).toContain('data-testid="matches-portal"');
+      expect(page.body).not.toContain("LEP standards weren");
+    });
+
+    it("owner Analyst: the run, its differences, what was filled, the rule pack's part, the listing (context only) and no costs", async () => {
       const page = await get(site(rs, "research"), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('data-testid="research-panel"');
       expect(page.body).toContain('data-status="partial"');
       expect(page.body).toContain('data-testid="research-steps"');
       expect(page.body).toContain('data-testid="research-differences"');
-      expect(page.body).toContain("Differs from the Planning Portal (Portal: 8.5 m)");
+      // The rule pack covers this site: no LEP values from research, and what it lacks is listed to confirm (5c-2.8).
+      expect(page.body).toMatch(/LEP standards weren’t researched: they come from rule pack (<!-- -->)?CB-Area2/);
+      expect(page.body).toContain('data-testid="research-document-checks"');
+      expect(page.body).toContain("Not found on the maps (confirm via s10.7)");
+      expect(page.body).toContain("The NSW road network classes Prince Edward Ave as a local road");
+      expect(page.body).toContain("Permissibility: never filled from a rule pack.");
+      expect(page.body).not.toContain("Differs from the Planning Portal (Portal: 8.5 m)");
       expect(page.body).toContain('data-testid="research-filled"');
       expect(page.body).toContain('data-testid="research-listing"');
       expect(page.body).toContain("never used as the purchase price");
       expect(page.body).toContain('data-testid="research-sales"');
-      // 5c-2.3: a value that matches the Portal, and established stock shown as context only.
-      expect(page.body).toContain('data-testid="matches-portal"');
+      // 5c-2.3: established stock shown as context only.
       expect(page.body).toContain('data-testid="research-context"');
       expect(page.body).toContain("14 Wolli Creek Rd, Earlwood");
       // The app under test has no Anthropic key: the button is there but can't start a paid run.
