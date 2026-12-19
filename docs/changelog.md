@@ -11,7 +11,7 @@ Plan approved 19 Dec 2026. Nothing changes on a site until someone adopts: no `E
 - **Undo** restores what was replaced, except values edited since. The floor area and price go back together or not at all.
 - **Later changes:** lookups no longer offer controls the adopted pathway set. If the recommendation, or the adopted pathway's rules, change, a To resolve flag says so; nothing switches by itself.
 - **Gate:** Full feasibility → Prior to offer needs an adopted pathway where a rule pack covers the site (waivable with a reason). Sites already past that gate aren't moved back.
-- **Migration** `20261219083847_pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`): applied to **staging** (19 Dec 2026). **Not yet on production**, where it must be applied before this branch is merged (the app reads the new columns).
+- **Migration** `20261219083847_pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`): applied to **staging** and **production** (19 Dec 2026, production with the owner's approval after the preview passed on desktop and phone; production types identical to staging's). No recalculation; every stored result on production is still current.
 
 ## Canterbury-Bankstown parking and landscaping in the rule packs (19 Dec 2026, branch `cb-dcp-parking-landscape`)
 
