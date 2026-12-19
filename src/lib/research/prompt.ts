@@ -33,9 +33,13 @@
  * Portal set the standards, and the budget goes on what they don't cover.
  * Elsewhere it goes to council and Planning Portal pages. Neither call may
  * open legislation.nsw.gov.au or AustLII, which always refuse.
+ * 5c-2.9: each call is told its budget and keeps count of what's left (a
+ * batch over the limit is refused whole); only constraints that are online
+ * are researched (WEB_CONSTRAINTS). Easements and trees are checks for before
+ * an offer, and roads come from the planning lookup.
  */
 
-export const PROMPT_VERSION = "5c-2.8";
+export const PROMPT_VERSION = "5c-2.9";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -67,6 +71,9 @@ export const CONSTRAINT_ITEMS = {
 } as const;
 export type ConstraintKey = keyof typeof CONSTRAINT_ITEMS;
 export const CONSTRAINT_KEYS = Object.keys(CONSTRAINT_ITEMS) as ConstraintKey[];
+
+/** The constraints web research can settle. Easements and trees need documents or a visit (prior.ts); roads come from the lookup. */
+export const WEB_CONSTRAINTS: readonly ConstraintKey[] = ["flood", "contamination", "heritage", "bushfire", "aircraftNoise", "acidSulfate", "slope"];
 
 export const CONTROL_FIELDS = ["zone", "permissibility", "minLot", "minFront", "sitePerDwelling", "maxFSR", "maxHt", "minSub"] as const;
 export type ControlField = (typeof CONTROL_FIELDS)[number];
@@ -253,8 +260,8 @@ export const PLANNING_FORMAT = `Answer format (JSON). "S" means a sourced value:
   "listing": null or {"status": "for sale"|"sold"|"off market"|"unknown", "priceGuide": "as written" or null, "salePrice": number or null, "saleDate": "YYYY-MM-DD" or "YYYY-MM" or null, "landArea": m² or null, "frontage": m or null, "lotDp": "Lot 15 DP 13843" or null, "description": "one or two sentences, your own words", "sourceUrls": ["..."]},
   "controls": {"zone": S (e.g. "R2 Low Density Residential"), "permissibility": S ("Permitted"|"Prohibited"|"Check"), "minLot": S (m²), "minFront": S (m), "sitePerDwelling": S (m² per dwelling), "maxFSR": S (n in n:1, a number), "maxHt": S (m), "minSub": S (m²)},
   "lmr": {"likelyInside": true|false|null, "confidence": "low"|"medium"|"high", "note": "..."},
-  "dcp": [{"control": "...", "value": "...", "sourceUrl": "..."}],
-  "constraints": [{"item": ${CONSTRAINT_KEYS.map((k) => `"${k}"`).join("|")}, "status": "found"|"not found"|"not checked", "note": "...", "sourceUrl": "..." or ""}],
+  "dcp": [{"control": "...", "value": "at most 280 characters: the figures first; use a second entry for more", "sourceUrl": "..."}],
+  "constraints": [{"item": ${[...WEB_CONSTRAINTS, "easements", "trees"].map((k) => `"${k}"`).join("|")}, "status": "found"|"not found"|"not checked", "note": "...", "sourceUrl": "..." or ""}],
   "summary": "two short paragraphs",
   "gaps": ["..."],
   "sources": [{"title": "...", "url": "..."}]
@@ -286,10 +293,11 @@ const NEVER_OPEN = "Never search for or open legislation.nsw.gov.au or AustLII p
 
 const PLANNING_INTRO = "You research the planning side of NSW residential development sites for a feasibility study used by a small property developer. Comparable sales are researched separately: don't look for them.";
 const LISTING_STEP = "Listing and title: find the current or most recent listing of the site. Record the status, the price guide as written, any sale price and date, land area, frontage, and lot/DP if published. Describe it in one or two sentences in your own words.";
-const CONSTRAINTS_STEP = `Constraints: heritage or conservation area, flood, bushfire, aircraft noise (ANEF), acid sulfate soils, easements, trees, slope, contamination, classified roads.
-   - The Planning Portal lookup already read the maps it lists under hazardsMapped and hazardsNotMapped: don't search for those again, and don't report them.
-   - Spend searches on the others, using pages that open as text or PDF: the council's flood, tree and contaminated land pages and flood studies for the catchment; the EPA's list of contaminated sites notified in the suburb; Transport for NSW's schedule of classified roads; the listing for slope, easements and trees.
-   - Mark "found" or "not found" only from a page you opened that covers the site, its street or its suburb; give that page as sourceUrl and say in the note what it covers. Anything else is "not checked".`;
+const CONSTRAINTS_STEP = `Constraints that can be checked online: ${WEB_CONSTRAINTS.join(", ")}. Give each one an entry.
+   - The Planning Portal lookup already read the maps under hazardsMapped and hazardsNotMapped, and they are added to your answer for you. Start with what it leaves open: flood (the council's flood maps, flood studies and flood risk plans for the catchment, since the Portal's flood map is often empty), contamination (the EPA's list of contaminated sites notified in the suburb), then any of the others the lookup doesn't list.
+   - Use pages that open as text or PDF; interactive maps don't.
+   - Mark "found" or "not found" only from a page you opened that covers the site, its street or its suburb; give that page as sourceUrl and say in the note what it covers. Anything else is "not checked".
+   - Don't research easements, trees on the site or street, or classified roads, and don't list them in gaps: they are checked from documents, a site visit and the road network. Report an easement or tree only if a page you opened for another reason shows one. (The DCP's tree rules are still wanted.)`;
 const COUNCIL_PAGES = "The council's documents are often hosted on another site (e.g. datocms-assets.com or a council consultation site): a council PDF counts as a council page.";
 
 /** No rule pack: the LEP standards are researched, from council and Planning Portal pages. */
@@ -320,7 +328,7 @@ The LEP development standards are already known: the rule pack and the Planning 
 
 Method, in order:
 1) ${LISTING_STEP}
-2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have: car parking rates, stormwater and on-site detention (OSD), landscaping and deep soil, trees, driveways, basements, and anything under the pack's "notCovered". Parking and stormwater are usually in their own chapters, separate from the dual occupancy chapter. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
+2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have, in this order: car parking rates, landscaping and deep soil, tree management (which trees need a permit), stormwater and on-site detention (OSD), then driveways, basements and anything under the pack's "notCovered". These are usually separate chapters from the dual occupancy chapter: open the council's DCP index page early for their links. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
 3) Contributions: the council's current development contributions plan (s7.11 or s7.12) and its rates for a dual occupancy. Report it as a "dcp" entry whose control starts "Contributions:".
 4) ${CONSTRAINTS_STEP}
 5) Anything else specific to this site: a past development application, a council policy or a planning proposal that affects it.
@@ -331,7 +339,7 @@ Rules:
 - "controls" is always {}. "lmr": repeat the Planning Portal lookup's screen; don't research it.
 - ${NEVER_OPEN}
 - ${COUNCIL_PAGES}
-- Open the listing in at most 2 fetches, so that at least 6 are left for council pages.
+- Open the listing in at most 2 fetches. Open the DCP chapters before the constraint pages.
 - summary: two short paragraphs (site, key planning issue), using the pack's standards.
 ${COMMON_RULES}
 
@@ -409,7 +417,23 @@ export function productLine(p: PromptProduct | null | undefined): string | null 
   return parts.length ? `${parts.join(", ")} each` : null;
 }
 
-export function userMessage(input: PromptInput, kind: CallKind = "planning"): string {
+export type CallBudget = { searches: number; fetches: number };
+
+/**
+ * The call's budget, in its user message. The API has no way to tell Claude
+ * what's left while a response is running, so it's asked to keep count: a
+ * batch over the limit is refused whole, opening nothing (live check, 19 Dec 2026).
+ */
+export function budgetLines(b: CallBudget): string[] {
+  return [
+    `Your budget for the whole task: ${b.searches} web searches and ${b.fetches} web fetches. A failed fetch counts too.`,
+    `Nothing tells you what's left, so keep count: start your first code run with left = {"search": ${b.searches}, "fetch": ${b.fetches}}, take off each batch before you send it, and end every code run with print(left).`,
+    "Never send a batch bigger than what's left: the whole batch is refused and no page opens. If you want more pages than you have left, send only the most important ones. A URL over 250 characters can't be opened: don't try it.",
+  ];
+}
+
+export function userMessage(input: PromptInput, kind: CallKind = "planning", budget: CallBudget | null = null): string {
+  const tail = budget ? ["", ...budgetLines(budget)] : [];
   const w = PRODUCT_WORDS[input.devType];
   if (kind === "sales") {
     const product = productLine(input.product);
@@ -423,6 +447,7 @@ export function userMessage(input: PromptInput, kind: CallKind = "planning"): st
       `Recent months to search by name: ${recentMonths(input.today).join(", ")}.`,
       ...(sub?.own ? [`The site's suburb: ${sub.own}.`] : []),
       ...(sub?.nearby.length ? [`Adjoining suburbs, nearest first: ${sub.nearby.join(", ")}.`] : []),
+      ...tail,
     ].join("\n");
   }
   return [
@@ -434,5 +459,6 @@ export function userMessage(input: PromptInput, kind: CallKind = "planning"): st
     "Planning Portal lookup (authoritative where present):",
     JSON.stringify(input.planning ?? null),
     ...(input.pack ? ["", "Rule pack (already known: don't research these again):", JSON.stringify(input.pack)] : []),
+    ...tail,
   ].join("\n");
 }

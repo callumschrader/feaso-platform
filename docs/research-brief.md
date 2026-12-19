@@ -95,10 +95,11 @@ Code is in `src/lib/research/` (pure, tested on fixtures) and `src/lib/sites/res
 
 ### Planning call (prompt 5c-2.8, 19 Dec 2026, branch `research-planning-efficiency`)
 
-- **A rule pack covers the site** (a duplex in R2 in Canterbury-Bankstown or Inner West): no LEP research. The pack and the Planning Portal set the standards. The call is told the pack's rules and spends its budget (10 searches, 8 fetches) on the listing, DCP topics the pack lacks (parking, stormwater/OSD, landscaping, trees, basements), contributions plans and constraints. LEP values it returns anyway are dropped. Permissibility and controls missing from both the pack and the map are listed as gaps.
+- **A rule pack covers the site** (a duplex in R2 in Canterbury-Bankstown or Inner West): no LEP research. The pack and the Planning Portal set the standards. The call is told the pack's rules and spends its budget (10 searches, 12 fetches since 5c-2.9) on the listing, DCP topics the pack lacks (parking, stormwater/OSD, landscaping, trees, basements), contributions plans and constraints. LEP values it returns anyway are dropped. Permissibility and controls missing from both the pack and the map are listed as gaps.
 - **No pack** (townhouses, other zones, other councils): council and Planning Portal pages first; LEP values found on opened pages still count (15 searches, 10 fetches).
 - **legislation.nsw.gov.au and AustLII are never opened**, by either call (blocked on the tools). Tries are recorded as skipped.
-- Constraints the Planning Portal lookup already read (`hazardsMapped`, `hazardsNotMapped`) aren't searched for again.
+- **Budget (5c-2.9):** each call is told its searches and fetches and asked to keep count; the API can't report what's left during a response, and it refuses a whole batch that goes over.
+- **Constraints (5c-2.9, owner decision):** researched online: flood, contamination, heritage, bushfire, aircraft noise, acid sulfate soils, slope. What the Portal's maps answer is filled in from the lookup. Classified roads come from the lookup's road network class. Easements (title, deposited plan, 88B, sewer diagram) and trees (site visit, council tree register, survey) are checks before an offer, not research.
 
 ### Research improvements (prompts 5c-2.4 to 5c-2.7, 18–19 Dec 2026, branch `research-comps`)
 Plan and decisions: `docs/plans/research-improvements.md`. Changes to the as-built description above:

@@ -11,6 +11,7 @@ import { sourceText } from "@/lib/sites/format";
 import { NEAR_MISS_TEXT } from "@/lib/sites/near-misses";
 import { fullHref } from "@/lib/sites/routes";
 import type { Proposal } from "@/lib/sites/proposals";
+import { DOCUMENT_CHECKS } from "@/lib/sites/prior";
 import type { ResearchRunView } from "@/lib/sites/research-run-view";
 import type { StepState, Steps } from "@/lib/sites/research-steps";
 import { decidePlanningAction, researchStatusAction, startResearchAction } from "./actions";
@@ -357,13 +358,24 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                   {v.constraints.map((c) => (
                     <li key={c.item}>
                       <span className="font-medium">{c.item}:</span>{" "}
-                      {c.status === "found" ? "Found — needs review" : c.status === "not found" ? "Not found by web research (confirm via s10.7)" : "Not checked"}
+                      {c.status === "found" ? "Found — needs review" : c.status === "not found" ? (c.from === "lookup" ? "Not found on the maps (confirm via s10.7)" : "Not found by web research (confirm via s10.7)") : "Not checked"}
                       {c.note && <span className="text-olive/80"> · {c.note}</span>} <SourceLink url={c.url} />
                     </li>
                   ))}
                 </ul>
               </div>
             )}
+
+            <div className="space-y-1 text-sm" data-testid="research-document-checks">
+              <h3 className="font-semibold">To check before an offer</h3>
+              <ul className="list-disc space-y-1 pl-5">
+                {DOCUMENT_CHECKS.map((c) => (
+                  <li key={c.item}>
+                    {c.item}: {c.answeredBy}.
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             {v.gaps.length > 0 && (
               <div className="space-y-1 text-sm">

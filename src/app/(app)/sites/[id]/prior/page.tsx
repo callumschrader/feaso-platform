@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Section } from "@/components/feaso/bits";
-import { pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
+import { DOCUMENT_CHECKS, pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
 import { loadSitePage } from "../site-data";
 
@@ -52,6 +52,13 @@ async function PriorContent({ params }: Props) {
             </ul>
           </Section>
         )}
+        <Section title="Constraints to check from documents" intro="Web research can't settle these.">
+          <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="document-checks">
+            {DOCUMENT_CHECKS.map((c) => (
+              <Row key={c.item} text={`${c.item}. Answered by: ${c.answeredBy}.`} />
+            ))}
+          </ul>
+        </Section>
         <Section title="Due diligence">
           <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="prior-items">
             {PRIOR_ITEMS.map((c) => (

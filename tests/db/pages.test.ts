@@ -896,6 +896,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const prior = await get(`/sites/${r.siteId}/prior`, await cookieFor(w.users.aAnalyst1));
       expect(prior.body).toContain('data-testid="prior-items"');
       expect(prior.body).not.toContain('data-testid="pathway-checks"');
+      expect(prior.body).toContain('data-testid="document-checks"');
       // Viewers can't read the lookup, so they get no pathway line.
       const viewer = await get(site(r.siteId), await cookieFor(w.users.aViewer));
       expect(text(viewer.body)).not.toContain("Best on planning tests");
@@ -1110,6 +1111,9 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-testid="research-differences"');
       // The rule pack covers this site: no LEP values from research, and what it lacks is listed to confirm (5c-2.8).
       expect(page.body).toMatch(/LEP standards weren’t researched: they come from rule pack (<!-- -->)?CB-Area2/);
+      expect(page.body).toContain('data-testid="research-document-checks"');
+      expect(page.body).toContain("Not found on the maps (confirm via s10.7)");
+      expect(page.body).toContain("The NSW road network classes Prince Edward Ave as a local road");
       expect(page.body).toContain("Permissibility: never filled from a rule pack.");
       expect(page.body).not.toContain("Differs from the Planning Portal (Portal: 8.5 m)");
       expect(page.body).toContain('data-testid="research-filled"');

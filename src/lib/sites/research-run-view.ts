@@ -30,7 +30,7 @@ export type ResearchRunView = {
   context: { address: string; date: string; price: number; buildYear: number | null; why: string; description: string; url: string | null; linkDropped: boolean }[];
   lmr: string | null;
   dcp: { control: string; value: string; url: string | null }[];
-  constraints: { item: string; status: string; note: string; url: string | null }[];
+  constraints: { item: string; status: string; note: string; url: string | null; /** Settled by the planning lookup, not the web (5c-2.9). */ from?: "lookup" }[];
   gaps: string[];
   issues: string[];
   sources: { title: string; url: string }[];
@@ -164,7 +164,9 @@ export function readResearchRun(row: ResearchRunRow | null | undefined, onFile: 
     constraints: list(out.constraints).flatMap((x) => {
       if (!isObj(x) || !(String(x.item) in CONSTRAINT_ITEMS)) return [];
       const st = ["found", "not found", "not checked"].includes(String(x.status)) ? String(x.status) : "not checked";
-      return [{ item: CONSTRAINT_ITEMS[x.item as ConstraintKey], status: st, note: text(x.note, 300), url: safeUrl(x.sourceUrl) }];
+      // Easements and trees are checks for before an offer (5c-2.9), also on older runs.
+      if (st !== "found" && (x.item === "easements" || x.item === "trees")) return [];
+      return [{ ...(x.from === "lookup" ? { from: "lookup" as const } : {}), item: CONSTRAINT_ITEMS[x.item as ConstraintKey], status: st, note: text(x.note, 300), url: safeUrl(x.sourceUrl) }];
     }),
     gaps: list(out.gaps).map((g) => text(g, 300)).filter(Boolean),
     issues: list(c.issues).map((g) => text(g, 300)).filter(Boolean),

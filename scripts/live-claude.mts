@@ -44,6 +44,7 @@ import { nearbySuburbs } from "../src/lib/research/suburbs.ts";
 import { isSkippedSite, seenSources, toolActivity, type ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { validateOutput } from "../src/lib/research/validate.ts";
 import { packForResearch } from "../src/lib/sites/pack-proposals.ts";
+import { settleConstraints } from "../src/lib/sites/lookup-constraints.ts";
 import { planningForPrompt } from "../src/lib/sites/research-run.ts";
 import type { SiteBundle } from "../src/lib/sites/types.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../src/lib/spend/ledger.ts";
@@ -167,6 +168,7 @@ for (const r of RUNS) {
   console.log(`  cost US$${usd.toFixed(4)} = A$${toAud(usd, RATE).toFixed(2)} at ${RATE}`);
   const v = split.answer ? validateOutput(split.answer, seen, today, portal, PRODUCT, !!pack) : null;
   if (v) {
+    v.output.constraints = settleConstraints(v.output.constraints, lookup, found);
     const c = v.output.controls;
     console.log(`  controls kept: ${Object.entries(c).map(([k, x]) => `${k}=${x!.value}`).join(", ") || "none"}`);
     console.log(`  sales kept: ${v.output.sales.length} (${v.output.sales.filter((s) => s.seenIn === "opened").length} opened); near misses ${v.output.nearMisses.length}; constraints ${v.output.constraints.length}; gaps ${v.output.gaps.length}; left out by the checks ${v.issues.length}`);
@@ -181,7 +183,7 @@ for (const r of RUNS) {
   }
   if (v) {
     for (const d of v.output.dcp) console.log(`  DCP ${d.control}: ${d.value} <${d.sourceUrl}>`);
-    for (const x of v.output.constraints) console.log(`  constraint ${x.item}: ${x.status}; ${x.note} <${x.sourceUrl ?? ""}>`);
+    for (const x of v.output.constraints) console.log(`  constraint ${x.item}: ${x.status} (${x.from ?? "web"}); ${x.note} <${x.sourceUrl ?? ""}>`);
     for (const g of [...(pack?.gaps ?? []), ...v.output.gaps]) console.log(`  gap ${g}`);
   }
   if (values.out) {

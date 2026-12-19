@@ -33,7 +33,7 @@ export const CALL_LIMITS: Record<CallKind, { searches: number; fetches: number }
   sales: { searches: 20, fetches: 15 },
 };
 /** The planning call's budget where a rule pack covers the site: no LEP research to do (5c-2.8). */
-export const PACK_PLANNING_LIMITS = { searches: 10, fetches: 8 };
+export const PACK_PLANNING_LIMITS = { searches: 10, fetches: 12 };
 export const MAX_FETCH_TOKENS = 20_000;
 export const MAX_CONTINUATIONS = 3;
 export const MAX_TOKENS = 32_000;
@@ -71,7 +71,7 @@ export function researchRequest(input: PromptInput, s: CallSettings = {}, kind: 
       },
       { type: "web_fetch_20260318", name: "web_fetch", max_uses: limits.fetches, blocked_domains: [...SKIPPED_DOMAINS], max_content_tokens: MAX_FETCH_TOKENS },
     ],
-    messages: [{ role: "user", content: userMessage(input, kind) }],
+    messages: [{ role: "user", content: userMessage(input, kind, limits) }],
   };
 }
 

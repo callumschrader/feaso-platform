@@ -40,6 +40,7 @@ import { runPlanningLookup } from "./planning-run.ts";
 import { planFill, type Proposal } from "./proposals.ts";
 import { packForResearch, packValues } from "./pack-proposals.ts";
 import { researchProposals, saleDifference, type PortalValues } from "./research-proposals.ts";
+import { settleConstraints } from "./lookup-constraints.ts";
 import { NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, storeResults, type Actor } from "./save.ts";
 import { readSteps, WAITING, type Steps } from "./research-steps.ts";
 import type { Json } from "./types.ts";
@@ -217,6 +218,8 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const found = (planning.step?.found ?? null) as PortalValues;
     const portalFacts = found ? { zone: found.zone?.value ?? null, maxFSR: found.maxFSR?.value ?? null, maxHt: found.maxHt?.value ?? null, minSub: found.minSub?.value ?? null } : null;
     const checked = split.answer ? validateOutput(split.answer, seen, today, portalFacts, product, !!pack) : null;
+    // The lookup's maps and road network complete the constraints (5c-2.9).
+    if (checked) checked.output.constraints = settleConstraints(checked.output.constraints, planning.step?.lookup, planning.step?.found);
     // What neither the pack nor the map gives, for a person to confirm.
     if (checked && pack) checked.output.gaps = [...pack.gaps, ...checked.output.gaps];
     if (checked) checked.issues.unshift(...split.issues);
