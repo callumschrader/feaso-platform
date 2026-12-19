@@ -36,6 +36,10 @@ describe("resolvePack", () => {
     for (const address of ["1 King St, Newtown NSW 2042", "5 Marrickville Rd, Ashfield NSW 2131"]) expect(at({ lep: IW, fsrAreas: null, address })).toMatchObject({ fromMap: false, fsrAreas: [] });
   });
 
+  it("Randwick by its LEP alone, whether or not the FSR Map was read", () => {
+    for (const fsrAreas of [[], null]) expect(at({ lep: "Randwick LEP 2012", fsrAreas })).toMatchObject({ pack: { id: "RANDWICK" }, fromMap: true, note: null });
+  });
+
   it("other councils have no pack, and say so", () => {
     expect(at({ lep: "Kiama LEP 2011" })).toMatchObject({ pack: null, reason: expect.stringMatching(/No rule pack for Kiama LEP 2011/) });
     expect(at({})).toMatchObject({ pack: null, reason: expect.stringMatching(/LEP isn't known/) });

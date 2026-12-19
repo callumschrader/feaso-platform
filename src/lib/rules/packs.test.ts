@@ -35,14 +35,30 @@ describe("rule packs", () => {
   });
 
   it("Canterbury-Bankstown parking and landscaping: both areas, except tandem and deep soil (Area 2 only); never tested", () => {
-    const of = (id: string) => packById(id)!.rules.filter((r) => r.topic).map((r) => r.id);
+    const of = (id: string) => packById(id)!.rules.filter((r) => r.topic && r.topic !== "building").map((r) => r.id);
     const both = ["parking_spaces", "parking_spaces_house", "parking_count", "parking_excess", "driveway_one_way", "driveway_two_way", "canopy_trees"];
     expect(of("CB-Area1")).toEqual(both);
-    expect(of("CB-Area2").filter((id) => !both.includes(id))).toEqual(["parking_tandem", "deep_soil_setbacks"]);
+    expect(of("CB-Area2").filter((id) => !both.includes(id))).toEqual(["parking_tandem", "driveway_max", "deep_soil_setbacks"]);
     expect(["parking_spaces_house", "driveway_one_way", "driveway_two_way"].map((id) => ruleNumber("CB-Area1", id))).toEqual([2, 3, 5.5]);
     expect(PACKS.flatMap((p) => p.rules).filter((r) => r.topic).every((r) => r.kind === "dcp" && !r.measure && !r.control)).toBe(true);
     expect(ruleOf("CB-Area2", "parking_tandem").note).toContain("near the old council boundary");
-    expect(packById("CB-Area2")!.gaps).toContainEqual(expect.stringMatching(/landscaped area, deep soil and private open space.*Ch 5\.2/));
+    // The Ch 5.2 gap is closed: no percentage for a dual occupancy, the setbacks are the deep soil.
+    expect(packById("CB-Area2")!.gaps).toEqual(["Zones other than R2"]);
+    expect(ruleOf("CB-Area2", "deep_soil_setbacks").note).toMatch(/no site coverage, landscaped area or deep soil percentage/);
+  });
+
+  it("holds the approved Randwick values", () => {
+    const r = (id: string) => ruleNumber("RANDWICK", id);
+    expect([r("parent_lot_min"), r("frontage_min"), r("frontage_semi"), r("frontage_per_dwelling"), r("setback_front")]).toEqual([550, 15, 15, 7.5, 6]);
+    expect(packById("RANDWICK")!.rules.filter((x) => x.instrument.includes("LEP")).every((x) => x.kind === "standard")).toBe(true);
+    expect(packById("RANDWICK")!.rules.filter((x) => x.instrument.includes("DCP")).every((x) => x.kind === "dcp")).toBe(true);
+    expect(packById("RANDWICK")!.priorChecks).toHaveLength(5);
+    expect(packById("RANDWICK")!.contributions.map((c) => [c.id, c.perAdditionalDwelling, c.status])).toEqual([["s712", null, "VERIFY"], ["hpc", 13000, "VERIFY"]]);
+  });
+
+  it("the major road list: 36 roads, 7 of them in part", () => {
+    const m = packById("CB-Area2")!.majorRoads!;
+    expect([m.setback, m.roads.length, m.roads.filter((r) => r.section).length]).toEqual([9, 36, 7]);
   });
 
   it("the Inner West dual occupancy is prohibited by the LEP, semi-detached permitted", () => {
@@ -69,6 +85,9 @@ describe("packIssues", () => {
     expect(broken((p) => (p.pathways.dual_occ!.routes.CDC!.ref = "NOPE"))).toMatch(/no pack "NOPE"/);
     expect(broken((p) => (p.rules[3].value = { type: "bands", basis: "per_lot", bands: [{ under: 600, value: 0.5 }, { under: 200, value: 0.6 }] }))).toMatch(/band 2: (the last band|out of order)/);
     expect(broken((p) => (p.rules.find((r) => r.id === "parking_spaces")!.measure = "gfa"))).toMatch(/information only/);
+    expect(broken((p) => (p.contributions[0].percentOfCost = [{ percent: 1 }]))).toMatch(/s711: a levy/);
+    expect(broken((p) => p.majorRoads!.roads.push({ name: "Bayview Avenue" }))).toMatch(/each road once/);
+    expect(broken((p) => (p.rules.find((r) => r.id === "setback_front")!.measureOnSite = { item: "x", check: "nope" }))).toMatch(/measureOnSite/);
     expect(broken((p) => (p.recheckBy = "soon"))).toMatch(/recheckBy/);
   });
 });

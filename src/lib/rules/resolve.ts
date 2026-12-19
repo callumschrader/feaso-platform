@@ -7,7 +7,7 @@
  * read, and nothing that rests on it is ever confirmed.
  */
 import { PACKS } from "./packs.ts";
-import type { Rule, RulePack } from "./types.ts";
+import type { Pathway, Permission, Rule, RulePack } from "./types.ts";
 
 /** An area on an LEP map ("Area 7"), or only its clause where the service gives no label. */
 export type MapArea = { label: string | null; clause: string };
@@ -69,7 +69,9 @@ export function resolvePack(w: Where): Jurisdiction {
   }
   const fsrAreas = names(pack, "fsr", w.fsrAreas);
   const lotSizeAreas = names(pack, "lotSize", w.lotSizeAreas);
-  if (pack.applies!.localProvisions || w.fsrAreas) return { pack, fromMap: true, fsrAreas, lotSizeAreas, note: null };
+  // A pack with no map-area rules (Randwick) is chosen by its LEP alone.
+  const byArea = pack.rules.some((r) => r.when?.fsrMapArea || r.when?.lotSizeMapArea);
+  if (pack.applies!.localProvisions || !byArea || w.fsrAreas) return { pack, fromMap: true, fsrAreas, lotSizeAreas, note: null };
   const fb = pack.suburbFallback;
   const suburb = fb && w.address ? fb.suburbs.find((s) => inSuburb(w.address!, s)) : undefined;
   return {
@@ -90,6 +92,13 @@ export function routeRules(pack: RulePack, ids: readonly string[], at: Pick<Reso
 }
 
 export type Form = "attached" | "detached" | null;
+
+/** Whether the pathway is permitted for this form. Where the two forms differ and it isn't known which, that decides it. */
+export function permissionFor(pathway: Pathway | undefined, form: Form): Permission | undefined {
+  const { permission, detachedPermission } = pathway ?? {};
+  if (!permission || !detachedPermission || form === "attached") return permission;
+  return form === "detached" ? detachedPermission : { value: "Check", clause: permission.clause, status: "VERIFY", unconfirmed: true, note: "The LEP permits an attached dual occupancy and prohibits a detached one, so whether this product counts as attached decides it." };
+}
 
 /** Whether a rule's conditions hold; an unknown form matches no form-specific rule. */
 export function ruleApplies(rule: Rule, at: Pick<Resolved, "fsrAreas" | "lotSizeAreas">, form: Form): boolean {

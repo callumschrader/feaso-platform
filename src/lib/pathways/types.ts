@@ -1,5 +1,6 @@
 /** The pathway evaluator's inputs and results (pathway engine P3). Type-only. */
 import type { CoreInputs } from "../engine/core/types.ts";
+import type { SiteRoads } from "../rules/major-roads.ts";
 import type { Jurisdiction } from "../rules/resolve.ts";
 import type { Measure, PathwayId, RouteId, RuleKind } from "../rules/types.ts";
 
@@ -38,6 +39,8 @@ export type PathwaySite = {
   form: "attached" | "detached" | null;
   /** Car spaces per dwelling. */
   cars: number;
+  /** Streets the site adjoins, for the council's major road list. */
+  roads?: SiteRoads | null;
   /** Lots in the street, if a survey of them exists (Inner West lot pattern). */
   streetLots?: readonly { area: number; frontage: number }[];
 };
@@ -109,6 +112,8 @@ export type PathwayOption = {
   gfa: number[];
   months: { approve: number; subdivision: number };
   contributions: number;
+  /** The part of `contributions` that is a percentage of the building cost, where the council charges one. */
+  levy?: { percent: number; amount: number; cost: number };
   money: OptionMoney | null;
   /** To check before an offer: no map settles them. */
   checks: string[];

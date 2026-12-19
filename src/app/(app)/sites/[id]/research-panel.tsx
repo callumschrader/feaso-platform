@@ -32,6 +32,8 @@ type Props = {
   view: ResearchRunView | null;
   editable: boolean;
   hasAddress: boolean;
+  /** The council's own checks before an offer (rule pack), if any. */
+  council?: { council: string; checks: { item: string; answeredBy: string }[] } | null;
   /** Claude is configured on this server. */
   available: boolean;
   /** Days since the latest planning lookup, if any. */
@@ -81,7 +83,7 @@ function StepList({ steps }: { steps: Steps }) {
   );
 }
 
-export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, available, lookupAgeDays, notice, legacy }: Props) {
+export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, council, available, lookupAgeDays, notice, legacy }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: "error" | "info" | "success"; text: string } | null>(null);
@@ -369,7 +371,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
             <div className="space-y-1 text-sm" data-testid="research-document-checks">
               <h3 className="font-semibold">To check before an offer</h3>
               <ul className="list-disc space-y-1 pl-5">
-                {DOCUMENT_CHECKS.map((c) => (
+                {[...(council?.checks ?? []), ...DOCUMENT_CHECKS].map((c) => (
                   <li key={c.item}>
                     {c.item}: {c.answeredBy}.
                   </li>

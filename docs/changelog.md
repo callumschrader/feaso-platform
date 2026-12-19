@@ -1,5 +1,21 @@
 # Changelog
 
+## Council packs: Canterbury-Bankstown Ch 5.2 and Randwick (20 Dec 2026, branch `council-packs-cb52-randwick`)
+
+Plan approved 20 Dec 2026. No schema change, migration, `ENGINE_VERSION` bump or recalculation; request hashes and both benchmark sets unchanged.
+- **CB-Area2 (version 4)**, from `docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md`. The Ch 5.2 gap is closed: no percentage for a dual occupancy or semi, deep soil is the front and rear setbacks, private open space 50 m² (40 m² for a semi lot under 7.5 m). Semis use Table 7 (5.5 m front, 0.9 m side) where each lot is under 12.5 m wide, VERIFY. The other Section 3 controls are information rows ("Building form"). The house tables (site coverage, deep soil) are left out.
+- **Major roads:** 36 streets, 7 in part. A match on the primary frontage uses a 9 m front setback and asks for the street section to be confirmed; a side or rear street is only noted.
+- **RANDWICK (version 1)**, from `docs/research/randwick-rule-pack-extract.md`: R2 only, chosen by the LEP's name.
+  - cl 4.1C's 550 m² is tested whatever FSR applies (cl 4.6 within 10%, else No-go). Under 550 m² the FSR Map stands in, unconfirmed.
+  - A detached dual occupancy is "Prohibited by the LEP, possible under Housing SEPP s 166", never confirmed.
+  - Site coverage, deep soil, canopy, floor heights and B7 parking are information only.
+  - "Measure the neighbours' front setbacks" stays in To resolve until "Front, side and rear setbacks" is marked Clear or N/A in the checklist. It counts towards "Values confirmed" at the Prior to offer gate.
+  - Five council checks on Prior to offer and the Research page.
+- **Contributions as a percentage of cost:** Randwick pays 1% (over $200,000) of each option's building cost with GST, plus the $13,000 Housing and Productivity Contribution (VERIFY). Contingency and consultants are left out of the cost (VERIFY). Adopting saves the dollars; if the costs later change them by $100 or more, To resolve says so.
+- **Research (prompt 5c-2.11):** the pack names the chapters and plans it already holds ("covered"), and the planning call doesn't look for them. Not checked live.
+- **Before/after (read-only, staging and production):** every stored result is still current. Pathway results change on one site only, Randwick's, from "no rule pack" to assessed. 44 Bayview Ave and 24C Wardell Rd (live lookups, benchmark costs): no change, because the FSR limits the floor area before a 9 m setback does.
+- **Fixture:** `maroubra.json`, a recorded lookup of a public Randwick address.
+
 ## Pathway engine P4: recommendation and adopt (19 Dec 2026, branch `pathway-4-recommendation`)
 
 Plan approved 19 Dec 2026. Nothing changes on a site until someone adopts: no `ENGINE_VERSION` bump, request-hash pins and benchmarks unchanged, no recalculation.

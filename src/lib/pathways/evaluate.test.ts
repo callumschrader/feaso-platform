@@ -73,8 +73,8 @@ describe("programme, contributions and price", () => {
     expect(opt(run(inputs.neville), "semi_torrens:DA").months).toEqual({ approve: 6, subdivision: 0 });
   });
 
-  it("contributions are $33k for the additional dwelling, from every council pack, and none for a single house", () => {
-    for (const p of PACKS.filter((x) => x.kind === "council")) expect(contributionsOf(p)).toEqual({ total: 33000, confirmed: false });
+  it("contributions are $33k for the additional dwelling in Canterbury-Bankstown and the Inner West, and none for a single house", () => {
+    for (const p of PACKS.filter((x) => x.kind === "council" && x.id !== "RANDWICK")) expect(contributionsOf(p, 1_600_000)).toEqual({ total: 33000, fixed: 33000, levy: null, confirmed: false });
     const ev = run(inputs.earlwood);
     expect([opt(ev, "dual_occ_torrens:DA").contributions, opt(ev, "kdr:DA").contributions]).toEqual([33000, 0]);
   });

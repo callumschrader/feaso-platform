@@ -203,12 +203,17 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 - **Planning numbers live in `src/lib/rules/packs/*.json`**, never in code. A new council is a new file registered in `packs.ts`; `packs.test.ts` validates every pack. Read numbers with `ruleNumber` / `valueOf`.
 - Status is Confirmed (read from the instrument, or two or more precedents) or VERIFY. VERIFY always shows as Unconfirmed, never hidden.
-- **Choosing a pack** (`resolvePack`): Canterbury-Bankstown by Clause Application area; Inner West by FSR Map and Lot Size Map area labels. The suburb is only a fallback when the FSR Map couldn't be read, and never confirms anything. FSR Map Area 8 has no label on the map service: the pack names it by clause.
+- **Choosing a pack** (`resolvePack`): Canterbury-Bankstown by Clause Application area; Inner West by FSR Map and Lot Size Map area labels; Randwick by its LEP name alone (no rules by map area). The suburb is only a fallback when the FSR Map couldn't be read, and never confirms anything. FSR Map Area 8 has no label on the map service: the pack names it by clause.
 - **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Lookups and research never fill permissibility from a pack; only adopting a pathway does, and only where the pack confirms "Permitted" (`OptionRules.permission`).
 - The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
 - **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
 - **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot. `fsrOptions` (`planning-view.ts`) gives both, shown inside the Max FSR row and on the overview's planning line. The control and feasibility stay the dual occupancy's until semi-detached is adopted (P4).
-- **Parking and landscaping** (`topic`, Canterbury-Bankstown packs): information only, shown once in their own list on the Research page with the spaces for the product's bedrooms. They can't carry a `measure` or `control` (`validate.ts`), so they never reach a verdict. Tandem parking is in the Area 2 pack only (Area 2 stands for the former Canterbury LGA; owner's decision).
+- **Parking, landscaping and building form** (`topic`, Canterbury-Bankstown and Randwick packs): information only, shown once in their own list on the Research page with the spaces for the product's bedrooms. They can't carry a `measure` or `control` (`validate.ts`), so they never reach a verdict. Tandem parking is in the Area 2 pack only (Area 2 stands for the former Canterbury LGA; owner's decision).
+- **Setbacks** carry `envelope` (front, side, rear, depth): they only cap the floor area, never a test. A pack's `majorRoads` list gives a deeper front setback by street name (`major-roads.ts`), always with "Confirm the street section".
+- **Percentage contributions** (`percentOfCost`, Randwick's s7.12): worked out per option on the building cost with GST (`levyCost`; contingency and consultants left out, VERIFY). Adopting saves the dollars; `levyDrift` flags a later change. Never change the engine request for it.
+- **`measureOnSite`** (Randwick's front setback): an open To resolve item until its checklist item is Clear or N/A. `priorChecks`: the council's checks before an offer. `covered`: what research skips.
+- **`detachedPermission`:** Randwick R2 prohibits a detached dual occupancy; s 166 makes it possible, never confirmed.
+- **Cite only clause numbers in the extract;** where it gives none, name the chapter and topic.
 - A DCP control is argued on merit; cl 4.6 is only for LEP standards (`kind`).
 
 ## Pathway evaluator (Pathway engine P3)
@@ -322,12 +327,13 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Car spaces against the parking rate (semi-detached extras package, after P4).** Test the product's "Car spaces (each)" (it exists already: 1 or 2, default 1) against the pack's rate, and flag "excess parking counts as GFA". Changing the default would move results, so ask first.
 - **Landscape cost line (same package):** optional and editable; needs agreed prices.
-- **CB DCP Ch 5.2 figures (pack gap):** landscaped area, deep soil and private open space; the owner will provide an extract.
+- **Council packs to check:** the Housing and Productivity Contribution rate (VERIFY in every pack), Randwick's levy cost base and side setback reading, CB Ch 5.2's 12.5 m reading. CB Area 1's Ch 5.1 isn't extracted.
 - **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Council packs deploy (branch `council-packs-cb52-randwick`):** no migration and no recalculation.
 - **Pathway P4 deploy:** `pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`) is applied to staging and production (19 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't move).
 - **CB parking and landscaping deploy (branch `cb-dcp-parking-landscape`):** no migration and no recalculation.
 - **Planning research deploy (branch `research-planning-efficiency`):** no migration and no recalculation.

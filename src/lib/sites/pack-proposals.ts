@@ -17,7 +17,7 @@ import { packSource, ruleConfirmed } from "../rules/label.ts";
 import type { PackBrief } from "../research/prompt.ts";
 import { resolvePack, routeRules, ruleApplies, type Form, type Jurisdiction, type Resolved } from "../rules/resolve.ts";
 import type { PackControl, PathwayId, Rule, RulePack } from "../rules/types.ts";
-import { ruleText, valueOf } from "../rules/value.ts";
+import { levyText, ruleText, valueOf } from "../rules/value.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -65,10 +65,11 @@ export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "
   const siteArea = bundle.site.site_area_m2 ?? cadastreArea;
   const areaConfirmed = bundle.site.site_area_m2 !== null && bundle.site.site_area_accepted !== false;
   const out: PackValue[] = [];
+  const frontage = bundle.site.frontage_m;
   for (const id of pack.pathways[pathway]?.routes.DA?.rules ?? []) {
     const rule = pack.rules.find((r) => r.id === id)!;
     if (!rule.control || out.some((x) => x.control === rule.control) || !ruleApplies(rule, j, form)) continue;
-    const value = valueOf(rule, { siteArea });
+    const value = valueOf(rule, { siteArea, frontage });
     if (value === null) continue;
     const byArea = rule.value.type === "bands";
     const notes = [
@@ -124,7 +125,8 @@ export function packForResearch(
       checked: pack.checked,
       rules: rules.map((r) => ({ label: r.label, value: ruleText(r), clause: `${r.instrument} ${r.clause}`, status: r.status, ...(r.note ? { note: r.note } : {}) })),
       notCovered: pack.gaps.filter((g) => !/^Zones other than/.test(g)),
-      contributions: pack.contributions.map(({ label, perAdditionalDwelling, status, note }) => ({ label, perAdditionalDwelling, status, note })),
+      contributions: pack.contributions.map(({ label, perAdditionalDwelling, percentOfCost, status, note }) => ({ label, perAdditionalDwelling, ...(percentOfCost ? { levy: levyText(percentOfCost) } : {}), status, note })),
+      ...(pack.covered ? { covered: pack.covered } : {}),
     },
     gaps: [
       "Permissibility: never filled from a rule pack. Confirm it in the LEP's land use table.",

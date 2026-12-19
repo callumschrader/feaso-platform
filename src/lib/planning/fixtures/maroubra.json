@@ -1,0 +1,903 @@
+{
+ "address": "50 Torrington Rd, Maroubra",
+ "recordedAt": "2026-12-19T23:19:40.457Z",
+ "responses": {
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Geocoded_Addressing_Theme/FeatureServer/1/query?where=address+LIKE+%2750+TORRINGTON+ROAD+MAROUBRA%25%27&outFields=address&returnGeometry=true&outSR=4326&resultRecordCount=10&orderByFields=address&f=json": {
+   "objectIdFieldName": "rid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPoint",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "hasZ": false,
+   "features": [
+    {
+     "attributes": {
+      "address": "50 TORRINGTON ROAD MAROUBRA"
+     },
+     "geometry": {
+      "x": 151.26089397830273,
+      "y": -33.940978584767194
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/8/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=lotnumber%2Csectionnumber%2Cplanlabel&returnGeometry=false&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+   },
+   "features": [
+    {
+     "attributes": {
+      "lotnumber": "A",
+      "sectionnumber": null,
+      "planlabel": "DP398178"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/2/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Randwick Local Environmental Plan 2012",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "RANDWICK",
+      "COMMENCED_DATE": 1693526400000,
+      "AMENDMENT": "Amendment No 9",
+      "LAY_CLASS": "Low Density Residential",
+      "SYM_CODE": "R2",
+      "LEGIS_REF_CLAUSE": null,
+      "LEGIS_REF_AREA": null
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/1/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CFSR&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Randwick Local Environmental Plan 2012",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "RANDWICK",
+      "COMMENCED_DATE": 1693526400000,
+      "AMENDMENT": "Amendment No 9",
+      "LAY_CLASS": "0.5-0.54",
+      "SYM_CODE": 4,
+      "LEGIS_REF_CLAUSE": "Clause 4.4",
+      "LEGIS_REF_AREA": null,
+      "FSR": 0.5
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/5/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CMAX_B_H_M%2CMAX_B_H%2CUNITS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Randwick Local Environmental Plan 2012",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "RANDWICK",
+      "COMMENCED_DATE": 1693526400000,
+      "AMENDMENT": "Amendment No 9",
+      "LAY_CLASS": "9-9.9",
+      "SYM_CODE": 46,
+      "LEGIS_REF_CLAUSE": "Clause 4.3",
+      "LEGIS_REF_AREA": null,
+      "MAX_B_H_M": 9.5,
+      "MAX_B_H": 9.5,
+      "UNITS": "m"
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/12/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=28356&outFields=propid%2Cvalnetlotcount&returnGeometry=true&f=json": {
+   "objectIdFieldName": "RID",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": [
+    {
+     "attributes": {
+      "propid": 2017880,
+      "valnetlotcount": 1
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339294.20123826264,
+         6243044.574519015
+        ],
+        [
+         339276.0538513488,
+         6243019.1066591125
+        ],
+        [
+         339276.65852172585,
+         6243018.638665961
+        ],
+        [
+         339274.2583166175,
+         6243014.883009065
+        ],
+        [
+         339272.19392374996,
+         6243011.502992402
+        ],
+        [
+         339270.34600494127,
+         6243012.861753449
+        ],
+        [
+         339264.1459905201,
+         6243003.970518544
+        ],
+        [
+         339259.74355106516,
+         6243007.050961584
+        ],
+        [
+         339279.0104982514,
+         6243034.529526219
+        ],
+        [
+         339279.9833675099,
+         6243035.950061629
+        ],
+        [
+         339288.7869775741,
+         6243048.341875647
+        ],
+        [
+         339294.20123826264,
+         6243044.574519015
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Hazard/MapServer/1/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/0/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CH_ID%2CH_NAME%2CSIG%2CLEGIS_REF_CLAUSE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/4/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CLGA_NAME%2CCOMMENCED_DATE%2CAMENDMENT%2CLAY_CLASS%2CSYM_CODE%2CLEGIS_REF_CLAUSE%2CLEGIS_REF_AREA%2CLOT_SIZE%2CUNITS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": [
+    {
+     "attributes": {
+      "EPI_NAME": "Randwick Local Environmental Plan 2012",
+      "EPI_TYPE": "LEP",
+      "LGA_NAME": "RANDWICK",
+      "COMMENCED_DATE": 1693526400000,
+      "AMENDMENT": "Amendment No 9",
+      "LAY_CLASS": "250-299",
+      "SYM_CODE": "C",
+      "LEGIS_REF_CLAUSE": "Clause 4.1",
+      "LEGIS_REF_AREA": null,
+      "LOT_SIZE": 275,
+      "UNITS": "m²"
+     }
+    }
+   ]
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Hazard/MapServer/2/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_Hazard/MapServer/229/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=d_Category%2CCategory&returnGeometry=false&f=json": {
+   "displayFieldName": "StartDate",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/6/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/7/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Protection/MapServer/1/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Protection/MapServer/2/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_NAME%2CANEF_CODE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/ePlanning/Planning_Portal_SEPP/MapServer/776/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CLAY_CLASS%2CLABEL&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/Development_Control/MapServer/3/query?geometry=%7B%22x%22%3A151.26089397830273%2C%22y%22%3A-33.940978584767194%2C%22spatialReference%22%3A%7B%22wkid%22%3A4326%7D%7D&geometryType=esriGeometryPoint&spatialRel=esriSpatialRelIntersects&inSR=4326&outSR=4326&outFields=EPI_NAME%2CEPI_TYPE%2CMAP_TYPE%2CLAY_NAME%2CLAY_CLASS%2CLABEL%2CLEGIS_REF_CLAUSE&returnGeometry=false&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "features": []
+  },
+  "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/SEPP_Housing_2021/MapServer/6/query?geometry=%7B%22xmin%22%3A338459.74%2C%22ymin%22%3A6242203.97%2C%22xmax%22%3A340094.2%2C%22ymax%22%3A6243848.34%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=LABEL&returnGeometry=true&maxAllowableOffset=1&f=json": {
+   "displayFieldName": "EPI_NAME",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": []
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_FOI_Transport_Facilities/FeatureServer/1/query?geometry=%7B%22xmin%22%3A338159.74%2C%22ymin%22%3A6241903.97%2C%22xmax%22%3A340394.2%2C%22ymax%22%3A6244148.34%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=generalname&returnGeometry=true&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPoint",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "hasZ": false,
+   "features": []
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/5/query?geometry=%7B%22xmin%22%3A339256.74%2C%22ymin%22%3A6243000.97%2C%22xmax%22%3A339297.2%2C%22ymax%22%3A6243051.34%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=roadnamelabel&returnGeometry=true&f=json": {
+   "objectIdFieldName": "rid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": [
+    {
+     "attributes": {
+      "roadnamelabel": "TORRINGTON RD"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339350.06040922203,
+         6242933.314918199
+        ],
+        [
+         339342.2124129076,
+         6242925.820680542
+        ],
+        [
+         339334.03556548455,
+         6242931.513983085
+        ],
+        [
+         339325.7011246623,
+         6242937.317041514
+        ],
+        [
+         339317.56290540635,
+         6242942.984125365
+        ],
+        [
+         339309.2769989098,
+         6242948.752246001
+        ],
+        [
+         339301.052386501,
+         6242954.480481364
+        ],
+        [
+         339292.7472320481,
+         6242960.262116751
+        ],
+        [
+         339281.807870802,
+         6242967.879404264
+        ],
+        [
+         339270.8205924639,
+         6242975.529665189
+        ],
+        [
+         339267.17998381,
+         6242978.064275915
+        ],
+        [
+         339259.8241475505,
+         6242983.18679225
+        ],
+        [
+         339248.7102378995,
+         6242990.925315047
+        ],
+        [
+         339243.2439385487,
+         6242994.731526056
+        ],
+        [
+         339237.88069639506,
+         6242998.465907415
+        ],
+        [
+         339226.89514519525,
+         6243006.114109533
+        ],
+        [
+         339215.63355609745,
+         6243013.956548793
+        ],
+        [
+         339204.59703524865,
+         6243021.626816484
+        ],
+        [
+         339193.6328956486,
+         6243029.276398949
+        ],
+        [
+         339201.4400600676,
+         6243037.028596659
+        ],
+        [
+         339207.82502162625,
+         6243043.368542034
+        ],
+        [
+         339216.9762278694,
+         6243036.966985589
+        ],
+        [
+         339226.4528117182,
+         6243030.337194391
+        ],
+        [
+         339234.6595589771,
+         6243024.597713718
+        ],
+        [
+         339243.02320436906,
+         6243018.745566307
+        ],
+        [
+         339251.43206167524,
+         6243012.865248054
+        ],
+        [
+         339259.74355106516,
+         6243007.050961584
+        ],
+        [
+         339264.1459905201,
+         6243003.970518544
+        ],
+        [
+         339271.07453895046,
+         6242999.123162443
+        ],
+        [
+         339276.62339112273,
+         6242995.241761209
+        ],
+        [
+         339282.48667824426,
+         6242991.141034873
+        ],
+        [
+         339291.47167489666,
+         6242984.855881622
+        ],
+        [
+         339300.9373295194,
+         6242978.233727882
+        ],
+        [
+         339310.21668174607,
+         6242971.7427500095
+        ],
+        [
+         339319.30062067497,
+         6242965.387650617
+        ],
+        [
+         339328.767790715,
+         6242958.765614375
+        ],
+        [
+         339356.4422164583,
+         6242939.407046078
+        ],
+        [
+         339350.06040922203,
+         6242933.314918199
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/8/query?geometry=%7B%22xmin%22%3A339256.74%2C%22ymin%22%3A6243000.97%2C%22xmax%22%3A339297.2%2C%22ymax%22%3A6243051.34%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=lotidstring&returnGeometry=true&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolygon",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "features": [
+    {
+     "attributes": {
+      "lotidstring": "3//DP324581"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339263.36438975227,
+         6243047.432652647
+        ],
+        [
+         339243.02320436906,
+         6243018.745566307
+        ],
+        [
+         339234.6595589771,
+         6243024.597713718
+        ],
+        [
+         339255.00448574754,
+         6243053.357442729
+        ],
+        [
+         339263.36438975227,
+         6243047.432652647
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "2//DP324581"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339251.43206167524,
+         6243012.865248054
+        ],
+        [
+         339243.02320436906,
+         6243018.745566307
+        ],
+        [
+         339263.36438975227,
+         6243047.432652647
+        ],
+        [
+         339271.57386351196,
+         6243041.776673153
+        ],
+        [
+         339251.43206167524,
+         6243012.865248054
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "1//DP324581"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339266.6208252676,
+         6243063.842979361
+        ],
+        [
+         339277.6186205611,
+         6243056.16006558
+        ],
+        [
+         339288.7869775741,
+         6243048.341875647
+        ],
+        [
+         339279.9833675099,
+         6243035.950061629
+        ],
+        [
+         339279.0104982514,
+         6243034.529526219
+        ],
+        [
+         339259.74355106516,
+         6243007.050961584
+        ],
+        [
+         339251.43206167524,
+         6243012.865248054
+        ],
+        [
+         339271.57386351196,
+         6243041.776673153
+        ],
+        [
+         339263.36438975227,
+         6243047.432652647
+        ],
+        [
+         339255.00448574754,
+         6243053.357442729
+        ],
+        [
+         339246.71591831127,
+         6243059.231770646
+        ],
+        [
+         339255.4326234398,
+         6243071.659891969
+        ],
+        [
+         339266.6208252676,
+         6243063.842979361
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "A//DP398178"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339294.20123826264,
+         6243044.574519015
+        ],
+        [
+         339276.0538513488,
+         6243019.1066591125
+        ],
+        [
+         339276.65852172585,
+         6243018.638665961
+        ],
+        [
+         339274.2583166175,
+         6243014.883009065
+        ],
+        [
+         339272.19392374996,
+         6243011.502992402
+        ],
+        [
+         339270.34600494127,
+         6243012.861753449
+        ],
+        [
+         339264.1459905201,
+         6243003.970518544
+        ],
+        [
+         339259.74355106516,
+         6243007.050961584
+        ],
+        [
+         339279.0104982514,
+         6243034.529526219
+        ],
+        [
+         339279.9833675099,
+         6243035.950061629
+        ],
+        [
+         339288.7869775741,
+         6243048.341875647
+        ],
+        [
+         339294.20123826264,
+         6243044.574519015
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "B//DP398178"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339300.0686669413,
+         6243040.481786258
+        ],
+        [
+         339271.07453895046,
+         6242999.123162443
+        ],
+        [
+         339264.1459905201,
+         6243003.970518544
+        ],
+        [
+         339270.34600494127,
+         6243012.861753449
+        ],
+        [
+         339272.19392374996,
+         6243011.502992402
+        ],
+        [
+         339274.2583166175,
+         6243014.883009065
+        ],
+        [
+         339276.65852172585,
+         6243018.638665961
+        ],
+        [
+         339276.0538513488,
+         6243019.1066591125
+        ],
+        [
+         339294.20123826264,
+         6243044.574519015
+        ],
+        [
+         339300.0686669413,
+         6243040.481786258
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "A//DP393112"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339305.46741478064,
+         6243036.70424361
+        ],
+        [
+         339282.3568505785,
+         6243004.6173673645
+        ],
+        [
+         339282.9267779384,
+         6243004.245198967
+        ],
+        [
+         339276.62339112273,
+         6242995.241761209
+        ],
+        [
+         339271.07453895046,
+         6242999.123162443
+        ],
+        [
+         339300.0686669413,
+         6243040.481786258
+        ],
+        [
+         339305.46741478064,
+         6243036.70424361
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "B//DP393112"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339311.28559630655,
+         6243032.631547373
+        ],
+        [
+         339282.48667824426,
+         6242991.141034873
+        ],
+        [
+         339276.62339112273,
+         6242995.241761209
+        ],
+        [
+         339282.9267779384,
+         6243004.245198967
+        ],
+        [
+         339282.3568505785,
+         6243004.6173673645
+        ],
+        [
+         339305.46741478064,
+         6243036.70424361
+        ],
+        [
+         339311.28559630655,
+         6243032.631547373
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "1//DP955603"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339320.4022726221,
+         6243026.253086438
+        ],
+        [
+         339291.47167489666,
+         6242984.855881622
+        ],
+        [
+         339282.48667824426,
+         6242991.141034873
+        ],
+        [
+         339311.28559630655,
+         6243032.631547373
+        ],
+        [
+         339320.4022726221,
+         6243026.253086438
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "33//DP8693"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339317.83879802807,
+         6243089.636723139
+        ],
+        [
+         339288.7869775741,
+         6243048.341875647
+        ],
+        [
+         339277.6186205611,
+         6243056.16006558
+        ],
+        [
+         339306.77293956745,
+         6243097.372292874
+        ],
+        [
+         339317.83879802807,
+         6243089.636723139
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "lotidstring": "34//DP8693"
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         339329.01835151366,
+         6243081.788886644
+        ],
+        [
+         339300.0686669413,
+         6243040.481786258
+        ],
+        [
+         339294.20123826264,
+         6243044.574519015
+        ],
+        [
+         339288.7869775741,
+         6243048.341875647
+        ],
+        [
+         339317.83879802807,
+         6243089.636723139
+        ],
+        [
+         339329.01835151366,
+         6243081.788886644
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Transport_Theme/FeatureServer/5/query?geometry=%7B%22xmin%22%3A339219.74%2C%22ymin%22%3A6242963.97%2C%22xmax%22%3A339334.2%2C%22ymax%22%3A6243088.34%2C%22spatialReference%22%3A%7B%22wkid%22%3A28356%7D%7D&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&inSR=28356&outSR=28356&outFields=roadnamebase%2Croadnametype%2Cfunctionhierarchy&returnGeometry=true&f=json": {
+   "objectIdFieldName": "objectid",
+   "globalIdFieldName": "",
+   "geometryType": "esriGeometryPolyline",
+   "spatialReference": {
+    "wkid": 28356,
+    "latestWkid": 28356
+   },
+   "hasZ": false,
+   "features": [
+    {
+     "attributes": {
+      "roadnamebase": "TORRINGTON",
+      "roadnametype": "ROAD",
+      "functionhierarchy": 5
+     },
+     "geometry": {
+      "paths": [
+       [
+        [
+         339359.3298209029,
+         6242925.746812674
+        ],
+        [
+         339194.3433687952,
+         6243041.426573604
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "roadnamebase": "INMAN",
+      "roadnametype": "STREET",
+      "functionhierarchy": 6
+     },
+     "geometry": {
+      "paths": [
+       [
+        [
+         339194.3433687952,
+         6243041.426573604
+        ],
+        [
+         339264.0213851143,
+         6243139.639657248
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

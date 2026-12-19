@@ -72,7 +72,7 @@ export function fieldHref(id: string, mode: string | null | undefined, field: st
     if (field === "permissibility") return quickHref(id, "q-permit");
     if (field === "purchase") return quickHref(id, "q-purchase");
   }
-  if (field === "purchase") return fullHref(id, "costs", "cost-purchase");
+  if (field === "purchase" || field === "contrib") return fullHref(id, "costs", `cost-${field}`);
   if (field === "permissibility") return fullHref(id, "site", "site-permit");
   if (field.startsWith("check:")) return fullHref(id, "site", checkAnchor(field.slice(6)));
   const META_INPUT: Record<string, string> = { zone: "site-zone", council: "site-council", lotDp: "site-lot_dp", pathway: "site-pathway", address: "site-address" };
@@ -89,7 +89,7 @@ export function fieldHref(id: string, mode: string | null | undefined, field: st
 export function stepOfField(field: string): FullStep | null {
   if (field === "pathwayOptions") return "pathway";
   if (field === "sales") return "sales";
-  if (field === "purchase") return "costs";
+  if (field === "purchase" || field === "contrib") return "costs";
   if (field === "research" || field === "inputs") return null;
   return "site";
 }

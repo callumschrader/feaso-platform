@@ -4,9 +4,10 @@ import cbArea2 from "./packs/cb-area2.json" with { type: "json" };
 import iw from "./packs/iw.json" with { type: "json" };
 import lmr from "./packs/state-lmr.json" with { type: "json" };
 import lrhdc from "./packs/state-lrhdc.json" with { type: "json" };
+import randwick from "./packs/randwick.json" with { type: "json" };
 import type { Rule, RulePack } from "./types.ts";
 
-export const PACKS = [cbArea1, cbArea2, iw, lrhdc, lmr] as unknown as readonly RulePack[];
+export const PACKS = [cbArea1, cbArea2, iw, randwick, lrhdc, lmr] as unknown as readonly RulePack[];
 
 export const packById = (id: string): RulePack | null => PACKS.find((p) => p.id === id) ?? null;
 

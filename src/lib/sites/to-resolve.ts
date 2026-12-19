@@ -24,7 +24,7 @@ import { readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { money } from "./format.ts";
-import { pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
+import { levyDrift, openMeasures, pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { readResearchRun } from "./research-run-view.ts";
@@ -211,6 +211,12 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     add({ id: `unconfirmed:fact:${k}`, group: "unconfirmed", field: k, text: `${FACT_LABELS[k]}${v}: ${fromSource(e.source)}`, short: `${FACT_LABELS[k]} — unconfirmed`, status: "Unconfirmed", href: fieldHref(id, mode, k) });
   }
 
+  // What the council's rules need measured (Randwick: the neighbours' front setbacks).
+  for (const m of openMeasures(bundle)) {
+    const field = `check:${m.check}`;
+    add({ id: `unconfirmed:measure:${m.check}`, group: "unconfirmed", field, text: `${m.item}. Then mark "${m.check}" in the checklist`, short: m.item, status: "Unconfirmed", href: fieldHref(id, "full", field) });
+  }
+
   // Sales found by research or pasted, not yet confirmed.
   for (const sale of bundle.sales) {
     if (sale.accepted === false) {
@@ -269,6 +275,11 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
           ? { field: "purchase", href: fieldHref(id, mode, "purchase") }
           : { field: "sales", href: fullHref(id, "sales") };
     add({ id: `flags:${f.slice(0, 24)}`, group: "flags", ...where, text: f, status: "Flag" });
+  }
+
+  const levy = levyDrift(bundle);
+  if (levy) {
+    add({ id: "flags:contrib", group: "flags", field: "contrib", text: `Contributions: the council's levy follows the building cost, which now gives ${money(levy.now)}. The site has ${money(levy.was)}`, short: `Contributions — costs now give ${money(levy.now)}`, status: "Flag", href: fieldHref(id, "full", "contrib") });
   }
 
   // --- Gaps and couldn't check ----------------------------------------------
