@@ -24,7 +24,7 @@ function valueIssues(r: Rule): string[] {
       return isNum(v.value) ? [] : ["value must be a number, 0 or more"];
     case "bands": {
       const out: string[] = [];
-      if (!["whole_site", "per_lot"].includes(v.basis)) out.push("bands need a basis");
+      if (!["whole_site", "per_lot", "bedrooms"].includes(v.basis)) out.push("bands need a basis");
       if (!v.bands.length) out.push("no bands");
       let last = 0;
       v.bands.forEach((b, i) => {
@@ -73,6 +73,8 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (r.control && !CONTROLS.includes(r.control)) at(`can't fill "${r.control}"`);
     if (r.control && p.kind !== "council") at("only a council pack fills controls");
     if (r.measure && !MEASURES.includes(r.measure)) at(`unknown measure "${r.measure}"`);
+    if (r.topic && !["parking", "landscaping"].includes(r.topic)) at(`unknown topic "${r.topic}"`);
+    if (r.topic && (r.measure || r.control)) at("a parking or landscaping rule is information only");
     for (const x of r.excludes ?? []) if (!LAYERS.includes(x.layer)) at(`unknown map layer "${x.layer}"`);
     for (const m of valueIssues(r)) at(m);
   }

@@ -23,8 +23,8 @@ export type Band = { upTo?: number; under?: number; value: number };
 
 export type RuleValue =
   | { type: "number"; value: number }
-  /** By the area of the lot the dwelling stands on, or of the whole site. */
-  | { type: "bands"; basis: "whole_site" | "per_lot"; bands: Band[] }
+  /** By the area of the lot the dwelling stands on, or of the whole site, or by the dwelling's bedrooms (parking). */
+  | { type: "bands"; basis: "whole_site" | "per_lot" | "bedrooms"; bands: Band[] }
   /** From the LEP's own map, or the council pack's value for a control ("council:minLot"). */
   | { type: "from"; from: string; atLeast?: number; fallback?: number }
   /** perM2 × lot area + plus, for lots of `minLot` to `maxLot`; `above` beyond that. */
@@ -69,6 +69,8 @@ export type Rule = {
   control?: PackControl;
   /** Tested by the evaluator against this (P3). */
   measure?: Measure;
+  /** Shown in the pack's own "Parking and landscaping" list, not under each pathway. Information only. */
+  topic?: "parking" | "landscaping";
   /** Land on these maps fails the rule (P3). */
   excludes?: Exclusion[];
   /** "check": being on the map needs checking, but doesn't rule the route out. */

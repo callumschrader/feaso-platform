@@ -21,6 +21,8 @@ export const PRIOR_ITEMS: readonly string[] = [
 export const DOCUMENT_CHECKS: readonly { item: string; answeredBy: string }[] = [
   { item: "Easements, covenants and restrictions on title", answeredBy: "Title search, deposited plan and 88B instrument (in the vendor's contract), and the Sydney Water sewer diagram" },
   { item: "Street trees, and trees on or next to the site", answeredBy: "Site visit, the council's tree register and the survey" },
+  { item: "Council flood and overland flow mapping (not on the Planning Portal)", answeredBy: "The s10.7 certificate or a council flood certificate" },
+  { item: "Bushland next to the site (a planting buffer may be needed)", answeredBy: "Site visit, the council's vegetation mapping and the DCP's landscape chapter" },
 ];
 
 /** The best ranked option's own checks (unmapped CDC exclusions, s10.7, rear parking); none when nothing is ranked. */

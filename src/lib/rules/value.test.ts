@@ -48,6 +48,12 @@ describe("valueOf", () => {
 });
 
 describe("ruleText", () => {
+  it("parking by bedrooms", () => {
+    const r = ruleOf("CB-Area2", "parking_spaces");
+    expect(ruleText(r)).toBe("Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces");
+    expect([1, 2, 3, 5].map((bedrooms) => valueOf(r, { bedrooms }))).toEqual([1, 1, 2, 2]);
+    expect(valueOf(r, { siteArea: 624, lotArea: 312 })).toBeNull(); // an area never stands in for bedrooms
+  });
   it("writes each kind of rule in words", () => {
     expect(ruleText(ruleOf("CB-Area2", "parent_lot_min"))).toBe("600 m²");
     expect(ruleText(ruleOf("STATE-LMR", "fsr_max"))).toBe("0.65:1");

@@ -34,7 +34,7 @@ describe("researchRequest", () => {
     expect(PLANNING_PROMPT).toContain(PLANNING_FORMAT);
     expect(PLANNING_FORMAT).toContain('"aircraftNoise"');
     expect(PLANNING_FORMAT).not.toContain('"sales"');
-    expect(PROMPT_VERSION).toBe("5c-2.9");
+    expect(PROMPT_VERSION).toBe("5c-2.10");
     expect(ANSWER_FORMAT).toContain('"nearMisses"');
     expect(kindOf(req)).toBe("planning");
   });
@@ -90,6 +90,10 @@ describe("researchRequest", () => {
     expect(WEB_CONSTRAINTS).toEqual(["flood", "contamination", "heritage", "bushfire", "aircraftNoise", "acidSulfate", "slope"]);
     for (const p of [PLANNING_PROMPT, PLANNING_PACK_PROMPT]) expect(p).toContain("Don't research easements, trees on the site or street, or classified roads");
     expect(PLANNING_FORMAT).not.toContain('"roads"');
+  });
+
+  it("the pack call skips chapters the pack already has (5c-2.10)", () => {
+    expect(PLANNING_PACK_PROMPT).toContain("If the pack has rules for car parking, driveways or landscaping, don't look for those chapters.");
   });
 
   it("neither call can search or open the legislation site or AustLII", () => {

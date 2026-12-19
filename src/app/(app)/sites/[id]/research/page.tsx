@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { SpendNotice } from "@/components/spend-notice";
 import { claudeConfigured } from "@/lib/research/client.server";
 import { pathwayEvaluation } from "@/lib/sites/pathways";
-import { readPlanningRun, siteAreaOf } from "@/lib/sites/planning-view";
+import { duplexBeds, readPlanningRun, siteAreaOf } from "@/lib/sites/planning-view";
 import { readResearch } from "@/lib/sites/research";
 import { readResearchRun } from "@/lib/sites/research-run-view";
 import { ResearchPanel } from "../panels";
@@ -59,7 +59,7 @@ async function ResearchContent({ params }: Props) {
   return (
     <SiteFrame data={d} current="research">
       <div className="max-w-3xl space-y-8" data-testid="research-page">
-        <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, undefined, siteAreaOf(d.bundle.site))} editable={d.editable} hasAddress={!!s.address?.trim()} />
+        <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, undefined, siteAreaOf(d.bundle.site), duplexBeds(d.bundle))} editable={d.editable} hasAddress={!!s.address?.trim()} />
         <PathwaysPanel evaluation={pathwayEvaluation(d.bundle)} />
         <ResearchRunPanel
           siteId={s.id}

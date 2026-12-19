@@ -1,5 +1,15 @@
 # Changelog
 
+## Canterbury-Bankstown parking and landscaping in the rule packs (19 Dec 2026, branch `cb-dcp-parking-landscape`)
+
+No schema change, migration, engine change or recalculation; no verdict changes. Packs CB-Area1 and CB-Area2 are now version 3.
+- **Rules** from the owner's extract (`docs/research/cbdcp-2023-parking-landscape-extract.md`, DCP Ch 3.2 and 3.7): car spaces by bedrooms, spaces for a house, how parking is counted, excess parking as GFA, driveway widths and canopy trees in both packs; tandem parking in Area 2 only (former Canterbury, confirm near the old boundary; owner's decision). Area 2 also gets the Ch 5.2 deep soil setbacks from the council notes.
+- **Information only** (owner's decision): one open list on the Research page, with the spaces for the product's bedrooms. The validator refuses a `measure` or `control` on these rules.
+- **Research (prompt 5c-2.10):** where the pack has parking, driveway or landscaping rules, the planning call doesn't look for those chapters. Not checked live.
+- **Prior to offer:** council flood and overland flow mapping (s10.7 or a council flood certificate), and bushland next to the site. Both also show on the Research page.
+- **Left out:** landscape cost line, excess-parking flag, bushland flag, townhouse rates. Ch 5.2 landscaped area, deep soil and private open space figures are listed as a pack gap.
+- **Correction:** the plan said the duplex product had no car space count. It does ("Car spaces (each)", default 1). A 4-bedroom duplex on the default is under the DCP's 2 spaces; nothing tests this yet (open item).
+
 ## Planning research call: no LEP research where a rule pack covers the site (19 Dec 2026, branch `research-planning-efficiency`)
 
 Prompt 5c-2.8. No schema change, migration, engine change or recalculation.
