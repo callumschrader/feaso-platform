@@ -17,7 +17,7 @@ import { WIDTH_SHOWN_AT_M } from "../planning/findings.ts";
 import type { Interpreted } from "../planning/interpret.ts";
 import type { PlanningLookup } from "../planning/lookup.ts";
 import { sydneyDay } from "../rules/label.ts";
-import { configFor, devTypeOf } from "./dev-types.ts";
+import { adoptedOf, configForSite } from "./adopted.ts";
 import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_RANK, AUTHORITY_TEXT, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
@@ -62,7 +62,10 @@ const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { da
 
 /** The values a planning lookup proposes, for the site's development type. */
 export function planningProposals(lookup: PlanningLookup, found: Interpreted, bundle: Pick<SiteBundle, "scenario" | "site">): Proposal[] {
-  const cfg = configFor(devTypeOf(bundle as SiteBundle));
+  const cfg = configForSite(bundle);
+  // An adopted pathway set these controls (P4): a lookup doesn't offer the dual occupancy's back.
+  const setByPathway = new Set(Object.keys(adoptedOf(bundle)?.decision.wrote.rules.values ?? {}));
+  const usable = (k: string) => (cfg.controlKeys as readonly string[]).includes(k) && !setByPathway.has(k);
   const on = dateText(lookup.checkedAt);
   const out: Proposal[] = [];
   const add = (p: Omit<Proposal, "outcome">) => out.push({ ...p, outcome: "pending" });
@@ -146,7 +149,7 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
   if (found.council) add({ field: "council", label: "Council / LEP", value: found.council.value, display: found.council.value, source: `${found.council.source}, ${on}`, sourceUrl: found.council.sourceUrl });
   if (found.zone) add({ field: "zone", label: "Zoning", value: found.zone.value, display: found.zone.value, source: `${found.zone.source}, ${on}`, sourceUrl: found.zone.sourceUrl });
   // One value per control: where a rule pack sets one, it stands in for the map's.
-  const fromPack = packValues(found, bundle, prop?.status === "found" ? prop.areaM2 : null, sydneyDay(new Date(lookup.checkedAt)));
+  const fromPack = packValues(found, bundle, prop?.status === "found" ? prop.areaM2 : null, sydneyDay(new Date(lookup.checkedAt))).filter((v) => usable(v.control));
   for (const v of fromPack) {
     add({
       field: v.control,
@@ -162,7 +165,7 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
   }
   for (const k of ["maxFSR", "maxHt", "minSub"] as const) {
     const v = found[k];
-    if (!v || !(cfg.controlKeys as readonly string[]).includes(k) || fromPack.some((x) => x.control === k)) continue;
+    if (!v || !usable(k) || fromPack.some((x) => x.control === k)) continue;
     add({
       field: k,
       label: cfg.controlLabels[k] ?? k,

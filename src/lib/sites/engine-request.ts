@@ -13,13 +13,16 @@
  * - townhouses (4c): the same, with the townhouse controls (incl. site area
  *   per dwelling), the product's title on the site, townhouse defaults and the
  *   townhouse target margin.
+ * - an adopted pathway (P4) adds its own site keys (adopted.ts); without one
+ *   the request is byte for byte as before.
  */
 import { duplexWithDefaults, type OrgSettings } from "../engine/index.ts";
 import { DEFAULT_PROPOSED_HEIGHT } from "../engine/duplex/standards.ts";
 import type { Checks } from "../engine/core/checklist.ts";
 import { sourceExpired } from "../rules/label.ts";
+import { adoptedRequest, controlKeysOf } from "./adopted.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
-import { ALL_CONTROL_KEYS, CONTROL_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
+import { ALL_CONTROL_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
 export const DEFAULT_TARGET_MARGIN_PCT = 20;
 
@@ -106,13 +109,15 @@ export function unconfirmedKeys(bundle: SiteBundle): string[] {
   const c = readControls(bundle.site.controls);
   const out: string[] = [];
   if (bundle.site.site_area_accepted === false) out.push("siteArea");
-  if (bundle.site.frontage_accepted === false) out.push("frontage");
+  // A pathway tested on the width at the building line relies on that measurement instead.
+  const width = adoptedRequest(bundle)?.widthUnconfirmed ?? null;
+  if (width ?? bundle.site.frontage_accepted === false) out.push("frontage");
   return [...out, ...controlKeysFor(bundle).filter((k) => c[k]?.accepted === false)];
 }
 
 /** The planning controls the site's development type uses. */
 export function controlKeysFor(bundle: SiteBundle): readonly ControlKey[] {
-  return devTypeOf(bundle) === "townhouses" ? configFor("townhouses").controlKeys : CONTROL_KEYS;
+  return devTypeOf(bundle) === "townhouses" ? configFor("townhouses").controlKeys : controlKeysOf(bundle);
 }
 
 /**
@@ -179,6 +184,7 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   const sought = readVariations(site.variations, devType);
   const variations = configFor(devType).variableTests.filter((k) => sought[k]);
   if (variations.length) siteInput.variations = variations;
+  Object.assign(siteInput, adoptedRequest(bundle)?.site);
 
   return { inputs, site: siteInput, checks: readChecks(site.checks) };
 }

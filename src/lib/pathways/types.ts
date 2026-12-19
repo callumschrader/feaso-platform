@@ -70,6 +70,23 @@ export type PathwayTest = {
   margin: number | null;
   clause: string;
   note: string | null;
+  /** The number tested against, and whether the rule itself (not the measurement) is confirmed. */
+  limit?: number | null;
+  ruleConfirmed?: boolean;
+  /** Where the rule came from, as a control's source. */
+  source?: string;
+};
+
+/** What adopting an option writes to the site's planning controls (P4). */
+export type OptionControl = { value: number; source: string; confirmed: boolean; testId: string };
+export type OptionControlKey = "minLot" | "minFront" | "maxFSR" | "maxHt" | "minSub";
+export type OptionRules = {
+  controls: Partial<Record<OptionControlKey, OptionControl>>;
+  /** What the frontage minimum is measured on; "width" at `setbackM` from the street. */
+  frontageBasis: "whole" | "each" | "width" | null;
+  setbackM: number | null;
+  /** A floor area formula in place of an FSR (complying development). */
+  floorFormula: { perM2: number; plus: number; maxLot: number | null; above: number | null; carSpace: number } | null;
 };
 
 export type OptionState = "go" | "marginal" | "no-go" | "not-checked" | "not-available";
@@ -95,6 +112,8 @@ export type PathwayOption = {
   checks: string[];
   /** False for the single-house baseline and for two dwellings on one title. */
   rankable: boolean;
+  /** The rules the feasibility would use if this option were adopted (P4). */
+  rules: OptionRules;
 };
 
 export type Unlock = { key: string; label: string; why: string; addsRlv: number; addsGfa: number };

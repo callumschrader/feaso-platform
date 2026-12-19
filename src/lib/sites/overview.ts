@@ -2,7 +2,8 @@
  * One-line summaries for the site overview's collapsed sections, and the
  * summary card's "why" line (Package A1). Pure, tested.
  */
-import { configFor, devTypeOf } from "./dev-types.ts";
+import { adoptedOf, configForSite } from "./adopted.ts";
+import { devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readControls } from "./engine-request.ts";
 import { formatUpdated } from "./labels.ts";
 import { money } from "./format.ts";
@@ -17,8 +18,9 @@ export type SectionSummary = { key: SectionKey; title: string; line: string };
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const join = (parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(" · ");
 
-/** "Dual occupancy" / "Townhouses" (Package A: the pathway shown for each type; Semi-detached arrives in Package B). */
-export function pathwayLabel(devType: string | null | undefined): string {
+/** The adopted pathway (P4), else the development type in words. */
+export function pathwayLabel(devType: string | null | undefined, adopted?: string | null): string {
+  if (adopted) return adopted;
   if (devType === "townhouses") return "Townhouses";
   if (devType === "duplex") return "Dual occupancy";
   return "—";
@@ -27,7 +29,7 @@ export function pathwayLabel(devType: string | null | undefined): string {
 export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unknown>, opts: { canReadResearch: boolean }): SectionSummary[] {
   const s = bundle.site;
   const devType = devTypeOf(bundle);
-  const cfg = configFor(devType);
+  const cfg = configForSite(bundle);
   const c = readControls(s.controls);
   const ctl = (k: string, show: (v: number) => string) => {
     const e = c[k];
@@ -41,14 +43,17 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
   const semi = options.find((o) => o.pathway === "semi_torrens");
   // Which pathway is best comes from every planning test and the RLV, never the FSR alone (P3).
   const pathway = pathwayLines(pathwayEvaluation(bundle));
-  const maxFSR = keys.includes("maxFSR") && ctl("maxFSR", (v) => `${devType === "duplex" ? "dual occupancy (whole site) " : ""}FSR ${v}:1${dual && s.site_area_m2 ? `, ~${Math.round(s.site_area_m2 * v).toLocaleString("en-AU")} m²` : ""}`);
+  const adopted = adoptedOf(bundle);
+  const fsrFor = devType !== "duplex" ? "" : adopted?.pathway === "semi_torrens" ? "semi-detached (per lot) " : "dual occupancy (whole site) ";
+  const maxFSR = keys.includes("maxFSR") && ctl("maxFSR", (v) => `${fsrFor}FSR ${v}:1${dual && s.site_area_m2 ? `, ~${Math.round(s.site_area_m2 * v).toLocaleString("en-AU")} m²` : ""}`);
   const planning = join([
     s.zone?.trim() || "Zone not entered",
     keys.includes("maxHt") && ctl("maxHt", (v) => `height ${v} m`),
     maxFSR,
-    semi && `semi-detached (per lot) FSR ${fsrText(semi).replace(" · ", ", ")}`,
+    semi && adopted?.pathway !== "semi_torrens" && `semi-detached (per lot) FSR ${fsrText(semi).replace(" · ", ", ")}`,
     keys.includes("minLot") && ctl("minLot", (v) => `min lot ${v.toLocaleString("en-AU")} m²`),
-    pathway?.best,
+    adopted && `Adopted: ${adopted.label}`,
+    (!adopted || pathway?.recommended !== adopted.key) && pathway?.best,
     ...(pathway?.unlocks ?? []),
   ]);
 

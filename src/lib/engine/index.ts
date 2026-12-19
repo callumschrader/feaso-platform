@@ -16,6 +16,8 @@ import { townhouseModule } from "./townhouses/index.ts";
  * 1.2.0 variation sought on a failed standard (Phase 4b-2).
  * Phase 4c (townhouses, staged sales) didn't bump it: no stored result could
  * change (every stored result was duplex, and duplex results are unchanged).
+ * P4 (adopted pathways) didn't either: its site keys are optional, and absent
+ * until a pathway is adopted.
  */
 export const ENGINE_VERSION = "1.2.0";
 
@@ -89,6 +91,7 @@ export { applyDuplexProduct, DEFAULT_DUPLEX_RATES, type DuplexProduct, type Dupl
 export {
   duplexSiteWithDefaults,
   DEFAULT_PROPOSED_HEIGHT,
+  PRICE_TEST,
   UNCONFIRMABLE_KEYS,
   VARIABLE_TESTS,
   type DuplexSite,

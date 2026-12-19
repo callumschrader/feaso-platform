@@ -25,9 +25,9 @@ export const DOCUMENT_CHECKS: readonly { item: string; answeredBy: string }[] = 
   { item: "Bushland next to the site (a planting buffer may be needed)", answeredBy: "Site visit, the council's vegetation mapping and the DCP's landscape chapter" },
 ];
 
-/** The best ranked option's own checks (unmapped CDC exclusions, s10.7, rear parking); none when nothing is ranked. */
-export function pathwayChecks(ev: PathwayEvaluation | null): { option: string; checks: string[] } | null {
+/** The adopted option's own checks, else the best ranked one's (unmapped CDC exclusions, s10.7, rear parking); none when nothing is ranked. */
+export function pathwayChecks(ev: PathwayEvaluation | null, adopted: string | null = null): { option: string; checks: string[] } | null {
   if (!ev || ev.state !== "evaluated" || !ev.ranking.length) return null;
-  const best = ev.options.find((o) => o.key === ev.ranking[0]);
+  const best = ev.options.find((o) => o.key === (adopted ?? ev.ranking[0]));
   return best ? { option: best.label, checks: [...best.checks] } : null;
 }

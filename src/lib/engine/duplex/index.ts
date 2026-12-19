@@ -4,7 +4,7 @@ import type { DevTypeModule } from "../core/module.ts";
 import { saleEvidenceCheck } from "../core/standards-marks.ts";
 import type { CoreInputs } from "../core/types.ts";
 import { EngineInputError, validateCoreInputs } from "../core/validate.ts";
-import { duplexStandards, validateDuplexSite, type DuplexSite } from "./standards.ts";
+import { duplexStandards, PRICE_TEST, validateDuplexSite, type DuplexSite } from "./standards.ts";
 
 export const DUPLEX_DWELLINGS = 2;
 export const DUPLEX_EXITS = ["Sell both", "Sell one, keep one"] as const;
@@ -54,8 +54,9 @@ export const duplexModule: DevTypeModule<DuplexSite> = {
   standards: (site, inputs) => duplexStandards(site, inputs.gfaEach),
   quickChecks(site, inputs, analysis) {
     const tests = duplexStandards(site, inputs.gfaEach);
-    const gating = tests.filter((t) => t.id === "siteArea" || t.id === "frontage" || t.id === "permissibility");
-    const evidence = saleEvidenceCheck(inputs, analysis);
-    return { gating, other: [evidence] };
+    // A semi-detached pair has no minimum site area: its lot size takes that place.
+    const gating = tests.filter((t) => t.id === "siteArea" || t.id === "frontage" || t.id === "permissibility" || (site.pathway === "semi_torrens" && t.id === "subdivision"));
+    const assumed = tests.filter((t) => t.id === PRICE_TEST || (t.id === "fsr" && t.unconfirmed?.includes("gfaEach")));
+    return { gating, other: [saleEvidenceCheck(inputs, analysis), ...assumed] };
   },
 };

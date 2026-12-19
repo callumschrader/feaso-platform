@@ -139,7 +139,7 @@ Every enabled pathway × route is run, every time (never just the default):
 
 ## 5. Recommendation
 
-**P4 requirements (owner, 14 Dec 2026):**
+**P4 requirements (owner, 14 Dec 2026; built 19 Dec 2026, see the changelog for what was decided):**
 - Show the recommendation as a one-line note right at the FSR / pathway section of Site & planning, and on the overview. Never at the bottom of a page.
 - One-click adopt beside it. Adopting a pathway makes the feasibility use that pathway's FSR (semi-detached: per lot). Nothing changes until it's adopted.
 1. Drop the options that are No-go.

@@ -1,0 +1,343 @@
+import { describe, expect, it } from "vitest";
+import type { PathwayEvaluation } from "../pathways/types";
+import { interpret } from "../planning/interpret";
+import { lookUpPlanning } from "../planning/lookup";
+import { FIXTURES, replayFetch } from "../planning/test-fetch";
+import { adoptionView, adoptPreviews, planAdopt, planUndo } from "./adopt";
+import { adoptedOf, assumedGfa, configForSite, priceNeedsEvidence, readDecision } from "./adopted";
+import { applyEdit, parseEdit } from "./edit";
+import { buildEngineRequest, controlKeysFor, readControls, unconfirmedKeys } from "./engine-request";
+import { siteGates } from "./gates";
+import { pathwayDrift, pathwayEvaluation } from "./pathways";
+import { planFill, planningProposals } from "./proposals";
+import { evaluateSite, requestHash } from "./results";
+import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { toResolve } from "./to-resolve";
+import type { Json, PlanningRunRow, SaleRow, SiteBundle, SiteRow } from "./types";
+
+const AT = "2026-12-19T02:00:00.000Z";
+const TODAY = "2026-12-19";
+const CTX = { userId: "u1", at: AT };
+
+async function looked(name: "earlwood" | "neville", inputs: Record<string, unknown> = {}): Promise<SiteBundle> {
+  const l = await lookUpPlanning(replayFetch([name]), FIXTURES[name].address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
+  const b = benchmarkBundle(0, { inputs });
+  b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {}, gate_waivers: {} };
+  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
+  b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
+  return b;
+}
+const earlwood = () => looked("earlwood");
+const neville = () => looked("neville", { priceOverride: 2_900_000, gfaEach: 156, buildRate: 4200 });
+
+type Evaluated = Extract<PathwayEvaluation, { state: "evaluated" }>;
+const evalOf = (b: SiteBundle) => pathwayEvaluation(b, TODAY) as Evaluated;
+const adopt = (b: SiteBundle, key = evalOf(b).ranking[0]!, reason: string | null = null) => planAdopt(b, evalOf(b), key, reason, CTX)!;
+const inputs = (b: SiteBundle) => b.scenario!.inputs as Record<string, number>;
+const waiver = { reason: "Agent's appraisal", by: "u", at: AT };
+
+describe("nothing changes until a pathway is adopted", () => {
+  it("no new keys in the engine request, and the same hash whatever else is on the rows", async () => {
+    for (const b of [benchmarkBundle(0), benchmarkBundle(1), townhouseBundle(), await earlwood()]) {
+      const blank = { ...b, site: { ...b.site, pathway_decision: null }, scenario: { ...b.scenario!, dev_pathway: null } };
+      expect(requestHash(buildEngineRequest(blank))).toBe(requestHash(buildEngineRequest(b)));
+      for (const k of ["pathway", "omit", "frontageBasis", "maxGfa", "assumed"]) expect(buildEngineRequest(b).site).not.toHaveProperty(k);
+      expect(adoptedOf(b)).toBeNull();
+      expect(priceNeedsEvidence(b)).toBeNull();
+    }
+  });
+
+  it("a decision that's malformed, or that the scenario doesn't match, isn't an adoption", async () => {
+    const b = adopt(await earlwood()).bundle;
+    expect(adoptedOf(b)?.key).toBe("dual_occ_torrens:DA");
+    expect(adoptedOf({ ...b, scenario: { ...b.scenario!, dev_pathway: null } })).toBeNull();
+    expect(adoptedOf({ ...b, scenario: { ...b.scenario!, dev_pathway: "semi_torrens" } })).toBeNull();
+    expect(readDecision({ pathway: "kdr", route: "DA", before: {}, wrote: {} })).toBeNull();
+    expect(readDecision(null)).toBeNull();
+  });
+});
+
+describe("adopting the recommended option: Earlwood, dual occupancy by DA", () => {
+  it("writes the largest floor area, the scaled price, the months and the contributions", async () => {
+    const b = await earlwood();
+    const o = evalOf(b).options.find((x) => x.key === "dual_occ_torrens:DA")!;
+    const p = adopt(b);
+    expect(inputs(p.bundle)).toMatchObject({ gfaEach: 156, priceOverride: Math.round(o.money!.price), mApprove: 7, contrib: o.contributions });
+    expect(p.scenarioPatch).toMatchObject({ dev_pathway: "dual_occ_torrens" });
+    expect(p.sitePatch).toMatchObject({ pathway: "Development application (DA)" });
+    expect(readDecision(p.sitePatch.pathway_decision as Json)).toMatchObject({ pathway: "dual_occ_torrens", route: "DA", recommended: "dual_occ_torrens:DA", reason: null, lots: [312, 312], by: "u1", at: AT });
+  });
+
+  it("pre-fills a variation note for the frontage, on merit because it's a DCP control", async () => {
+    const v = (adopt(await earlwood()).sitePatch.variations as Record<string, { clause: string; note: string; setBy: string }>).frontage;
+    expect(v.note).toContain("14.02 / 15 m");
+    expect(v.note).toContain("argued on merit");
+    expect(v.clause).not.toContain("4.6");
+    expect(v.setBy).toBe("u1");
+  });
+
+  it("a note already written is kept", async () => {
+    const b = await earlwood();
+    const mine = { clause: "Ch 5.2", note: "Agreed at the pre-DA meeting", setBy: "x", setAt: AT };
+    b.site = { ...b.site, variations: { frontage: mine } };
+    const p = adopt(b);
+    expect(p.sitePatch.variations).toEqual({ frontage: mine });
+    expect(planUndo(p.bundle)!.sitePatch.variations).toEqual({ frontage: mine });
+  });
+
+  it("the old price override reason is withdrawn, and Undo brings it back", async () => {
+    const b = await earlwood();
+    b.site = { ...b.site, gate_waivers: { "full.sales": waiver, "full.research": waiver } };
+    const p = adopt(b);
+    expect(p.sitePatch.gate_waivers).toEqual({ "full.research": waiver });
+    expect(planUndo(p.bundle)!.sitePatch.gate_waivers).toEqual({ "full.sales": waiver, "full.research": waiver });
+  });
+
+  it("an option that doesn't pass, or isn't known, can't be adopted", async () => {
+    const b = await earlwood();
+    const ev = evalOf(b);
+    for (const key of ["dual_occ_torrens:CDC", "dual_occ_torrens:LMR", "kdr:DA", "nonsense"]) expect(planAdopt(b, ev, key, "why not", CTX), key).toBeNull();
+    expect(planAdopt(b, { state: "no-pack", reason: "x" } as PathwayEvaluation, "dual_occ_torrens:DA", null, CTX)).toBeNull();
+  });
+
+  it("the record of the evaluation never holds a sale", async () => {
+    const b = await earlwood();
+    const text = JSON.stringify(adopt(b).scenarioPatch.pathway_eval);
+    expect(text).toContain("dual_occ_torrens:DA");
+    for (const s of b.sales) expect(text).not.toContain(s.address);
+  });
+});
+
+describe("adopting semi-detached: 59 Neville St", () => {
+  it("swaps the dual occupancy's lot and frontage tests for the semi-detached ones", async () => {
+    const b = await neville();
+    expect(evalOf(b).ranking[0]).toBe("semi_torrens:DA");
+    const p = adopt(b);
+    const site = buildEngineRequest(p.bundle).site;
+    expect(site).toMatchObject({ pathway: "semi_torrens", maxFSR: 0.8 });
+    const tests = evaluateSite(p.bundle).standards!;
+    expect(tests.some((t) => t.id === "siteArea")).toBe(false);
+    expect(tests.find((t) => t.id === "permissibility")!.label).toBe("Semi-detached permitted in zone");
+    expect(tests.find((t) => t.id === "fsr")!.label).toBe("GFA within FSR (per lot)");
+    expect(controlKeysFor(p.bundle)).not.toContain("minLot");
+    expect(configForSite(p.bundle).controlLabels.maxFSR).toBe("Max FSR (semi-detached, per lot)");
+    expect(configForSite(b).controlLabels.maxFSR).toBe("Max FSR (dual occupancy, whole site)");
+  });
+
+  it("a permissibility answer given for the dual occupancy is asked again, and Undo restores it", async () => {
+    const b = await neville();
+    b.site = { ...b.site, permissibility: "Permitted" };
+    const p = adopt(b);
+    expect(p.sitePatch.permissibility).toBe("Check");
+    expect(planUndo(p.bundle)!.sitePatch.permissibility).toBe("Permitted");
+  });
+
+  it("a later lookup doesn't offer the dual occupancy's controls back", async () => {
+    const b = await neville();
+    const l = (b.planning!.step_planning as unknown as { lookup: Parameters<typeof planningProposals>[0] }).lookup;
+    const fields = (x: SiteBundle) => planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), x).map((p) => p.field);
+    expect(fields(b)).toContain("maxHt");
+    const after = fields(adopt(b).bundle);
+    for (const k of ["maxFSR", "minLot", "minFront", "maxHt", "minSub"]) expect(after).not.toContain(k);
+    expect(after).toContain("siteArea");
+  });
+});
+
+describe("the figures beside Adopt", () => {
+  it("now, at the scaled price and at today's price; the same as what adopting gives", async () => {
+    const b = await neville();
+    const [top] = adoptPreviews(b, evalOf(b));
+    expect(top).toMatchObject({ key: "semi_torrens:DA", recommended: true, now: { gfa: 156, price: 2_900_000 }, today: { price: 2_900_000 } });
+    expect(top.scaled.gfa).toBe(top.today.gfa);
+    expect(top.scaled.gfa!).toBeGreaterThan(156);
+    expect(top.scaled.price!).toBeGreaterThan(2_900_000);
+    // A bigger build at today's price earns less than at the scaled one.
+    expect(top.today.margin!).toBeLessThan(top.scaled.margin!);
+    const after = evaluateSite(adopt(b).bundle);
+    expect(after.summary!.marginOnCost).toBeCloseTo(top.scaled.margin!, 10);
+    expect(after.summary!.profit).toBeCloseTo(top.scaled.profit!, 4);
+  });
+
+  it("without a purchase price, today's price still shows, never the scaled one", async () => {
+    const strip = (b: SiteBundle): SiteBundle => {
+      const { purchase: _p, ...rest } = inputs(b);
+      void _p;
+      return { ...b, scenario: { ...b.scenario!, inputs: rest as Json } };
+    };
+    const set = strip(await neville());
+    expect(adoptPreviews(set, evalOf(set))[0]).toMatchObject({ now: { price: 2_900_000, profit: null }, today: { price: 2_900_000, profit: null } });
+    // The same when the price comes from the sales.
+    const n = await neville();
+    const sales = strip({ ...n, scenario: { ...n.scenario!, inputs: { ...inputs(n), priceOverride: 0 } as Json } });
+    const [top] = adoptPreviews(sales, evalOf(sales));
+    expect(top.now.price).toBeGreaterThan(0);
+    expect(top.today.price).toBe(top.now.price);
+    expect(top.scaled.price).not.toBe(top.now.price);
+  });
+
+  it("only editors get them; everyone else sees the line alone", async () => {
+    const b = await earlwood();
+    const ev = evalOf(b);
+    expect(adoptionView(b, ev, { editable: true })!.previews).toHaveLength(1);
+    expect(adoptionView(b, ev, { editable: false })).toMatchObject({ previews: [], recommended: "dual_occ_torrens:DA", adopted: null });
+    expect(adoptionView(b, null, { editable: true })).toBeNull();
+    // No rule pack: research needed, nothing to adopt.
+    b.site = { ...b.site, zone: "R4 High Density Residential" };
+    expect(adoptionView(b, pathwayEvaluation(b, TODAY), { editable: true })).toMatchObject({ recommended: null, previews: [], best: expect.stringMatching(/research needed/) });
+  });
+});
+
+describe("unconfirmed until checked", () => {
+  it("the floor area and the price hold the verdict at Marginal, and are listed in To resolve", async () => {
+    const b = adopt(await earlwood()).bundle;
+    expect(assumedGfa(b)).toBe(156);
+    expect(priceNeedsEvidence(b)).toBe(156);
+    const r = evaluateSite(b);
+    expect(r.full!.verdict).not.toBe("Go");
+    expect(r.standards!.find((t) => t.id === "priceEvidence")).toMatchObject({ status: "unresolved" });
+    const items = toResolve(b, r, { today: TODAY }).items;
+    expect(items.find((i) => i.id === "unconfirmed:gfaEach")).toMatchObject({ group: "unconfirmed", href: `/sites/${b.site.id}/full/site#field-gfaEach` });
+    expect(items.find((i) => i.id === "unconfirmed:adoptedPrice")!.text).toBe("Price for the adopted product (≈156 m²) needs sales evidence");
+  });
+
+  it("3 confirmed sales in the price within 25% of the floor area settle it; fewer, unconfirmed or too different don't", async () => {
+    const b = adopt(await earlwood()).bundle;
+    const sale = (i: number, x: Partial<SaleRow> = {}): SaleRow => ({ ...b.sales[0]!, id: `s${i}`, price: 2_000_000, gfa_m2: 150, included: true, accepted: true, ...x });
+    const needs = (sales: SaleRow[]) => priceNeedsEvidence({ ...b, sales });
+    expect(needs([sale(1), sale(2), sale(3)])).toBeNull();
+    expect(needs([sale(1), sale(2)])).toBe(156);
+    expect(needs([sale(1), sale(2), sale(3, { accepted: false })])).toBe(156);
+    expect(needs([sale(1), sale(2), sale(3, { included: false })])).toBe(156);
+    expect(needs([sale(1), sale(2), sale(3, { gfa_m2: null })])).toBe(156);
+    expect(needs([sale(1), sale(2), sale(3, { gfa_m2: 195 })])).toBeNull();
+    expect(needs([sale(1), sale(2), sale(3, { gfa_m2: 196 })])).toBe(156);
+  });
+
+  it("ticking Confirmed on the floor area clears it; a different number is the person's own", async () => {
+    const b = adopt(await earlwood()).bundle;
+    const edit = (raw: unknown) => {
+      const p = parseEdit("site", raw);
+      if (!p.ok) throw new Error(p.errors.join());
+      return applyEdit(b, p.value, CTX).bundle;
+    };
+    expect(assumedGfa(edit({ adoptedGfa: true }))).toBeNull();
+    expect(assumedGfa(edit({ inputs: { gfaEach: 140 } }))).toBeNull();
+    expect(parseEdit("costs", { adoptedGfa: true }).ok).toBe(false);
+    expect(parseEdit("site", { adoptedGfa: "yes" }).ok).toBe(false);
+    expect(applyEdit(benchmarkBundle(0), { adoptedGfa: true }).issues).toEqual(["No pathway is adopted on this site"]);
+  });
+
+  it("changing the product keeps the adopted floor area", async () => {
+    const b = adopt(await earlwood()).bundle;
+    const product = { ...(b.scenario!.product as Record<string, string>), beds: "5" };
+    expect(inputs(applyEdit(b, { product }).bundle).gfaEach).toBe(156);
+  });
+});
+
+describe("the gate into Prior to offer", () => {
+  const item = (b: SiteBundle, id: string) => siteGates(b, evaluateSite(b), TODAY).gates.full.items.find((i) => i.id === id)!;
+
+  it("needs a pathway adopted where a rule pack covers the site; waivable", async () => {
+    const b = await earlwood();
+    expect(item(b, "full.pathway")).toMatchObject({ state: "open", label: "Pathway adopted", waivable: true });
+    expect(item({ ...b, site: { ...b.site, gate_waivers: { "full.pathway": waiver } } }, "full.pathway").state).toBe("waived");
+    expect(item(adopt(b).bundle, "full.pathway")).toMatchObject({ state: "done", detail: "Adopted: Dual occupancy + Torrens (DA)" });
+  });
+
+  it("the adopted price blocks it until there are sales, or a reason", async () => {
+    const b = adopt(await earlwood()).bundle;
+    expect(item(b, "full.sales")).toMatchObject({ state: "open", waiveBlocked: null, detail: "Price for the adopted product (≈156 m²) needs sales evidence" });
+    expect(item({ ...b, site: { ...b.site, gate_waivers: { "full.sales": waiver } } }, "full.sales").state).toBe("waived");
+  });
+});
+
+describe("Undo", () => {
+  it.each([["earlwood", earlwood], ["neville", neville]] as const)("%s: puts every value back, and the same result", async (_n, load) => {
+    const b = await load();
+    const u = planUndo(adopt(b).bundle)!;
+    expect(u.bundle.scenario).toEqual({ ...b.scenario, dev_pathway: null });
+    for (const k of ["controls", "variations", "pathway", "permissibility", "field_meta", "gate_waivers"] as const) expect(u.bundle.site[k] ?? {}, k).toEqual(b.site[k] ?? {});
+    expect(u.sitePatch.pathway_decision).toBeNull();
+    expect(requestHash(buildEngineRequest(u.bundle))).toBe(requestHash(buildEngineRequest(b)));
+  });
+
+  it("keeps values edited since; the floor area and price go back together or not at all", async () => {
+    const b = await earlwood();
+    const a = adopt(b).bundle;
+    const edited = { ...a, scenario: { ...a.scenario!, inputs: { ...inputs(a), mApprove: 9, priceOverride: 2_500_000 } as Json } };
+    const u = inputs(planUndo(edited)!.bundle);
+    expect(u).toMatchObject({ mApprove: 9, priceOverride: 2_500_000, gfaEach: 156 });
+    expect(u.contrib).toBe(inputs(b).contrib);
+  });
+
+  it("nothing to undo when nothing is adopted", async () => {
+    expect(planUndo(await earlwood())).toBeNull();
+  });
+});
+
+describe("after adopting", () => {
+  it("the evaluation doesn't move, so the recommendation and the other options stay as they were", async () => {
+    for (const load of [earlwood, neville]) {
+      const b = await load();
+      const before = evalOf(b);
+      const a = adopt(b).bundle;
+      const after = evalOf(a);
+      expect(after.ranking).toEqual(before.ranking);
+      for (const o of before.options) {
+        const n = after.options.find((x) => x.key === o.key)!;
+        expect([n.key, n.state, n.gfa]).toEqual([o.key, o.state, o.gfa]);
+        if (o.money) expect(Math.abs(n.money!.rlv - o.money.rlv)).toBeLessThan(5);
+      }
+      expect(pathwayDrift(a, after)).toBeNull();
+    }
+  });
+
+  it("a changed recommendation is flagged, and nothing switches by itself", async () => {
+    const a = adopt(await earlwood()).bundle;
+    const inside = applyEdit(a, { facts: { lmr: { value: "inside", checkedOn: "2026-12-18" } } }, CTX).bundle;
+    expect(evalOf(inside).ranking).toEqual(["dual_occ_torrens:LMR", "dual_occ_torrens:DA"]);
+    const i = toResolve(inside, evaluateSite(inside), { today: TODAY }).items.find((x) => x.id === "pathway:assessment")!;
+    expect(i).toMatchObject({ group: "flags" });
+    expect(i.text).toMatch(/^The recommendation has changed since Dual occupancy \+ Torrens \(DA\) was adopted/);
+    expect(adoptedOf(inside)!.key).toBe("dual_occ_torrens:DA");
+
+    // Keeping it, with a reason, records the choice and leaves later edits alone.
+    const mine = { ...inside, scenario: { ...inside.scenario!, inputs: { ...inputs(inside), priceOverride: 2_400_000 } as Json } };
+    const kept = adopt(mine, "dual_occ_torrens:DA", "Council prefers it").bundle;
+    expect(inputs(kept).priceOverride).toBe(2_400_000);
+    expect(adoptedOf(kept)!.decision).toMatchObject({ reason: "Council prefers it", recommended: "dual_occ_torrens:LMR" });
+    expect(pathwayDrift(kept, evalOf(kept))).toBeNull();
+  });
+
+  it("adopting another option starts from the site's own values, so Undo goes all the way back", async () => {
+    const b = applyEdit(await earlwood(), { facts: { lmr: { value: "inside", checkedOn: "2026-12-18" } } }, CTX).bundle;
+    const first = adopt(b, "dual_occ_torrens:DA", "Simpler").bundle;
+    const second = adopt(first, "dual_occ_torrens:LMR").bundle;
+    expect(adoptedOf(second)!.route).toBe("LMR");
+    expect(inputs(second).mSell).toBe(inputs(adopt(b, "dual_occ_torrens:LMR").bundle).mSell);
+    expect(buildEngineRequest(second).site.frontageBasis).toBe("width");
+    const u = planUndo(second)!.bundle;
+    expect(u.scenario).toEqual({ ...b.scenario, dev_pathway: null });
+    expect(readControls(u.site.controls)).toEqual(readControls(b.site.controls));
+  });
+
+  it("complying development: no variations, the floor area formula, and 3 months more to sell", async () => {
+    // Earlwood with a survey showing 15.2 m at the building line.
+    const b = await earlwood();
+    const facts = { ...(b.site.facts as Record<string, Record<string, unknown>>) };
+    facts.widthAtBuildingLine = { ...facts.widthAtBuildingLine, value: [{ setbackM: 4.5, widthM: 15.2 }, { setbackM: 6, widthM: 15.2 }], authority: "plan", accepted: true };
+    b.site = { ...b.site, facts: facts as Json, variations: { frontage: { clause: "c", note: "n", setBy: "u", setAt: AT } } };
+    const ev = evalOf(b);
+    expect(ev.ranking).toContain("dual_occ_torrens:CDC");
+    const a = adopt(b, "dual_occ_torrens:CDC", ev.ranking[0] === "dual_occ_torrens:CDC" ? null : "Faster").bundle;
+    expect(a.site.variations).toEqual({});
+    expect(planUndo(a)!.sitePatch.variations).toEqual(b.site.variations);
+    const req = buildEngineRequest(a);
+    // 25% of 624 m² plus 300 m².
+    expect(req.site).toMatchObject({ frontage: 15.2, frontageBasis: "width", maxGfa: 456 });
+    expect(controlKeysFor(a)).not.toContain("maxFSR");
+    expect(unconfirmedKeys(a)).not.toContain("frontage");
+    expect(inputs(a)).toMatchObject({ gfaEach: 228, mApprove: 2, mSell: (buildEngineRequest(b).inputs.mSell as number) + 3 });
+    expect(pathwayDrift(a, evalOf(a))).toBeNull();
+  });
+});

@@ -50,6 +50,8 @@ export type SiteRow = {
   status: string;
   /** Gate items waived with a reason (A2); see gates.ts. Optional so older fixtures still type-check. */
   gate_waivers?: Json;
+  /** The adopted pathway (P4); see adopted.ts. Optional so older fixtures still type-check. */
+  pathway_decision?: Json;
   research_status: string;
   visibility: string;
   active_scenario_id: string | null;
@@ -57,7 +59,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, gate_waivers, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, gate_waivers, pathway_decision, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;
@@ -68,10 +70,12 @@ export type ScenarioRow = {
   product: Json;
   inputs: Json;
   results: Json;
+  /** The pathway the feasibility models (P4); null = not adopted. */
+  dev_pathway?: string | null;
   updated_at: string;
 };
 
-export const SCENARIO_COLUMNS = "id, site_id, name, dev_type, mode, product, inputs, results, updated_at";
+export const SCENARIO_COLUMNS = "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, results, updated_at";
 
 export type SaleRow = {
   id: string;

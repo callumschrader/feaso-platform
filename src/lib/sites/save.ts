@@ -17,9 +17,12 @@
  */
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
+import { adoptedOf } from "./adopted.ts";
+import { pathwayDrift, pathwayEvaluation } from "./pathways.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
-import { blockingItems, GATE_OPEN, hasPriceOverride, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
+import { blockingItems, canWaiveSales, GATE_OPEN, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
 import { loadSiteBundle } from "./load.ts";
 import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
 import { evaluateSite } from "./results.ts";
@@ -341,7 +344,7 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
     const loaded = await loadForEdit(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
-    if (parsed !== null && item === "full.sales" && !hasPriceOverride(bundle)) {
+    if (parsed !== null && item === "full.sales" && !canWaiveSales(bundle)) {
       return { ok: false, error: "Set a sale price override on Sales first, or use 3 confirmed sales." };
     }
     const current = (bundle.site.gate_waivers && typeof bundle.site.gate_waivers === "object" && !Array.isArray(bundle.site.gate_waivers)
@@ -362,6 +365,74 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
  * by `cleanup`: only Admins may delete sites through RLS (Package A1), so the
  * app passes one that uses the secret key (`removeHalfMadeSite`).
  */
+export const RECOMMENDATION_CHANGED = "The recommendation has changed. Reload the page.";
+export const NOT_ADOPTABLE = "This option doesn't pass the planning tests, so it can't be adopted. Reload the page to see why.";
+export const ALREADY_ADOPTED = "This pathway is already adopted.";
+export const NOTHING_ADOPTED = "No pathway is adopted on this site.";
+
+/**
+ * Writes an adoption or an undo: the site, then the scenario, then the
+ * results. If the scenario was changed in between, the site is put back, so
+ * neither row is left half adopted.
+ */
+async function writePlan(db: SupabaseClient, before: SiteBundle, plan: AdoptPlan, now: Date): Promise<SaveResult> {
+  const { site, scenario } = before;
+  const res = await db.from("sites").update(plan.sitePatch).eq("id", site.id).eq("updated_at", site.updated_at).select("updated_at");
+  if (res.error) throw new SaveError(FAILED, res.error.code);
+  const written = res.data?.[0]?.updated_at as string | undefined;
+  if (!written) return { ok: false, error: CONFLICT };
+  let ok = false;
+  let failure: unknown = null;
+  try {
+    ok = await guardedUpdate(db, "scenarios", scenario!.id, scenario!.updated_at, plan.scenarioPatch);
+  } catch (e) {
+    failure = e;
+  }
+  if (!ok) {
+    const back = Object.fromEntries(Object.keys(plan.sitePatch).map((k) => [k, site[k as keyof SiteRow] ?? (k === "gate_waivers" ? {} : null)]));
+    if (!(await guardedUpdate(db, "sites", site.id, written, back))) console.error("adoption: the site couldn't be put back");
+    if (failure) throw failure;
+    return { ok: false, error: CONFLICT };
+  }
+  await storeResults(db, site.id, now);
+  return { ok: true };
+}
+
+/**
+ * Adopts a pathway option (P4). The evaluation is run again here: the
+ * recommended option needs no reason, another that passes needs one, and one
+ * that doesn't pass can't be adopted.
+ */
+export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, token: string, key: string, reason: unknown | null, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const loaded = await loadForGate(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    const ev = pathwayEvaluation(bundle, sydneyDay(now));
+    if (ev?.state !== "evaluated" || !ev.ranking.includes(key)) return { ok: false, error: NOT_ADOPTABLE };
+    let why: string | null = null;
+    if (key !== ev.ranking[0]) {
+      if (reason === null) return { ok: false, error: RECOMMENDATION_CHANGED };
+      const r = parseWaiverReason(reason, "Give a short reason for choosing this option.");
+      if (!r.ok) return { ok: false, error: r.error };
+      why = r.reason;
+    }
+    if (adoptedOf(bundle)?.key === key && !pathwayDrift(bundle, ev)) return { ok: false, error: ALREADY_ADOPTED };
+    const plan = planAdopt(bundle, ev, key, why, { userId: actor.userId, at: now.toISOString() });
+    return plan ? writePlan(db, bundle, plan, now) : { ok: false, error: NOT_ADOPTABLE };
+  });
+}
+
+/** Takes an adoption back: what it replaced returns, except values edited since. */
+export function undoPathway(db: SupabaseClient, actor: Actor, siteId: string, token: string, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const plan = planUndo(loaded.bundle);
+    return plan ? writePlan(db, loaded.bundle, plan, now) : { ok: false, error: NOTHING_ADOPTED };
+  });
+}
+
 export async function createSite(
   db: SupabaseClient,
   actor: Actor,
