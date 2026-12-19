@@ -7,6 +7,11 @@ Plan: `docs/plans/research-improvements.md` (approved 18 Dec 2026, from the inve
 - **Part 2, near misses (prompt 5c-2.4):** the product in the prompt; ±1 bedroom (enforced) and about ±25% floor area (asked); broader product wording; near misses in the Research panel and on the Sales step with "Add as sale…" (`addNearMissSale`, editors only, refused if already on file). Changing a research or paste sale's price in the Sales editor records "Entered by hand" in `field_sources`. Sale rows show the distance, the bedroom difference and "Price entered by hand".
 - **Part 3, lettered addresses (prompt 5c-2.5):** parent lot, then Lot/DP placement; the key keeps the letter; "from the parent lot" on the row.
 - **Part 4, separate sales call (prompt 5c-2.6):** planning and sales calls side by side with their own budgets; recent months by name; adjoining suburbs nearest first; agents before portals; `steps.sales_research`.
+- **After the owner's preview (19 Dec 2026, prompt 5c-2.7):**
+  - The Research page shows a near miss on file as "Added as sale" (or "Already in Sales") with a link to the sale. The Sales step, the Research page and the server use one rule, so a near miss can't be added twice, even at another price or date or by two people at once.
+  - **Wrong link:** staging run `8ae78d26` (18 Dec, prompt 5c-2.3) listed 44 Bayview Avenue with Domain's Earlwood duplex results page, where 37B Earlwood Avenue comes first. Claude gave that URL and the checks only asked whether the run had seen it; merging wasn't involved. Every sale, context sale and near miss link is now checked against its address (`link-match.ts`), and older runs are checked when shown.
+  - Context sales already on file (including after "keep both") aren't listed again.
+  - "Save or discard your changes before adding a sale."
 - **Backfill:** `npm run backfill:distances` (dry run unless `--apply`) places research sales with no distance and writes only `distance_m`, `distance_basis` and the address key. Staging: 1 sale written (19 Dec 2026). Production: dry run to show the owner, writes only with approval.
 - **Migration** `20261218115022_sales_evidence_research_fields` (`field_sources`, `distance_basis`; owner approval 18–19 Dec 2026): applied to **staging** (19 Dec 2026). Production: not yet (needs the owner's approval).
 

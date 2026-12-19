@@ -5,6 +5,8 @@
  * - Every value is range-checked; anything out of range is dropped and noted.
  * - Links must be http(s) AND among the pages this run searched up or opened
  *   (seenSources); a link Claude didn't see is dropped.
+ * - A sale's, context sale's or near miss's link must be about that address
+ *   (link-match.ts): otherwise the link is dropped and flagged, the sale kept.
  * - Planning values need a page Claude actually opened (web fetch), not just
  *   a search snippet (owner decision 5c Q4). Sales may come from search
  *   results and are tagged "search only".
@@ -12,6 +14,7 @@
  *   (owner decision 5c Q2), at most 280 characters.
  */
 import { CONSTRAINT_KEYS, CONTROL_FIELDS, type ConstraintKey, type ControlField } from "./prompt.ts";
+import { LINK_MISMATCH, linkMatches, type SeenPage } from "./link-match.ts";
 import { urlKey } from "./transcript.ts";
 
 /** A planning value. `matchesPortal`: the same as the Planning Portal's, so kept whatever its source (sourceUrl may then be ""). */
@@ -27,7 +30,7 @@ export const NEW_BUILD_YEARS = 6;
 export const MIN_COMPS = 5;
 
 /** An established or older sale, kept as labelled context in the Research panel only: never a comparable, never added to Sales. */
-export type ContextSale = { address: string; soldDate: string; precision: "day" | "month"; price: number; buildYear: number | null; description: string; url: string; why: string };
+export type ContextSale = { address: string; soldDate: string; precision: "day" | "month"; price: number; buildYear: number | null; description: string; url: string | null; linkDropped?: boolean; why: string };
 
 export type ResearchSale = {
   address: string;
@@ -48,7 +51,9 @@ export type ResearchSale = {
   description: string;
   adjustmentPct: number;
   adjReason: string;
-  url: string;
+  /** Null when the link given wasn't about this address (linkDropped). */
+  url: string | null;
+  linkDropped?: boolean;
   seenIn: "opened" | "search_only";
   /** "Lot 15 DP 13843" where the listing shows it (5c-2.5): places a new lettered address not yet on the register. Optional so older fixtures still type-check. */
   lotDp?: string | null;
@@ -81,7 +86,9 @@ export type NearMiss = {
   land: number | null;
   product: string | null;
   description: string;
-  url: string;
+  /** Null when the link given wasn't about this address (linkDropped). */
+  url: string | null;
+  linkDropped?: boolean;
   seenIn: "opened" | "search_only";
   lotDp?: string | null;
 };
@@ -134,9 +141,11 @@ export type ResearchOutput = {
   summary: string;
   gaps: string[];
   sources: { title: string; url: string }[];
+  /** Every sale's link was checked against its address with what the run saw; absent on older runs, which are checked when read. */
+  linksChecked?: boolean;
 };
 
-export type Seen = { opened: Set<string>; searched: Set<string> };
+export type Seen = { opened: Set<string>; searched: Set<string>; pages?: Map<string, SeenPage> };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -327,7 +336,14 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
   const sales: ResearchSale[] = [];
   const context: ContextSale[] = [];
   const nearMisses: NearMiss[] = [];
-  const nearMiss = (s: Obj, address: string, reason: NearMissReason, note: string, url: string, h: "opened" | "search"): void => {
+  /** The sale's link when it's about the address; else none, flagged. */
+  const linkOf = (at: string, address: string, raw: unknown): { url: string | null; linkDropped?: boolean } => {
+    const url = String(raw).trim();
+    if (linkMatches(url, address, seen.pages?.get(urlKey(url) ?? ""))) return { url };
+    issues.push(`${at} (${address}): ${LINK_MISMATCH}, link dropped.`);
+    return { url: null, linkDropped: true };
+  };
+  const nearMiss = (at: string, s: Obj, address: string, reason: NearMissReason, note: string, h: "opened" | "search"): void => {
     const date = parseSaleDate(s.date ?? s.soldDate, today);
     nearMisses.push({
       address,
@@ -341,7 +357,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
       land: numIn(s.land, 20, 100_000),
       product: text(s.product, 40) || null,
       description: text(s.description, 280),
-      url,
+      ...linkOf(at, address, s.url),
       seenIn: h === "opened" ? "opened" : "search_only",
       lotDp: lotDpOf(s.lotDp),
     });
@@ -361,7 +377,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
     // Moves to near misses aren't issues (they don't make the run partial): they're listed for a person.
     // A comparable without a published price is a near miss for a person to complete (part 2), not dropped.
     if (!ctx && address && h && price === null && s.price === null) {
-      return void nearMiss(s, address, "price not published", text(s.note, 200) || "Price not published", String(s.url).trim(), h);
+      return void nearMiss(at, s, address, "price not published", text(s.note, 200) || "Price not published", h);
     }
     const why = !address ? "no address" : !h ? "its link wasn't a page the research saw" : !date ? "no valid sale date" : price === null ? "price missing or out of range" : null;
     if (why) return void issues.push(`${at}${address ? ` (${address})` : ""}: dropped, ${why}.`);
@@ -376,13 +392,13 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
       if (notComp && productRaw !== "house") return void issues.push(`${at} (${address}): dropped, a different product (${productRaw}).`);
       const label = ctx ? "context" : notComp ? "an established house" : !product ? "product not shown as a duplex, semi or townhouse" : old ? `built ${buildYear}` : "established, not new";
       if (!ctx) issues.push(`${at} (${address}): moved to context, ${label}.`);
-      context.push({ address, soldDate: date!.date, precision: date!.precision, price: price!, buildYear, description: text(s.description, 280), url: String(s.url).trim(), why: ctx ? text(s.why ?? s.adjReason, 120) || "context" : label });
+      context.push({ address, soldDate: date!.date, precision: date!.precision, price: price!, buildYear, description: text(s.description, 280), ...linkOf(at, address, s.url), why: ctx ? text(s.why ?? s.adjReason, 120) || "context" : label });
       return;
     }
     // More than one bedroom from the product: a near miss (part 2).
     const off = outsideProduct({ beds: intIn(s.beds, 0, 20) }, spec);
     if (off) {
-      return void nearMiss(s, address, off.reason, off.note, String(s.url).trim(), h!);
+      return void nearMiss(at, s, address, off.reason, off.note, h!);
     }
     let adj = typeof s.suggestedAdjPct === "number" && Number.isFinite(s.suggestedAdjPct) ? s.suggestedAdjPct : 0;
     if (Math.abs(adj) > ADJ_LIMIT) {
@@ -406,7 +422,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
       description: text(s.description, 280),
       adjustmentPct: Math.round(adj * 10) / 10,
       adjReason: text(s.adjReason, 200),
-      url: String(s.url).trim(),
+      ...linkOf(at, address, s.url),
       seenIn: h === "opened" ? "opened" : "search_only",
       lotDp: lotDpOf(s.lotDp),
     });
@@ -429,7 +445,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
     const why = !address ? "no address" : !h ? "its link wasn't a page the research saw" : !reason ? "no known reason" : null;
     if (why) return void issues.push(`${at}${address ? ` (${address})` : ""}: dropped, ${why}.`);
     if (nearMisses.some((n) => n.address.toLowerCase() === address.toLowerCase()) || sales.some((x) => x.address.toLowerCase() === address.toLowerCase())) return;
-    nearMiss(m, address, reason!, text(m.note, 200), String(m.url).trim(), h!);
+    nearMiss(at, m, address, reason!, text(m.note, 200), h!);
   });
   if (nearMisses.length > MAX_NEAR_MISSES) {
     issues.push(`Only the first ${MAX_NEAR_MISSES} near misses were kept.`);
@@ -452,6 +468,7 @@ export function validateOutput(raw: unknown, seen: Seen, today: string, portal?:
       summary: longText(r.summary, 3000),
       gaps: [...claudeGaps, ...gaps].slice(0, 30),
       sources,
+      linksChecked: true,
     },
     issues,
   };

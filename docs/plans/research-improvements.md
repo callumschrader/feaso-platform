@@ -1,4 +1,4 @@
-# Research improvements: comparables (prompts 5c-2.4 to 5c-2.6)
+# Research improvements: comparables (prompts 5c-2.4 to 5c-2.7)
 
 Branch `research-comps`. Approved 18 Dec 2026 after the investigation of why the research on 43 Prince Edward Avenue, Earlwood didn't suggest 37B Earlwood Avenue (sold $2,582,500, 25 Sep 2026): Claude found it but the price wasn't published, so the sale was dropped; the run used most of its searches and fetches with only 4 pages opening; and no research sale had a distance (a bug).
 
@@ -14,6 +14,9 @@ Branch `research-comps`. Approved 18 Dec 2026 after the investigation of why the
 2. **B + C + E:** near misses (Research panel and Sales step, "Add as sale…"); ±1 bedroom and ±25% floor area with a suggested adjustment; broader product wording; the product (bedrooms already a selector) in the prompt. Built: only bedrooms are enforced by the checks (floor areas in listings are unreliable and the product's is often FSR-capped); older sales stay sales with their existing flag.
 3. **D:** lettered addresses fall back to the parent lot, then Lot/DP; the de-duplication key keeps the letter; "from the parent lot".
 4. **F:** a separate sales call with its own budget (planning 15 searches / 10 fetches, sales 20 / 15; half the limit each); recent months by name; adjoining suburbs nearest first (NSW suburb boundaries); agents before portals.
+
+## After the preview (owner, 19 Dec 2026)
+Near misses on file agree on both pages and can't be added twice; links are checked against the address; context sales on file aren't repeated; clearer "save first" message. Details in the changelog. No schema change.
 
 ## Schema
 Migration `20261218115022_sales_evidence_research_fields`: `field_sources jsonb not null default '{}'` (an object) and `distance_basis text null` ('address', 'parent_lot', 'lot'; only with a distance). No new grants or policies; the audit triggers cover them; the engine reads neither. Staging 19 Dec 2026; production on approval.

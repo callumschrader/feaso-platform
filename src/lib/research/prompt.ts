@@ -26,9 +26,11 @@
  * DCP, constraints) and sales (comparables, context, near misses). The sales
  * call is told the last four months by name and the adjoining suburbs
  * nearest first, and searches agents' sold pages before the portals.
+ * 5c-2.7: a sale's url must be that sale's own page, never a results page or
+ * suburb list (the checks drop a link that isn't about the address).
  */
 
-export const PROMPT_VERSION = "5c-2.6";
+export const PROMPT_VERSION = "5c-2.7";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -307,7 +309,7 @@ Method:
 3) Gaps: what you couldn't confirm and how to confirm it (agent appraisal, sold price from the agent).
 
 Rules:
-- Sales may come from search results or listing pages. Every sale needs its source URL.
+- Sales may come from search results or listing pages. Every sale, context sale and near miss needs its source URL: that sale's own listing or sold page. Never give a search results page or a suburb's list of sales (e.g. domain.com.au/sold-listings/...), even if you found the sale there: find the sale's own page (its link is usually in the list). A link that isn't about the address is dropped.
 - summary: one short paragraph on the sales picture.
 ${COMMON_RULES}
 

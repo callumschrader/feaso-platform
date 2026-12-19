@@ -11,7 +11,7 @@
  * What it does: runs the planning lookup for 43 Prince Edward Ave, Earlwood
  * (free, public NSW services) and the suburbs near it, then the Claude
  * research exactly as the app makes it (src/lib/research/split.ts: the
- * planning and sales calls side by side, prompt 5c-2.6), on claude-opus-5-5
+ * planning and sales calls side by side, prompt 5c-2.7), on claude-opus-5-5
  * at medium effort and then on claude-sonnet-5-5 for comparison. Each answer
  * goes through the app's checks (validate.ts) and the run's actual cost is
  * reported from its usage. Nothing is written to any site.

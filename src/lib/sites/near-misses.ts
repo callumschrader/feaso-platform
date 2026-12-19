@@ -12,7 +12,9 @@ import { lotDpOf, NEAR_MISS_REASONS, type NearMissReason, type ProductSpec } fro
 import { productFromJson, type AppDevType } from "./dev-types.ts";
 import { BY_HAND } from "./edit.ts";
 import { safeUrl } from "./format.ts";
-import { propertyKey } from "../research/dedupe.ts";
+import { propertyKey, relation } from "../research/dedupe.ts";
+import { LINK_MISMATCH, linkMatches } from "../research/link-match.ts";
+import { urlKey } from "../research/transcript.ts";
 import type { Json, ScenarioRow } from "./types.ts";
 
 export type NearMissView = {
@@ -28,6 +30,8 @@ export type NearMissView = {
   product: string | null;
   description: string;
   url: string | null;
+  /** The link given wasn't about this address, so it isn't shown. */
+  linkDropped: boolean;
   seenIn: "opened" | "search_only";
   lotDp: string | null;
 };
@@ -47,11 +51,34 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.i
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+/**
+ * Reads a stored sale's link. Newer runs checked every link against its
+ * address when they ran (output.linksChecked); for older ones it's checked
+ * here with the titles they stored, so a mismatched link is never shown.
+ */
+export function storedLinks(stepClaude: unknown): (address: string, url: unknown, dropped?: unknown) => { url: string | null; linkDropped: boolean } {
+  const c = isObj(stepClaude) ? stepClaude : {};
+  const checked = isObj(c.output) && c.output.linksChecked === true;
+  const titles = new Map<string, string[]>();
+  if (!checked)
+    for (const s of Array.isArray(c.seen) ? c.seen : []) {
+      const k = isObj(s) && typeof s.url === "string" && typeof s.title === "string" ? urlKey(s.url) : null;
+      if (k) titles.set(k, [...(titles.get(k) ?? []), (s as { title: string }).title]);
+    }
+  return (address, raw, dropped) => {
+    const url = safeUrl(raw);
+    if (!url) return { url: null, linkDropped: dropped === true };
+    if (checked || linkMatches(url, address, { titles: titles.get(urlKey(url) ?? "") ?? [], text: "" })) return { url, linkDropped: false };
+    return { url: null, linkDropped: true };
+  };
+}
+
 /** A run's near misses (step_claude.output.nearMisses), re-checked; [] for older runs. */
 export function readNearMisses(stepClaude: Json | null | undefined): NearMissView[] {
   const c = isObj(stepClaude) ? stepClaude : {};
   const out = isObj(c.output) ? c.output : {};
   const list = Array.isArray(out.nearMisses) ? out.nearMisses : [];
+  const link = storedLinks(stepClaude);
   return list
     .flatMap((m): NearMissView[] => {
       if (!isObj(m) || !text(m.address, 200) || !(NEAR_MISS_REASONS as readonly string[]).includes(String(m.reason))) return [];
@@ -69,7 +96,7 @@ export function readNearMisses(stepClaude: Json | null | undefined): NearMissVie
           land: num(m.land),
           product: text(m.product, 40) || null,
           description: text(m.description, 280),
-          url: safeUrl(m.url),
+          ...link(text(m.address, 200), m.url, m.linkDropped),
           seenIn: m.seenIn === "opened" ? "opened" : "search_only",
           lotDp: lotDpOf(m.lotDp),
         },
@@ -195,14 +222,50 @@ export function nearMissRow(
     licensed: true,
     accepted: false,
     included: false,
-    field_sources: { price: { source: BY_HAND, at: ids.at, by: ids.userId } },
+    field_sources: { price: { source: BY_HAND, at: ids.at, by: ids.userId }, ...(nm.linkDropped ? { source_url: { source: LINK_MISMATCH } } : {}) },
   };
 }
 
-/** Near misses not yet on the site (same property as a sale on file: hidden), with their position in the run's list. */
-export function openNearMisses(list: readonly NearMissView[], sales: readonly { address: string; address_key?: string | null }[]): { index: number; nm: NearMissView }[] {
-  const keys = new Set(sales.flatMap((s) => [s.address_key, propertyKey(s.address, null)].filter((k): k is string => !!k)));
-  return list.flatMap((nm, index) => (keys.has(propertyKey(nm.address, null)) ? [] : [{ index, nm }]));
+type OnFile = { id?: string; address: string; address_key?: string | null; run_id?: string | null };
+const keysOf = (s: Pick<OnFile, "address" | "address_key">) => [s.address_key, propertyKey(s.address, null)].filter((k): k is string => !!k);
+
+/**
+ * The sale on file of a near miss's property, whatever its price or date: the
+ * one rule for the Sales step (hidden), the Research page ("Added as sale")
+ * and the server (refused), so they always agree. `official` is the register's
+ * address for the near miss, where it was looked up.
+ */
+export function nearMissOnFile<T extends OnFile>(address: string, sales: readonly T[], official?: string | null): T | null {
+  const mine = new Set([propertyKey(address, null), propertyKey(address, official)]);
+  return sales.find((s) => keysOf(s).some((k) => mine.has(k))) ?? null;
+}
+
+/** Near misses not yet on the site, with their position in the run's list. */
+export function openNearMisses(list: readonly NearMissView[], sales: readonly OnFile[]): { index: number; nm: NearMissView }[] {
+  return list.flatMap((nm, index) => (nearMissOnFile(nm.address, sales) ? [] : [{ index, nm }]));
+}
+
+/** For the Research page: a near miss's sale on file, and whether it came from this run's "Add as sale…". */
+export function nearMissSale(nm: Pick<NearMissView, "address">, runId: string, sales: readonly (OnFile & { id: string })[]): { saleId: string; added: boolean } | null {
+  const s = nearMissOnFile(nm.address, sales);
+  return s ? { saleId: s.id, added: s.run_id === runId } : null;
+}
+
+/** True when a context sale is already on file (the dedupe rule: same property, and the same price or dates within 60 days), whatever was decided about its neighbours ("keep both"). */
+export function contextOnFile(
+  c: { address: string; date: string; precision: "day" | "month"; price: number },
+  sales: readonly { address: string; address_key?: string | null; sold_date: string | null; sold_date_precision?: string | null; price: number | null }[],
+): boolean {
+  const key = propertyKey(c.address, null);
+  return sales.some((s) =>
+    keysOf(s).some((k) => relation({ key, date: c.date || null, precision: c.precision, price: c.price }, { key: k, date: s.sold_date, precision: s.sold_date_precision === "month" ? "month" : "day", price: s.price }) === "same"),
+  );
+}
+
+/** True when a sale on file was stored without its link because it wasn't about the address. */
+export function linkWasDropped(fieldSources: Json | null | undefined): boolean {
+  const u = isObj(fieldSources) ? fieldSources.source_url : null;
+  return isObj(u) && u.source === LINK_MISMATCH;
 }
 
 /** "650 m from the site", noting when it's measured from the parent lot or the lot. */

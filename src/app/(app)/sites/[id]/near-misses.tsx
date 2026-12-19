@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { buttonClass, inputClass } from "@/components/ui";
 import { SourceLink } from "@/components/source-link";
+import { LINK_MISMATCH } from "@/lib/research/link-match";
 import { money } from "@/lib/sites/format";
 import { NEAR_MISS_TEXT, openNearMisses, readNearMisses, type NearMissView } from "@/lib/sites/near-misses";
 import type { SiteBundle } from "@/lib/sites/types";
@@ -38,7 +39,7 @@ export function NearMisses(props: Props) {
       <p className="text-sm text-olive/80">
         The last research run found these just outside what a comparable needs. None is added on its own: if one is worth using, add it with its price. It arrives unconfirmed and not used in the price.
       </p>
-      {props.dirty && <p className="text-sm font-medium">Save or discard your changes first.</p>}
+      {props.dirty && <p className="text-sm font-medium">Save or discard your changes before adding a sale.</p>}
       <ul className="space-y-3">
         {open.map(({ index, nm }) => (
           <Miss key={`${index}:${nm.address}`} runId={run.id} index={index} nm={nm} {...props} />
@@ -107,6 +108,7 @@ function Miss({ runId, index, nm, bundle, token, dirty, pending, startTransition
       </p>
       {nm.description && <p className="text-olive/80">{nm.description}</p>}
       {nm.url && <SourceLink url={nm.url} />}
+      {nm.linkDropped && <p className="text-xs text-olive/70">No link: {LINK_MISMATCH}.</p>}
       {!adding ? (
         <button type="button" className={buttonClass.secondary} disabled={dirty || pending} onClick={() => setAdding(true)} data-testid="near-miss-add">
           Add as sale…
@@ -120,7 +122,7 @@ function Miss({ runId, index, nm, bundle, token, dirty, pending, startTransition
           }}
           data-testid="near-miss-form"
         >
-          <p className="text-xs text-olive/75">Check the details against the source. The price you enter is recorded as entered by hand; the link stays the research source.</p>
+          <p className="text-xs text-olive/75">Check the details against the source. The price you enter is recorded as entered by hand; {nm.url ? "the link stays the research source" : "there is no source link, so add one on the sale afterwards"}.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="space-y-1">
               <span>Price $ (required)</span>

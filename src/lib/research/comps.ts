@@ -16,6 +16,7 @@
  */
 import { STREET_TYPES } from "../planning/address.ts";
 import { completeness, groupSame, mergeRecords, propertyKey, relation } from "./dedupe.ts";
+import { LINK_MISMATCH } from "./link-match.ts";
 import type { ResearchSale } from "./validate.ts";
 
 export const NEAR_M = 1500;
@@ -167,8 +168,9 @@ export function planSales(
   const updates = new Map<string, SaleUpdate>();
 
   for (const group of groupSame(found, view)) {
-    const { merged, kept, urls } = mergeRecords(group as (ResearchSale & Record<string, unknown>)[], (s) => [s.url]);
-    const m = merged as ResearchSale;
+    const { merged, kept, urls } = mergeRecords(group as (ResearchSale & Record<string, unknown>)[], (s) => (s.url ? [s.url] : []));
+    // A repeat's good link stands in for one that was dropped.
+    const m = { ...(merged as ResearchSale), url: urls[0] ?? null, linkDropped: !urls.length && group.some((s) => s.linkDropped) };
     // The callers look sales up by the objects they passed in: ask about the
     // kept original, never the merged copy (same address, date and price).
     const orig = kept as ResearchSale;
@@ -267,6 +269,7 @@ export function saleRow(s: SalePlan["insert"][number], ids: { orgId: string; sit
     seen_in: s.seenIn,
     source: "claude",
     source_url: s.url,
+    ...(s.linkDropped ? { field_sources: { source_url: { source: LINK_MISMATCH } } } : {}),
     licensed: true,
     accepted: false,
     included: false,

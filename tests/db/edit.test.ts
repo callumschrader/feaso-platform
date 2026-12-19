@@ -337,7 +337,21 @@ describe("near misses: Add as sale… (research improvements part 2)", () => {
     expect((await audit("sales_evidence", row.id as string)).some((x) => x.action === "create" && x.user_id === w.users.aAnalyst1.id)).toBe(true);
 
     const again = await addNearMissSale(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), request(runId), register);
-    expect(again).toEqual({ ok: false, error: "This sale is already on file: 37B Nearmiss St, Testville." });
+    const onFile = { ok: false, error: "This sale is already on file: 37B Nearmiss St, Testville." };
+    expect(again).toEqual(onFile);
+    // Another price and a date years apart don't get it in twice either.
+    expect(await addNearMissSale(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), request(runId, { price: 1500000, soldDate: "2023-02-01" }), register)).toEqual(onFile);
+  });
+
+  it("two adds at the same moment: only one gets in", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    ok(await w.admin.from("sales_evidence").delete().eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville"), "clear");
+    const t = await token(db, w.a.sharedSite);
+    const both = await Promise.all([addNearMissSale(db, me, w.a.sharedSite, t, request(runId), register), addNearMissSale(db, me, w.a.sharedSite, t, request(runId, { soldDate: "2026-06-25" }), register)]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const rows = must(await w.admin.from("sales_evidence").select("id").eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville"), "rows") as unknown[];
+    expect(rows).toHaveLength(1);
   });
 
   it("changing a research sale's price in the Sales editor records Entered by hand", async () => {

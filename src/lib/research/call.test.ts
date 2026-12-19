@@ -34,7 +34,7 @@ describe("researchRequest", () => {
     expect(PLANNING_PROMPT).toContain(PLANNING_FORMAT);
     expect(PLANNING_FORMAT).toContain('"aircraftNoise"');
     expect(PLANNING_FORMAT).not.toContain('"sales"');
-    expect(PROMPT_VERSION).toBe("5c-2.6");
+    expect(PROMPT_VERSION).toBe("5c-2.7");
     expect(ANSWER_FORMAT).toContain('"nearMisses"');
     expect(kindOf(req)).toBe("planning");
   });

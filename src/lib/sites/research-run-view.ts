@@ -5,12 +5,12 @@
  * http(s) links are kept as links. No costs, prompts or tokens are here:
  * those live in api_usage, which only Admins can read. Pure, tested.
  */
-import { readNearMisses, type NearMissView } from "./near-misses.ts";
+import { contextOnFile, nearMissSale, readNearMisses, storedLinks, type NearMissView } from "./near-misses.ts";
 import { CONSTRAINT_ITEMS, type ConstraintKey } from "../research/prompt.ts";
 import { safeUrl } from "./format.ts";
 import { readProposals, type Proposal } from "./proposals.ts";
 import { readSteps, type Steps } from "./research-steps.ts";
-import type { ResearchRunRow } from "./types.ts";
+import type { ResearchRunRow, SaleRow } from "./types.ts";
 
 export type ResearchRunView = {
   runId: string;
@@ -26,7 +26,7 @@ export type ResearchRunView = {
   /** matchesPortal: research found the Planning Portal's value ("Matches Portal"). */
   values: { label: string; value: string; clause: string; url: string | null; matchesPortal: boolean }[];
   /** Established or older sales: context only, never comparables, never in Sales (5c-2.3). */
-  context: { address: string; date: string; price: number; buildYear: number | null; why: string; description: string; url: string | null }[];
+  context: { address: string; date: string; price: number; buildYear: number | null; why: string; description: string; url: string | null; linkDropped: boolean }[];
   lmr: string | null;
   dcp: { control: string; value: string; url: string | null }[];
   constraints: { item: string; status: string; note: string; url: string | null }[];
@@ -48,7 +48,7 @@ export type ResearchRunView = {
   /** How many of the run's sales were placed on the address register (for distances), and why the others weren't. */
   placement: { placed: number; of: number; misses: { address: string; why: string }[]; approx: { address: string; why: string }[] } | null;
   /** Sales just outside what a comparable needs, for a person to add (part 2). */
-  nearMisses: NearMissView[];
+  nearMisses: (NearMissView & { sale: { saleId: string; added: boolean } | null })[];
   pending: Proposal[];
   decided: Proposal[];
   filled: Proposal[];
@@ -111,8 +111,10 @@ function queriesOf(c: Obj): { queries: string[]; salesQueries: string[]; suburbs
   return { queries: read(c.queries), salesQueries: [], suburbs };
 }
 
-export function readResearchRun(row: ResearchRunRow | null | undefined): ResearchRunView | null {
+/** `onFile`: the site's sales now. A context sale among them isn't listed again, and a near miss among them says so. */
+export function readResearchRun(row: ResearchRunRow | null | undefined, onFile: readonly SaleRow[] = []): ResearchRunView | null {
   if (!row) return null;
+  const link = storedLinks(row.step_claude);
   const c = isObj(row.step_claude) ? row.step_claude : {};
   const out = isObj(c.output) ? c.output : {};
   const status = (["running", "ok", "partial", "failed"] as const).find((s) => s === row.status) ?? "failed";
@@ -148,7 +150,9 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
     }),
     context: list(out.context).flatMap((x) => {
       if (!isObj(x) || num(x.price) === null || !text(x.address)) return [];
-      return [{ address: text(x.address, 200), date: text(x.soldDate, 10), price: num(x.price)!, buildYear: num(x.buildYear), why: text(x.why, 120), description: text(x.description, 280), url: safeUrl(x.url) }];
+      const sale = { address: text(x.address, 200), date: text(x.soldDate, 10), price: num(x.price)! };
+      if (contextOnFile({ ...sale, precision: x.precision === "month" ? "month" : "day" }, onFile)) return [];
+      return [{ ...sale, buildYear: num(x.buildYear), why: text(x.why, 120), description: text(x.description, 280), ...link(sale.address, x.url, x.linkDropped) }];
     }).slice(0, 12),
     lmr: isObj(out.lmr) ? LMR_TEXT(out.lmr) : null,
     dcp: list(out.dcp).flatMap((d) => (isObj(d) && text(d.control) ? [{ control: text(d.control, 100), value: text(d.value, 300), url: safeUrl(d.sourceUrl) }] : [])),
@@ -172,7 +176,7 @@ export function readResearchRun(row: ResearchRunRow | null | undefined): Researc
       return url ? [{ url, error: FETCH_ERRORS[text((f as Obj).error, 60)] ?? "couldn't be opened" }] : [];
     }).slice(0, 50),
     placement: readPlacement(sales.located),
-    nearMisses: readNearMisses(row.step_claude),
+    nearMisses: readNearMisses(row.step_claude).map((nm) => ({ ...nm, sale: nearMissSale(nm, row.id, onFile) })),
     pending: proposals.filter((p) => p.outcome === "pending"),
     decided: proposals.filter((p) => p.outcome === "accepted" || p.outcome === "rejected"),
     filled: proposals.filter((p) => p.outcome === "filled"),

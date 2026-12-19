@@ -15,6 +15,7 @@
  * The writes aren't one transaction: if a later step fails, earlier writes
  * stay and the stored results are simply out of date until the next save.
  */
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
@@ -24,10 +25,10 @@ import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from
 import { evaluateSite } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
-import { nearMissRow, parseNearMissAdd, readNearMisses } from "./near-misses.ts";
+import { nearMissOnFile, nearMissRow, parseNearMissAdd, readNearMisses } from "./near-misses.ts";
 import type { FetchFn } from "../planning/arcgis.ts";
 import { distanceM } from "../research/comps.ts";
-import { propertyKey, relation } from "../research/dedupe.ts";
+import { propertyKey } from "../research/dedupe.ts";
 import { locateSale } from "../research/locate.ts";
 import { type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
@@ -238,6 +239,11 @@ export function keepBothSales(db: SupabaseClient, actor: Actor, siteId: string, 
 
 export const NEAR_MISS_GONE = "This near miss has changed. Reload the page.";
 
+function nearMissSaleId(siteId: string, runId: string, key: string): string {
+  const h = createHash("sha256").update(`${siteId}:${runId}:${key}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 /**
  * "Add as sale…" on a research near miss (research improvements part 2). The
  * person completes the price (and date); the sale arrives as a research sale
@@ -262,16 +268,17 @@ export function addNearMissSale(db: SupabaseClient, actor: Actor, siteId: string
 
     const located = await locateSale(fetchFn, nm.address, { lotDp: nm.lotDp });
     const key = propertyKey(nm.address, located.placed?.official ?? null);
-    const mine = { key, date: add.soldDate, precision: add.precision, price: add.price };
-    const same = bundle.sales.find((s) => relation(mine, { key: s.address_key || propertyKey(s.address, null), date: s.sold_date, precision: (s.sold_date_precision as "day" | "month" | undefined) ?? "day", price: s.price }) === "same");
+    const same = nearMissOnFile(nm.address, bundle.sales, located.placed?.official);
     if (same) return { ok: false, error: `This sale is already on file: ${same.address}.` };
 
     const site = bundle.site;
     const point = located.placed?.point;
     const distance = point && site.lat !== null && site.lng !== null ? distanceM({ lat: site.lat, lng: site.lng }, point) : null;
     const row = nearMissRow(nm, add, { addressKey: key, distanceM: distance, distanceBasis: located.basis }, { orgId: site.org_id, siteId, userId: actor.userId, at: now.toISOString() });
-    const res = await db.from("sales_evidence").insert(row).select("id");
-    if (res.error) throw new SaveError(res.error.code === "23505" ? "A sale at that address and date is already listed." : FAILED, res.error.code);
+    // The id is fixed by the run and the property, so two adds at the same moment can't both succeed.
+    const id = nearMissSaleId(siteId, add.runId, key);
+    const res = await db.from("sales_evidence").insert({ id, ...row }).select("id");
+    if (res.error) throw new SaveError(res.error.code === "23505" ? `This sale is already on file: ${nm.address}.` : FAILED, res.error.code);
     // Not used in the price, so the results don't change; stored again to keep them current.
     await storeResults(db, siteId, now);
     return { ok: true };

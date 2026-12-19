@@ -4,6 +4,7 @@
  * Messages API response, so the recorded fixtures and the SDK's objects both
  * fit. Pure, tested.
  */
+import type { SeenPage } from "./link-match.ts";
 import { addUsage, NO_USAGE, type CallUsage, type ModelUsage } from "../spend/pricing.ts";
 
 type Obj = Record<string, unknown>;
@@ -81,16 +82,23 @@ export type SeenSource = { url: string; title: string; how: "opened" | "search" 
 
 /**
  * Every page the run searched up or opened: search results and successful
- * web fetches. Only these may be cited.
+ * web fetches. Only these may be cited. `pages` (by urlKey) holds every title
+ * a page was shown with and its text when opened, to check that a sale's link
+ * is about that sale (link-match.ts); it's never stored.
  */
-export function seenSources(messages: ClaudeMessage[]): { opened: Set<string>; searched: Set<string>; list: SeenSource[] } {
+export function seenSources(messages: ClaudeMessage[]): { opened: Set<string>; searched: Set<string>; list: SeenSource[]; pages: Map<string, SeenPage> } {
   const opened = new Set<string>();
   const searched = new Set<string>();
   const list: SeenSource[] = [];
-  const add = (url: unknown, title: unknown, how: "opened" | "search") => {
+  const pages = new Map<string, SeenPage>();
+  const add = (url: unknown, title: unknown, how: "opened" | "search", body?: unknown) => {
     if (typeof url !== "string") return;
     const k = urlKey(url);
     if (!k) return;
+    const page = pages.get(k) ?? { titles: [], text: "" };
+    if (typeof title === "string" && title && !page.titles.includes(title)) page.titles.push(title);
+    if (typeof body === "string" && !page.text) page.text = body;
+    pages.set(k, page);
     const set = how === "opened" ? opened : searched;
     if (set.has(k)) return;
     set.add(k);
@@ -103,11 +111,13 @@ export function seenSources(messages: ClaudeMessage[]): { opened: Set<string>; s
       }
       if (b.type === "web_fetch_tool_result" && isObj(b.content) && b.content.type === "web_fetch_result") {
         const doc = isObj(b.content.content) ? b.content.content : {};
-        add(b.content.url, doc.title, "opened");
+        // Only text documents: a PDF's source is base64.
+        const source = isObj(doc.source) && doc.source.type === "text" ? doc.source.data : undefined;
+        add(b.content.url, doc.title, "opened", source);
       }
     }
   }
-  return { opened, searched, list };
+  return { opened, searched, list, pages };
 }
 
 export type FailedFetch = { url: string; error: string };

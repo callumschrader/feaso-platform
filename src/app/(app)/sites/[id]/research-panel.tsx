@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { SourceLink, SourceLinks } from "@/components/source-link";
+import { LINK_MISMATCH } from "@/lib/research/link-match";
 import { sourceText } from "@/lib/sites/format";
 import { NEAR_MISS_TEXT } from "@/lib/sites/near-misses";
 import { fullHref } from "@/lib/sites/routes";
@@ -294,6 +295,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                       {c.buildYear !== null && <>, built {c.buildYear}</>}
                       {c.why && <span className="text-olive/70"> ({c.why})</span>}
                       {c.url && <> <SourceLink url={c.url} /></>}
+                      {c.linkDropped && <span className="text-olive/70"> (no link: {LINK_MISMATCH})</span>}
                     </li>
                   ))}
                 </ul>
@@ -306,16 +308,25 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                 <h3 className="font-semibold">Near misses ({v.nearMisses.length})</h3>
                 <ul className="list-disc space-y-1 pl-5">
                   {v.nearMisses.map((m, i) => (
-                    <li key={i}>
+                    <li key={i} data-near-miss-sale={m.sale?.saleId}>
                       {m.address}
                       <span className="text-olive/70"> ({NEAR_MISS_TEXT[m.reason]}{m.note && m.note !== NEAR_MISS_TEXT[m.reason] ? `: ${m.note}` : ""})</span>
                       {m.url && <> <SourceLink url={m.url} /></>}
+                      {m.linkDropped && <span className="text-olive/70"> (no link: {LINK_MISMATCH})</span>}
+                      {m.sale && (
+                        <>
+                          {" "}
+                          <Link className="inline-flex min-h-11 items-center font-medium underline sm:min-h-0" href={fullHref(siteId, "sales", `sale-${m.sale.saleId}`)}>
+                            {m.sale.added ? "Added as sale" : "Already in Sales"}
+                          </Link>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
-                <Note>
+                {v.nearMisses.some((m) => !m.sale) && <Note>
                   Just outside what a comparable needs, so not added to Sales. {editable ? <Link className="font-medium underline" href={fullHref(siteId, "sales", "near-misses")}>Add one as a sale on the Sales step</Link> : "An editor can add one as a sale on the Sales step"} once you have its price.
-                </Note>
+                </Note>}
               </div>
             )}
 

@@ -201,3 +201,16 @@ describe("distance and flags", () => {
     expect(compFlags({ source: "claude", distance_m: null, sold_date: null }, "2026-12-09", false)).toEqual([]);
   });
 });
+
+describe("a sale whose link was dropped", () => {
+  const ids = { orgId: "o", siteId: "s", runId: "r" };
+  it("is stored with no link, marked; a repeat's good link is used instead when there is one", () => {
+    const a = sale({ url: null, linkDropped: true });
+    const row = saleRow(planSales([a], [], () => null).insert[0], ids);
+    expect(row).toMatchObject({ source_url: null, source_urls: [], field_sources: { source_url: { source: "link didn't match the address" } } });
+    const b = sale({ url: "https://a.example/2", seenIn: "search_only" });
+    const both = saleRow(planSales([a, b], [], () => null).insert[0], ids);
+    expect(both.source_url).toBe("https://a.example/2");
+    expect("field_sources" in both).toBe(false);
+  });
+});

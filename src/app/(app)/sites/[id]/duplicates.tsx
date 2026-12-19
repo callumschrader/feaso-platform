@@ -4,6 +4,7 @@ import { useState } from "react";
 import { buttonClass } from "@/components/ui";
 import { SourceLinks } from "@/components/source-link";
 import { duplicatePairs } from "@/lib/research/dedupe";
+import { shownLinks } from "@/lib/research/link-match";
 import { money } from "@/lib/sites/format";
 import { mergeChoice } from "@/lib/sites/merge-sales";
 import type { SaleRow, SiteBundle } from "@/lib/sites/types";
@@ -76,7 +77,7 @@ function Pair({ a, b, bundle, token, dirty, pending, startTransition, after }: P
                 {s.included ? "Used in the price" : "Not used in the price"}
                 {s.accepted === false ? " · Unconfirmed" : ""}
               </p>
-              <SourceLinks urls={[s.source_url, ...(s.source_urls ?? [])]} fallback={<span className="text-xs text-olive/60">No source link</span>} />
+              <SourceLinks urls={shownLinks(s.source, [s.source_url, ...(s.source_urls ?? [])]).urls} fallback={<span className="text-xs text-olive/60">No source link</span>} />
               <label className={`flex min-h-11 items-center gap-2 ${keepable ? "" : "text-olive/50"}`}>
                 <input type="radio" name={`${name}-keep`} className="size-5 accent-olive" checked={keep === s.id} disabled={!keepable} onChange={() => setKeep(s.id)} />
                 {keepable ? "Keep this row" : "Can't keep: the other is used in the price"}
