@@ -15,6 +15,7 @@ import { saleItemIds, testWord } from "@/lib/sites/rows";
 import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
+import { shownLinks } from "@/lib/research/link-match";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
 import type { ResearchView } from "@/lib/sites/research";
 import type { StoredResults } from "@/lib/sites/results";
@@ -340,7 +341,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
                     Possible duplicate of {dups.get(c.id)!.join(" and ")}
                   </p>
                 )}
-                <SourceLinks urls={[c.source_url, ...(c.source_urls ?? [])]} />
+                <SourceLinks urls={shownLinks(c.source, [c.source_url, ...(c.source_urls ?? [])]).urls} />
                 {match && <RowNote>Same bedrooms as the product.</RowNote>}
                 <dl className="grid grid-cols-3 gap-x-3 gap-y-1 tabular-nums sm:grid-cols-6">
                   {(

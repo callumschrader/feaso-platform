@@ -83,8 +83,9 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      report.server.ts (server-only: names/emails). Tested against staging: ledger.ts
 │     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
 │     ├─ research/           Claude research (5c-2). Pure + tested on fixtures/: prompt (system prompt, schema,
-│     │                      PROMPT_VERSION), call (request + pause_turn loop, ClaudeFn), transcript (usage,
-│     │                      sources seen, JSON), validate (the checks), comps (address key, distance, flags, sale plans), dedupe (same-sale matching, merges).
+│     │                      PROMPT_VERSION), call (request + pause_turn loop, ClaudeFn), split (planning and sales calls side by side),
+│     │                      transcript (usage, sources seen, searches, JSON), validate (the checks, near misses), link-match (is a link about its sale), comps (address key,
+│     │                      distance, flags, sale plans), dedupe (same-sale matching, merges), locate (placing a sale), suburbs (nearby suburbs).
 │     │                      client.server.ts (server-only: the SDK and ANTHROPIC_API_KEY); test-claude.ts (replay)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
@@ -109,7 +110,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      save.ts (saves, variations, stage moves and gate waivers, New site), delete.ts (Admin → Sites), recalc.ts (backfill),
 │     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
-│     │                      pure + tested: research-proposals, research-run-view, research-steps
+│     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…");
+│     │                      backfill-distances.ts (research sales' distances, tested against staging)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
 │        ├─ health.ts        server-side reachability check
@@ -121,7 +123,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  ├─ config.jsonc           CLI config (from `supabase init`)
 │  └─ migrations/            schema, RLS, grants, seed (see data-model.md)
 ├─ scripts/                  bootstrap-admin.mts (first Admin, one-off), import-sites.mts (one-off), dev-staging.mts,
-│                            recalc-results.mts (results backfill), e2e.mts (page tests, never skipped)
+│                            recalc-results.mts (results backfill), backfill-sale-distances.mts, e2e.mts (page tests, never skipped)
 ├─ tests/db/                 RLS, audit, 2FA, link, import and page tests against STAGING (`npm run test:db`)
 ├─ .env.example              variable names only
 ├─ .env.test.example         variable names for .env.test.local (staging)
@@ -172,6 +174,11 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
   - The row on file wins. A row used in the price never changes except gaining links; a different price is offered for Accept or Reject. A research or paste sale must be confirmed before "Use in price" (app and database).
 - Never store costs or tokens in `research_runs` (Analysts can read it): they live in `api_usage`. Listing price guides and results are shown in the Research panel only, never proposed.
 - Bump `PROMPT_VERSION` (`src/lib/research/prompt.ts`) whenever the prompt or schema changes.
+- **Two calls (since prompt 5c-2.6, research improvements):** planning and sales run side by side (`src/lib/research/split.ts`), each with its own system prompt (`PLANNING_PROMPT`, `SALES_PROMPT`), answer format and budget (`CALL_LIMITS`: 15/10 and 20/15 searches/fetches) and half of the run's limit. One reservation and one settlement cover both; answers are merged (`mergeAnswers`) and checked together; one call failing makes the run partial. The sales call gets the product, the last four months by name and the adjoining suburbs nearest first (`suburbs.ts`, NSW suburb boundaries). In tests `replayClaude` keeps one cursor per call kind (told apart by the system prompt, `kindOf`).
+- **Near misses** (`output.nearMisses`): a comparable with no published price, or more than one bedroom from the product, plus Claude's own. Shown in the Research panel and on the Sales step; never added automatically. "Add as sale…" (`addNearMissSale`, `save.ts`) adds an unconfirmed research sale with the price in `field_sources` as "Entered by hand". Changing a research or paste sale's price in the Sales editor does the same.
+- **One rule for "already added":** `nearMissOnFile` (same property, whatever the price or date) decides what the Sales step hides, what the Research page shows as "Added as sale" / "Already in Sales", and what `addNearMissSale` refuses. A near miss's sale has an id fixed by the run and property, so simultaneous adds can't both succeed. Context sales already on file (`contextOnFile`) aren't listed.
+- **Links must be about the address** (`src/lib/research/link-match.ts`): a seen link isn't enough. `linkMatches` refuses results pages (e.g. Domain's `/sold-listings/`) outright, then needs the address in the URL or title, or a page text mostly about it. Otherwise the link is dropped (`linkDropped`, "link didn't match the address") and the sale kept. `output.linksChecked` marks runs checked when they ran; older runs are checked when read (`storedLinks`). Show a sale's links through `shownLinks`, never its raw URLs.
+- **Placement** (`src/lib/research/locate.ts`): own address (one retry, a single near match accepted), else the parent lot of a lettered address, else the Lot/DP. Only an own-address match gives the official address, so the key keeps the letter. `distance_basis` says which; rows say "from the parent lot". Pass the callbacks the original sale objects (`planSales` asks about the kept original, never a merged copy).
 
 ## Planning lookup (Phase 5a)
 
@@ -269,6 +276,7 @@ npm run dev                    # http://localhost:3000
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
+| `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
 | `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--apply]` | recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
@@ -301,6 +309,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Research improvements deploy (branch `research-comps`):** `sales_evidence_research_fields` (`field_sources`, `distance_basis`) is applied to staging (19 Dec 2026) and production (19 Dec 2026, with the owner's approval; production types identical to staging's). `backfill:distances` has run on both (production 19 Dec 2026, with the owner's approval: 5 sales, none left). No recalculation needed (the engine reads neither column).
 - **A2b deploy:** `sales_evidence_distinct_from` is applied to staging and production (18 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (the engine doesn't read it).
 - **A2 deploy:** `site_stages` (`prior_to_offer` status + `sites.gate_waivers`) is applied to staging and production (15 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes read neither column, nor the mode).
 - **Pathway P3 deploy:** no migration and no recalculation (nothing stored reads the evaluator).

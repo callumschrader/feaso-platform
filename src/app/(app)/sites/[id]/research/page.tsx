@@ -64,7 +64,7 @@ async function ResearchContent({ params }: Props) {
         <ResearchRunPanel
           siteId={s.id}
           token={d.token}
-          view={readResearchRun(d.bundle.researchRun)}
+          view={readResearchRun(d.bundle.researchRun, d.bundle.sales)}
           editable={d.editable}
           hasAddress={!!s.address?.trim()}
           available={claudeConfigured()}

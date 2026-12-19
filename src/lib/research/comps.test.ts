@@ -24,6 +24,39 @@ const sale = (over: Partial<ResearchSale>): ResearchSale => ({
   ...over,
 });
 
+describe("planSales asks about the sales it was given", () => {
+  it("passes the original sale (not a merged copy) to the distance and register callbacks", () => {
+    // Regression (research improvements part 1): every research sale was stored with no distance,
+    // because the callers look sales up by object and planSales passed them a copy.
+    const a = sale({ address: "37B Earlwood Avenue, Earlwood", url: "https://a.example/1" });
+    const b = sale({ address: "5 Karool Avenue, Earlwood", soldDate: "2026-04-29", url: "https://a.example/2" });
+    const dist = new Map([[a, 450], [b, 900]]);
+    const official = new Map([[a, "37B EARLWOOD AVENUE EARLWOOD"], [b, "5 KAROOL AVENUE EARLWOOD"]]);
+    const p = planSales([a, b], [], (s) => dist.get(s) ?? null, { sale: (s) => official.get(s) ?? null });
+    expect(p.insert.map((s) => [s.address, s.distanceM, s.addressKey])).toEqual([
+      ["37B Earlwood Avenue, Earlwood", 450, "37B EARLWOOD AVENUE EARLWOOD"],
+      ["5 Karool Avenue, Earlwood", 900, "5 KAROOL AVENUE EARLWOOD"],
+    ]);
+  });
+
+  it("records what a distance is measured from: the address unless told otherwise; none without a distance", () => {
+    const a = sale({ address: "37B Earlwood Avenue, Earlwood", url: "https://a.example/1" });
+    const b = sale({ address: "5 Karool Avenue, Earlwood", soldDate: "2026-04-29", url: "https://a.example/2" });
+    const c = sale({ address: "9 Nowhere St, Earlwood", soldDate: "2026-03-29", url: "https://a.example/3" });
+    const p = planSales([a, b, c], [], (s) => (s === c ? null : 500), { basis: (s) => (s === a ? "parent_lot" : null) });
+    expect(p.insert.map((s) => s.distanceBasis)).toEqual(["parent_lot", "address", null]);
+    expect(p.insert.map((s) => saleRow(s, { orgId: "o", siteId: "s", runId: "r" }).distance_basis)).toEqual(["parent_lot", "address", null]);
+  });
+
+  it("asks about the kept sale when two finds are the same sale", () => {
+    const opened = sale({ url: "https://a.example/1", seenIn: "opened" });
+    const repeat = sale({ url: "https://a.example/2", gfa: null, land: null, seenIn: "search_only" });
+    const p = planSales([repeat, opened], [], (s) => (s === opened ? 300 : s === repeat ? 999 : null));
+    expect(p.insert).toHaveLength(1);
+    expect(p.insert[0].distanceM).toBe(300);
+  });
+});
+
 describe("addressKey", () => {
   it("normalises case, punctuation, state, postcode and street types", () => {
     expect(addressKey("2/12 Banks St., Earlwood NSW 2206")).toBe("2/12 BANKS STREET EARLWOOD");
@@ -166,5 +199,18 @@ describe("distance and flags", () => {
     expect(compFlags({ source: "claude", distance_m: null, sold_date: "2026-06-01" }, "2026-12-09", true)).toEqual(["not-found"]);
     expect(compFlags({ source: "manual", distance_m: null, sold_date: "2026-06-01" }, "2026-12-09", true)).toEqual([]);
     expect(compFlags({ source: "claude", distance_m: null, sold_date: null }, "2026-12-09", false)).toEqual([]);
+  });
+});
+
+describe("a sale whose link was dropped", () => {
+  const ids = { orgId: "o", siteId: "s", runId: "r" };
+  it("is stored with no link, marked; a repeat's good link is used instead when there is one", () => {
+    const a = sale({ url: null, linkDropped: true });
+    const row = saleRow(planSales([a], [], () => null).insert[0], ids);
+    expect(row).toMatchObject({ source_url: null, source_urls: [], field_sources: { source_url: { source: "link didn't match the address" } } });
+    const b = sale({ url: "https://a.example/2", seenIn: "search_only" });
+    const both = saleRow(planSales([a, b], [], () => null).insert[0], ids);
+    expect(both.source_url).toBe("https://a.example/2");
+    expect("field_sources" in both).toBe(false);
   });
 });

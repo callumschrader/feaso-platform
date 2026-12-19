@@ -12,8 +12,9 @@ import { siteGates } from "@/lib/sites/gates";
 import { toResolve } from "@/lib/sites/to-resolve";
 import { duplicatePairs } from "@/lib/research/dedupe";
 import { evaluateSite, isCurrent, readStoredResults } from "@/lib/sites/results";
-import { CONFLICT, createSite, GATE_OPEN, keepBothSales, mergeSales, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
+import { addNearMissSale, CONFLICT, createSite, GATE_OPEN, keepBothSales, NEAR_MISS_GONE, mergeSales, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
 import { resultsCurrent } from "@/lib/sites/staleness";
+import type { FetchFn } from "@/lib/planning/arcgis";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { MARRICKVILLE, PRODUCT, seedFeasoSites } from "./feaso-fixtures";
 
@@ -274,6 +275,93 @@ describe("possible duplicates: Same sale – merge (A2b)", () => {
     // Asking again is refused: the pair is no longer flagged.
     expect((await keepBothSales(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, await token(db, w.a.sharedSite), req)).ok).toBe(false);
     await w.admin.from("sales_evidence").delete().in("id", [inPrice, research]);
+  });
+});
+
+describe("near misses: Add as sale… (research improvements part 2)", () => {
+  const URL = "https://www.example.com/sold/37b-nearmiss-street";
+  /** The address register's answer: the sale's official address at a point. */
+  const register: FetchFn = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ features: [{ attributes: { address: "37B NEARMISS STREET TESTVILLE" }, geometry: { x: 151.1305, y: -33.9205 } }] }) });
+  const request = (runId: string, over: Record<string, unknown> = {}) => ({ runId, index: 0, address: "37B Nearmiss St, Testville", price: 2582500, soldDate: "2026-09-25", beds: 5, ...over });
+  let runId = "";
+  let where: { lat: number | null; lng: number | null } = { lat: null, lng: null };
+
+  beforeAll(async () => {
+    const site = await siteRow(w.a.sharedSite);
+    where = { lat: site.lat as number | null, lng: site.lng as number | null };
+    ok(await w.admin.from("sites").update({ lat: -33.92, lng: 151.13 }).eq("id", w.a.sharedSite), "place the site");
+    const run = must(
+      await w.admin
+        .from("research_runs")
+        .insert({
+          org_id: w.orgA,
+          site_id: w.a.sharedSite,
+          kind: "research",
+          status: "ok",
+          step_claude: { output: { nearMisses: [{ address: "37B Nearmiss St, Testville", reason: "price not published", note: "Price withheld", soldDate: "2026-09-25", precision: "day", price: null, beds: 5, gfa: 210, description: "New duplex half.", url: URL, seenIn: "opened" }] } },
+        })
+        .select("id")
+        .single(),
+      "run",
+    ) as { id: string };
+    runId = run.id;
+  });
+
+  afterAll(async () => {
+    await w.admin.from("sales_evidence").delete().eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville");
+    await w.admin.from("research_runs").delete().eq("id", runId);
+    await w.admin.from("sites").update(where).eq("id", w.a.sharedSite);
+  });
+
+  it("editors only; a changed list and missing price are refused", async () => {
+    const t = await token(w.users.aAnalyst1.client, w.a.sharedSite);
+    expect(await addNearMissSale(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, t, request(runId), register)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect(await addNearMissSale(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), w.a.sharedSite, t, request(runId), register)).toEqual({ ok: false, error: NOT_ALLOWED });
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    expect(await addNearMissSale(db, me, w.a.sharedSite, t, request(runId, { address: "38 Other St" }), register)).toEqual({ ok: false, error: NEAR_MISS_GONE });
+    expect(await addNearMissSale(db, me, w.a.sharedSite, t, request(runId, { price: null }), register)).toMatchObject({ ok: false, errors: ["Price: enter the sale price"] });
+  });
+
+  it("adds a research sale: unconfirmed, not used, licensed, link kept, placed, price entered by hand; audited; then refused as on file", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    expect(await addNearMissSale(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), request(runId), register)).toEqual({ ok: true });
+    const row = must(await w.admin.from("sales_evidence").select("*").eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville").single(), "row") as Record<string, unknown>;
+    expect(row).toMatchObject({ source: "claude", licensed: true, accepted: false, included: false, run_id: runId, source_url: URL, seen_in: "opened", address_key: "37B NEARMISS STREET TESTVILLE", distance_basis: "address", beds: 5 });
+    expect(Number(row.price)).toBe(2582500);
+    // 151.1305, -33.9205 from 151.13, -33.92: about 73 m.
+    expect(Number(row.distance_m)).toBeGreaterThan(60);
+    expect(Number(row.distance_m)).toBeLessThan(90);
+    expect(row.field_sources).toMatchObject({ price: { source: "Entered by hand", by: w.users.aAnalyst1.id } });
+    expect((await audit("sales_evidence", row.id as string)).some((x) => x.action === "create" && x.user_id === w.users.aAnalyst1.id)).toBe(true);
+
+    const again = await addNearMissSale(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), request(runId), register);
+    const onFile = { ok: false, error: "This sale is already on file: 37B Nearmiss St, Testville." };
+    expect(again).toEqual(onFile);
+    // Another price and a date years apart don't get it in twice either.
+    expect(await addNearMissSale(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), request(runId, { price: 1500000, soldDate: "2023-02-01" }), register)).toEqual(onFile);
+  });
+
+  it("two adds at the same moment: only one gets in", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    ok(await w.admin.from("sales_evidence").delete().eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville"), "clear");
+    const t = await token(db, w.a.sharedSite);
+    const both = await Promise.all([addNearMissSale(db, me, w.a.sharedSite, t, request(runId), register), addNearMissSale(db, me, w.a.sharedSite, t, request(runId, { soldDate: "2026-06-25" }), register)]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const rows = must(await w.admin.from("sales_evidence").select("id").eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville"), "rows") as unknown[];
+    expect(rows).toHaveLength(1);
+  });
+
+  it("changing a research sale's price in the Sales editor records Entered by hand", async () => {
+    const db = w.users.aAnalyst1.client;
+    const b = (await loadSiteBundle(db, w.a.sharedSite, { includeResearch: false }))!;
+    const drafts = b.sales.map((s) => ({ id: s.id, address: s.address, sold_date: s.sold_date, price: s.address === "37B Nearmiss St, Testville" ? 2600000 : s.price, land_m2: s.land_m2, gfa_m2: s.gfa_m2, beds: s.beds, baths: s.baths, cars: s.cars, adjustment_pct: s.adjustment_pct, source_url: s.source_url, licensed: s.licensed, included: s.included }));
+    expect(await saveEdit(db, actor(w.users.aAnalyst1, "analyst"), w.a.sharedSite, versionToken(b), "sales", { sales: drafts })).toEqual({ ok: true });
+    const row = must(await w.admin.from("sales_evidence").select("price, field_sources").eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville").single(), "row") as { price: number; field_sources: { price: { source: string; by: string; at: string } } };
+    expect(Number(row.price)).toBe(2600000);
+    expect(row.field_sources.price).toMatchObject({ source: "Entered by hand", by: w.users.aAnalyst1.id });
   });
 });
 

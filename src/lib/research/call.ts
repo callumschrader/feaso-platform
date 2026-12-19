@@ -20,15 +20,18 @@
  * the run is settled at its actual cost.
  */
 import { costUsd, NO_USAGE, addUsage, type CallUsage } from "../spend/pricing.ts";
-import { OUTPUT_SCHEMA, SYSTEM_PROMPT, userMessage, type PromptInput } from "./prompt.ts";
+import { schemaFor, SYSTEM_PROMPTS, userMessage, type CallKind, type PromptInput } from "./prompt.ts";
 import { answerText, extractJson, usageOf, usedFallback, type ClaudeMessage } from "./transcript.ts";
 import { shapeProblems } from "./validate.ts";
 
 export const RESEARCH_MODEL = "claude-opus-5-5";
 export const PASTE_MODEL = "claude-sonnet-5-5";
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-export const MAX_SEARCHES = 25;
-export const MAX_FETCHES = 15;
+/** Search and fetch budgets per call (part 4: planning and sales run side by side, 35 searches and 25 fetches in all). */
+export const CALL_LIMITS: Record<CallKind, { searches: number; fetches: number }> = {
+  planning: { searches: 15, fetches: 10 },
+  sales: { searches: 20, fetches: 15 },
+};
 export const MAX_FETCH_TOKENS = 20_000;
 export const MAX_CONTINUATIONS = 3;
 export const MAX_TOKENS = 32_000;
@@ -46,25 +49,26 @@ export type CallSettings = {
   structured?: boolean;
 };
 
-export function researchRequest(input: PromptInput, s: CallSettings = {}): ClaudeRequest {
+export function researchRequest(input: PromptInput, s: CallSettings = {}, kind: CallKind = "planning"): ClaudeRequest {
+  const limits = CALL_LIMITS[kind];
   return {
     model: s.model ?? RESEARCH_MODEL,
     max_tokens: MAX_TOKENS,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     // Fixed system prompt (with the answer format), cached across runs.
-    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: s.effort ?? "medium", ...(s.structured ? { format: { type: "json_schema", schema: OUTPUT_SCHEMA } } : {}) },
+    system: [{ type: "text", text: SYSTEM_PROMPTS[kind], cache_control: { type: "ephemeral" } }],
+    output_config: { effort: s.effort ?? "medium", ...(s.structured ? { format: { type: "json_schema", schema: schemaFor(kind) } } : {}) },
     tools: [
       {
         type: "web_search_20260318",
         name: "web_search",
-        max_uses: MAX_SEARCHES,
+        max_uses: limits.searches,
         user_location: { type: "approximate", country: "AU", region: "New South Wales", city: "Sydney", timezone: "Australia/Sydney" },
       },
-      { type: "web_fetch_20260318", name: "web_fetch", max_uses: MAX_FETCHES, max_content_tokens: MAX_FETCH_TOKENS },
+      { type: "web_fetch_20260318", name: "web_fetch", max_uses: limits.fetches, max_content_tokens: MAX_FETCH_TOKENS },
     ],
-    messages: [{ role: "user", content: userMessage(input) }],
+    messages: [{ role: "user", content: userMessage(input, kind) }],
   };
 }
 
@@ -106,11 +110,17 @@ export class CallError extends Error {
   }
 }
 
+/** The kind of call a request is (by its system prompt). */
+export function kindOf(req: ClaudeRequest): CallKind {
+  const text = (req.system as { text?: string }[] | undefined)?.[0]?.text;
+  return text === SYSTEM_PROMPTS.sales ? "sales" : "planning";
+}
+
 /** Why an answer can't be used ([] if it can), and the parsed answer. */
-function readAnswer(msg: ClaudeMessage): { answer: unknown; problems: string[] } {
+function readAnswer(msg: ClaudeMessage, kind: CallKind): { answer: unknown; problems: string[] } {
   const answer = extractJson(answerText(msg));
   if (!answer) return { answer: null, problems: ["it wasn't valid JSON"] };
-  return { answer, problems: shapeProblems(answer) };
+  return { answer, problems: shapeProblems(answer, kind) };
 }
 
 /**
@@ -125,6 +135,7 @@ export async function runCall(claude: ClaudeFn, request: ClaudeRequest, limitUsd
   let container: string | null = null;
   let req = request;
   let formatRetried = false;
+  const kind = kindOf(request);
 
   const send = async (convo: ClaudeRequest["messages"]): Promise<ClaudeMessage> => {
     for (;;) {
@@ -179,14 +190,14 @@ export async function runCall(claude: ClaudeFn, request: ClaudeRequest, limitUsd
   if (last.stop_reason === "refusal") return done({ error: "Claude declined the request." });
   if (last.stop_reason === "pause_turn") return done({ error: costUsd(usage).usd >= limitUsd ? "Stopped at the run's spending limit." : "Stopped after too many continuations." });
 
-  let read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last);
+  let read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last, kind);
   if (!read.problems.length) return done({ answer: read.answer });
 
   // One repair attempt, if there's budget left for it.
   if (costUsd(usage).usd >= limitUsd) return done({ error: `The answer couldn't be used (${read.problems.join("; ")}), and the run reached its spending limit.` });
   ({ last } = await converse([...convo, { role: "user", content: repairMessage(read.problems) }]));
   if (last.stop_reason === "refusal") return done({ error: "Claude declined the request.", repair: "failed" });
-  read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last);
+  read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last, kind);
   if (read.problems.length) return done({ error: `The answer couldn't be used, even after one repair attempt (${read.problems.join("; ")}).`, repair: "failed" });
   return done({ answer: read.answer, repair: "ok" });
 }

@@ -11,7 +11,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
-import { createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
+import { addNearMissSale, createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
@@ -485,6 +485,63 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(last.body)).toContain("Review the gate");
       const bad = await get(`/sites/${w.a.sharedSite}/full/research`, cookie);
       expect(bad.body).not.toContain('data-testid="step-rail"');
+    });
+
+    it("near misses: on the Sales step with Add as sale… and on the Research page; once added, both pages say so; context sales on file and wrong links never show", async () => {
+      const run = must(
+        await w.admin
+          .from("research_runs")
+          .insert({
+            org_id: w.orgA,
+            site_id: w.a.sharedSite,
+            kind: "research",
+            status: "ok",
+            started_at: new Date().toISOString(),
+            step_claude: { output: { nearMisses: [{ address: "37B Pagetest Ave, Testville", reason: "price not published", note: "Price withheld", soldDate: "2026-09-25", url: "https://www.example.com/sold/37b-pagetest-ave" }], context: [
+              { address: "37B Pagetest Ave, Testville", soldDate: "2026-09-25", precision: "day", price: 2582500, why: "ctx-on-file", url: "https://www.example.com/sold/37b-pagetest-ave" },
+              { address: "44 Pagetest Ave, Testville", soldDate: "2025-03-27", precision: "day", price: 2975000, why: "ctx-wrong-link", url: "https://www.domain.com.au/sold-listings/testville-nsw-2206/duplex/" },
+            ] } },
+          })
+          .select("id")
+          .single(),
+        "run",
+      ) as { id: string };
+      try {
+        const cookie = await cookieFor(w.users.aAnalyst1);
+        const sales = await get(full(w.a.sharedSite, "sales"), cookie);
+        expect(sales.body).toContain('data-testid="near-misses"');
+        expect(text(sales.body)).toContain("37B Pagetest Ave, Testville");
+        expect(text(sales.body)).toContain("Price not published");
+        expect(text(sales.body)).toContain("Add as sale…");
+        const research = await get(`/sites/${w.a.sharedSite}/research`, cookie);
+        expect(research.body).toContain('data-testid="research-near-misses"');
+        expect(research.body).toContain(`/sites/${w.a.sharedSite}/full/sales#near-misses`);
+        const viewer = await get(full(w.a.sharedSite, "sales"), await cookieFor(w.users.aViewer));
+        expect(viewer.body).not.toContain("37B Pagetest Ave");
+        // The wrong link is dropped and says so; the sale itself stays.
+        expect(text(research.body)).toContain("44 Pagetest Ave, Testville");
+        expect(text(research.body)).toContain("no link: link didn");
+        expect(research.body).not.toContain("sold-listings/testville");
+        expect(text(research.body)).toContain("ctx-on-file");
+        expect(text(research.body)).not.toContain("Added as sale");
+
+        const db = w.users.aAnalyst1.client;
+        const bundle = (await loadSiteBundle(db, w.a.sharedSite, { includeResearch: false }))!;
+        const noMatch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ features: [] }) });
+        expect(await addNearMissSale(db, { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" }, w.a.sharedSite, versionToken(bundle), { runId: run.id, index: 0, address: "37B Pagetest Ave, Testville", price: 2582500, soldDate: "2026-09-25" }, noMatch)).toEqual({ ok: true });
+        const added = must(await w.admin.from("sales_evidence").select("id").eq("site_id", w.a.sharedSite).eq("address", "37B Pagetest Ave, Testville").single(), "added") as { id: string };
+        const sales2 = await get(full(w.a.sharedSite, "sales"), cookie);
+        expect(sales2.body).not.toContain('data-testid="near-misses"');
+        expect(sales2.body).toContain(`id="sale-${added.id}"`);
+        const research2 = await get(`/sites/${w.a.sharedSite}/research`, cookie);
+        expect(research2.body).toContain(`href="/sites/${w.a.sharedSite}/full/sales#sale-${added.id}"`);
+        expect(text(research2.body)).toContain("Added as sale");
+        expect(text(research2.body)).not.toContain("Add one as a sale on the Sales step");
+        expect(text(research2.body)).not.toContain("ctx-on-file");
+      } finally {
+        await w.admin.from("sales_evidence").delete().eq("site_id", w.a.sharedSite).eq("address", "37B Pagetest Ave, Testville");
+        await w.admin.from("research_runs").delete().eq("id", run.id);
+      }
     });
 
     it("the rail counts To resolve items per step: Site and planning has the unconfirmed frontage control", async () => {

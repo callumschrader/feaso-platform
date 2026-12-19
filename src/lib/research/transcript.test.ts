@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { costUsd } from "../spend/pricing.ts";
 import fixture from "./fixtures/earlwood.json" with { type: "json" };
-import { answerText, extractJson, seenSources, urlKey, usageOf, usedFallback, type ClaudeMessage } from "./transcript.ts";
+import { answerText, extractJson, seenForStore, seenRank, seenSources, toolActivity, urlKey, usageOf, usedFallback, type ClaudeMessage, type SeenSource } from "./transcript.ts";
 
 const msgs = fixture.responses as unknown as ClaudeMessage[];
 
@@ -81,5 +81,66 @@ describe("answerText and extractJson", () => {
     expect(extractJson('Result: {"a":{"b":2}} done')).toEqual({ a: { b: 2 } });
     expect(extractJson("[1,2]")).toBeNull();
     expect(extractJson("no json")).toBeNull();
+  });
+});
+
+describe("toolActivity", () => {
+  it("lists each search query in order", () => {
+    expect(toolActivity(msgs).queries).toEqual([
+      "43 Prince Edward Ave Earlwood sold",
+      "Canterbury-Bankstown LEP 2023 dual occupancy 4.1A",
+      "Earlwood new duplex sold 2026",
+      "Canterbury Bankstown flood Earlwood",
+      "Earlwood duplex sold Banks Street",
+    ]);
+    expect(toolActivity(msgs).failedFetches).toEqual([]);
+  });
+
+  it("lists each fetch that failed, with its link and error code, including searches and fetches run from code", () => {
+    const m: ClaudeMessage = {
+      model: "claude-opus-5-5",
+      stop_reason: "end_turn",
+      usage: {},
+      content: [
+        { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "sold Earlwood duplex November 2026" }, caller: { type: "code_execution_20260120" } },
+        { type: "server_tool_use", id: "f1", name: "web_fetch", input: { url: "https://adrianwilliam.com.au/3307/37a" } },
+        { type: "web_fetch_tool_result", tool_use_id: "f1", content: { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" } },
+        { type: "server_tool_use", id: "f2", name: "web_fetch", input: { url: "https://ok.example/a" } },
+        { type: "web_fetch_tool_result", tool_use_id: "f2", content: { type: "web_fetch_result", url: "https://ok.example/a", content: {} } },
+        { type: "web_fetch_tool_result", tool_use_id: "unknown", content: { type: "web_fetch_tool_result_error" } },
+      ],
+    };
+    expect(toolActivity([m])).toEqual({
+      queries: ["sold Earlwood duplex November 2026"],
+      failedFetches: [
+        { url: "https://adrianwilliam.com.au/3307/37a", error: "url_not_accessible" },
+        { url: "", error: "web_fetch_tool_result_error" },
+      ],
+    });
+  });
+});
+
+describe("seenForStore", () => {
+  const s = (url: string, title: string, how: SeenSource["how"] = "search"): SeenSource => ({ url, title, how });
+
+  it("ranks sales pages first, then planning, then the rest", () => {
+    expect(seenRank(s("https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/", "Duplexes sold"))).toBe(0);
+    expect(seenRank(s("https://legislation.nsw.gov.au/view/epi-2023-0336", "Canterbury-Bankstown LEP 2023"))).toBe(1);
+    expect(seenRank(s("https://www.yourinvestmentpropertymag.com.au/top-suburbs", "Suburb profile"))).toBe(2);
+  });
+
+  it("keeps one entry per page (the opened one), sales pages first, up to the cap", () => {
+    const list = [
+      s("https://legislation.nsw.gov.au/a", "LEP"),
+      s("https://example.com/news", "News"),
+      s("https://www.domain.com.au/37b-earlwood-avenue", "Sold 37B Earlwood Avenue"),
+      s("https://www.domain.com.au/37b-earlwood-avenue/", "", "opened"),
+    ];
+    expect(seenForStore(list)).toEqual([
+      s("https://www.domain.com.au/37b-earlwood-avenue/", "Sold 37B Earlwood Avenue", "opened"),
+      s("https://legislation.nsw.gov.au/a", "LEP"),
+      s("https://example.com/news", "News"),
+    ]);
+    expect(seenForStore(list, 2).map((x) => x.title)).toEqual(["Sold 37B Earlwood Avenue", "LEP"]);
   });
 });

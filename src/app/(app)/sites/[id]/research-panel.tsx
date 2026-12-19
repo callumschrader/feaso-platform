@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { SourceLink, SourceLinks } from "@/components/source-link";
+import { LINK_MISMATCH } from "@/lib/research/link-match";
 import { sourceText } from "@/lib/sites/format";
+import { NEAR_MISS_TEXT } from "@/lib/sites/near-misses";
+import { fullHref } from "@/lib/sites/routes";
 import type { Proposal } from "@/lib/sites/proposals";
 import type { ResearchRunView } from "@/lib/sites/research-run-view";
 import type { StepState, Steps } from "@/lib/sites/research-steps";
@@ -39,9 +43,11 @@ type Props = {
 
 const STEP_LABEL: [keyof Steps, string][] = [
   ["planning", "Planning lookup"],
-  ["claude", "Web research (Claude)"],
+  ["claude", "Planning research (Claude)"],
+  ["sales_research", "Sales research (Claude)"],
   ["sales", "Comparable sales"],
 ];
+const PLACE_WORDS: Record<string, string> = { "no match": "not found", "several matches": "more than one match", timeout: "the register didn't answer in time", error: "the register lookup failed" };
 const STATE_TEXT: Record<StepState, string> = { waiting: "Waiting", running: "Running…", done: "Done", failed: "Failed", skipped: "Skipped" };
 const STATUS_TEXT: Record<ResearchRunView["status"], string> = {
   running: "Running. This takes a few minutes; you can leave the page and come back.",
@@ -57,14 +63,19 @@ const when = (iso: string | null) =>
 function StepList({ steps }: { steps: Steps }) {
   return (
     <ol className="space-y-1 text-sm" data-testid="research-steps">
-      {STEP_LABEL.map(([k, label]) => (
-        <li key={k} className="flex flex-wrap gap-2" data-step={k} data-state={steps[k].status}>
-          <span className="font-medium">{label}:</span>
-          <span>{STATE_TEXT[steps[k].status]}</span>
-          {k === "planning" && steps.planning.reused && <span className="text-olive/70">(reused a lookup from the last 7 days)</span>}
-          {k === "sales" && steps.sales.status === "done" && <span className="text-olive/70">({steps.sales.added ?? 0} added, unconfirmed)</span>}
-        </li>
-      ))}
+      {STEP_LABEL.map(([k, label]) => {
+        const st = steps[k];
+        // Older runs made one call: no separate sales research, and the call was "Web research".
+        if (!st) return null;
+        return (
+          <li key={k} className="flex flex-wrap gap-2" data-step={k} data-state={st.status}>
+            <span className="font-medium">{k === "claude" && !steps.sales_research ? "Web research (Claude)" : label}:</span>
+            <span>{STATE_TEXT[st.status]}</span>
+            {k === "planning" && steps.planning.reused && <span className="text-olive/70">(reused a lookup from the last 7 days)</span>}
+            {k === "sales" && steps.sales.status === "done" && <span className="text-olive/70">({steps.sales.added ?? 0} added, unconfirmed)</span>}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -284,10 +295,38 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                       {c.buildYear !== null && <>, built {c.buildYear}</>}
                       {c.why && <span className="text-olive/70"> ({c.why})</span>}
                       {c.url && <> <SourceLink url={c.url} /></>}
+                      {c.linkDropped && <span className="text-olive/70"> (no link: {LINK_MISMATCH})</span>}
                     </li>
                   ))}
                 </ul>
                 <Note>Established or older stock: not comparables, not added to Sales, never used in the price.</Note>
+              </div>
+            )}
+
+            {v.nearMisses.length > 0 && (
+              <div className="space-y-1 text-sm" data-testid="research-near-misses">
+                <h3 className="font-semibold">Near misses ({v.nearMisses.length})</h3>
+                <ul className="list-disc space-y-1 pl-5">
+                  {v.nearMisses.map((m, i) => (
+                    <li key={i} data-near-miss-sale={m.sale?.saleId}>
+                      {m.address}
+                      <span className="text-olive/70"> ({NEAR_MISS_TEXT[m.reason]}{m.note && m.note !== NEAR_MISS_TEXT[m.reason] ? `: ${m.note}` : ""})</span>
+                      {m.url && <> <SourceLink url={m.url} /></>}
+                      {m.linkDropped && <span className="text-olive/70"> (no link: {LINK_MISMATCH})</span>}
+                      {m.sale && (
+                        <>
+                          {" "}
+                          <Link className="inline-flex min-h-11 items-center font-medium underline sm:min-h-0" href={fullHref(siteId, "sales", `sale-${m.sale.saleId}`)}>
+                            {m.sale.added ? "Added as sale" : "Already in Sales"}
+                          </Link>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {v.nearMisses.some((m) => !m.sale) && <Note>
+                  Just outside what a comparable needs, so not added to Sales. {editable ? <Link className="font-medium underline" href={fullHref(siteId, "sales", "near-misses")}>Add one as a sale on the Sales step</Link> : "An editor can add one as a sale on the Sales step"} once you have its price.
+                </Note>}
               </div>
             )}
 
@@ -345,6 +384,53 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, av
                     <li key={i}>{g}</li>
                   ))}
                 </ul>
+              </details>
+            )}
+
+            {(v.queries.length > 0 || v.failedFetches.length > 0 || v.placement) && (
+              <details className="text-sm" data-testid="research-activity">
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">How the research searched</summary>
+                <div className="space-y-2 pb-2">
+                  {v.placement && (
+                    <p>
+                      Sales placed on the address register (for distances): {v.placement.placed} of {v.placement.of}.
+                      {v.placement.misses.length > 0 && <> Not placed: {v.placement.misses.map((m) => `${m.address} (${PLACE_WORDS[m.why] ?? m.why})`).join("; ")}.</>}
+                      {v.placement.approx.length > 0 && <> Measured from {v.placement.approx.map((m) => `the ${m.why === "lot" ? "lot" : "parent lot"} for ${m.address}`).join("; ")} (the address isn&apos;t on the register yet).</>}
+                    </p>
+                  )}
+                  {(
+                    [
+                      [v.salesQueries.length ? "Planning searches" : "Searches", v.queries],
+                      ["Sales searches", v.salesQueries],
+                    ] as const
+                  ).map(([title, qs]) =>
+                    qs.length > 0 ? (
+                      <div key={title}>
+                        <h4 className="font-medium">
+                          {title} ({qs.length})
+                        </h4>
+                        <ol className="list-decimal space-y-0.5 pl-5">
+                          {qs.map((q, i) => (
+                            <li key={i}>{q}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    ) : null,
+                  )}
+                  {v.suburbs.length > 0 && <p>Suburbs searched for sales, nearest first: {v.suburbs.join(", ")}.</p>}
+                  {v.failedFetches.length > 0 && (
+                    <div>
+                      <h4 className="font-medium">Pages it couldn&rsquo;t open ({v.failedFetches.length})</h4>
+                      <ul className="space-y-1">
+                        {v.failedFetches.map((f, i) => (
+                          <li key={i}>
+                            <SourceLink url={f.url} /> <span className="text-olive/80">{f.error}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               </details>
             )}
 

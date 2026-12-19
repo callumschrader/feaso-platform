@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./fixtures/earlwood.json" with { type: "json" };
-import { answerText, extractJson, seenSources, type ClaudeMessage } from "./transcript.ts";
+import { answerText, extractJson, seenSources, urlKey, type ClaudeMessage } from "./transcript.ts";
 import { matchesPortal, parseSaleDate, shapeProblems, validateOutput } from "./validate.ts";
 
 const msgs = fixture.responses as unknown as ClaudeMessage[];
@@ -102,6 +102,17 @@ describe("parseSaleDate", () => {
   });
 });
 
+describe("shapeProblems per call (part 4)", () => {
+  it("a planning answer needs no sales; a sales answer needs no controls, and neither checks the other's keys", () => {
+    const planning = { listing: null, controls: {}, lmr: {}, dcp: [], constraints: [], summary: "", gaps: [], sources: [], sales: ["junk"] };
+    const sales = { sales: [], summary: "", gaps: [], sources: [], controls: { zone: "junk" } };
+    expect(shapeProblems(planning, "planning")).toEqual([]);
+    expect(shapeProblems(sales, "sales")).toEqual([]);
+    expect(shapeProblems(sales, "planning")).toContain('"listing" is missing');
+    expect(shapeProblems({ summary: "", gaps: [], sources: [] }, "sales")).toEqual(['"sales" is missing']);
+  });
+});
+
 describe("shapeProblems", () => {
   it("accepts the fixture's answer and names what's wrong otherwise", () => {
     expect(shapeProblems(raw)).toEqual([]);
@@ -148,5 +159,106 @@ describe("planning values that match the Portal", () => {
     expect(matchesPortal("zone", "R3 Medium Density", portal)).toBe(false);
     expect(matchesPortal("maxFSR", 0.5, portal)).toBe(false);
     expect(matchesPortal("minLot", 460, portal)).toBe(false);
+  });
+});
+
+describe("near misses (research improvements part 2)", () => {
+  const url = "https://www.domain.com.au/37b-earlwood-avenue-earlwood-nsw-2206-2021111635";
+  const seen = { opened: new Set([urlKey(url)!]), searched: new Set<string>() };
+  const base = { address: "37B Earlwood Ave, Earlwood", date: "2026-09-25", price: 2_582_500, product: "duplex half", newBuild: true, buildYear: 2025, beds: 4, gfa: 160, url };
+  const spec = { beds: 4, baths: 3, gfaEach: 154 };
+  const run = (s: Record<string, unknown>, extra: Record<string, unknown> = {}) => validateOutput({ sales: [{ ...base, ...s }], ...extra }, seen, TODAY, undefined, spec);
+
+  it("a comparable without a published price becomes a near miss, not dropped, and isn't an issue", () => {
+    const r = run({ price: null, note: "Sold, price withheld" });
+    expect(r.output.sales).toEqual([]);
+    expect(r.output.nearMisses).toEqual([expect.objectContaining({ address: "37B Earlwood Ave, Earlwood", reason: "price not published", note: "Sold, price withheld", price: null, soldDate: "2026-09-25", seenIn: "opened", url })]);
+    expect(r.issues).toEqual([]);
+  });
+
+  it("a missing (not null) price is still dropped", () => {
+    const r = run({ price: undefined });
+    expect(r.output.nearMisses).toEqual([]);
+    expect(r.issues.join("\n")).toMatch(/price missing or out of range/);
+  });
+
+  it("±1 bedroom is a comparable; further out is a near miss; floor area is never a filter", () => {
+    expect(run({ beds: 5 }).output.sales).toHaveLength(1);
+    expect(run({ beds: 3 }).output.sales).toHaveLength(1);
+    expect(run({ gfa: 400 }).output.sales).toHaveLength(1);
+    const beds = run({ beds: 6 }).output;
+    expect(beds.sales).toEqual([]);
+    expect(beds.nearMisses[0]).toMatchObject({ reason: "bedrooms differ", note: "6 bedrooms against your 4", price: 2_582_500 });
+  });
+
+  it("with no product given, bedrooms don't filter", () => {
+    expect(validateOutput({ sales: [{ ...base, beds: 7 }] }, seen, TODAY).output.sales).toHaveLength(1);
+  });
+
+  it("an older sale stays a sale (flagged on the Sales step), not a near miss", () => {
+    expect(run({ date: "2024-10-01" }).output.sales).toHaveLength(1);
+  });
+
+  it("the researcher's own near misses need a seen link and a known reason; repeats are skipped", () => {
+    const r = run({}, {
+      nearMisses: [
+        { address: "40 Earlwood Ave, Earlwood", reason: "outside distance", note: "1.7 km", url },
+        { address: "41 Earlwood Ave, Earlwood", reason: "too pretty", url },
+        { address: "42 Earlwood Ave, Earlwood", reason: "unclear type", url: "https://example.com/never-seen" },
+        { address: "37B Earlwood Ave, Earlwood", reason: "unclear type", url },
+      ],
+    });
+    expect(r.output.nearMisses.map((n) => [n.address, n.reason])).toEqual([["40 Earlwood Ave, Earlwood", "outside distance"]]);
+    expect(r.issues.join("\n")).toMatch(/Near miss 2.*no known reason/);
+    expect(r.issues.join("\n")).toMatch(/Near miss 3.*wasn't a page the research saw/);
+  });
+
+  it("keeps at most 15", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ address: `${i + 1} B St, Earlwood`, reason: "unclear type", url }));
+    const r = validateOutput({ nearMisses: many }, seen, TODAY);
+    expect(r.output.nearMisses).toHaveLength(15);
+    expect(r.issues).toContain("Only the first 15 near misses were kept.");
+  });
+
+  it("older answers without near misses give an empty list", () => {
+    expect(output.nearMisses).toEqual([]);
+  });
+});
+
+describe("links must be about the address (owner, 19 Dec 2026)", () => {
+  const list = "https://www.domain.com.au/sold-listings/earlwood-nsw-2206/duplex/";
+  const own = "https://www.domain.com.au/44-bayview-avenue-earlwood-nsw-2206-2019836686";
+  // As recorded: the list page was opened, with 37B Earlwood Avenue first and 44 Bayview Avenue further down.
+  const seen = seenSources([
+    {
+      model: "m",
+      stop_reason: null,
+      usage: {},
+      content: [
+        { type: "web_search_tool_result", content: [{ type: "web_search_result", url: own, title: "Sold 44 Bayview Avenue, Earlwood NSW 2206 on 27 Mar 2025 | Domain" }] },
+        {
+          type: "web_fetch_tool_result",
+          content: { type: "web_fetch_result", url: list, content: { title: "263 Duplexes Sold & Auction Results in Earlwood, NSW 2206", source: { type: "text", data: "37B Earlwood Avenue, Earlwood NSW 2206 ... 44 Bayview Avenue, Earlwood NSW 2206" } } },
+        },
+      ],
+    },
+  ]);
+  const bayview = { address: "44 Bayview Avenue, Earlwood", date: "2025-03-27", price: 2_975_000, product: "duplex half", beds: 4 };
+
+  it("the exact case: 44 Bayview as context, linked to Domain's duplex results page, loses the link and is flagged", () => {
+    const r = validateOutput({ context: [{ ...bayview, why: "age not confirmed", url: list }] }, seen, TODAY);
+    expect(r.output.context).toEqual([expect.objectContaining({ address: bayview.address, url: null, linkDropped: true })]);
+    expect(r.issues).toContain("Context sale 1 (44 Bayview Avenue, Earlwood): link didn't match the address, link dropped.");
+    expect(JSON.stringify(r.output.context)).not.toContain("sold-listings");
+  });
+
+  it("sales and near misses get the same check, and keep a link that's theirs", () => {
+    const bad = validateOutput({ sales: [{ ...bayview, newBuild: true, url: list }], nearMisses: [{ address: "37B Earlwood Avenue, Earlwood", reason: "price not published", url: list }] }, seen, TODAY);
+    expect(bad.output.sales[0]).toMatchObject({ url: null, linkDropped: true });
+    expect(bad.output.nearMisses[0]).toMatchObject({ url: null, linkDropped: true });
+    const good = validateOutput({ sales: [{ ...bayview, newBuild: true, url: own }] }, seen, TODAY);
+    expect(good.output.sales[0].url).toBe(own);
+    expect(good.output.sales[0].linkDropped).toBeUndefined();
+    expect(good.output.linksChecked).toBe(true);
   });
 });

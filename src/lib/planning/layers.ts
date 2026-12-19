@@ -24,6 +24,9 @@ export const STATION_LAYER = `${SPATIAL_BASE}/NSW_FOI_Transport_Facilities/Featu
 /** Housing SEPP Town Centres Map (commenced 28 Feb 2025): the low and mid-rise housing screen. */
 export const TOWN_CENTRES_LAYER = `${PLANNING_BASE}/Planning/SEPP_Housing_2021/MapServer/6`;
 
+/** Suburb boundaries (suburbname; returnCentroid supported): adjoining suburbs for the sales research, nearest first (research improvements part 4, checked 19 Dec 2026). */
+export const SUBURB_LAYER = `${SPATIAL_BASE}/NSW_Administrative_Boundaries_Theme/FeatureServer/2`;
+
 export const ATTRIBUTION = [
   "Planning data © State of New South Wales (Department of Planning, Housing and Infrastructure), CC BY 4.0.",
   "Addresses and cadastre © State of New South Wales (Spatial Services, a business unit of the Department of Customer Service NSW), CC BY 4.0.",

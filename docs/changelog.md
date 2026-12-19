@@ -1,5 +1,20 @@
 # Changelog
 
+## Research improvements: comparables (18–19 Dec 2026, branch `research-comps`)
+
+Plan: `docs/plans/research-improvements.md` (approved 18 Dec 2026, from the investigation of why 37B Earlwood Avenue wasn't suggested for 43 Prince Edward Avenue). No engine change, no `ENGINE_VERSION` bump, request hashes unchanged (the engine reads neither new column). One commit per part:
+- **Part 1, record and distances:** each search query and each page that wouldn't open is stored (`step_claude.queries`, `failedFetches`) and shown under "How the research searched"; `seen` keeps sales pages first, up to 400. **Bug fixed:** `planSales` asked the distance and register lookups about a copy of each sale, so every research sale was stored with no distance (on production too) and the register address never reached the de-duplication key. Placement retries once, accepts a single near match and records why a sale wasn't placed (`step_sales.located`).
+- **Part 2, near misses (prompt 5c-2.4):** the product in the prompt; ±1 bedroom (enforced) and about ±25% floor area (asked); broader product wording; near misses in the Research panel and on the Sales step with "Add as sale…" (`addNearMissSale`, editors only, refused if already on file). Changing a research or paste sale's price in the Sales editor records "Entered by hand" in `field_sources`. Sale rows show the distance, the bedroom difference and "Price entered by hand".
+- **Part 3, lettered addresses (prompt 5c-2.5):** parent lot, then Lot/DP placement; the key keeps the letter; "from the parent lot" on the row.
+- **Part 4, separate sales call (prompt 5c-2.6):** planning and sales calls side by side with their own budgets; recent months by name; adjoining suburbs nearest first; agents before portals; `steps.sales_research`.
+- **After the owner's preview (19 Dec 2026, prompt 5c-2.7):**
+  - The Research page shows a near miss on file as "Added as sale" (or "Already in Sales") with a link to the sale. The Sales step, the Research page and the server use one rule, so a near miss can't be added twice, even at another price or date or by two people at once.
+  - **Wrong link:** staging run `8ae78d26` (18 Dec, prompt 5c-2.3) listed 44 Bayview Avenue with Domain's Earlwood duplex results page, where 37B Earlwood Avenue comes first. Claude gave that URL and the checks only asked whether the run had seen it; merging wasn't involved. Every sale, context sale and near miss link is now checked against its address (`link-match.ts`), and older runs are checked when shown.
+  - Context sales already on file (including after "keep both") aren't listed again.
+  - "Save or discard your changes before adding a sale."
+- **Backfill:** `npm run backfill:distances` (dry run unless `--apply`) places research sales with no distance and writes only `distance_m`, `distance_basis` and the address key. Staging: 1 sale written (19 Dec 2026). Production: 5 sales written (19 Dec 2026, with the owner's approval after the dry run); none left to place.
+- **Migration** `20261218115022_sales_evidence_research_fields` (`field_sources`, `distance_basis`; owner approval 18–19 Dec 2026): applied to **staging** (19 Dec 2026) and **production** (19 Dec 2026, with the owner's approval after the preview passed; production types identical to staging's). No recalculation (the engine reads neither column).
+
 ## Package A2b: one row per value on every Full feasibility step (18 Dec 2026, branch `package-a2b-rows`)
 
 Plan: `docs/plans/package-a2b-rows.md` (approved 18 Dec 2026 with its four decisions). No change to what's saved or calculated: no engine change, no migration, no `ENGINE_VERSION` bump, request-hash pins unchanged.

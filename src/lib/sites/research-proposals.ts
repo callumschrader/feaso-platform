@@ -139,7 +139,7 @@ export function saleDifference(d: { saleId: string; address: string; current: { 
     value: { s: String(d.found.price), n: d.found.soldDate },
     display: `${money(d.found.price)}, ${when(d.found.soldDate, d.found.precision === "month")}`,
     current: `${money(d.current.price)}, ${when(d.current.sold_date)}`,
-    source: `${host(d.found.url)} (Claude web research), ${dateText(at)}`,
+    source: `${d.found.url ? `${host(d.found.url)} (Claude web research)` : "Claude web research"}, ${dateText(at)}`,
     sourceUrl: d.found.url,
     outcome: "pending",
     hold: true,

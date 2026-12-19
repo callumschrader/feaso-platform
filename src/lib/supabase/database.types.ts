@@ -448,8 +448,10 @@ export type Database = {
           cars: number | null
           created_at: string
           description: string | null
+          distance_basis: string | null
           distance_m: number | null
           distinct_from: string[]
+          field_sources: NonNullable<Json>
           gfa_m2: number | null
           id: string
           included: boolean
@@ -480,8 +482,10 @@ export type Database = {
           cars?: number | null
           created_at?: string
           description?: string | null
+          distance_basis?: string | null
           distance_m?: number | null
           distinct_from?: string[]
+          field_sources?: NonNullable<Json>
           gfa_m2?: number | null
           id?: string
           included?: boolean
@@ -511,8 +515,10 @@ export type Database = {
           cars?: number | null
           created_at?: string
           description?: string | null
+          distance_basis?: string | null
           distance_m?: number | null
           distinct_from?: string[]
+          field_sources?: NonNullable<Json>
           gfa_m2?: number | null
           id?: string
           included?: boolean

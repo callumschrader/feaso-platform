@@ -22,7 +22,9 @@ import { readProposals } from "@/lib/sites/proposals";
 import { executeResearch, NO_ADDRESS, researchStatus, RUNNING_ALREADY, startResearch, STALE_ERROR } from "@/lib/sites/research-run";
 import { PORTAL_DIFFERS } from "@/lib/sites/research-proposals";
 import { createSite, NOT_ALLOWED, saveEdit, type Actor } from "@/lib/sites/save";
-import type { ClaudeFn } from "@/lib/research/call";
+import { kindOf, type ClaudeFn } from "@/lib/research/call";
+import type { FetchFn } from "@/lib/planning/arcgis";
+import { applyDistanceBackfill, planDistanceBackfill } from "@/lib/sites/backfill-distances";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 
 let w: World;
@@ -74,18 +76,23 @@ describe("a research run", () => {
   it("reserves A$12 before the call, then settles at the actual cost", async () => {
     expect(run.reservedRow).toMatchObject({ status: "reserved", reserved_aud: 12, kind: "research", run_id: run.runId, site_id: siteId });
     const u = await usageRow(run.usageId);
-    expect(u).toMatchObject({ status: "settled", model: "claude-opus-5-5", cost_usd: 0.4256, usd_aud_rate: 1.55 });
-    expect(Number(u.cost_aud)).toBeCloseTo(0.6597, 4);
-    expect(run.result).toMatchObject({ status: "partial", salesAdded: 2, costUsd: 0.4256, error: null });
+    // Two calls side by side (part 4), each replaying the fixture: one settlement for both.
+    expect(u).toMatchObject({ status: "settled", model: "claude-opus-5-5", cost_usd: 0.8512, usd_aud_rate: 1.55 });
+    expect(Number(u.cost_aud)).toBeCloseTo(1.3194, 4);
+    expect(run.result).toMatchObject({ status: "partial", salesAdded: 2, costUsd: 0.8512, error: null });
   });
 
   it("ran the planning lookup first and gave Claude the Portal's values as the authority", async () => {
     const r = await runRow(run.runId);
     expect(r).toMatchObject({ kind: "research", status: "partial", run_by: w.users.aAnalyst1.id, model: "claude-opus-5-5", cost_aud: 0, searches: 0 });
-    expect(r.steps).toMatchObject({ planning: { status: "done", reused: false }, claude: { status: "done" }, sales: { status: "done", added: 2 } });
+    expect(r.steps).toMatchObject({ planning: { status: "done", reused: false }, claude: { status: "done" }, sales_research: { status: "done" }, sales: { status: "done", added: 2 } });
     expect(r.inputs).toMatchObject({ kind: "research", address: EARLWOOD, devType: "duplex", promptVersion: expect.stringMatching(/^5c-2/), model: "claude-opus-5-5", effort: "medium" });
-    expect(claude.requests).toHaveLength(2);
-    expect(claude.requests[0].messages[0].content).toContain('"value":"R2 Low Density Residential"');
+    // Planning and sales: a request and its continuation each.
+    expect(claude.requests.map(kindOf).sort()).toEqual(["planning", "planning", "sales", "sales"]);
+    const first = (k: string) => claude.requests.find((q) => kindOf(q) === k)!.messages[0].content as string;
+    expect(first("planning")).toContain('"value":"R2 Low Density Residential"');
+    expect(first("sales")).not.toContain("Planning Portal lookup");
+    expect(first("sales")).toContain("Recent months to search by name: December 2026");
     const planningRuns = must(await w.admin.from("research_runs").select("id, kind").eq("site_id", siteId).eq("kind", "planning"), "planning") as unknown[];
     expect(planningRuns).toHaveLength(1);
   });
@@ -113,7 +120,22 @@ describe("a research run", () => {
     const sales = await salesOf(siteId);
     // The established house is context only (5c-2.3): never added to Sales.
     expect(sales.map((s) => s.address)).toEqual(["1/12 Banks St, Earlwood", "2/12 Banks St, Earlwood"]);
-    for (const s of sales) expect(s).toMatchObject({ source: "claude", accepted: false, included: false, licensed: true, run_id: run.runId, distance_m: null });
+    for (const s of sales) expect(s).toMatchObject({ source: "claude", accepted: false, included: false, licensed: true, run_id: run.runId, distance_m: null, distance_basis: null });
+    // The register isn't in the replayed answers: the run records that none of the three finds was placed, and why.
+    const r = await runRow(run.runId);
+    expect(r.step_sales).toMatchObject({
+      located: {
+        placed: 0,
+        of: 3,
+        misses: [
+          { address: "2/12 Banks St, Earlwood", why: "error" },
+          { address: "2/12 Banks Street Earlwood NSW 2206", why: "error" },
+          { address: "1/12 Banks St, Earlwood", why: "error" },
+        ],
+      },
+    });
+    expect((r.step_claude as { queries: string[] }).queries).toContain("Earlwood new duplex sold 2026");
+    expect((r.step_claude as { failedFetches: unknown[] }).failedFetches).toEqual([]);
     expect(sales[0]).toMatchObject({ seen_in: "search_only", sold_date: "2026-07-01", sold_date_precision: "month", address_key: "1/12 BANKS STREET EARLWOOD" });
     expect(sales[1]).toMatchObject({ seen_in: "opened", adjustment_pct: 2, adj_reason: expect.any(String), new_build: true, gfa_m2: 230, description: expect.stringMatching(/^Duplex half, Torrens title, built 2025\. /) });
     // Nothing was used in the price, so the stored results didn't move.
@@ -309,19 +331,22 @@ describe("when the call goes wrong", () => {
       throw new Error("overloaded");
     };
     const r = await research(w.users.aAnalyst1, siteId, failing);
-    expect(r.result).toMatchObject({ status: "failed", error: "The research run failed.", costUsd: 0 });
+    expect(r.result).toMatchObject({ status: "failed", costUsd: 0 });
+    expect(r.result.error).toMatch(/The planning research didn't finish: overloaded.*The sales research didn't finish: overloaded/);
     expect(await usageRow(r.usageId)).toMatchObject({ status: "released" });
-    expect(await runRow(r.runId)).toMatchObject({ status: "failed", steps: { planning: { status: "done" }, claude: { status: "failed" }, sales: { status: "skipped" } } });
+    expect(await runRow(r.runId)).toMatchObject({ status: "failed", steps: { planning: { status: "done" }, claude: { status: "failed" }, sales_research: { status: "failed" }, sales: { status: "skipped" } } });
     expect((await siteRow(siteId)).research_status).toBe("failed");
   });
 
   it("a refusal is settled at what it used, and nothing reaches the site", async () => {
     const siteId = await newSite(w.users.aAnalyst1);
     const r = await research(w.users.aAnalyst1, siteId, replayClaude([answerMessage("", { stop_reason: "refusal" })]));
-    expect(r.result).toMatchObject({ status: "failed", error: "Claude declined the request.", salesAdded: 0 });
+    expect(r.result).toMatchObject({ status: "failed", salesAdded: 0 });
+    expect(r.result.error).toMatch(/Claude declined the request/);
     const u = await usageRow(r.usageId);
     expect(u).toMatchObject({ status: "settled" });
-    expect(Number(u.cost_usd)).toBeCloseTo(0.008, 6);
+    // Both calls were refused: each used a little.
+    expect(Number(u.cost_usd)).toBeCloseTo(0.016, 6);
     expect(await salesOf(siteId)).toHaveLength(0);
   });
 
@@ -364,5 +389,53 @@ describe("M5c-2 constraints", () => {
     const other = await newSite(w.users.aAnalyst1);
     const otherRun = must(await db.from("research_runs").insert({ org_id: w.orgA, site_id: other, kind: "research", status: "failed" }).select("id").single(), "run") as { id: string };
     expect((await db.from("sales_evidence").insert(sale(siteId, { address: "4 Other St, Earlwood", address_key: "4 OTHER STREET EARLWOOD", run_id: otherRun.id }))).error?.code).toBe("23503");
+  });
+});
+
+describe("distance backfill (research improvements)", () => {
+  it("places research sales with no distance and writes only distance, basis and key; guarded; manual sales untouched", async () => {
+    const siteId = await newSite(w.users.aAnalyst1);
+    ok(await w.admin.from("sites").update({ lat: -33.92, lng: 151.13 }).eq("id", siteId), "place the site");
+    const base = { org_id: w.orgA, site_id: siteId, sold_date: "2026-09-25", price: 2582500, licensed: true, accepted: false, included: false };
+    const rows = must(
+      await w.admin
+        .from("sales_evidence")
+        .insert([
+          { ...base, address: "37B Backfill Ave, Earlwood", address_key: "37B BACKFILL AVE EARLWOOD", source: "claude", description: "Keep me" },
+          { ...base, address: "9 Nowhere Rd, Earlwood", address_key: "9 NOWHERE ROAD EARLWOOD", source: "claude" },
+          { ...base, address: "1 Manual St, Earlwood", source: "manual", accepted: true },
+          { ...base, address: "3 Changed St, Earlwood", address_key: "3 CHANGED STREET EARLWOOD", source: "claude" },
+        ])
+        .select("id, address"),
+      "sales",
+    ) as { id: string; address: string }[];
+    const id = (a: string) => rows.find((r) => r.address.startsWith(a))!.id;
+    const point = { lng: 151.1305, lat: -33.9205 };
+    const locate = async (_f: unknown, address: string) =>
+      address.startsWith("37B")
+        ? { placed: { point, official: "37B BACKFILL AVENUE EARLWOOD" }, why: "exact" as const, basis: "address" as const }
+        : address.startsWith("3 Changed")
+          ? { placed: { point, official: null }, why: "parent lot" as const, basis: "parent_lot" as const }
+          : { placed: null, why: "no match" as const, basis: null };
+    const plan = await planDistanceBackfill(w.admin, w.orgA, (async () => ({ ok: false, status: 500, text: async () => "" })) as FetchFn, { locate: locate as never });
+    const mine = plan.rows.filter((r) => rows.some((x) => x.address === r.address));
+    expect(mine.map((r) => [r.address, r.outcome])).toEqual([
+      ["3 Changed St, Earlwood", "write"],
+      ["37B Backfill Ave, Earlwood", "write"],
+      ["9 Nowhere Rd, Earlwood", "not placed"],
+    ]);
+    // Someone edits one row after the plan was made: it's left alone.
+    ok(await w.admin.from("sales_evidence").update({ beds: 4 }).eq("id", id("3 Changed")), "edit meanwhile");
+    const ours = { ...plan, writes: plan.writes.filter((x) => rows.some((r) => r.id === x.id)) };
+    expect(await applyDistanceBackfill(w.admin, ours)).toEqual({ written: 1, changedMeanwhile: [id("3 Changed")] });
+    const after = (await salesOf(siteId)) as Record<string, unknown>[];
+    const row = (a: string) => after.find((r) => String(r.address).startsWith(a))!;
+    expect(row("37B")).toMatchObject({ distance_basis: "address", address_key: "37B BACKFILL AVENUE EARLWOOD", description: "Keep me", accepted: false, included: false });
+    expect(Number(row("37B").distance_m)).toBeGreaterThan(60);
+    expect(row("9 Nowhere")).toMatchObject({ distance_m: null, distance_basis: null });
+    expect(row("3 Changed")).toMatchObject({ distance_m: null, beds: 4 });
+    expect(row("1 Manual")).toMatchObject({ distance_m: null });
+    const audit = must(await w.admin.from("audit_log").select("action, detail").eq("entity", "sales_evidence").eq("entity_id", id("37B")).eq("action", "update"), "audit") as { detail: { changed?: string[] } }[];
+    expect(audit.at(-1)!.detail.changed?.sort()).toEqual(["address_key", "distance_basis", "distance_m"]);
   });
 });

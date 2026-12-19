@@ -16,9 +16,14 @@
  */
 import { STREET_TYPES } from "../planning/address.ts";
 import { completeness, groupSame, mergeRecords, propertyKey, relation } from "./dedupe.ts";
+import { LINK_MISMATCH } from "./link-match.ts";
 import type { ResearchSale } from "./validate.ts";
 
 export const NEAR_M = 1500;
+
+/** What a distance is measured from (sales_evidence.distance_basis): the sale's own address, its parent lot (37B measured at 37), or its lot (Lot/DP). */
+export const DISTANCE_BASES = ["address", "parent_lot", "lot"] as const;
+export type DistanceBasis = (typeof DISTANCE_BASES)[number];
 export const RECENT_MONTHS = 24;
 
 /** "Unit 2/10 Smith St., Earlwood NSW 2206" → "2/10 SMITH STREET EARLWOOD". */
@@ -107,7 +112,7 @@ export const MAX_LINKS = 20;
 export type SaleUpdate = { saleId: string; updatedAt: string; address: string; patch: Record<string, unknown> };
 
 export type SalePlan = {
-  insert: (ResearchSale & { addressKey: string; distanceM: number | null; urls: string[] })[];
+  insert: (ResearchSale & { addressKey: string; distanceM: number | null; distanceBasis: DistanceBasis | null; urls: string[] })[];
   /** Research sales matching one already on the site at a different price (offered for Accept or Reject). */
   differs: { saleId: string; address: string; current: { price: number | null; sold_date: string | null }; found: ResearchSale }[];
   /** Links (and, for a row not used in the price, empty fields) added to sales on file. */
@@ -153,7 +158,7 @@ export function planSales(
   found: ResearchSale[],
   existing: ExistingSale[],
   located: (s: ResearchSale) => number | null,
-  official: { sale?: (s: ResearchSale) => string | null; row?: (e: ExistingSale) => string | null } = {},
+  official: { sale?: (s: ResearchSale) => string | null; row?: (e: ExistingSale) => string | null; basis?: (s: ResearchSale) => DistanceBasis | null } = {},
 ): SalePlan {
   const plan: SalePlan = { insert: [], differs: [], update: [], skipped: [] };
   const offSale = official.sale ?? (() => null);
@@ -163,10 +168,14 @@ export function planSales(
   const updates = new Map<string, SaleUpdate>();
 
   for (const group of groupSame(found, view)) {
-    const { merged, kept, urls } = mergeRecords(group as (ResearchSale & Record<string, unknown>)[], (s) => [s.url]);
-    const m = merged as ResearchSale;
+    const { merged, kept, urls } = mergeRecords(group as (ResearchSale & Record<string, unknown>)[], (s) => (s.url ? [s.url] : []));
+    // A repeat's good link stands in for one that was dropped.
+    const m = { ...(merged as ResearchSale), url: urls[0] ?? null, linkDropped: !urls.length && group.some((s) => s.linkDropped) };
+    // The callers look sales up by the objects they passed in: ask about the
+    // kept original, never the merged copy (same address, date and price).
+    const orig = kept as ResearchSale;
     for (const s of group) if (s !== kept) plan.skipped.push({ address: s.address, why: "repeat" });
-    const mv = view(m);
+    const mv = view(orig);
     const matches = rows.filter((r) => relation(mv, r.v) === "same").map((r) => r.e);
     if (matches.length) {
       // Prefer a row used in the price, then the most complete.
@@ -179,7 +188,8 @@ export function planSales(
       else plan.skipped.push({ address: m.address, why: "on file" });
       continue;
     }
-    plan.insert.push({ ...m, addressKey: mv.key, distanceM: located(m), urls: urls.filter((u) => u !== m.url) });
+    const d = located(orig);
+    plan.insert.push({ ...m, addressKey: mv.key, distanceM: d, distanceBasis: d === null ? null : (official.basis?.(orig) ?? "address"), urls: urls.filter((u) => u !== m.url) });
   }
   plan.update = [...updates.values()];
   return plan;
@@ -255,9 +265,11 @@ export function saleRow(s: SalePlan["insert"][number], ids: { orgId: string; sit
     adjustment_pct: s.adjustmentPct,
     adj_reason: s.adjReason || null,
     distance_m: s.distanceM,
+    distance_basis: s.distanceM === null ? null : s.distanceBasis,
     seen_in: s.seenIn,
     source: "claude",
     source_url: s.url,
+    ...(s.linkDropped ? { field_sources: { source_url: { source: LINK_MISMATCH } } } : {}),
     licensed: true,
     accepted: false,
     included: false,
