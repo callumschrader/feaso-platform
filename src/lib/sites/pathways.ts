@@ -10,17 +10,19 @@ import { duplexToCore } from "../engine/duplex/index.ts";
 import type { CoreInputs } from "../engine/core/types.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
 import { interpret } from "../planning/interpret.ts";
-import { evaluatePathways } from "../pathways/evaluate.ts";
+import { contributionsOf, evaluatePathways, levyCost } from "../pathways/evaluate.ts";
 import { DEFAULT_ELASTICITY } from "../pathways/price.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
+import { siteRoads } from "../rules/major-roads.ts";
+import type { RulePack } from "../rules/types.ts";
 import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
-import { buildEngineRequest, readControls } from "./engine-request.ts";
+import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
 import { lmrOf, readFacts } from "./facts.ts";
 import { moneyShort } from "./format.ts";
 import { formOf, jurisdictionOf, zoneCode } from "./pack-proposals.ts";
-import { storedLayers, storedLmr } from "./planning-view.ts";
+import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -92,6 +94,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       lmrConfirmed: recorded ? recorded.entry.accepted : lmr === "outside",
       form: formOf(product.type),
       cars: Math.max(1, Number(product.cars) || 1),
+      roads: siteRoads(storedAnalysis(isObj(lookup.site) ? lookup.site.analysis : null), text(address.matched) || s.address),
       ...extras,
     },
     money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults) },
@@ -101,6 +104,48 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
 export function pathwayEvaluation(bundle: SiteBundle, today: string = sydneyDay(new Date()), extras: PathwayExtras = {}): PathwayEvaluation | null {
   const x = pathwayInputs(bundle, extras);
   return x && evaluatePathways(x.site, x.money, today);
+}
+
+/** The council pack covering a duplex site in its zone, from the planning lookup; null otherwise (and for Viewers, who can't read it). */
+function coveringPack(x: ReturnType<typeof pathwayInputs>): RulePack | null {
+  const pack = x?.site.jurisdiction.pack;
+  return x && pack?.applies!.zones.includes(x.site.zone) ? pack : null;
+}
+
+const SETTLED = ["Clear / complies", "N/A"];
+
+/** What the council's rules need measured on site (Randwick: the neighbours' front setbacks), until the checklist item says it's settled. */
+export function openMeasures(bundle: SiteBundle): { item: string; check: string }[] {
+  const pack = coveringPack(pathwayInputs(bundle));
+  const checks = readChecks(bundle.site.checks);
+  return (pack?.rules ?? []).flatMap((r) => (r.measureOnSite && r.status === "VERIFY" && !SETTLED.includes(checks[r.measureOnSite.check]?.s ?? "") ? [r.measureOnSite] : []));
+}
+
+/** The council's own checks before an offer, anything to measure first. */
+export function councilChecks(bundle: SiteBundle): { council: string; checks: { item: string; answeredBy: string }[] } | null {
+  const pack = coveringPack(pathwayInputs(bundle));
+  if (!pack?.priorChecks?.length) return null;
+  const measures = openMeasures(bundle).map((m) => ({ item: m.item, answeredBy: `A survey or site measure. Record it under "${m.check}" on Site and planning` }));
+  return { council: pack.name, checks: [...measures, ...pack.priorChecks] };
+}
+
+/** Below this, a difference in the levy isn't worth a flag (A$). */
+export const LEVY_DRIFT = 100;
+
+/**
+ * The contributions an adoption wrote, against what the site's costs give now,
+ * where the council charges a percentage of the cost. Null when they agree,
+ * no pathway is adopted, or someone has entered their own figure.
+ */
+export function levyDrift(bundle: SiteBundle): { was: number; now: number } | null {
+  const a = adoptedOf(bundle);
+  if (!a) return null;
+  const was = a.decision.wrote.inputs.contrib;
+  const x = pathwayInputs(bundle);
+  const pack = coveringPack(x);
+  if (!pack || !x?.money.core || typeof was !== "number" || x.money.core.contrib !== was) return null;
+  const c = contributionsOf(pack, levyCost(x.money.core));
+  return c.levy && Math.abs(c.total - was) >= LEVY_DRIFT ? { was, now: c.total } : null;
 }
 
 export const STATE_TEXT: Record<OptionState, string> = { go: "Go", marginal: "Marginal", "no-go": "No-go", "not-checked": "Couldn't check", "not-available": "Not available" };

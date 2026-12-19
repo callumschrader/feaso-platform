@@ -1141,6 +1141,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-testid="research-document-checks"');
       expect(page.body).toContain("Council flood and overland flow mapping (not on the Planning Portal)");
       expect(page.body).toContain("Parking and landscaping (DCP, information only)");
+      expect(page.body).toContain("Building form (DCP, information only)");
       expect(page.body).toContain("This product, 4 bedrooms each: 2 spaces per dwelling");
       expect(page.body).toContain("Not found on the maps (confirm via s10.7)");
       expect(page.body).toContain("The NSW road network classes Prince Edward Ave as a local road");

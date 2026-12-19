@@ -75,9 +75,10 @@ describe("packForResearch (5c-2.8)", () => {
     expect(by).toMatchObject({ "Min frontage": "15 m", "Front setback": "6 m", "Max building depth": "25 m" });
     expect(r.brief.rules.some((x) => x.clause.includes("LEP 2023 cl 4.1A"))).toBe(true);
     expect(by).toMatchObject({ "Car spaces, dual occupancy or semi, each dwelling": "Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces", "Canopy trees": expect.stringContaining("12 m") });
-    expect(r.brief.notCovered).toEqual(["DCP basement controls (Ch 5.2 s3.16)", expect.stringContaining("(Ch 5.2)")]);
+    expect(r.brief.notCovered).toEqual([]);
+    expect(r.brief.covered).toEqual([expect.stringContaining("Ch 5.2"), expect.stringContaining("Ch 3.2"), expect.stringContaining("Ch 3.7")]);
     expect(r.brief.contributions.length).toBeGreaterThan(0);
-    expect(r.gaps).toEqual([expect.stringMatching(/^Permissibility: never filled/)]);
+    expect(r.gaps).toEqual([expect.stringMatching(/^Permissibility: never filled/), expect.stringMatching(/^Max driveway width: unconfirmed in the rule pack/)]);
   });
 
   it("no pack for townhouses, other zones, other councils or a lookup that failed: the LEP is researched", async () => {

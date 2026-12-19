@@ -21,10 +21,22 @@ export type PackControl = "minLot" | "minFront" | "maxFSR" | "minSub";
 /** `upTo` includes the boundary (≤), `under` doesn't (<); the last band has neither. */
 export type Band = { upTo?: number; under?: number; value: number };
 
+export type BandBasis = "whole_site" | "per_lot" | "bedrooms" | "lot_width" | "height_map";
+/** Up to `upTo` m high (the last step has none): `value`, plus `per` for each metre of wall above `above`. */
+export type HeightStep = { upTo?: number; value: number; per?: number; above?: number };
+export type HeightBand = { under?: number; steps: HeightStep[] };
+
 export type RuleValue =
   | { type: "number"; value: number }
-  /** By the area of the lot the dwelling stands on, or of the whole site, or by the dwelling's bedrooms (parking). */
-  | { type: "bands"; basis: "whole_site" | "per_lot" | "bedrooms"; bands: Band[] }
+  /**
+   * By the area of the lot the dwelling stands on, or of the whole site; by the dwelling's bedrooms (parking);
+   * by the width of each dwelling's lot; or by the LEP's height limit. Below `from` the table has no value.
+   */
+  | { type: "bands"; basis: BandBasis; from?: number; bands: Band[] }
+  /** A side setback that grows with wall height, by the site's frontage, worked out for a wall of `height` m. A band with no steps is decided on merit. */
+  | { type: "by_height"; height: number; text: string; bands: HeightBand[] }
+  /** A share of the lot's depth, up to `max` (rear setback). */
+  | { type: "depth_share"; share: number; max: number }
   /** From the LEP's own map, or the council pack's value for a control ("council:minLot"). */
   | { type: "from"; from: string; atLeast?: number; fallback?: number }
   /** perM2 × lot area + plus, for lots of `minLot` to `maxLot`; `above` beyond that. */
@@ -50,6 +62,8 @@ export type Measure = "site_area" | "lot" | "frontage" | "frontage_each" | "widt
  */
 export type Exclusion = { layer: string; match?: string[]; from?: number };
 
+export type EnvelopeRole = "front" | "side" | "rear" | "depth";
+
 export type Rule = {
   id: string;
   label: string;
@@ -69,8 +83,12 @@ export type Rule = {
   control?: PackControl;
   /** Tested by the evaluator against this (P3). */
   measure?: Measure;
-  /** Shown in the pack's own "Parking and landscaping" list, not under each pathway. Information only. */
-  topic?: "parking" | "landscaping";
+  /** Shown once in the pack's own list for the topic, not under each pathway. Information only. */
+  topic?: "parking" | "landscaping" | "building";
+  /** Which side of the buildable envelope it sets: only the floor area check uses it, never a test. */
+  envelope?: EnvelopeRole;
+  /** The rule rests on something to measure on site: an open To resolve item until the named checklist item is settled. */
+  measureOnSite?: { item: string; check: string };
   /** Land on these maps fails the rule (P3). */
   excludes?: Exclusion[];
   /** "check": being on the map needs checking, but doesn't rule the route out. */
@@ -95,11 +113,19 @@ export type RouteProgramme = {
 export type Route = { rules?: string[]; ref?: string; timeMonths?: [number, number]; programme?: RouteProgramme; twoStep?: boolean; note?: string };
 
 /** Whether the pathway is permitted; information for P3, never filled into a site. */
-export type Permission = { value: "Permitted" | "Prohibited" | "Check"; clause: string; status: RuleStatus; note?: string };
+export type Permission = { value: "Permitted" | "Prohibited" | "Check"; clause: string; status: RuleStatus; note?: string; /** At best Unconfirmed, whatever the maps say. */ unconfirmed?: true };
 
-export type Pathway = { permission?: Permission; routes: Partial<Record<RouteId, Route>> };
+/** `permission` is the general answer (attached, where `detachedPermission` is given for the other form). */
+export type Pathway = { permission?: Permission; detachedPermission?: Permission; routes: Partial<Record<RouteId, Route>> };
 
-export type Contribution = { id: string; label: string; perAdditionalDwelling: number | null; status: RuleStatus; checked: string; note: string };
+/** A levy as a percentage of the whole cost, by that cost (A$ with GST). */
+export type LevyBand = { upTo?: number; percent: number };
+
+/** A fixed amount for each additional dwelling, or a percentage of the cost of the work (`percentOfCost`). */
+export type Contribution = { id: string; label: string; perAdditionalDwelling: number | null; percentOfCost?: LevyBand[]; status: RuleStatus; checked: string; note: string };
+
+/** Streets a DCP gives a deeper front setback; `section` is the stretch it applies to, to confirm by hand. */
+export type MajorRoads = { setback: number; clause: string; roads: { name: string; section?: string }[] };
 
 export type RulePack = {
   id: string;
@@ -122,5 +148,10 @@ export type RulePack = {
   rules: Rule[];
   pathways: Partial<Record<PathwayId, Pathway>>;
   contributions: Contribution[];
+  majorRoads?: MajorRoads;
+  /** DCP chapters and plans the pack already holds, so research doesn't look for them. */
+  covered?: string[];
+  /** Council-specific checks before an offer, and what answers them. */
+  priorChecks?: { item: string; answeredBy: string }[];
   precedents: string[];
 };

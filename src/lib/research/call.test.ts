@@ -34,7 +34,7 @@ describe("researchRequest", () => {
     expect(PLANNING_PROMPT).toContain(PLANNING_FORMAT);
     expect(PLANNING_FORMAT).toContain('"aircraftNoise"');
     expect(PLANNING_FORMAT).not.toContain('"sales"');
-    expect(PROMPT_VERSION).toBe("5c-2.10");
+    expect(PROMPT_VERSION).toBe("5c-2.11");
     expect(ANSWER_FORMAT).toContain('"nearMisses"');
     expect(kindOf(req)).toBe("planning");
   });
@@ -94,6 +94,9 @@ describe("researchRequest", () => {
 
   it("the pack call skips chapters the pack already has (5c-2.10)", () => {
     expect(PLANNING_PACK_PROMPT).toContain("If the pack has rules for car parking, driveways or landscaping, don't look for those chapters.");
+    // 5c-2.11: the chapters and plans the pack names.
+    expect(PLANNING_PACK_PROMPT).toMatch(/Never look for or open a chapter or plan listed under the pack's "covered"/);
+    expect(PLANNING_PACK_PROMPT).toMatch(/skip this if the pack's "covered" lists the contributions plan/);
   });
 
   it("neither call can search or open the legislation site or AustLII", () => {

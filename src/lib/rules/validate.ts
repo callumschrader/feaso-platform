@@ -2,6 +2,8 @@
  * Checks a rule pack file's shape, so a typo in a council's data fails the
  * tests instead of reaching a site. Pure, tested. Returns the problems found.
  */
+import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
+import { roadKey } from "../planning/boundaries.ts";
 import type { Rule, RulePack } from "./types.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,9 +26,10 @@ function valueIssues(r: Rule): string[] {
       return isNum(v.value) ? [] : ["value must be a number, 0 or more"];
     case "bands": {
       const out: string[] = [];
-      if (!["whole_site", "per_lot", "bedrooms"].includes(v.basis)) out.push("bands need a basis");
+      if (!["whole_site", "per_lot", "bedrooms", "lot_width", "height_map"].includes(v.basis)) out.push("bands need a basis");
       if (!v.bands.length) out.push("no bands");
-      let last = 0;
+      if (v.from !== undefined && !(v.from > 0)) out.push("from must be more than 0");
+      let last = v.from ?? 0;
       v.bands.forEach((b, i) => {
         const open = b.upTo === undefined && b.under === undefined;
         const edge = b.upTo ?? b.under;
@@ -38,6 +41,17 @@ function valueIssues(r: Rule): string[] {
       });
       return out;
     }
+    case "by_height": {
+      const out: string[] = isText(v.text) && v.height > 0 && v.bands.length ? [] : ["by_height needs its text, a height and bands"];
+      v.bands.forEach((b, i) => {
+        if ((b.under === undefined) !== (i === v.bands.length - 1)) out.push(`band ${i + 1}: the last band, and only the last, is open`);
+        if (i && b.under !== undefined && b.under <= v.bands[i - 1].under!) out.push(`band ${i + 1}: out of order`);
+        if (b.steps.length && (b.steps.at(-1)!.upTo !== undefined || b.steps.some((s) => !isNum(s.value)))) out.push(`band ${i + 1}: steps need values, the last one open`);
+      });
+      return out;
+    }
+    case "depth_share":
+      return v.share > 0 && v.share < 1 && v.max > 0 ? [] : ["depth_share needs a share and a max"];
     case "from":
       return SOURCES.includes(v.from) ? [] : [`unknown source "${v.from}"`];
     case "linear":
@@ -73,8 +87,11 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (r.control && !CONTROLS.includes(r.control)) at(`can't fill "${r.control}"`);
     if (r.control && p.kind !== "council") at("only a council pack fills controls");
     if (r.measure && !MEASURES.includes(r.measure)) at(`unknown measure "${r.measure}"`);
-    if (r.topic && !["parking", "landscaping"].includes(r.topic)) at(`unknown topic "${r.topic}"`);
-    if (r.topic && (r.measure || r.control)) at("a parking or landscaping rule is information only");
+    if (r.topic && !["parking", "landscaping", "building"].includes(r.topic)) at(`unknown topic "${r.topic}"`);
+    if (r.topic && (r.measure || r.control)) at("a parking, landscaping or building rule is information only");
+    if (r.envelope && !["front", "side", "rear", "depth"].includes(r.envelope)) at(`unknown envelope side "${r.envelope}"`);
+    if (r.envelope && (r.topic || r.measure)) at("an envelope rule isn't tested or listed under a topic");
+    if (r.measureOnSite && (!isText(r.measureOnSite.item) || !CHECKLIST_ITEMS.includes(r.measureOnSite.check))) at("measureOnSite needs an item and a checklist item");
     for (const x of r.excludes ?? []) if (!LAYERS.includes(x.layer)) at(`unknown map layer "${x.layer}"`);
     for (const m of valueIssues(r)) at(m);
   }
@@ -93,6 +110,12 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     }
   }
   for (const id of ids) if (!used.has(id)) bad(`${id}: not used by any route`);
+  for (const c of p.contributions) {
+    const b = c.percentOfCost;
+    if (b && (c.perAdditionalDwelling !== null || !b.length || b.some((x, i) => !isNum(x.percent) || x.percent > 100 || (x.upTo === undefined) !== (i === b.length - 1) || (i > 0 && x.upTo !== undefined && x.upTo <= b[i - 1].upTo!)))) bad(`${c.id}: a levy needs rates by cost, in order, the last one open, and no amount per dwelling`);
+  }
+  if (p.majorRoads && (!(p.majorRoads.setback > 0) || !isText(p.majorRoads.clause) || !p.majorRoads.roads.length || new Set(p.majorRoads.roads.map((r) => roadKey(r.name))).size !== p.majorRoads.roads.length)) bad("major roads need a setback, a clause and each road once");
+  for (const c of p.priorChecks ?? []) if (!isText(c.item) || !isText(c.answeredBy)) bad("a check before an offer needs what answers it");
   for (const c of p.contributions) if (!STATUSES.includes(c.status) || !isDate(c.checked)) bad(`${c.id}: a contribution needs a status and date`);
   return out;
 }

@@ -1,6 +1,6 @@
 {
   "id": "CB-Area1",
-  "version": 3,
+  "version": 4,
   "kind": "council",
   "name": "Canterbury-Bankstown, Area 1 (former Bankstown)",
   "checked": "2026-12-12",
@@ -504,5 +504,9 @@
       "note": "Levy percentage not confirmed."
     }
   ],
-  "precedents": []
+  "precedents": [],
+  "covered": [
+    "CB DCP 2023 Ch 3.2 Parking",
+    "CB DCP 2023 Ch 3.7 Landscape"
+  ]
 }

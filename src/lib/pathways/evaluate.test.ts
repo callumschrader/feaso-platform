@@ -48,15 +48,18 @@ beforeAll(async () => {
 describe("docs/benchmarks-pathways.json", () => {
   it.each(benchmarks.sites.map((s) => [s.name, s] as const))("%s", (_, s) => {
     const ev = run(inputs[s.lookup]);
-    for (const [key, want] of Object.entries(s.options as unknown as Record<string, { state: string; gfa: number[]; binding?: string[]; unconfirmed?: string[]; variation?: boolean }>)) {
+    for (const [key, want] of Object.entries(s.options as unknown as Record<string, { state: string; gfa: number[]; binding?: string[]; unconfirmed?: string[]; variation?: boolean; contributions?: number; tests?: Record<string, string> }>)) {
       const o = opt(ev, key);
       expect([key, o.state, o.gfa]).toEqual([key, want.state, want.gfa]);
       if (want.binding) expect([key, o.binding.map((t) => t.id)]).toEqual([key, want.binding]);
       for (const id of want.unconfirmed ?? []) expect([key, id, result(o, id)]).toEqual([key, id, "unconfirmed"]);
       expect(o.variation).toBe(want.variation ?? false);
+      if (want.contributions !== undefined) expect([key, o.contributions]).toEqual([key, want.contributions]);
+      if (want.tests) expect([key, Object.fromEntries(o.tests.map((t) => [t.id, t.result]))]).toEqual([key, want.tests]);
     }
-    expect(ev.ranking).toEqual(s.ranking);
-    expect(Object.fromEntries(ev.unlocks.map((u) => [u.key, u.addsGfa]))).toEqual(s.unlocks);
+    // The Randwick case pins no ranking: it rests on prices.
+    if (s.ranking) expect(ev.ranking).toEqual(s.ranking);
+    if (s.unlocks) expect(Object.fromEntries(ev.unlocks.map((u) => [u.key, u.addsGfa]))).toEqual(s.unlocks);
   });
 
   it("pins no residual land value", () => {
@@ -73,8 +76,8 @@ describe("programme, contributions and price", () => {
     expect(opt(run(inputs.neville), "semi_torrens:DA").months).toEqual({ approve: 6, subdivision: 0 });
   });
 
-  it("contributions are $33k for the additional dwelling, from every council pack, and none for a single house", () => {
-    for (const p of PACKS.filter((x) => x.kind === "council")) expect(contributionsOf(p)).toEqual({ total: 33000, confirmed: false });
+  it("contributions are $33k for the additional dwelling in Canterbury-Bankstown and the Inner West, and none for a single house", () => {
+    for (const p of PACKS.filter((x) => x.kind === "council" && x.id !== "RANDWICK")) expect(contributionsOf(p, 1_600_000)).toEqual({ total: 33000, fixed: 33000, levy: null, confirmed: false });
     const ev = run(inputs.earlwood);
     expect([opt(ev, "dual_occ_torrens:DA").contributions, opt(ev, "kdr:DA").contributions]).toEqual([33000, 0]);
   });

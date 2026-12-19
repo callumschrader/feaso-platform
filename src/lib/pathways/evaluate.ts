@@ -11,12 +11,15 @@
  * - The residual land value uses the feasibility engine unchanged.
  */
 import { calc } from "../engine/core/calc.ts";
+import { costs } from "../engine/core/costs.ts";
 import { residualLandValue } from "../engine/core/solvers.ts";
+import type { CoreInputs } from "../engine/core/types.ts";
 import { dayText, packExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
+import { majorRoadAt, type MajorRoad } from "../rules/major-roads.ts";
 import { packById, ruleOf } from "../rules/packs.ts";
-import { routeRules, ruleApplies } from "../rules/resolve.ts";
-import type { Exclusion, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
-import { ruleText, valueOf, type RuleContext } from "../rules/value.ts";
+import { permissionFor, routeRules, ruleApplies } from "../rules/resolve.ts";
+import type { EnvelopeRole, Exclusion, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
+import { levyOn, levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts";
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { priceAnchor, scaledPrice, type Anchor } from "./price.ts";
 import { rankOptions, unlocks } from "./rank.ts";
@@ -92,7 +95,9 @@ function widthAt(site: PathwaySite, setback: number): Fact {
   return { value: near?.widthM ?? null, confirmed: site.widthConfirmed };
 }
 
-type Prepared = { pack: RulePack; from: RulePack; rules: Rule[]; programme: RouteProgramme | null; twoStep: boolean; ctx: RuleContext; lots: readonly [number, number] | null };
+type Prepared = { pack: RulePack; from: RulePack; rules: Rule[]; programme: RouteProgramme | null; twoStep: boolean; ctx: RuleContext; lots: readonly [number, number] | null; major: MajorRoad | null };
+
+const envelopeRule = (rules: readonly Rule[], role: EnvelopeRole) => rules.find((r) => r.envelope === role);
 
 /** The route's rules at this site, from the council's pack or the state's. */
 function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: RouteId): Prepared | null {
@@ -110,15 +115,28 @@ function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: R
   const council: Partial<Record<PackControl, number | null>> = {};
   for (const id of pack.pathways.dual_occ_torrens?.routes.DA?.rules ?? []) {
     const r = pack.rules.find((x) => x.id === id)!;
-    if (r.control && council[r.control] === undefined && ruleApplies(r, j, site.form)) council[r.control] = valueOf(r, { siteArea: a });
+    if (r.control && council[r.control] === undefined && ruleApplies(r, j, site.form)) council[r.control] = valueOf(r, { siteArea: a, lotSizeMap: site.lotSizeMap });
   }
+  const frontage = site.frontage.value;
+  const width = widthAt(site, BUILDING_LINE_M).value ?? frontage;
   return {
     pack,
     from,
     rules,
     programme: def.programme ?? stateRoute?.programme ?? null,
     twoStep: def.twoStep ?? stateRoute?.twoStep ?? false,
-    ctx: { siteArea: a, lotSizeMap: site.lotSizeMap, fsrMap: site.fsrMap, heightMap: site.heightMap, council },
+    ctx: {
+      siteArea: a,
+      frontage,
+      lotWidth: frontage !== null ? frontage / 2 : null,
+      depth: a !== null && width ? a / width : null,
+      lotSizeMap: site.lotSizeMap,
+      fsrMap: site.fsrMap,
+      heightMap: site.heightMap,
+      council,
+    },
+    // The council's DCP sets it, so it doesn't reach the state's codes.
+    major: from === pack ? majorRoadAt(pack, site.roads) : null,
     lots: site.lots ?? (a !== null ? [a / 2, a / 2] : null),
   };
 }
@@ -149,21 +167,25 @@ function ruleIsConfirmed(site: PathwaySite, from: RulePack, rule: Rule, value: n
 
 type Yield = { gfa: number[]; confirmed: boolean; rule: Rule | null; /** "0.8:1", or the formula. */ text: string; note: string | null; /** The FSR over the whole site (its average where the lots differ); null for a formula. */ fsr: number | null };
 
+/** The front setback: the rule's, or the deeper one on a major road. */
+function frontSetback(p: Prepared): number | null {
+  const r = envelopeRule(p.rules, "front");
+  const v = r ? valueOf(r, p.ctx) : null;
+  return v !== null && p.major?.front ? Math.max(v, p.major.setback) : v;
+}
+
 /** Two storeys over the footprint that setbacks, depth and landscaping leave; null where the pack has no setbacks. */
 function envelope(p: Prepared, site: PathwaySite, area: number): number | null {
-  const num = (id: string) => {
-    const r = p.rules.find((x) => x.id === id);
-    return r ? valueOf(r, p.ctx) : null;
-  };
-  const front = num("setback_front");
-  const side = num("setback_side");
-  const rear = num("setback_rear");
+  const of = (r: Rule | undefined) => (r ? valueOf(r, p.ctx) : null);
+  const front = frontSetback(p);
+  const side = of(envelopeRule(p.rules, "side"));
+  const rear = of(envelopeRule(p.rules, "rear"));
   if (front === null || side === null || rear === null) return null;
   const width = widthAt(site, front).value ?? site.frontage.value;
   if (width === null || width <= 0) return null;
-  const depth = Math.min(num("depth_max") ?? Infinity, area / width - front - rear);
+  const depth = Math.min(of(envelopeRule(p.rules, "depth")) ?? Infinity, area / width - front - rear);
   const footprint = Math.max(0, width - 2 * side) * Math.max(0, depth);
-  return STOREYS * Math.min(footprint, area - Math.max(0, num("landscaped_min") ?? 0));
+  return STOREYS * Math.min(footprint, area - Math.max(0, of(p.rules.find((r) => r.id === "landscaped_min")) ?? 0));
 }
 
 /** Floor area each dwelling may have: the route's FSR or formula, capped by the envelope. */
@@ -184,14 +206,17 @@ function yieldOf(p: Prepared, site: PathwaySite, pathway: PathwayId, today: stri
       } else gfa = shares.map((lot, i) => lot * values[i]!);
       const cap = envelope(p, site, area);
       const all = sum(gfa);
-      if (cap !== null && cap < all) {
+      const capped = cap !== null && cap < all;
+      // A cap that rests on an unconfirmed setback, or a street section to confirm, isn't confirmed either.
+      const capConfirmed = !p.major?.front && p.rules.every((r) => !r.envelope || packConfirms(site, p.from, r, today));
+      if (capped) {
         gfa = gfa.map((g) => (g * cap) / all);
-        notes.push("Limited by setbacks, depth and landscaping, not by the floor space rule.");
+        notes.push(`Limited by setbacks, depth and landscaping, not by the floor space rule.${p.major?.front ? ` ${p.major.text}` : ""}`);
       }
       const value = rule.value.type === "linear" ? null : values[0];
       return {
         gfa: gfa.map((g) => Math.max(0, Math.floor(g + 1e-9))),
-        confirmed: ruleIsConfirmed(site, p.from, rule, value, today).ok && site.area.confirmed,
+        confirmed: ruleIsConfirmed(site, p.from, rule, value, today).ok && site.area.confirmed && (!capped || capConfirmed),
         rule,
         text: rule.value.type === "linear" ? ruleText(rule) : [...new Set(values)].map((v) => `${v}:1`).join(" and "),
         note: notes.join(" ") || null,
@@ -206,8 +231,7 @@ function yieldOf(p: Prepared, site: PathwaySite, pathway: PathwayId, today: stri
 function measured(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly number[]): Fact {
   const { area, frontage } = site;
   const half = (f: Fact): Fact => ({ value: f.value === null ? null : f.value / 2, confirmed: f.confirmed });
-  const setback = p.rules.find((r) => r.id === "setback_front");
-  const width = () => widthAt(site, (setback && valueOf(setback, p.ctx)) ?? BUILDING_LINE_M);
+  const width = () => widthAt(site, frontSetback(p) ?? BUILDING_LINE_M);
   switch (rule.measure) {
     case "site_area":
       return area;
@@ -270,12 +294,15 @@ const SEPP_166 = "Housing SEPP s 166";
 
 /** Whether the pathway is allowed in the zone: by the LEP, else by Housing SEPP s 166 outside its excluded land. */
 function permissionTest(pack: RulePack, site: PathwaySite, pathway: PathwayId, today: string): PathwayTest | null {
-  const perm = pack.pathways[pathway]?.permission;
+  const perm = permissionFor(pack.pathways[pathway], site.form);
   if (!perm) return null;
   const base = { id: "permission", label: "Permitted in the zone", measure: "permission" as const, kind: null, margin: null, clause: `${pack.applies!.lep} ${perm.clause}`, note: perm.note ?? null };
   if (perm.value === "Permitted") return { ...base, result: perm.status === "Confirmed" ? "pass" : "unconfirmed", detail: "Permitted by the LEP" };
   const sepp = packById("STATE-LMR")!;
   const land = landTest(ruleOf(sepp.id, "excluded_land"), site, !packExpired(sepp, today));
+  // Where the pack says it can't be relied on, s 166 only makes it possible.
+  const only = perm.value === "Prohibited" ? `Prohibited by the LEP, possible under ${SEPP_166}` : `Attached or detached decides it: check the LEP, or ${SEPP_166}`;
+  if (land.result !== "fail" && perm.unconfirmed) return { ...base, result: "unconfirmed", detail: land.result === "pass" ? only : `${only}. ${land.detail}` };
   if (land.result !== "fail") return { ...base, result: land.result, detail: land.result === "pass" ? `Permitted by ${SEPP_166}` : `${SEPP_166}. ${land.detail}` };
   // Excluded from s 166: fatal only where the LEP itself prohibits it.
   const prohibited = perm.value === "Prohibited";
@@ -294,10 +321,23 @@ function lmrTest(site: PathwaySite): PathwayTest {
   return { id: "lmr_area", label: "In a low and mid-rise housing area", measure: "lmr", kind: null, result, detail: LMR_DETAIL[site.lmr], margin: null, clause: "Housing SEPP s 163", note: null };
 }
 
-/** Contributions for one additional dwelling: every amount the pack holds. */
-export function contributionsOf(pack: RulePack): { total: number; confirmed: boolean } {
+/** GST, added to the engine's costs (held without it) for a levy on the cost with GST (EP&A Regulation cl 208). */
+const GST = 0.1;
+
+/** What a s7.12 levy is worked out on: building, external works, extras, preliminaries and demolition, with GST. Contingency and consultants are left out (owner's decision, 20 Dec 2026; unconfirmed). */
+export const levyCost = (core: CoreInputs): number => costs(core, 0, 0).buildNet * (1 + GST);
+
+/**
+ * Contributions: the fixed amounts for one additional dwelling, plus any levy
+ * on the building cost. Without a cost, the fixed amounts only.
+ */
+export function contributionsOf(pack: RulePack, cost: number | null = null): { total: number; fixed: number; levy: { percent: number; amount: number; cost: number } | null; confirmed: boolean } {
   const priced = pack.contributions.filter((c) => c.perAdditionalDwelling !== null);
-  return { total: sum(priced.map((c) => c.perAdditionalDwelling!)), confirmed: priced.length > 0 && priced.every((c) => c.status === "Confirmed") };
+  const bands = pack.contributions.find((c) => c.percentOfCost)?.percentOfCost;
+  const levy = bands && cost !== null ? { ...levyOn(bands, cost), cost } : null;
+  const fixed = sum(priced.map((c) => c.perAdditionalDwelling!));
+  const used = pack.contributions.filter((c) => c.perAdditionalDwelling !== null || c.percentOfCost);
+  return { total: fixed + (levy?.amount ?? 0), fixed, levy, confirmed: used.length > 0 && used.every((c) => c.status === "Confirmed") };
 }
 
 /**
@@ -308,7 +348,7 @@ export function contributionsOf(pack: RulePack): { total: number; confirmed: boo
 function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: readonly PathwayTest[], y: Yield, today: string): OptionRules {
   const out: OptionRules = { controls: {}, frontageBasis: null, setbackM: null, permission: null, floorFormula: null };
   const council = site.jurisdiction.pack;
-  const perm = council?.pathways[pathway]?.permission;
+  const perm = permissionFor(council?.pathways[pathway], site.form);
   if (council && perm?.value === "Permitted" && perm.status === "Confirmed") {
     out.permission = {
       value: "Permitted",
@@ -326,9 +366,8 @@ function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: read
   pick("minSub", "lot");
   pick("maxHt", "height");
   if (pick("minFront", "width")) {
-    const front = p.rules.find((r) => r.id === "setback_front");
     out.frontageBasis = "width";
-    out.setbackM = (front && valueOf(front, p.ctx)) ?? BUILDING_LINE_M;
+    out.setbackM = frontSetback(p) ?? BUILDING_LINE_M;
   } else if (pick("minFront", "frontage")) out.frontageBasis = "whole";
   else if (pick("minFront", "frontage_each")) out.frontageBasis = "each";
   if (y.rule && y.fsr !== null) {
@@ -343,16 +382,17 @@ function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: read
 
 type Draft = Omit<PathwayOption, "money">;
 
+/** The site's costs for an option's dwellings, before its price, programme and contributions. */
+const builtCore = (core: CoreInputs, gfa: readonly number[]): CoreInputs => ({ ...core, dwellings: gfa.length, gfaEach: sum(gfa) / gfa.length });
+
 function moneyOf(o: Draft, m: PathwayMoney, anchor: Anchor | null): OptionMoney | null {
   if (!m.core || !anchor || !o.gfa.length || o.gfa.some((g) => g <= 0)) return null;
   const dwellings = o.gfa.length;
   const gfaEach = sum(o.gfa) / dwellings;
   const price = sum(o.gfa.map((g) => scaledPrice(anchor, g, m.elasticity))) / dwellings;
   const core = {
-    ...m.core,
-    dwellings,
+    ...builtCore(m.core, o.gfa),
     sold: Math.min(dwellings, m.core.sold),
-    gfaEach,
     priceOverride: price,
     mApprove: o.months.approve,
     mSell: m.core.mSell + o.months.subdivision,
@@ -390,6 +430,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
   const state: OptionState = gate?.result === "fail" ? "not-available" : planning !== "no-go" && gate && (site.lmr === "check" || site.lmr === "unread") ? "not-checked" : planning;
   const variation = (state === "marginal" || state === "not-checked") && tests.some((t) => t.result === "variation");
   const g = p.programme;
+  const c = contributionsOf(pack, money.core && y.gfa.length ? levyCost(builtCore(money.core, y.gfa)) : null);
   const viaSepp = !!perm?.detail.includes(SEPP_166);
   const draft: Draft = {
     key: `${pathway}:${route}`,
@@ -405,8 +446,11 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
       approve: (variation ? g?.approveWithVariation : undefined) ?? g?.approve ?? money.core?.mApprove ?? 0,
       subdivision: p.twoStep && pathway === "dual_occ_torrens" ? (g?.subdivision ?? 0) : 0,
     },
-    contributions: pathway === "kdr" ? 0 : contributionsOf(pack).total,
+    // A single house adds no dwelling, so it pays only a levy on its cost.
+    contributions: pathway === "kdr" ? (c.levy?.amount ?? 0) : c.total,
+    ...(c.levy ? { levy: c.levy } : {}),
     checks: [
+      ...(p.major ? [p.major.text] : []),
       ...p.rules.filter((r) => r.id === "excluded_unmapped").map(ruleText),
       ...(viaSepp ? [ruleText(ruleOf("STATE-LMR", "excluded_unmapped"))] : []),
       ...(viaSepp || p.rules.some((r) => r.excludes) ? [S10_7] : []),
@@ -430,6 +474,7 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
   const best = options.find((o) => o.key === ranking[0]) ?? null;
   const passes = options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
   const c = contributionsOf(pack);
+  const levy = pack.contributions.find((x) => x.percentOfCost)?.percentOfCost;
   return {
     state: "evaluated",
     options,
@@ -440,7 +485,7 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
     assumptions: [
       "Each option is built to the largest floor area allowed, over two storeys.",
       site.lots ? `Lots of ${n2(site.lots[0])} and ${n2(site.lots[1])} m².` : "Two equal lots.",
-      `Contributions of $${c.total.toLocaleString("en-AU")} for the additional dwelling${c.confirmed ? "" : " (unconfirmed)"}. None for a single house: its s7.12 levy isn't known.`,
+      `Contributions of $${c.fixed.toLocaleString("en-AU")} for the additional dwelling${levy ? `, plus a levy for every option: ${levyText(levy)}` : ""}${c.confirmed ? "" : " (unconfirmed)"}.${levy ? "" : " None for a single house: its s7.12 levy isn't known."}`,
       "Wall height, setbacks and parking layout aren't tested.",
     ],
   };

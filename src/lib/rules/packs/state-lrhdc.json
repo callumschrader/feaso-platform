@@ -290,7 +290,8 @@
         "value": 4.5
       },
       "clause": "cl 3B.11",
-      "note": "The average of nearby dwellings comes first. For lots of 400 to 900 m². Used only for the envelope check."
+      "note": "The average of nearby dwellings comes first. For lots of 400 to 900 m². Used only for the envelope check.",
+      "envelope": "front"
     },
     {
       "unit": "m",
@@ -306,7 +307,8 @@
         "value": 0.9
       },
       "clause": "cl 3B.11",
-      "note": "Increases above 4.5 m in height. For lots of 400 to 900 m². Used only for the envelope check."
+      "note": "Increases above 4.5 m in height. For lots of 400 to 900 m². Used only for the envelope check.",
+      "envelope": "side"
     },
     {
       "unit": "m",
@@ -322,7 +324,8 @@
         "value": 8
       },
       "clause": "cl 3B.11",
-      "note": "3 m up to 4.5 m in height. For lots of 400 to 900 m². Used only for the envelope check."
+      "note": "3 m up to 4.5 m in height. For lots of 400 to 900 m². Used only for the envelope check.",
+      "envelope": "rear"
     }
   ],
   "pathways": {

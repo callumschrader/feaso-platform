@@ -98,6 +98,11 @@ function Option({ o, rank }: { o: PathwayOption; rank: number }) {
             {o.months.subdivision > 0 && `, plus ${o.months.subdivision} months to subdivide after the build`}.
           </p>
         )}
+        {open && o.levy && (
+          <p>
+            Contributions {money(o.contributions)}, including a {o.levy.percent}% levy ({money(o.levy.amount)}) on a building cost of {money(o.levy.cost)} with GST (unconfirmed).
+          </p>
+        )}
         {open && o.checks.length > 0 && (
           <div>
             <p className="font-medium">Subject to checking before an offer:</p>

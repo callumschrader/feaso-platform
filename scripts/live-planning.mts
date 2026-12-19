@@ -49,6 +49,8 @@ const ADDRESSES: { slug: string; address: string; expect: Expect }[] = [
   { slug: "bayview", address: "44 Bayview Ave, Earlwood", expect: { council: "Canterbury-Bankstown LEP 2023", areaNear: 397, localProvisions: "Area 2", lmr: "check" } },
   // Cadastre ~540 m² vs 551.3 m² on the deposited plan; Essex St at the rear.
   { slug: "neville", address: "59 Neville St, Marrickville", expect: { council: "Inner West LEP 2022", areaNear: 540, frontageNear: 11.4, siteType: "rear_road", lmr: "check" } },
+  // Randwick rule pack: the LEP name, the Lot Size Map minimum and a mapped FSR that cl 4.4A replaces.
+  { slug: "maroubra", address: "50 Torrington Rd, Maroubra", expect: { zone: "R2 Low Density Residential", council: "Randwick LEP 2012", maxHt: 9.5, maxFSR: 0.5, areaNear: 325, lmr: "outside" } },
 ];
 
 let failures = 0;

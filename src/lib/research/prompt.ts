@@ -39,9 +39,11 @@
  * an offer, and roads come from the planning lookup.
  * 5c-2.10: topics the rule pack already has (Canterbury-Bankstown parking and
  * landscaping) aren't looked for again.
+ * 5c-2.11: the pack names the chapters and plans it already holds ("covered"),
+ * such as Canterbury-Bankstown Ch 5.2 and Randwick's C1, B4, B7 and s7.12 plan.
  */
 
-export const PROMPT_VERSION = "5c-2.10";
+export const PROMPT_VERSION = "5c-2.11";
 
 export type DevTypeName = "duplex" | "townhouses";
 
@@ -330,8 +332,8 @@ The LEP development standards are already known: the rule pack and the Planning 
 
 Method, in order:
 1) ${LISTING_STEP}
-2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have. If the pack has rules for car parking, driveways or landscaping, don't look for those chapters. Otherwise open, in this order and leaving out what the pack has: car parking rates, landscaping and deep soil, tree management (which trees need a permit), stormwater and on-site detention (OSD), then driveways, basements and anything under the pack's "notCovered". These are usually separate chapters from the dual occupancy chapter: open the council's DCP index page early for their links. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
-3) Contributions: the council's current development contributions plan (s7.11 or s7.12) and its rates for a dual occupancy. Report it as a "dcp" entry whose control starts "Contributions:".
+2) DCP: find the council's DCP and open the chapters covering what the pack doesn't have. Never look for or open a chapter or plan listed under the pack's "covered": its rules are already in the pack. If the pack has rules for car parking, driveways or landscaping, don't look for those chapters. Otherwise open, in this order and leaving out what the pack has: car parking rates, landscaping and deep soil, tree management (which trees need a permit), stormwater and on-site detention (OSD), then driveways, basements and anything under the pack's "notCovered". These are usually separate chapters from the dual occupancy chapter: open the council's DCP index page early for their links. Don't repeat a control the pack already has; if a page you opened gives a different figure from the pack, say so in gaps with the clause.
+3) Contributions: skip this if the pack's "covered" lists the contributions plan. Otherwise, the council's current development contributions plan (s7.11 or s7.12) and its rates for a dual occupancy. Report it as a "dcp" entry whose control starts "Contributions:".
 4) ${CONSTRAINTS_STEP}
 5) Anything else specific to this site: a past development application, a council policy or a planning proposal that affects it.
 6) Gaps: what you couldn't confirm and how to confirm it (s10.7 certificate, survey, the council's duty planner).
@@ -381,7 +383,9 @@ export type PackBrief = {
   /** Every standard and DCP control the pack has for the site. */
   rules: { label: string; value: string; clause: string; status: string; note?: string }[];
   notCovered: string[];
-  contributions: { label: string; perAdditionalDwelling: number | null; status: string; note: string }[];
+  /** Chapters and plans the pack already holds (5c-2.11). */
+  covered?: string[];
+  contributions: { label: string; perAdditionalDwelling: number | null; levy?: string; status: string; note: string }[];
 };
 
 /** The product being modelled, per dwelling (part 2). */

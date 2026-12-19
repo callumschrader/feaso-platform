@@ -1,9 +1,9 @@
 {
   "id": "CB-Area2",
-  "version": 3,
+  "version": 4,
   "kind": "council",
   "name": "Canterbury-Bankstown, Area 2 (former Canterbury)",
-  "checked": "2026-12-12",
+  "checked": "2026-12-19",
   "recheckBy": null,
   "applies": {
     "lep": "Canterbury-Bankstown LEP 2023",
@@ -13,8 +13,6 @@
     ]
   },
   "gaps": [
-    "DCP basement controls (Ch 5.2 s3.16)",
-    "DCP landscaped area, deep soil and private open space figures (Ch 5.2) beyond the rules listed",
     "Zones other than R2"
   ],
   "rules": [
@@ -144,8 +142,8 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.1 C2",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
       "control": "minFront",
       "note": "Measured at the street boundary. A DCP control: argued on merit, not under cl 4.6.",
@@ -162,8 +160,8 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.1 C3",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
       "measure": "frontage_each"
     },
@@ -178,11 +176,37 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.2",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
-      "note": "40 m² for semi-detached dwellings with under 7.5 m frontage. One area at least 4 m in every direction.",
+      "note": "At ground level behind the dwelling, next to the main living area: one area at least 4 m in every direction and a 2.5 × 2.5 m outdoor dining area.",
       "measure": "open_space"
+    },
+    {
+      "id": "pos_min_semi",
+      "label": "Private open space, each semi-detached dwelling",
+      "value": {
+        "type": "bands",
+        "basis": "lot_width",
+        "bands": [
+          {
+            "under": 7.5,
+            "value": 40
+          },
+          {
+            "value": 50
+          }
+        ]
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.2",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "measure": "open_space",
+      "note": "At ground level behind the dwelling, next to the main living area: one area at least 4 m in every direction and a 2.5 × 2.5 m outdoor dining area."
     },
     {
       "id": "storeys_max",
@@ -195,25 +219,36 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.4",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
-      "status": "Confirmed"
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building"
     },
     {
       "id": "wall_height_max",
       "label": "Max external wall height",
       "value": {
-        "type": "number",
-        "value": 7
+        "type": "bands",
+        "basis": "height_map",
+        "bands": [
+          {
+            "upTo": 8.5,
+            "value": 7
+          },
+          {
+            "value": 8
+          }
+        ]
       },
       "unit": "m",
       "kind": "dcp",
       "clause": "Ch 5.2 s3.4",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
-      "note": "Where the LEP height is 8.5 m; 8 m where it is 9.5 m."
+      "note": "7 m where the LEP height is 8.5 m, 8 m where it is 9.5 m.",
+      "topic": "building"
     },
     {
       "id": "setback_front",
@@ -226,10 +261,11 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.5 Table 8",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
-      "note": "Frontage of 12.5 m or more. Narrower semi-detached sites: 5.5 m (Table 7). Major roads: 9 m."
+      "note": "Up to 2 m of entry recess. Major roads: 9 m (s3.5 C1).",
+      "envelope": "front"
     },
     {
       "id": "setback_side",
@@ -242,10 +278,63 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.5 Table 8",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
-      "note": "Frontage of 12.5 m or more. Narrower semi-detached sites: 0.9 m (Table 7)."
+      "note": "Corner lots: 3.5 m to the secondary (longer) street.",
+      "envelope": "side"
+    },
+    {
+      "id": "setback_front_semi",
+      "label": "Front setback, semi-detached",
+      "value": {
+        "type": "bands",
+        "basis": "lot_width",
+        "bands": [
+          {
+            "under": 12.5,
+            "value": 5.5
+          },
+          {
+            "value": 6
+          }
+        ]
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.5 Tables 7 and 8",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "envelope": "front",
+      "note": "Table 7 for lots under 12.5 m wide, Table 8 otherwise. The table doesn't say what the 12.5 m is measured on: read here as each dwelling's lot. Major roads: 9 m (s3.5 C1)."
+    },
+    {
+      "id": "setback_side_semi",
+      "label": "Side setback, semi-detached",
+      "value": {
+        "type": "bands",
+        "basis": "lot_width",
+        "bands": [
+          {
+            "under": 12.5,
+            "value": 0.9
+          },
+          {
+            "value": 1.2
+          }
+        ]
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.5 Tables 7 and 8",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "envelope": "side",
+      "note": "Table 7 for lots under 12.5 m wide, Table 8 otherwise. The table doesn't say what the 12.5 m is measured on: read here as each dwelling's lot."
     },
     {
       "id": "setback_rear",
@@ -258,9 +347,10 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.5 Table 8",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
-      "status": "Confirmed"
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "envelope": "rear"
     },
     {
       "id": "depth_max",
@@ -273,10 +363,146 @@
       "kind": "dcp",
       "clause": "Ch 5.2 s3.6",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
-      "note": "35 m on corner sites with one dwelling facing the secondary street."
+      "note": "35 m on corner sites with one dwelling facing the secondary street.",
+      "envelope": "depth"
+    },
+    {
+      "id": "ground_floor_max",
+      "label": "Max ground floor level above natural ground",
+      "value": {
+        "type": "number",
+        "value": 1
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.4",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building"
+    },
+    {
+      "id": "cut_fill",
+      "label": "Cut and fill",
+      "value": {
+        "type": "text",
+        "text": "Cut up to 1 m outside the external walls; fill up to 600 mm outside them"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.4",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "No limit on cut inside the walls, but no habitable room substantially below ground. Over 1 m needs an engineer's report."
+    },
+    {
+      "id": "roof",
+      "label": "Roof",
+      "value": {
+        "type": "text",
+        "text": "Pitch up to 30°; no mansard roofs or roof terraces"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.4 and s3.9",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "An attic or mezzanine isn't counted as a storey."
+    },
+    {
+      "id": "separation_detached",
+      "label": "Separation, detached dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 2.4
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.7",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "1.2 m each side. Detached only where each dwelling faces the street, such as a corner site (s3.1 C5)."
+    },
+    {
+      "id": "room_widths",
+      "label": "Min room widths",
+      "value": {
+        "type": "text",
+        "text": "Living room and main bedroom 3.5 m; other bedrooms 3 m"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.8",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "One habitable room must face the street."
+    },
+    {
+      "id": "solar",
+      "label": "Sunlight",
+      "value": {
+        "type": "text",
+        "text": "3 hours to living areas and half the private open space, 8 am to 4 pm on 21 June"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.12",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "Neighbours keep 3 hours too; where they have less already, no further loss."
+    },
+    {
+      "id": "basement",
+      "label": "Basements",
+      "value": {
+        "type": "text",
+        "text": "Only where each lot is at least 7.5 m wide, with a geotechnical report"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.16",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "With parking: up to 25 m² each on lots up to 10 m wide with under 3 bedrooms, else 50 m², and the parking must be tandem. Without parking: up to 20 m². Anything over counts as floor area."
+    },
+    {
+      "id": "light_well_semi",
+      "label": "Light well, semi-detached",
+      "value": {
+        "type": "text",
+        "text": "Unroofed, at least 1 m × 3 m, by setting part of the side wall 2 m off the boundary"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.5 Table 7",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "For lots under 12.5 m wide."
     },
     {
       "id": "parking_spaces",
@@ -404,6 +630,23 @@
       "topic": "parking"
     },
     {
+      "id": "driveway_max",
+      "label": "Max driveway width",
+      "value": {
+        "type": "text",
+        "text": "3.5 m, or 40% of the lot's width at the front building line if less"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "Ch 5.2 s3.18",
+      "instrument": "Canterbury-Bankstown DCP 2023",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "topic": "parking",
+      "note": "On a 7.5 m lot that is 3 m, the same as the one-way minimum. It sits under the basement heading: read here as applying to every driveway."
+    },
+    {
       "id": "canopy_trees",
       "label": "Canopy trees",
       "value": {
@@ -425,16 +668,17 @@
       "label": "Deep soil",
       "value": {
         "type": "text",
-        "text": "Front and rear setbacks must be deep soil. Driveways may cross them"
+        "text": "Front and rear setbacks must be deep soil. Driveways and footpaths may cross them"
       },
       "unit": "",
       "kind": "dcp",
-      "clause": "Ch 5.2 s3.5",
+      "clause": "Ch 5.2 s3.5 C3",
       "instrument": "Canterbury-Bankstown DCP 2023",
-      "source": "docs/council-canterbury-bankstown.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/cbdcp-2023-ch5-2-dual-occupancy-extract.md (CB DCP 2023 Ch 5.2, Amendment 11, Mar 2026)",
+      "checked": "2026-12-19",
       "status": "Confirmed",
-      "topic": "landscaping"
+      "topic": "landscaping",
+      "note": "There is no site coverage, landscaped area or deep soil percentage for a dual occupancy or semi: the chapter's percentages are for houses only."
     }
   ],
   "pathways": {
@@ -482,12 +726,20 @@
             "setback_side",
             "setback_rear",
             "depth_max",
+            "ground_floor_max",
+            "cut_fill",
+            "roof",
+            "separation_detached",
+            "room_widths",
+            "solar",
+            "basement",
             "parking_spaces",
             "parking_count",
             "parking_excess",
             "parking_tandem",
             "driveway_one_way",
             "driveway_two_way",
+            "driveway_max",
             "canopy_trees",
             "deep_soil_setbacks"
           ],
@@ -536,12 +788,20 @@
             "setback_side",
             "setback_rear",
             "depth_max",
+            "ground_floor_max",
+            "cut_fill",
+            "roof",
+            "separation_detached",
+            "room_widths",
+            "solar",
+            "basement",
             "parking_spaces",
             "parking_count",
             "parking_excess",
             "parking_tandem",
             "driveway_one_way",
             "driveway_two_way",
+            "driveway_max",
             "canopy_trees",
             "deep_soil_setbacks"
           ],
@@ -584,19 +844,28 @@
             "height_max",
             "frontage_min",
             "frontage_per_dwelling",
-            "pos_min",
+            "pos_min_semi",
             "storeys_max",
             "wall_height_max",
-            "setback_front",
-            "setback_side",
+            "setback_front_semi",
+            "setback_side_semi",
             "setback_rear",
             "depth_max",
+            "ground_floor_max",
+            "cut_fill",
+            "roof",
+            "separation_detached",
+            "room_widths",
+            "solar",
+            "basement",
+            "light_well_semi",
             "parking_spaces",
             "parking_count",
             "parking_excess",
             "parking_tandem",
             "driveway_one_way",
             "driveway_two_way",
+            "driveway_max",
             "canopy_trees",
             "deep_soil_setbacks"
           ],
@@ -649,5 +918,131 @@
   ],
   "precedents": [
     "docs/precedents/earlwood-cb-area2.md"
-  ]
+  ],
+  "covered": [
+    "CB DCP 2023 Ch 5.2 Dual occupancies and semi-detached dwellings (former Canterbury)",
+    "CB DCP 2023 Ch 3.2 Parking",
+    "CB DCP 2023 Ch 3.7 Landscape"
+  ],
+  "majorRoads": {
+    "setback": 9,
+    "clause": "CB DCP 2023 Ch 5.2 s3.5 C1",
+    "roads": [
+      {
+        "name": "Albert St"
+      },
+      {
+        "name": "Bayview Ave"
+      },
+      {
+        "name": "Beamish St",
+        "section": "Brighton Ave to Canterbury Rd"
+      },
+      {
+        "name": "Belmore Rd"
+      },
+      {
+        "name": "Bexley Rd"
+      },
+      {
+        "name": "Bonds Rd"
+      },
+      {
+        "name": "Brighton Ave"
+      },
+      {
+        "name": "Burlington Ave",
+        "section": "Fore St to Karool Ave"
+      },
+      {
+        "name": "Burwood Rd"
+      },
+      {
+        "name": "Canterbury Rd"
+      },
+      {
+        "name": "Fore St"
+      },
+      {
+        "name": "Fifth Ave"
+      },
+      {
+        "name": "Georges River Rd"
+      },
+      {
+        "name": "Hartill-Law Ave"
+      },
+      {
+        "name": "Homer St",
+        "section": "Bexley Rd to the Cooks River"
+      },
+      {
+        "name": "Jeffery St",
+        "section": "Canterbury Rd to King St"
+      },
+      {
+        "name": "King St"
+      },
+      {
+        "name": "Karool Ave",
+        "section": "Permanent Ave to Burlington Ave"
+      },
+      {
+        "name": "King Georges Rd"
+      },
+      {
+        "name": "Kingsgrove Rd"
+      },
+      {
+        "name": "Lakemba St",
+        "section": "Albert St to King Georges Rd"
+      },
+      {
+        "name": "Loch St"
+      },
+      {
+        "name": "Milton St"
+      },
+      {
+        "name": "Moorefields Rd"
+      },
+      {
+        "name": "Moxon Rd"
+      },
+      {
+        "name": "New Canterbury Rd"
+      },
+      {
+        "name": "Ninth Ave"
+      },
+      {
+        "name": "Orissa St"
+      },
+      {
+        "name": "Permanent Ave"
+      },
+      {
+        "name": "Punchbowl Rd"
+      },
+      {
+        "name": "Second Ave"
+      },
+      {
+        "name": "Thompson St",
+        "section": "Burlington Ave to Permanent Ave"
+      },
+      {
+        "name": "Viking St"
+      },
+      {
+        "name": "Wardell Rd"
+      },
+      {
+        "name": "William St"
+      },
+      {
+        "name": "Wiggs Rd"
+      }
+    ]
+  }
 }

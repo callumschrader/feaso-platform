@@ -99,6 +99,7 @@ Code is in `src/lib/research/` (pure, tested on fixtures) and `src/lib/sites/res
 - **No pack** (townhouses, other zones, other councils): council and Planning Portal pages first; LEP values found on opened pages still count (15 searches, 10 fetches).
 - **legislation.nsw.gov.au and AustLII are never opened**, by either call (blocked on the tools). Tries are recorded as skipped.
 - **Canterbury-Bankstown parking and landscaping (5c-2.10):** in the rule packs, so not researched.
+- **Chapters a pack already holds (5c-2.11):** listed as "covered" in the pack and never looked for: Canterbury-Bankstown Ch 5.2 (Area 2), 3.2 and 3.7; Randwick C1, B4, B7 and the s7.12 plan.
 - **Budget (5c-2.9):** each call is told its searches and fetches and asked to keep count; the API can't report what's left during a response, and it refuses a whole batch that goes over.
 - **Constraints (5c-2.9, owner decision):** researched online: flood, contamination, heritage, bushfire, aircraft noise, acid sulfate soils, slope. What the Portal's maps answer is filled in from the lookup. Classified roads come from the lookup's road network class. Easements (title, deposited plan, 88B, sewer diagram) and trees (site visit, council tree register, survey) are checks before an offer, not research.
 

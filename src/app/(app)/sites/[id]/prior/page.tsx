@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Section } from "@/components/feaso/bits";
 import { DOCUMENT_CHECKS, pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
+import { councilChecks } from "@/lib/sites/pathways";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
 import { loadSitePage } from "../site-data";
 
@@ -33,6 +34,7 @@ async function PriorContent({ params }: Props) {
   if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
   const d = load.data;
   const fromPathway = pathwayChecks(d.stage.evaluation, d.adoption?.adopted?.key);
+  const council = councilChecks(d.bundle);
   return (
     <SiteFrame data={d} current="prior">
       <div className="space-y-6" data-testid="prior-to-offer">
@@ -48,6 +50,15 @@ async function PriorContent({ params }: Props) {
             <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="pathway-checks">
               {fromPathway.checks.map((c) => (
                 <Row key={c} text={c} />
+              ))}
+            </ul>
+          </Section>
+        )}
+        {council && (
+          <Section title={`${council.council}: council checks`} intro="From the council's rule pack.">
+            <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="council-checks">
+              {council.checks.map((c) => (
+                <Row key={c.item} text={`${c.item}. Answered by: ${c.answeredBy}.`} />
               ))}
             </ul>
           </Section>

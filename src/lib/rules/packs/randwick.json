@@ -1,0 +1,992 @@
+{
+  "id": "RANDWICK",
+  "version": 1,
+  "kind": "council",
+  "name": "Randwick",
+  "checked": "2026-12-19",
+  "recheckBy": null,
+  "applies": {
+    "lep": "Randwick LEP 2012",
+    "zones": [
+      "R2"
+    ]
+  },
+  "gaps": [
+    "Stormwater and on-site detention",
+    "Detached dual occupancies: the LEP and DCP give no floor space or frontage rule for them in R2",
+    "Kensington and Kingsford town centres, Bundock Street and the well-located housing areas",
+    "Zones other than R2"
+  ],
+  "covered": [
+    "Randwick DCP 2025 C1 Low density residential",
+    "Randwick DCP 2025 B4 Landscaping and biodiversity",
+    "Randwick DCP 2025 B7 Transport, traffic and parking",
+    "Randwick City s7.12 Development Contributions Plan 2024"
+  ],
+  "rules": [
+    {
+      "id": "parent_lot_min",
+      "label": "Min lot size for dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 550
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1C",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "control": "minLot",
+      "measure": "site_area",
+      "note": "Applies whatever the floor space ratio. Inside a low and mid-rise housing area the Housing SEPP's own minimum applies instead."
+    },
+    {
+      "id": "lot_min",
+      "label": "Min lot size, each Torrens lot",
+      "value": {
+        "type": "from",
+        "from": "lot_size_map"
+      },
+      "unit": "m²",
+      "kind": "standard",
+      "clause": "cl 4.1",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "control": "minSub",
+      "measure": "lot",
+      "note": "From the Lot Size Map at the site: 275 m² in most of R2, different in heritage conservation areas."
+    },
+    {
+      "id": "fsr_dual_occ",
+      "label": "Max FSR, attached dual occupancy",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "from": 550,
+        "bands": [
+          {
+            "under": 600,
+            "value": 0.65
+          },
+          {
+            "value": 0.6
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4A",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "when": {
+        "form": "attached"
+      },
+      "control": "maxFSR",
+      "measure": "gfa",
+      "note": "By lot size, in place of the FSR Map."
+    },
+    {
+      "id": "fsr_map",
+      "label": "Max FSR where cl 4.4A has no figure",
+      "value": {
+        "type": "from",
+        "from": "fsr_map"
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "measure": "gfa",
+      "note": "For a dual occupancy on under 550 m², or a detached one: cl 4.4A gives no figure, so the FSR Map is assumed to apply. Check with the council."
+    },
+    {
+      "id": "fsr_dwelling",
+      "label": "Max FSR, semi-detached",
+      "value": {
+        "type": "bands",
+        "basis": "per_lot",
+        "from": 275,
+        "bands": [
+          {
+            "upTo": 300,
+            "value": 0.65
+          },
+          {
+            "value": 0.6
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4A",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "measure": "gfa",
+      "note": "By each new lot's size, in place of the FSR Map. No figure is given for a lot under 275 m²."
+    },
+    {
+      "id": "fsr_house_existing",
+      "label": "Max FSR, house on an existing lot",
+      "value": {
+        "type": "bands",
+        "basis": "per_lot",
+        "from": 275,
+        "bands": [
+          {
+            "upTo": 300,
+            "value": 0.65
+          },
+          {
+            "upTo": 450,
+            "value": 0.75
+          },
+          {
+            "upTo": 600,
+            "value": 0.65
+          },
+          {
+            "value": 0.6
+          }
+        ]
+      },
+      "unit": ":1",
+      "kind": "standard",
+      "clause": "cl 4.4A(3)",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "measure": "gfa",
+      "note": "For lots created before LEP Amendment No 9 (1 Sep 2023 on the Planning Portal's maps), assumed here. Not for new lots from a subdivision."
+    },
+    {
+      "id": "height_max",
+      "label": "Max height",
+      "value": {
+        "type": "from",
+        "from": "height_map"
+      },
+      "unit": "m",
+      "kind": "standard",
+      "clause": "cl 4.3",
+      "instrument": "Randwick LEP 2012",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick LEP 2012, version from 4 Dec 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "measure": "height"
+    },
+    {
+      "id": "frontage_min",
+      "label": "Min frontage, attached dual occupancy",
+      "value": {
+        "type": "number",
+        "value": 15
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 s2.2",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "when": {
+        "form": "attached"
+      },
+      "control": "minFront",
+      "measure": "frontage"
+    },
+    {
+      "id": "frontage_semi",
+      "label": "Min frontage of the site, semi-detached",
+      "value": {
+        "type": "number",
+        "value": 15
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 s2.2",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "control": "minFront",
+      "measure": "frontage",
+      "note": "Battle-axe and hatchet lots aren't allowed."
+    },
+    {
+      "id": "frontage_per_dwelling",
+      "label": "Min frontage, each semi-detached dwelling",
+      "value": {
+        "type": "number",
+        "value": 7.5
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 s2.2",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "measure": "frontage_each"
+    },
+    {
+      "id": "pos_min",
+      "label": "Private open space, each dwelling",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "upTo": 600,
+            "value": 25
+          },
+          {
+            "value": 36
+          }
+        ]
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "C1 s2.7",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "measure": "open_space",
+      "note": "One area at ground level next to the main living area: 5 × 5 m on sites up to 600 m², 6 × 6 m on larger ones."
+    },
+    {
+      "id": "pos_min_semi",
+      "label": "Private open space, each semi-detached dwelling",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "upTo": 300,
+            "value": 25
+          },
+          {
+            "upTo": 450,
+            "value": 36
+          },
+          {
+            "upTo": 600,
+            "value": 49
+          },
+          {
+            "value": 64
+          }
+        ]
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "C1 s2.7",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "measure": "open_space",
+      "note": "One area: 5 × 5 m up to 300 m², 6 × 6 m up to 450 m², 7 × 7 m up to 600 m², 8 × 8 m above. Read on the whole site's area, the stricter reading."
+    },
+    {
+      "id": "setback_front",
+      "label": "Front setback",
+      "value": {
+        "type": "number",
+        "value": 6
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 (front setbacks)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "envelope": "front",
+      "measureOnSite": {
+        "item": "Measure the neighbours' front setbacks (Randwick uses their average)",
+        "check": "Front, side and rear setbacks"
+      },
+      "note": "The average of the adjoining dwellings; 6 m only where there are none. 6 m is used until the neighbours' setbacks are measured."
+    },
+    {
+      "id": "setback_side",
+      "label": "Side setback",
+      "value": {
+        "type": "by_height",
+        "height": 7,
+        "text": "By the site's frontage and the wall's height: 0.9 m from 6 m of frontage, 1.2 m from 12 m. Above 4.5 m (9 m of frontage or more), plus a quarter of the extra height; above 7 m, plus the extra height (twice it from 9 m of frontage)",
+        "bands": [
+          {
+            "under": 6,
+            "steps": []
+          },
+          {
+            "under": 9,
+            "steps": [
+              {
+                "upTo": 7,
+                "value": 0.9
+              },
+              {
+                "value": 0.9,
+                "per": 1,
+                "above": 7
+              }
+            ]
+          },
+          {
+            "under": 12,
+            "steps": [
+              {
+                "upTo": 4.5,
+                "value": 0.9
+              },
+              {
+                "upTo": 7,
+                "value": 0.9,
+                "per": 0.25,
+                "above": 4.5
+              },
+              {
+                "value": 1.5,
+                "per": 2,
+                "above": 7
+              }
+            ]
+          },
+          {
+            "steps": [
+              {
+                "upTo": 4.5,
+                "value": 1.2
+              },
+              {
+                "upTo": 7,
+                "value": 1.2,
+                "per": 0.25,
+                "above": 4.5
+              },
+              {
+                "value": 1.8,
+                "per": 2,
+                "above": 7
+              }
+            ]
+          }
+        ]
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 (side setbacks)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "envelope": "side",
+      "note": "Worked out for a 7 m wall. The table is by existing frontage, read here as the whole site's, not each new lot's. Under 6 m of frontage it's decided on merit."
+    },
+    {
+      "id": "setback_rear",
+      "label": "Rear setback",
+      "value": {
+        "type": "depth_share",
+        "share": 0.25,
+        "max": 8
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 (rear setbacks)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "envelope": "rear",
+      "note": "Must also suit the block's usual rear line."
+    },
+    {
+      "id": "floor_heights",
+      "label": "Floor heights",
+      "value": {
+        "type": "text",
+        "text": "At least 3.1 m floor to floor and 2.7 m floor to ceiling in living rooms and bedrooms"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 (building envelope)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "Habitable space above the first floor must be within a pitched roof."
+    },
+    {
+      "id": "site_coverage",
+      "label": "Max site coverage",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "upTo": 300,
+            "value": 60
+          },
+          {
+            "upTo": 450,
+            "value": 55
+          },
+          {
+            "upTo": 600,
+            "value": 50
+          },
+          {
+            "value": 45
+          }
+        ]
+      },
+      "unit": "%",
+      "kind": "dcp",
+      "clause": "C1 s2.4",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "Of the whole site. Leaves out basements, eaves, open decks, driveways, carports, paving and pools. Not tested: it needs the layout."
+    },
+    {
+      "id": "bedroom_sizes",
+      "label": "Min bedroom sizes",
+      "value": {
+        "type": "text",
+        "text": "Main bedroom 10 m², others 9 m², at least 3 m wide"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 (building envelope)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building"
+    },
+    {
+      "id": "basement",
+      "label": "Basements",
+      "value": {
+        "type": "text",
+        "text": "Generally not encouraged"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 (earthworks and basements)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building",
+      "note": "If allowed: parking for the rate and a plant room only, up to 3 m deep, within the footprint and 0.9 m off the side and rear boundaries."
+    },
+    {
+      "id": "cut_fill",
+      "label": "Cut and fill",
+      "value": {
+        "type": "text",
+        "text": "Up to 1 m within the footprint on a flat site"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 (earthworks and basements)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "building"
+    },
+    {
+      "id": "parking_spaces",
+      "label": "Car spaces, dual occupancy or semi, each dwelling",
+      "value": {
+        "type": "bands",
+        "basis": "bedrooms",
+        "bands": [
+          {
+            "upTo": 2,
+            "value": 1
+          },
+          {
+            "value": 2
+          }
+        ]
+      },
+      "unit": "spaces",
+      "kind": "dcp",
+      "clause": "B7 Table 1",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "parking_spaces_house",
+      "label": "Car spaces, single house",
+      "value": {
+        "type": "bands",
+        "basis": "bedrooms",
+        "bands": [
+          {
+            "upTo": 2,
+            "value": 1
+          },
+          {
+            "value": 2
+          }
+        ]
+      },
+      "unit": "spaces",
+      "kind": "dcp",
+      "clause": "B7 Table 1",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "parking_tandem",
+      "label": "Tandem parking",
+      "value": {
+        "type": "text",
+        "text": "Allowed for 2 cars"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "B7 Table 1",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "parking_excess",
+      "label": "Parking above the rate",
+      "value": {
+        "type": "text",
+        "text": "Counts as gross floor area"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "B7 s4.2(a)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking",
+      "note": "So an extra garage space uses up FSR. Not tested here."
+    },
+    {
+      "id": "garage",
+      "label": "Garage and hardstand",
+      "value": {
+        "type": "text",
+        "text": "A single garage or carport facing the street, with a 2.4 × 5.4 m hardstand in front"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 (parking and access)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking",
+      "note": "Double garages only from a rear lane or secondary street. Garages up to 3 m wide inside and at least 5.4 m long."
+    },
+    {
+      "id": "driveway_max",
+      "label": "Max driveway width",
+      "value": {
+        "type": "number",
+        "value": 3
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "C1 (parking and access)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking",
+      "note": "5 m for a double driveway."
+    },
+    {
+      "id": "vehicle_access",
+      "label": "Driveways per property",
+      "value": {
+        "type": "text",
+        "text": "One. One for each dwelling only if the front deep soil and trees are met, a street parking space is kept and no street tree is lost"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 s6.1",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "parking"
+    },
+    {
+      "id": "deep_soil",
+      "label": "Min deep soil",
+      "value": {
+        "type": "bands",
+        "basis": "whole_site",
+        "bands": [
+          {
+            "upTo": 300,
+            "value": 30
+          },
+          {
+            "upTo": 450,
+            "value": 35
+          },
+          {
+            "upTo": 600,
+            "value": 40
+          },
+          {
+            "value": 45
+          }
+        ]
+      },
+      "unit": "%",
+      "kind": "dcp",
+      "clause": "C1 s2.5",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "landscaping",
+      "note": "Of the whole site, split evenly between the dwellings, at least 900 mm wide, and at least 25% of the front setback. Not tested: it needs the driveway and paving layout."
+    },
+    {
+      "id": "canopy_cover",
+      "label": "Min tree canopy",
+      "value": {
+        "type": "number",
+        "value": 25
+      },
+      "unit": "%",
+      "kind": "dcp",
+      "clause": "C1 s2.6",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "landscaping",
+      "note": "Within 10 years. Large trees: 2 up to 300 m², 3 up to 450 m², 4 above, and at least 1 per dwelling in the front setback."
+    },
+    {
+      "id": "tree_replacement",
+      "label": "Replacement trees",
+      "value": {
+        "type": "text",
+        "text": "A tree 3 m or taller, or with a 3 m canopy, must be replaced, in pots of at least 45 L"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "B4",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "Confirmed",
+      "topic": "landscaping",
+      "note": "Where there's no room: 3 trees planted elsewhere for each one removed, for a fee."
+    },
+    {
+      "id": "tree_distance",
+      "label": "Trees from buildings",
+      "value": {
+        "type": "text",
+        "text": "At least 2.5 m from buildings (C1), or 3.5 m from external walls (B4)"
+      },
+      "unit": "",
+      "kind": "dcp",
+      "clause": "C1 s2.6(f) and B4 s4.3(g)",
+      "instrument": "Randwick DCP 2025",
+      "source": "docs/research/randwick-rule-pack-extract.md (Randwick DCP 2025 Stage 2, 27 Jul 2026)",
+      "checked": "2026-12-19",
+      "status": "VERIFY",
+      "topic": "landscaping",
+      "note": "The two chapters differ: check which the council applies."
+    }
+  ],
+  "pathways": {
+    "kdr": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed"
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "fsr_house_existing",
+            "height_max",
+            "parking_spaces_house",
+            "floor_heights",
+            "site_coverage",
+            "bedroom_sizes",
+            "basement",
+            "cut_fill",
+            "parking_tandem",
+            "parking_excess",
+            "garage",
+            "driveway_max",
+            "vehicle_access",
+            "deep_soil",
+            "canopy_cover",
+            "tree_replacement",
+            "tree_distance"
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "No Randwick precedents yet: the same modelled months as Canterbury-Bankstown."
+          }
+        }
+      }
+    },
+    "dual_occ": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed"
+      },
+      "detachedPermission": {
+        "value": "Prohibited",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed",
+        "unconfirmed": true,
+        "note": "The LEP permits only attached dual occupancies in R2. A detached one is possible only under Housing SEPP s 166, subject to its exclusions: check with the council."
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "parent_lot_min",
+            "fsr_dual_occ",
+            "fsr_map",
+            "height_max",
+            "frontage_min",
+            "pos_min",
+            "setback_front",
+            "setback_side",
+            "setback_rear",
+            "floor_heights",
+            "site_coverage",
+            "bedroom_sizes",
+            "basement",
+            "cut_fill",
+            "parking_spaces",
+            "parking_tandem",
+            "parking_excess",
+            "garage",
+            "driveway_max",
+            "vehicle_access",
+            "deep_soil",
+            "canopy_cover",
+            "tree_replacement",
+            "tree_distance"
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "No Randwick precedents yet: the same modelled months as Canterbury-Bankstown."
+          }
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "timeMonths": [
+            1,
+            2
+          ]
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "dual_occ_torrens": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed"
+      },
+      "detachedPermission": {
+        "value": "Prohibited",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed",
+        "unconfirmed": true,
+        "note": "The LEP permits only attached dual occupancies in R2. A detached one is possible only under Housing SEPP s 166, subject to its exclusions: check with the council."
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "parent_lot_min",
+            "lot_min",
+            "fsr_dual_occ",
+            "fsr_map",
+            "height_max",
+            "frontage_min",
+            "pos_min",
+            "setback_front",
+            "setback_side",
+            "setback_rear",
+            "floor_heights",
+            "site_coverage",
+            "bedroom_sizes",
+            "basement",
+            "cut_fill",
+            "parking_spaces",
+            "parking_tandem",
+            "parking_excess",
+            "garage",
+            "driveway_max",
+            "vehicle_access",
+            "deep_soil",
+            "canopy_cover",
+            "tree_replacement",
+            "tree_distance"
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "No Randwick precedents yet: the same modelled months as Canterbury-Bankstown."
+          }
+        },
+        "CDC": {
+          "ref": "STATE-LRHDC",
+          "timeMonths": [
+            1,
+            2
+          ],
+          "twoStep": true,
+          "note": "Build under one CDC, then subdivide by CDC after the occupation certificate."
+        },
+        "LMR": {
+          "ref": "STATE-LMR"
+        }
+      }
+    },
+    "semi_torrens": {
+      "permission": {
+        "value": "Permitted",
+        "clause": "Land Use Table, Zone R2",
+        "status": "Confirmed"
+      },
+      "routes": {
+        "DA": {
+          "rules": [
+            "lot_min",
+            "fsr_dwelling",
+            "height_max",
+            "frontage_semi",
+            "frontage_per_dwelling",
+            "pos_min_semi",
+            "setback_front",
+            "setback_side",
+            "setback_rear",
+            "floor_heights",
+            "site_coverage",
+            "bedroom_sizes",
+            "basement",
+            "cut_fill",
+            "parking_spaces",
+            "parking_tandem",
+            "parking_excess",
+            "garage",
+            "driveway_max",
+            "vehicle_access",
+            "deep_soil",
+            "canopy_cover",
+            "tree_replacement",
+            "tree_distance"
+          ],
+          "programme": {
+            "approve": 6,
+            "approveWithVariation": 7,
+            "note": "No Randwick precedents yet: the same modelled months as Canterbury-Bankstown."
+          }
+        }
+      }
+    }
+  },
+  "contributions": [
+    {
+      "id": "s712",
+      "label": "s7.12 levy",
+      "perAdditionalDwelling": null,
+      "percentOfCost": [
+        {
+          "upTo": 100000,
+          "percent": 0
+        },
+        {
+          "upTo": 200000,
+          "percent": 0.5
+        },
+        {
+          "percent": 1
+        }
+      ],
+      "status": "VERIFY",
+      "checked": "2026-12-19",
+      "note": "The rates are confirmed (Plan 2024). The cost it's worked out on isn't: building, external works, extras, preliminaries and demolition with GST, leaving out contingency and consultants' fees. A registered quantity surveyor's report is needed at $500,000 or more. Kensington and Kingsford town centres and Bundock Street have their own plans."
+    },
+    {
+      "id": "hpc",
+      "label": "Housing and Productivity Contribution",
+      "perAdditionalDwelling": 13000,
+      "status": "VERIFY",
+      "checked": "2026-12-19",
+      "note": "State-wide, on top of the levy. Check against the current HPC Order."
+    }
+  ],
+  "priorChecks": [
+    {
+      "item": "Ausgrid pole on the same side of the street within 15 m (the applicant pays to put the overhead feed underground, C1 s8.6)",
+      "answeredBy": "Site visit and an Ausgrid connection enquiry"
+    },
+    {
+      "item": "One driveway per property, unless the front deep soil, street parking and street trees are all kept (C1 s6.1)",
+      "answeredBy": "Site visit, the survey and the council's tree officer"
+    },
+    {
+      "item": "Resident parking permits aren't available to new homes (B7 s2.5), which can affect the sale price in permit streets",
+      "answeredBy": "The s10.7 certificate, the council's permit map and the selling agent"
+    },
+    {
+      "item": "Within 20 m of land of high biodiversity value (extra planting, buffer and lighting controls, B4)",
+      "answeredBy": "The LEP's Terrestrial Biodiversity map, the state Biodiversity Values Map and the s10.7 certificate"
+    },
+    {
+      "item": "Heritage conservation area (a different minimum lot size, and design controls)",
+      "answeredBy": "The s10.7 certificate and the LEP's Heritage and Lot Size maps"
+    }
+  ],
+  "precedents": []
+}
