@@ -32,7 +32,7 @@ async function PriorContent({ params }: Props) {
   const load = await loadSitePage(id);
   if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
   const d = load.data;
-  const fromPathway = pathwayChecks(d.stage.evaluation);
+  const fromPathway = pathwayChecks(d.stage.evaluation, d.adoption?.adopted?.key);
   return (
     <SiteFrame data={d} current="prior">
       <div className="space-y-6" data-testid="prior-to-offer">

@@ -6,6 +6,7 @@ import { researchHref, siteHref } from "@/lib/sites/routes";
 import type { SitePageData } from "./site-data";
 import { SiteNotFound } from "./site-not-found";
 import { LiveStage } from "./live-stage";
+import { AdoptionProvider } from "./pathway-adopt";
 import { StageTracker } from "./stage-tracker";
 
 export type SitePageKey = "overview" | "quick" | "full" | "prior" | "research";
@@ -68,6 +69,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
   const trail = current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : current === "quick" ? ["Quick screen"] : current === "research" ? ["Research"] : [];
   return (
     <LiveStage resolve={data.stage.resolve} gates={data.stage.gates}>
+    <AdoptionProvider view={data.adoption} siteId={s.id} token={data.token}>
     <article className="space-y-6">
       <div className="space-y-3">
         <SitesCrumb name={s.name} trail={trail} />
@@ -96,7 +98,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
           <ul className="flex flex-wrap gap-2 text-sm" aria-label="Site details">
             {data.bundle.scenario && (
               <li className="rounded-full bg-olive/10 px-3 py-1" data-testid="site-type">
-                {pathwayLabel(data.bundle.scenario.dev_type)}
+                {pathwayLabel(data.bundle.scenario.dev_type, data.adoption?.adopted?.label)}
               </li>
             )}
             <li className="rounded-full bg-olive/10 px-3 py-1">{s.visibility === "organisation" ? "Shared with the organisation" : "Private"}</li>
@@ -107,6 +109,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
       </div>
       {children}
     </article>
+    </AdoptionProvider>
     </LiveStage>
   );
 }

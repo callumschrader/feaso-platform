@@ -5,7 +5,9 @@ import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types"
 import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
+import { adoptedOf, configForSite } from "@/lib/sites/adopted";
 import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
+import { PRICE_EVIDENCE_ITEM } from "@/lib/sites/to-resolve";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
@@ -121,7 +123,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const s = bundle.site;
   const meta = readFieldMeta(s.field_meta);
   const devType = devTypeOf(bundle);
-  const cfg = configFor(devType);
+  const cfg = configForSite(bundle);
   const controls = readControls(s.controls);
   const checks = readChecks(s.checks);
   const variations = readVariations(s.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
@@ -163,7 +165,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         {controlRows(cfg).map(([key, label, unit]) => {
           const c = controls[key];
           const value = c?.value ?? null;
-          const reason = key === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <FsrOptions options={fsrByPathway} pathway={pathway} /> : null;
+          const reason = key === "maxFSR" && (fsrByPathway.length > 0 || pathway || adoptedOf(bundle)) ? <FsrOptions options={fsrByPathway} /> : null;
           return (
             <ValueRow
               key={key}
@@ -183,7 +185,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             </ValueRow>
           );
         })}
-        <ValueRow label="Proposed GFA per dwelling" value={quantity(n(inputs, "gfaEach"), "m²")} />
+        <ValueRow id="field-gfaEach" fields={["gfaEach"]} label="Proposed GFA per dwelling" value={quantity(n(inputs, "gfaEach"), "m²")} />
         <ValueRow label="Proposed height" value={quantity(proposedHeight, "m")}>
           <RowNote>Default 8.5 m unless set.</RowNote>
         </ValueRow>
@@ -379,7 +381,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
           <ValueRow label="Exit strategy" value={String(inputs.scenario ?? "—")} />
           {cfg.devType === "townhouses" && inputs.scenario === "Sell all but N, keep N" && <ValueRow label="Dwellings kept" value={String(n(inputs, "keep") ?? "—")} />}
           {cfg.devType === "townhouses" && <ValueRow label="Sales timing" value={salesTimingLabel(inputs.salesTiming)} />}
-          <ValueRow label="Sale price per dwelling (override)" value={priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"} />
+          <ValueRow id="exit-priceOverride" ids={[PRICE_EVIDENCE_ITEM]} label="Sale price per dwelling (override)" value={priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"} />
           <ValueRow label="Agent commission" value={pctValue(n(inputs, "agentPct"))} />
           <ValueRow label="Marketing & styling" value={money(n(inputs, "marketing"))} />
           <ValueRow label="Sale legals per dwelling" value={money(n(inputs, "saleLegal"))} />

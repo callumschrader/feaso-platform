@@ -2,8 +2,8 @@
  * The pathway evaluation for a site (pathway engine P3): database rows →
  * evaluator inputs, and the short lines the app shows. Pure, tested.
  *
- * Information only: the site's controls and feasibility stay the dual
- * occupancy's until a pathway can be adopted (P4). Null for other development
+ * Nothing changes on the site until a person adopts an option (P4,
+ * adopt.ts). Null for other development
  * types, and for anyone who can't read the planning lookup (Viewers).
  */
 import { duplexToCore } from "../engine/duplex/index.ts";
@@ -14,6 +14,7 @@ import { evaluatePathways } from "../pathways/evaluate.ts";
 import { DEFAULT_ELASTICITY } from "../pathways/price.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
+import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readControls } from "./engine-request.ts";
 import { lmrOf, readFacts } from "./facts.ts";
@@ -46,8 +47,9 @@ function coreOf(bundle: SiteBundle): CoreInputs | null {
 /** Lot areas the site's two Torrens lots would have, and a survey of the street's lots: no screen records these yet (P4). */
 export type PathwayExtras = Pick<PathwaySite, "lots" | "streetLots">;
 
-export function pathwayInputs(bundle: SiteBundle, extras: PathwayExtras = {}): { site: PathwaySite; money: PathwayMoney } | null {
-  if (devTypeOf(bundle) !== "duplex" || !bundle.planning) return null;
+export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): { site: PathwaySite; money: PathwayMoney } | null {
+  if (devTypeOf(stored) !== "duplex" || !stored.planning) return null;
+  const bundle = { ...evaluationBasis(stored), planning: stored.planning };
   const step = isObj(bundle.planning.step_planning) ? bundle.planning.step_planning : {};
   const lookup = isObj(step.lookup) ? step.lookup : {};
   const address = isObj(lookup.address) ? lookup.address : {};
@@ -116,40 +118,80 @@ export function unlockText(u: Unlock): string {
 
 export const bindingText = (tests: readonly PathwayTest[]): string => tests.map((t) => `${t.label}: ${t.detail}`).join("; ");
 
-export type PathwayLines = { best: string; unlocks: string[] };
+/** What holds an option below Go, in a few words: the worst test, and how many more. */
+export function whyText(o: PathwayOption): string {
+  const [t, ...rest] = o.binding;
+  if (!t || o.state === "go") return "";
+  const more = rest.length ? ` (and ${rest.length} more)` : "";
+  // A test that passes on an unconfirmed value needs the value confirmed, not its figures.
+  const figures = t.margin !== null && t.margin < 0 ? `, ${t.detail}` : "";
+  return `${t.result === "variation" ? "Needs a variation" : "To confirm"}: ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}${figures}${more}. `;
+}
 
-/** The line beside the FSR and on the overview. Decided by the tests and the RLV, never by floor area. */
+/** `recommended`: the top option's key, when there is one to adopt. */
+export type PathwayLines = { best: string; unlocks: string[]; recommended: string | null };
+
+/** The recommendation beside the FSR, on the Pathway step and on the overview. Decided by the tests and the RLV, never by floor area. */
 export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null {
   if (!ev) return null;
-  if (ev.state === "no-pack") return { best: `Pathway not assessed, research needed: ${ev.reason}`, unlocks: [] };
+  if (ev.state === "no-pack") return { best: `Pathway not assessed, research needed: ${ev.reason}`, unlocks: [], recommended: null };
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
-  if (!first) return { best: `Pathway not ranked: ${ev.unranked}`, unlocks: [] };
+  if (!first) return { best: `Pathway not ranked: ${ev.unranked}`, unlocks: [], recommended: null };
   const next = second ? `. Next: ${second.label} ${value(second)}` : "";
-  return { best: `Best on planning tests and RLV: ${first.label}, ${STATE_TEXT[first.state]}, ${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText) };
+  return { best: `Recommended: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
 }
 
 /**
  * Whether the pathway has been assessed (Package A2): the To resolve item and
  * the gate item `full.pathway` both come from this, so they agree.
  *
- *   done     the best ranked option, Go or Marginal (Marginal reasons are
- *            already unconfirmed items in To resolve)
+ *   done     a pathway is adopted, and the evaluation still agrees with it
+ *   adopt    an option is ranked but none is adopted (P4)
  *   gap      no rule pack, the lookup hasn't found the site, or an input the
  *            ranking needs is missing
  *   couldnt  an option couldn't be checked (e.g. the LMR answer) and nothing passes
- *   flag     every two-dwelling option fails the planning tests
+ *   flag     every two-dwelling option fails the planning tests, or the
+ *            adopted pathway no longer matches the evaluation (pathwayDrift)
  *
  * Townhouse sites have no pathway rules yet: done.
  */
-export type PathwayAssessment = { state: "done" | "gap" | "couldnt" | "flag"; text: string };
+export type PathwayAssessment = { state: "done" | "adopt" | "gap" | "couldnt" | "flag"; text: string };
+
+/** True when the option's rules aren't the ones it was adopted with. */
+export function rulesChanged(a: Adopted, o: PathwayOption): boolean {
+  const was = a.decision.wrote.rules.values;
+  const now = o.rules.controls;
+  const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])] as (keyof typeof now)[];
+  return keys.some((k) => Math.abs((was[k] ?? -1) - (now[k]?.value ?? -1)) > 1e-6);
+}
+
+/**
+ * Why the adopted pathway needs looking at again, or null: it no longer
+ * passes, its rules have changed, or another option is now recommended.
+ * Nothing switches by itself: the person adopts again, or undoes.
+ */
+export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): string | null {
+  const a = adoptedOf(bundle);
+  if (!a || ev?.state !== "evaluated" || !ev.ranking.length) return null;
+  const mine = ev.options.find((o) => o.key === a.key);
+  if (!mine || !ev.ranking.includes(a.key)) return `The adopted pathway, ${a.label}, no longer passes${mine?.binding.length ? `: ${bindingText(mine.binding)}` : ""}`;
+  if (rulesChanged(a, mine)) return `The rules for the adopted pathway, ${a.label}, have changed. Adopt it again to use them`;
+  if (a.decision.recommended !== ev.ranking[0]) return `The recommendation has changed since ${a.label} was adopted: now ${ev.options.find((o) => o.key === ev.ranking[0])!.label}`;
+  return null;
+}
 
 export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | null): PathwayAssessment {
   if (devTypeOf(bundle) !== "duplex") return { state: "done", text: "No pathway rules for townhouses yet" };
   if (!ev) return { state: "gap", text: "Pathway not assessed: the planning lookup hasn't found the site yet" };
   if (ev.state === "no-pack") return { state: "gap", text: `Pathway not assessed, research needed: ${ev.reason}` };
   const lines = pathwayLines(ev)!;
-  if (ev.ranking.length) return { state: "done", text: lines.best };
+  if (ev.ranking.length) {
+    const a = adoptedOf(bundle);
+    if (!a) return { state: "adopt", text: `No pathway adopted yet. ${lines.best}` };
+    const drift = pathwayDrift(bundle, ev);
+    return drift ? { state: "flag", text: drift } : { state: "done", text: `Adopted: ${a.label}` };
+  }
   const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
   if (passes) return { state: "gap", text: lines.best };
   if (ev.options.some((o) => o.rankable && o.state === "not-checked")) {

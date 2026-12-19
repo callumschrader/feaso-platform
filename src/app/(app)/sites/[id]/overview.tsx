@@ -9,6 +9,7 @@ import { fullHref, researchHref, type FullStep } from "@/lib/sites/routes";
 import { GATE_INTO, nextStage, STAGE_LABELS } from "@/lib/sites/stages";
 import type { ToResolve } from "@/lib/sites/to-resolve";
 import { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
+import { PathwayRecommendation } from "./pathway-adopt";
 import { PathwaySwitch } from "./pathway-switch";
 import type { SitePageData } from "./site-data";
 
@@ -133,7 +134,7 @@ function SummaryCard({ data }: { data: SitePageData }) {
           {why && <span className="text-sm text-olive/80">{why}</span>}
           {data.stale && <OutOfDatePill />}
         </div>
-        <PathwaySwitch devType={bundle.scenario?.dev_type ?? null} />
+        <PathwaySwitch devType={bundle.scenario?.dev_type ?? null} adopted={data.adoption?.adopted?.label} />
       </div>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Figure label="Profit" value={money(s?.profit)} />
@@ -141,6 +142,7 @@ function SummaryCard({ data }: { data: SitePageData }) {
         <Figure label={target !== null ? `Max offer at ${target}%` : "Max offer"} value={money(s?.residualLandValue)} note="Residual land value at the target margin" />
         <Figure label="Equity IRR" value={pct(s?.equityIRR)} />
       </dl>
+      <PathwayRecommendation />
     </section>
   );
 }

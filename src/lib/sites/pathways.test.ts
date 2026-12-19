@@ -70,7 +70,8 @@ describe("elasticityFrom", () => {
 describe("pathwayLines", () => {
   it("the best option with its verdict and RLV, and what could unlock a better one", async () => {
     const lines = pathwayLines(pathwayEvaluation(await earlwood(), TODAY))!;
-    expect(lines.best).toMatch(/^Best on planning tests and RLV: Dual occupancy \+ Torrens \(DA\), Marginal, RLV ~\$\d\.\d\dm \(unconfirmed\)$/);
+    expect(lines.best).toMatch(/^Recommended: Dual occupancy \+ Torrens \(DA\), Marginal\. Needs a variation: min frontage, 14\.02 \/ 15 m \(−6\.5%\) \(and \d+ more\)\. RLV ~\$\d\.\d\dm \(unconfirmed\)$/);
+    expect(lines.recommended).toBe("dual_occ_torrens:DA");
     expect(lines.unlocks).toEqual([expect.stringMatching(/^Could unlock: Dual occupancy \+ Torrens \(CDC\)\. Needs a survey: min width at the building line 14\.45 \/ 15 m \(−3\.7%\)\. RLV \+~\$.*\(unconfirmed\), floor area \+144 m²$/)]);
   });
 

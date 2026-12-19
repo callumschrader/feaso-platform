@@ -101,7 +101,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
 │     │                      to-resolve (the "To resolve" box), facts (sites.facts, authority order), risks (top risks, next actions), overview
 │     │                      (section lines, verdict line), stages (stage line, gates crossed, mode), gates (gate items,
-│     │                      waivers), prior (Prior to offer placeholder), dev-types (per-type config: exits, controls,
+│     │                      waivers), adopted (the adopted pathway, read), adopt (plan adopt and undo, previews), prior (Prior to offer placeholder), dev-types (per-type config: exits, controls,
 │     │                      product, wording), labels, format, programme, research, engine-request (database rows → engine request), settings (target margins per type;
 │     │                      saving recalculates), results (evaluate,
 │     │                      store, staleness), list, flags, edit (parse/apply edits per tab, version
@@ -204,16 +204,16 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Planning numbers live in `src/lib/rules/packs/*.json`**, never in code. A new council is a new file registered in `packs.ts`; `packs.test.ts` validates every pack. Read numbers with `ruleNumber` / `valueOf`.
 - Status is Confirmed (read from the instrument, or two or more precedents) or VERIFY. VERIFY always shows as Unconfirmed, never hidden.
 - **Choosing a pack** (`resolvePack`): Canterbury-Bankstown by Clause Application area; Inner West by FSR Map and Lot Size Map area labels. The suburb is only a fallback when the FSR Map couldn't be read, and never confirms anything. FSR Map Area 8 has no label on the map service: the pack names it by clause.
-- **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Never fill permissibility from a pack.
+- **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Lookups and research never fill permissibility from a pack; only adopting a pathway does, and only where the pack confirms "Permitted" (`OptionRules.permission`).
 - The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
 - **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
-- **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot. `fsrOptions` (`planning-view.ts`) gives both, shown inside the Max FSR row and on the overview's planning line. The control and feasibility stay the dual occupancy's until P4's adopt.
+- **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot. `fsrOptions` (`planning-view.ts`) gives both, shown inside the Max FSR row and on the overview's planning line. The control and feasibility stay the dual occupancy's until semi-detached is adopted (P4).
 - **Parking and landscaping** (`topic`, Canterbury-Bankstown packs): information only, shown once in their own list on the Research page with the spaces for the product's bedrooms. They can't carry a `measure` or `control` (`validate.ts`), so they never reach a verdict. Tandem parking is in the Area 2 pack only (Area 2 stands for the former Canterbury LGA; owner's decision).
 - A DCP control is argued on merit; cl 4.6 is only for LEP standards (`kind`).
 
 ## Pathway evaluator (Pathway engine P3)
 
-- `pathwayEvaluation(bundle)` (`src/lib/sites/pathways.ts`) runs every pathway × route through `evaluatePathways` (`src/lib/pathways/evaluate.ts`). **Information only:** nothing is stored, and the engine request, hashes and verdicts don't read it.
+- `pathwayEvaluation(bundle)` (`src/lib/sites/pathways.ts`) runs every pathway × route through `evaluatePathways` (`src/lib/pathways/evaluate.ts`). The engine request, hashes and verdicts don't read it; a site changes only when someone adopts an option (P4).
 - **Which pathway is best comes from all the planning tests plus the RLV, never the FSR alone.** The line is `pathwayLines`, shown in the Max FSR row and on the overview; the full table is on the Research page.
 - An option's verdict covers **planning only**. The margin at the purchase price is the site's own verdict.
 - **Numbers stay in the packs:** `measure` says what a rule is compared with, `excludes` which mapped land fails it, `programme` the modelled months (DA 6, 7 with a variation; CDC 2 plus 3 to subdivide), `contributions` the $33k. The price elasticity is 0.75 unless `organisations.defaults.pathways.priceElasticity` is set (no screen yet).
@@ -222,6 +222,17 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Price:** the median of 3 or more comparables with a floor area, else the site's own price at its modelled floor area. Every RLV is labelled unconfirmed.
 - `docs/benchmarks-pathways.json` pins states, binding constraints, floor areas and ranking, **never RLV dollars**. Change it only with the owner's approval.
 - Unequal lots (`lots`) and a street lot survey (`streetLots`) are evaluator inputs only. Storing them needs a schema change.
+
+## Adopting a pathway (Pathway engine P4)
+
+- **Nothing changes until someone adopts.** `adoptedOf(bundle)` (`src/lib/sites/adopted.ts`) is the only test for it: `scenarios.dev_pathway` and `sites.pathway_decision` must agree. Unadopted sites must send a byte-identical engine request.
+- **Plan and write:** `planAdopt` / `planUndo` (`src/lib/sites/adopt.ts`, pure) work out every value; `adoptPathway` / `undoPathway` (`save.ts`) run the evaluation again, then write. Never write `dev_pathway`, `pathway_decision` or `pathway_eval` anywhere else (the Confirmed tick on the adopted floor area, in `applyEdit`, is the one exception).
+- **Undo** puts back `before`, except values edited since; floor area and price go together. Adopting over an adoption starts from `before`. If `planAdopt` writes something new, add it to `before`, `wrote` and `reverted`.
+- **Floor area and price are unconfirmed** after adopting (owner's decision). `priceNeedsEvidence` holds until 3 confirmed sales in the price are within 25% of the floor area; it feeds To resolve, the `full.sales` gate item and the engine's `assumed` key.
+- **Labels and controls** depend on the adopted pathway: use `configForSite(bundle)` and `controlKeysFor(bundle)` on site screens, not `configFor(devType)`. Lookups don't propose controls the adopted pathway set.
+- **The evaluator never sees the adoption** (`evaluationBasis`), so adopting can't change the recommendation. `pathwayDrift` flags a changed recommendation or rule; nothing switches by itself.
+- `pathway_eval` is a record for later; Viewers can read it, so never put a sale in it.
+- UI: `PathwayRecommendation` (`pathway-adopt.tsx`) reads the page's `AdoptionProvider`; don't evaluate again in the browser.
 
 ## Site pages and deleting sites (Package A1)
 
@@ -235,7 +246,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Stages** (`src/lib/sites/stages.ts`): `screening` (Quick screen) → `full` → `prior_to_offer` → `offer` → `acquired`, plus `not_proceeding`. Move a site only with `moveStage` (`save.ts`): a forward move passes every gate on the way (`gatesCrossed`), moving back or to Not proceeding never does, and the scenario's mode follows the stage. Never set `sites.status` from anywhere else in the app.
 - **Gates** come only from `siteGates` / `gateFor` (`src/lib/sites/gates.ts`), built on `toResolve`, so the overview, the tracker and (A3) the Sites list agree. "The result calculates" is never waivable (the database refuses it too). The price override's reason is the `full.sales` waiver, and needs an override set. Waive or withdraw only with `setWaiver`; the server sets `by` and `at`.
 - **Gates guide the work; they are not access control.** RLS still decides who may change a site.
-- **Pathway assessment** (`pathwayAssessment`) feeds both the gate item `full.pathway` and the To resolve item `pathway:assessment` (field `pathwayOptions`, not `pathway`, which is the approval pathway). P4 adds adopting an option; until then nothing about pathways is stored.
+- **Pathway assessment** (`pathwayAssessment`) feeds both the gate item `full.pathway` and the To resolve item `pathway:assessment` (field `pathwayOptions`, not `pathway`, which is the approval pathway). Where a rule pack covers the site, the gate item needs an adopted pathway (P4).
 - **Step view** `/sites/[id]/full/[step]` (`FULL_STEPS`: pathway, site, product, sales, costs, finance). Build links with `fullHref(id, step, anchor)`; `/full` and `?tab=` redirect. Rail counts come from `stepCounts(resolve.items)` via `stepOfField`: give a new To resolve field a step there. The full results are on Finance and review (`#results`); other steps have the summary bar.
 - **One navigation** (owner, after preview): the site header has only Overview and Research links plus the stage tracker. Never add a site menu row again. Inside a stage, show only that stage's own navigation. Stages reached open their page via `stageHref`; the next stage is the move forward (one click when nothing is open, else the gate with the blockers); every failed move or waiver shows a message.
 - **Moves and unsaved changes:** a move never goes ahead over unsaved changes, and `moveStage` judges the gate on freshly loaded data. Navigate to the new stage only after a successful move. While editing, the tracker, rail, step lists and row flags read `LiveStage` (`live-stage.tsx`), which the workspace feeds from its preview via `siteGates`: never compute gate or step counts any other way.
@@ -317,6 +328,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Pathway P4 deploy:** `pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`) is applied to staging and production (19 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't move).
 - **CB parking and landscaping deploy (branch `cb-dcp-parking-landscape`):** no migration and no recalculation.
 - **Planning research deploy (branch `research-planning-efficiency`):** no migration and no recalculation.
 - **Research improvements deploy (branch `research-comps`):** `sales_evidence_research_fields` (`field_sources`, `distance_basis`) is applied to staging (19 Dec 2026) and production (19 Dec 2026, with the owner's approval; production types identical to staging's). `backfill:distances` has run on both (production 19 Dec 2026, with the owner's approval: 5 sales, none left). No recalculation needed (the engine reads neither column).

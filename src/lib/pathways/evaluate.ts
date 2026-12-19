@@ -12,7 +12,7 @@
  */
 import { calc } from "../engine/core/calc.ts";
 import { residualLandValue } from "../engine/core/solvers.ts";
-import { packExpired, ruleConfirmed, sydneyDay } from "../rules/label.ts";
+import { dayText, packExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { packById, ruleOf } from "../rules/packs.ts";
 import { routeRules, ruleApplies } from "../rules/resolve.ts";
 import type { Exclusion, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
@@ -20,7 +20,7 @@ import { ruleText, valueOf, type RuleContext } from "../rules/value.ts";
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { priceAnchor, scaledPrice, type Anchor } from "./price.ts";
 import { rankOptions, unlocks } from "./rank.ts";
-import type { Fact, LmrAnswer, MapLand, OptionMoney, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
+import type { Fact, LmrAnswer, MapLand, OptionMoney, OptionControlKey, OptionRules, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
 
 export const PATHWAY_LABEL: Record<PathwayId, string> = {
   kdr: "Single house",
@@ -133,10 +133,13 @@ function controlOf(rule: Rule, from: RulePack): string | null {
   return null;
 }
 
+/** The rule itself: confirmed in its pack, and the pack chosen from the LEP's map. */
+const packConfirms = (site: PathwaySite, from: RulePack, rule: Rule, today: string): boolean =>
+  (from.kind === "state" || (!!site.jurisdiction.pack && site.jurisdiction.fromMap)) && ruleConfirmed(from, rule, today);
+
 /** A rule counts as confirmed while its pack is, and the site's own value agrees and is ticked. */
 function ruleIsConfirmed(site: PathwaySite, from: RulePack, rule: Rule, value: number | null, today: string): { ok: boolean; note: string | null } {
-  const j = site.jurisdiction;
-  const base = (from.kind === "state" || (!!j.pack && j.fromMap)) && ruleConfirmed(from, rule, today);
+  const base = packConfirms(site, from, rule, today);
   const key = controlOf(rule, from);
   const c = key ? site.controls[key] : undefined;
   if (!c || typeof c.value !== "number" || value === null) return { ok: base, note: null };
@@ -144,7 +147,7 @@ function ruleIsConfirmed(site: PathwaySite, from: RulePack, rule: Rule, value: n
   return { ok: base && c.accepted !== false, note: null };
 }
 
-type Yield = { gfa: number[]; confirmed: boolean; rule: Rule | null; /** "0.8:1", or the formula. */ text: string; note: string | null };
+type Yield = { gfa: number[]; confirmed: boolean; rule: Rule | null; /** "0.8:1", or the formula. */ text: string; note: string | null; /** The FSR over the whole site (its average where the lots differ); null for a formula. */ fsr: number | null };
 
 /** Two storeys over the footprint that setbacks, depth and landscaping leave; null where the pack has no setbacks. */
 function envelope(p: Prepared, site: PathwaySite, area: number): number | null {
@@ -192,10 +195,11 @@ function yieldOf(p: Prepared, site: PathwaySite, pathway: PathwayId, today: stri
         rule,
         text: rule.value.type === "linear" ? ruleText(rule) : [...new Set(values)].map((v) => `${v}:1`).join(" and "),
         note: notes.join(" ") || null,
+        fsr: rule.value.type === "linear" ? null : Math.round((sum(shares.map((lot, i) => lot * values[i]!)) / sum(shares)) * 1e4) / 1e4,
       };
     }
   }
-  return { gfa: [], confirmed: false, rule: null, text: "", note: null };
+  return { gfa: [], confirmed: false, rule: null, text: "", note: null, fsr: null };
 }
 
 /** The site's measurement for a rule. */
@@ -256,8 +260,10 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   if (limit === null) return { ...base, result: "unconfirmed", detail: ruleText(rule), margin: null };
   const actual = measured(rule, p, site, gfa);
   const r = judge({ actual: actual.value, limit, bound, kind: rule.kind, ruleConfirmed: conf.ok, actualConfirmed: actual.confirmed, pattern });
+  // "from council" with nothing captured isn't confirmed, whatever the pack says.
+  const ruleOk = packConfirms(site, p.from, rule, today) && !conf.note?.startsWith("No council minimum");
   const detail = actual.value === null ? `Not known / ${n2(limit)}${unitText(rule.unit)}` : `${n2(actual.value)} / ${n2(limit)}${unitText(rule.unit)} (${pctText(r.margin!)})`;
-  return { ...base, ...r, detail, note: conf.note ?? base.note };
+  return { ...base, ...r, detail, note: conf.note ?? base.note, limit, ruleConfirmed: ruleOk && !pattern, source: packSource(p.from, rule) };
 }
 
 const SEPP_166 = "Housing SEPP s 166";
@@ -292,6 +298,47 @@ function lmrTest(site: PathwaySite): PathwayTest {
 export function contributionsOf(pack: RulePack): { total: number; confirmed: boolean } {
   const priced = pack.contributions.filter((c) => c.perAdditionalDwelling !== null);
   return { total: sum(priced.map((c) => c.perAdditionalDwelling!)), confirmed: priced.length > 0 && priced.every((c) => c.status === "Confirmed") };
+}
+
+/**
+ * The planning controls an option is tested on, for adopting it (P4). Where
+ * two rules share a measurement the stricter wins; the whole frontage comes
+ * before each lot's share of it.
+ */
+function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: readonly PathwayTest[], y: Yield, today: string): OptionRules {
+  const out: OptionRules = { controls: {}, frontageBasis: null, setbackM: null, permission: null, floorFormula: null };
+  const council = site.jurisdiction.pack;
+  const perm = council?.pathways[pathway]?.permission;
+  if (council && perm?.value === "Permitted" && perm.status === "Confirmed") {
+    out.permission = {
+      value: "Permitted",
+      source: `From rule pack ${council.id}: ${council.applies!.lep} ${perm.clause}, checked ${dayText(council.checked)}`,
+      confirmed: site.jurisdiction.fromMap && !packExpired(council, today),
+    };
+  }
+  const pick = (key: OptionControlKey, measure: PathwayTest["measure"]): boolean => {
+    const t = tests.filter((x) => x.measure === measure && typeof x.limit === "number").sort((a, b) => b.limit! - a.limit!)[0];
+    if (!t) return false;
+    out.controls[key] = { value: t.limit!, source: t.source!, confirmed: t.ruleConfirmed === true, testId: t.id };
+    return true;
+  };
+  if (pathway !== "semi_torrens") pick("minLot", "site_area");
+  pick("minSub", "lot");
+  pick("maxHt", "height");
+  if (pick("minFront", "width")) {
+    const front = p.rules.find((r) => r.id === "setback_front");
+    out.frontageBasis = "width";
+    out.setbackM = (front && valueOf(front, p.ctx)) ?? BUILDING_LINE_M;
+  } else if (pick("minFront", "frontage")) out.frontageBasis = "whole";
+  else if (pick("minFront", "frontage_each")) out.frontageBasis = "each";
+  if (y.rule && y.fsr !== null) {
+    const byArea = y.rule.value.type === "bands";
+    out.controls.maxFSR = { value: y.fsr, source: packSource(p.from, y.rule), confirmed: packConfirms(site, p.from, y.rule, today) && (!byArea || site.area.confirmed), testId: "floor_area" };
+  } else if (y.rule?.value.type === "linear") {
+    const v = y.rule.value;
+    out.floorFormula = { perM2: v.perM2, plus: v.plus, maxLot: v.maxLot ?? null, above: v.above ?? null, carSpace: v.carSpace ?? 0 };
+  }
+  return out;
 }
 
 type Draft = Omit<PathwayOption, "money">;
@@ -366,6 +413,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
       ...(p.rules.some((r) => r.when?.siteType) ? ["That all parking comes from the rear or side road, which the narrower width needs"] : []),
     ],
     rankable: pathway === "dual_occ_torrens" || pathway === "semi_torrens",
+    rules: rulesOf(p, site, pathway, tests, y, today),
   };
   // Two dwellings on one title can't be priced from single-dwelling sales.
   return { ...draft, money: pathway === "dual_occ" || state === "not-available" ? null : moneyOf(draft, money, anchor) };

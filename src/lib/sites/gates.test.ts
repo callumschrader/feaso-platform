@@ -59,11 +59,11 @@ describe("pathwayAssessment", () => {
     expect(pathwayAssessment(b, { state: "no-pack", reason: "No rule pack for Waverley." })).toEqual({ state: "gap", text: "Pathway not assessed, research needed: No rule pack for Waverley." });
   });
 
-  it("done when an option is ranked, with the best line", async () => {
+  it("an option to adopt when one is ranked, with the recommendation (P4)", async () => {
     const b = await earlwood();
     const a = pathwayAssessment(b, pathwayEvaluation(b, TODAY));
-    expect(a.state).toBe("done");
-    expect(a.text).toMatch(/^Best on planning tests and RLV: Dual occupancy \+ Torrens \(DA\), Marginal/);
+    expect(a.state).toBe("adopt");
+    expect(a.text).toMatch(/^No pathway adopted yet\. Recommended: Dual occupancy \+ Torrens \(DA\), Marginal\./);
   });
 
   it("gap when an option passes but can't be ranked (an input is missing)", () => {
@@ -98,9 +98,10 @@ describe("the LMR viewer's answer", () => {
 });
 
 describe("To resolve: the pathway item", () => {
-  it("none when the best option is ranked", async () => {
+  it("a gap until a ranked option is adopted (P4)", async () => {
     const b = await earlwood();
-    expect(toResolve(b, evaluateSite(b, NOW), { today: TODAY }).items.some((i) => i.id === "pathway:assessment")).toBe(false);
+    const i = toResolve(b, evaluateSite(b, NOW), { today: TODAY }).items.find((x) => x.id === "pathway:assessment");
+    expect(i).toMatchObject({ group: "gaps", short: "Pathway — none adopted yet", href: `/sites/${b.site.id}/full/pathway` });
   });
 
   it("a gap linking to the Pathway step when no rule pack applies", async () => {
@@ -235,13 +236,13 @@ describe("the full gate", () => {
     expect(item(g, "full", "full.pathway").detail).toMatch(/^Pathway not assessed/);
   });
 
-  it("Earlwood after a lookup: unconfirmed values open, the pathway done", async () => {
+  it("Earlwood after a lookup: unconfirmed values open, and the pathway until one is adopted", async () => {
     const b = await earlwood();
     b.site = { ...b.site, research_status: "done" };
     const g = gatesOf(b);
     expect(item(g, "full", "full.unconfirmed").state).toBe("open");
-    expect(item(g, "full", "full.pathway")).toMatchObject({ state: "done", href: null });
-    expect(item(g, "full", "full.pathway").detail).toMatch(/^Best on planning tests and RLV/);
+    expect(item(g, "full", "full.pathway")).toMatchObject({ state: "open", label: "Pathway adopted", waivable: true });
+    expect(item(g, "full", "full.pathway").detail).toMatch(/^No pathway adopted yet/);
   });
 
   it("research not run: open, linking to Research", () => {

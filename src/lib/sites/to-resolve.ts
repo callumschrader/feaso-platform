@@ -15,8 +15,10 @@
  * Viewers can't read research runs or licensed sales (RLS), so their bundle
  * has none and they simply get fewer items.
  */
+import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
-import { configFor, devTypeOf } from "./dev-types.ts";
+import { assumedGfa, configForSite, priceNeedsEvidence } from "./adopted.ts";
+import { devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readControls } from "./engine-request.ts";
 import { readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
@@ -65,6 +67,14 @@ export type ToResolve = {
 /** The To resolve field of the pathway assessment (not "pathway", which is the approval pathway). */
 export const PATHWAY_FIELD = "pathwayOptions";
 
+/** The adopted product's price has no sales behind it (P4): holds the `full.sales` gate item. */
+export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
+
+const gfaOf = (b: SiteBundle): number | null => {
+  const g = (b.scenario?.inputs as Record<string, unknown> | null | undefined)?.gfaEach;
+  return typeof g === "number" ? g : null;
+};
+
 const GROUP_ORDER: readonly GroupKey[] = ["differences", "unconfirmed", "flags", "gaps", "duplicates"];
 
 const META_LABELS: Record<FieldMetaKey, string> = {
@@ -95,7 +105,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   const id = s.id;
   const mode = bundle.scenario?.mode ?? "quick";
   const devType = devTypeOf(bundle);
-  const cfg = configFor(devType);
+  const cfg = configForSite(bundle);
   const items: ResolveItem[] = [];
   const add = (i: Omit<ResolveItem, "short"> & { short?: string }) => {
     if (!items.some((x) => x.id === i.id)) items.push({ ...i, short: i.short ?? i.text });
@@ -216,6 +226,19 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     }
   }
 
+  // The adopted pathway's floor area and price (P4): assumptions until a person confirms the one and sales support the other.
+  const gfa = assumedGfa(bundle);
+  if (gfa !== null) {
+    add({ id: "unconfirmed:gfaEach", group: "unconfirmed", field: "gfaEach", text: `Floor area ${Math.round(gfa)} m² each: the most the adopted pathway allows`, short: "Floor area per dwelling — unconfirmed", status: "Unconfirmed", href: fullHref(id, "site", "field-gfaEach") });
+  }
+  // Viewers can't see licensed sales, so the saved result's own test answers for them.
+  const tested = results?.standards?.find((t) => t.id === PRICE_TEST);
+  const needs = results?.standards && !bundle.planning ? (tested ? gfaOf(bundle) : null) : priceNeedsEvidence(bundle);
+  if (needs !== null) {
+    const text = `Price for the adopted product (≈${Math.round(needs)} m²) needs sales evidence`;
+    add({ id: PRICE_EVIDENCE_ITEM, group: "unconfirmed", field: "sales", text, status: "Unconfirmed", href: fullHref(id, "sales", "exit-priceOverride") });
+  }
+
   // --- Flags ---------------------------------------------------------------
   const variations = (s.variations && typeof s.variations === "object" && !Array.isArray(s.variations) ? s.variations : {}) as Record<string, { clause?: unknown }>;
   for (const t of results?.standards ?? []) {
@@ -303,6 +326,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         group: a.state === "flag" ? "flags" : "gaps",
         field: PATHWAY_FIELD,
         text: a.text,
+        ...(a.state === "adopt" ? { short: "Pathway — none adopted yet" } : {}),
         status: a.state === "flag" ? "Flag" : a.state === "couldnt" ? "Couldn't check" : "Gap",
         href: fullHref(id, "pathway"),
       });

@@ -6,7 +6,7 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
-import { addNearMissSale, keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, type Actor, type SaveResult } from "@/lib/sites/save";
+import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, undoPathway, type Actor, type SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -65,6 +65,18 @@ export async function moveStageAction(siteId: string, token: string, stage: stri
 export async function setWaiverAction(siteId: string, token: string, item: string, reason: string | null): Promise<SaveResult> {
   const { actor, db } = await context();
   return setWaiver(db, actor, str(siteId), str(token), str(item), reason === null ? null : str(reason));
+}
+
+/** Adopts a pathway option (P4). `reason`: null for the recommended one; required for any other. */
+export async function adoptPathwayAction(siteId: string, token: string, key: string, reason: string | null): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return adoptPathway(db, actor, str(siteId), str(token), str(key), reason === null ? null : str(reason));
+}
+
+/** Takes the adopted pathway back. */
+export async function undoPathwayAction(siteId: string, token: string): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return undoPathway(db, actor, str(siteId), str(token));
 }
 
 /** Planning lookup (5a): free public NSW services; fills empty fields unconfirmed and lists differences. */

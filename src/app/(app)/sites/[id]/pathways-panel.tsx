@@ -4,8 +4,8 @@ import { money, moneyShort } from "@/lib/sites/format";
 import { bindingText, pathwayLines, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/pathways";
 
 /**
- * Every pathway and approval route, tested (pathway engine P3). Information
- * only: nothing here changes the site or its feasibility. Results are written
+ * Every pathway and approval route, tested (pathway engine P3). The site
+ * changes only when an option is adopted (P4, pathway-adopt.tsx). Results are written
  * out, never shown by colour alone.
  */
 export function PathwaysPanel({ evaluation, options = "all" }: { evaluation: PathwayEvaluation | null; options?: "all" | "ranked" }) {
@@ -14,15 +14,18 @@ export function PathwaysPanel({ evaluation, options = "all" }: { evaluation: Pat
   return (
     <Section
       title="Pathways"
-      intro="Each pathway and approval route, tested against the council and state rules. The verdict covers planning only, and nothing here changes the site's feasibility."
+      intro="Each pathway and approval route, tested against the council and state rules. The verdict covers planning only, and the site's feasibility changes only when a pathway is adopted."
     >
       <div className="space-y-3" data-testid="pathways">
-        <div className="space-y-1 rounded-lg bg-tan/15 px-3 py-2 text-sm">
-          <p className="font-semibold">{lines.best}</p>
-          {lines.unlocks.map((u) => (
-            <p key={u}>{u}</p>
-          ))}
-        </div>
+        {/* The Pathway step shows the recommendation, with Adopt, above this list. */}
+        {options === "all" && (
+          <div className="space-y-1 rounded-lg bg-tan/15 px-3 py-2 text-sm">
+            <p className="font-semibold">{lines.best}</p>
+            {lines.unlocks.map((u) => (
+              <p key={u}>{u}</p>
+            ))}
+          </div>
+        )}
         {evaluation.state === "evaluated" && (
           <>
             {(options === "ranked" ? rankedFirst(evaluation.options, evaluation.ranking) : evaluation.options).map((o) => (

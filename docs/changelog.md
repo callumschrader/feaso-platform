@@ -1,5 +1,18 @@
 # Changelog
 
+## Pathway engine P4: recommendation and adopt (19 Dec 2026, branch `pathway-4-recommendation`)
+
+Plan approved 19 Dec 2026. Nothing changes on a site until someone adopts: no `ENGINE_VERSION` bump, request-hash pins and benchmarks unchanged, no recalculation.
+- **Recommendation line** ("Recommended: Dual occupancy + Torrens (DA), Marginal. Needs a variation: …") in the Max FSR row, on the Pathway step and on the overview, from one evaluation. No rule pack: "research needed" and nothing to adopt.
+- **Adopt** (one click; Admins and the site's Analyst owner): writes `scenarios.dev_pathway`, the route, the pathway's controls, two equal lots, approval and selling months, contributions, the largest floor area, the price scaled to it, and a pre-filled variation note for each test it misses (merit for a DCP control, cl 4.6 for a standard; existing notes kept; complying development allows none, so recorded ones are set aside). Beside the button: floor area, price, profit, margin and verdict **now, at the scaled price and at today's price**.
+- **Both the floor area and the price are unconfirmed** (owner's decision), so the verdict is Marginal at best. The old price override reason is withdrawn. "Price for the adopted product (≈225 m²) needs sales evidence" stays in To resolve until 3 confirmed sales in the price have a floor area within 25% of the product's, and blocks the move to Prior to offer unless waived with a reason.
+- **Semi-detached** drops the dual occupancy lot size and frontage tests and uses its own (each lot's size and frontage, FSR per lot). **Permissibility** (owner, after the preview) is filled from the rule pack, confirmed and with its clause, where the pack confirms the pathway is permitted; where it doesn't, semi-detached is asked again ("Check"). A person's own answer on dual occupancy stands. An Inner West dual occupancy is prohibited by the LEP and relies on Housing SEPP s 166, so nothing is filled for it.
+- **Override:** any other option that passes, with a reason (3 to 300 characters). Options that fail or weren't checked can't be adopted.
+- **Undo** restores what was replaced, except values edited since. The floor area and price go back together or not at all.
+- **Later changes:** lookups no longer offer controls the adopted pathway set. If the recommendation, or the adopted pathway's rules, change, a To resolve flag says so; nothing switches by itself.
+- **Gate:** Full feasibility → Prior to offer needs an adopted pathway where a rule pack covers the site (waivable with a reason). Sites already past that gate aren't moved back.
+- **Migration** `20261219083847_pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`): applied to **staging** and **production** (19 Dec 2026, production with the owner's approval after the preview passed on desktop and phone; production types identical to staging's). No recalculation; every stored result on production is still current.
+
 ## Canterbury-Bankstown parking and landscaping in the rule packs (19 Dec 2026, branch `cb-dcp-parking-landscape`)
 
 No schema change, migration, engine change or recalculation; no verdict changes. Packs CB-Area1 and CB-Area2 are now version 3.

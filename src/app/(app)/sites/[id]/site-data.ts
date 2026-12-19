@@ -1,6 +1,8 @@
 import "server-only";
 import type { ResultsSource } from "@/components/feaso/results";
 import { requireUser, type Member } from "@/lib/auth/session";
+import { adoptionView, type AdoptionView } from "@/lib/sites/adopt";
+import { adoptedOf } from "@/lib/sites/adopted";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { versionToken } from "@/lib/sites/edit";
 import { siteGates, type SiteGates } from "@/lib/sites/gates";
@@ -27,6 +29,8 @@ export type SitePageData = {
   mode: "quick" | "full";
   /** To resolve, the pathway evaluation and both gates, worked out once per page (A2). Gates are shown to editors only. */
   stage: SiteGates;
+  /** The recommended and the adopted pathway (P4); null when there is neither. */
+  adoption: AdoptionView | null;
 };
 
 export type SiteLoad = { kind: "ok"; data: SitePageData } | { kind: "missing" } | { kind: "error" };
@@ -74,13 +78,22 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
   }
 
   const req = buildEngineRequest(bundle);
+  const editable = canEdit({ userId: user.id, orgId: user.membership.orgId, role }, bundle.site);
+  const stage = siteGates(bundle, results);
+  // Who adopted it: a name only when this person may read it.
+  const byId = adoptedOf(bundle)?.decision.by ?? null;
+  let by = byId === user.id ? (user.membership.displayName ?? "you") : null;
+  if (byId && !by) {
+    const m = await supabase.from("memberships").select("display_name").eq("org_id", bundle.site.org_id).eq("user_id", byId).maybeSingle();
+    by = (m.data?.display_name as string | null | undefined) ?? null;
+  }
   return {
     kind: "ok",
     data: {
       user,
       role,
       author,
-      editable: canEdit({ userId: user.id, orgId: user.membership.orgId, role }, bundle.site),
+      editable,
       bundle,
       results,
       source,
@@ -89,7 +102,8 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
       inputs: req.inputs,
       proposedHeight: req.site.proposedHeight as number,
       mode: bundle.scenario?.mode === "full" ? "full" : "quick",
-      stage: siteGates(bundle, results),
+      stage,
+      adoption: adoptionView(bundle, stage.evaluation, { editable, by }),
     },
   };
 }

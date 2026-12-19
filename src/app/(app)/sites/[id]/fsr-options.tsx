@@ -1,12 +1,11 @@
-import type { PathwayLines } from "@/lib/sites/pathways";
 import { fsrText, type FsrOption } from "@/lib/sites/planning-view";
+import { PathwayRecommendation } from "./pathway-adopt";
 
 /**
  * What each pathway's FSR allows, one line each, inside the Max FSR row (P2),
- * then which pathway is best on every planning test and the RLV (P3).
+ * then the recommended pathway (every planning test and the RLV) with Adopt (P4).
  */
-export function FsrOptions({ options, pathway }: { options: FsrOption[]; pathway: PathwayLines | null }) {
-  if (!options.length && !pathway) return null;
+export function FsrOptions({ options }: { options: FsrOption[] }) {
   return (
     <div className="mt-1 space-y-1 text-sm text-olive">
       {options.length > 0 && (
@@ -18,14 +17,7 @@ export function FsrOptions({ options, pathway }: { options: FsrOption[]; pathway
           ))}
         </ul>
       )}
-      {pathway && (
-        <div className="space-y-1 rounded bg-tan/15 px-2 py-1" data-testid="pathway-best">
-          <p className="font-medium">{pathway.best}</p>
-          {pathway.unlocks.map((u) => (
-            <p key={u}>{u}</p>
-          ))}
-        </div>
-      )}
+      <PathwayRecommendation />
     </div>
   );
 }

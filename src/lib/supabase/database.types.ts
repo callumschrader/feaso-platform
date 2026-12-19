@@ -557,6 +557,7 @@ export type Database = {
       scenarios: {
         Row: {
           created_at: string
+          dev_pathway: string | null
           dev_type: string
           id: string
           inputs: NonNullable<Json>
@@ -564,6 +565,7 @@ export type Database = {
           mode: string
           name: string
           org_id: string
+          pathway_eval: Json | null
           product: NonNullable<Json>
           results: Json | null
           site_id: string
@@ -572,6 +574,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          dev_pathway?: string | null
           dev_type: string
           id?: string
           inputs?: NonNullable<Json>
@@ -579,6 +582,7 @@ export type Database = {
           mode?: string
           name: string
           org_id: string
+          pathway_eval?: Json | null
           product?: NonNullable<Json>
           results?: Json | null
           site_id: string
@@ -586,6 +590,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          dev_pathway?: string | null
           dev_type?: string
           id?: string
           inputs?: NonNullable<Json>
@@ -593,6 +598,7 @@ export type Database = {
           mode?: string
           name?: string
           org_id?: string
+          pathway_eval?: Json | null
           product?: NonNullable<Json>
           results?: Json | null
           site_id?: string
@@ -637,6 +643,7 @@ export type Database = {
           name: string
           org_id: string
           pathway: string | null
+          pathway_decision: Json | null
           permissibility: string | null
           research_status: string
           site_area_accepted: boolean
@@ -670,6 +677,7 @@ export type Database = {
           name: string
           org_id: string
           pathway?: string | null
+          pathway_decision?: Json | null
           permissibility?: string | null
           research_status?: string
           site_area_accepted?: boolean
@@ -702,6 +710,7 @@ export type Database = {
           name?: string
           org_id?: string
           pathway?: string | null
+          pathway_decision?: Json | null
           permissibility?: string | null
           research_status?: string
           site_area_accepted?: boolean

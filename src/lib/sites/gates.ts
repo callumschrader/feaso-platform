@@ -9,7 +9,8 @@
  *
  * Waivers live in `sites.gate_waivers`: {"full.sales": {reason, by, at}}. The
  * price override in place of 3 confirmed sales is the `full.sales` waiver, so
- * it can only be recorded when an override is set.
+ * it can only be recorded when an override is set, or while an adopted
+ * product's price needs sales evidence (P4), which the same waiver covers.
  */
 import { possibleDuplicates } from "../research/dedupe.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
@@ -17,7 +18,8 @@ import { pathwayAssessment, pathwayEvaluation, type PathwayAssessment } from "./
 import type { StoredResults } from "./results.ts";
 import { fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
 import { gatesCrossed, type GateKey, type SiteStatus } from "./stages.ts";
-import { PATHWAY_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
+import { adoptedOf, priceNeedsEvidence } from "./adopted.ts";
+import { PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const WAIVABLE_ITEMS = [
@@ -86,9 +88,9 @@ export function readWaivers(json: Json | undefined): Partial<Record<WaivableItem
 }
 
 /** A waiver's reason as typed: required, 3 to 300 characters. */
-export function parseWaiverReason(raw: unknown): { ok: true; reason: string } | { ok: false; error: string } {
+export function parseWaiverReason(raw: unknown, missing = "Give a short reason for waiving this."): { ok: true; reason: string } | { ok: false; error: string } {
   const reason = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
-  if (reason.length < REASON_MIN) return { ok: false, error: "Give a short reason for waiving this." };
+  if (reason.length < REASON_MIN) return { ok: false, error: missing };
   if (reason.length > REASON_MAX) return { ok: false, error: `Keep the reason to ${REASON_MAX} characters.` };
   return { ok: true, reason };
 }
@@ -100,6 +102,11 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** True when a sale price override is set (the alternative to 3 confirmed sales). */
 export function hasPriceOverride(bundle: SiteBundle): boolean {
   return positive(inputsOf(bundle).priceOverride);
+}
+
+/** Whether the `full.sales` item may be waived: there is an override, or an adopted price, to give a reason for. */
+export function canWaiveSales(bundle: SiteBundle): boolean {
+  return hasPriceOverride(bundle) || priceNeedsEvidence(bundle) !== null;
 }
 
 /** Sales used in the price and confirmed. */
@@ -183,6 +190,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
   const override = hasPriceOverride(bundle);
   const dupMap = possibleDuplicates(bundle.sales);
   const dups = bundle.sales.filter((x) => x.included && dupMap.get(x.id)?.length);
+  const evidence = by((i) => i.id === PRICE_EVIDENCE_ITEM)[0];
   const pathwayItem = by((i) => i.field === PATHWAY_FIELD)[0];
   return finish(
     "full",
@@ -198,11 +206,12 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
       },
       {
         id: "full.sales",
-        label: `${MIN_SALES} confirmed sales in the price, or a price override`,
-        done: sales >= MIN_SALES,
-        detail: sales >= MIN_SALES ? `${plural(sales, "confirmed sale")} in the price` : override ? `${plural(sales, "confirmed sale")} in the price; a price override is set: waive this to record why` : `${plural(sales, "confirmed sale")} in the price`,
+        label: evidence ? "Sales evidence for the adopted product's price" : `${MIN_SALES} confirmed sales in the price, or a price override`,
+        done: sales >= MIN_SALES && !evidence,
+        detail: evidence ? evidence.text : sales >= MIN_SALES ? `${plural(sales, "confirmed sale")} in the price` : override ? `${plural(sales, "confirmed sale")} in the price; a price override is set: waive this to record why` : `${plural(sales, "confirmed sale")} in the price`,
         href: fullHref(id, "sales", "sales"),
-        waiveBlocked: override ? null : "Set a sale price override on Sales first, or use 3 confirmed sales.",
+        items: evidence ? [evidence] : [],
+        waiveBlocked: canWaiveSales(bundle) ? null : "Set a sale price override on Sales first, or use 3 confirmed sales.",
       },
       {
         id: "full.duplicates",
@@ -215,7 +224,8 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
       { id: "full.couldntCheck", label: "Nothing left as couldn't check", done: !couldnt.length, ...summarise(couldnt, "None") },
       {
         id: "full.pathway",
-        label: "Pathway assessed",
+        // A ranked option means a rule pack covers the site: a pathway has to be adopted (owner, 19 Dec 2026).
+        label: pathway.state === "adopt" || adoptedOf(bundle) ? "Pathway adopted" : "Pathway assessed",
         done: pathway.state === "done",
         detail: pathwayItem?.text ?? pathway.text,
         href: fullHref(id, "pathway"),

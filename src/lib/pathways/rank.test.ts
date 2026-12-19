@@ -10,6 +10,7 @@ const opt = (key: string, rlv: number | null, x: Partial<PathwayOption> = {}): P
   state: "marginal",
   tests: [],
   binding: [],
+  rules: { controls: {}, frontageBasis: null, setbackM: null, permission: null, floorFormula: null },
   variation: false,
   gfa: [100, 100],
   months: { approve: 6, subdivision: 0 },

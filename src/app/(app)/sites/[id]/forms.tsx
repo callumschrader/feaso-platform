@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { InputList, NumberInput, SelectInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
-import { CHECK_STATUSES, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
+import { CHECK_STATUSES, keepsAdoptedGfa, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
@@ -18,7 +18,9 @@ import { possibleDuplicates } from "@/lib/research/dedupe";
 import { LINK_MISMATCH, shownLinks } from "@/lib/research/link-match";
 import { bedDifference, distanceText, linkWasDropped, priceEnteredByHand, productSpec } from "@/lib/sites/near-misses";
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
-import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
+import { adoptedOf, configForSite } from "@/lib/sites/adopted";
+import { PRICE_EVIDENCE_ITEM } from "@/lib/sites/to-resolve";
+import { useAdoption } from "./pathway-adopt";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
@@ -230,7 +232,7 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
 
 /* ---------------- Product ---------------- */
 
-export function ProductForm({ bundle, onDraft }: FormProps) {
+export function ProductForm({ bundle, inputs, onDraft }: FormProps) {
   const devType = devTypeOf(bundle) ?? "duplex";
   const cfg = configFor(devType);
   const start = productFromJson(bundle.scenario?.product, devType).stored;
@@ -272,7 +274,9 @@ export function ProductForm({ bundle, onDraft }: FormProps) {
         {lines ? (
           cfg.productLineRows.map(({ key, label, kind }) => (
             <ValueRow key={key} label={label} value={lineValue(key, kind)}>
-              {key === "gfaEach" && noFsr ? <RowNote>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</RowNote> : undefined}
+              {key === "gfaEach" && keepsAdoptedGfa(bundle) ? (
+                <RowNote>From the product&apos;s bedrooms. The adopted pathway&apos;s floor area ({String(inputs.gfaEach)} m² each) stays in use when the product changes.</RowNote>
+              ) : key === "gfaEach" && noFsr ? <RowNote>GFA isn&apos;t capped at the FSR share until the max FSR is entered.</RowNote> : undefined}
             </ValueRow>
           ))
         ) : (
@@ -446,7 +450,7 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
   const gfaEach = typeof inputs.gfaEach === "number" ? inputs.gfaEach : null;
   const exitValue = (k: string, unit: string) => (f.values[k]?.trim() ? draftValue(f.values[k], unit) : <span className="font-normal text-olive/60">Default</span>);
   const exitRow = (k: string, label: string, unit: string, hint?: string, value?: ReactNode) => (
-    <ValueRow key={k} label={label} value={value ?? exitValue(k, unit)} changed={f.changed(k)}>
+    <ValueRow key={k} ids={k === "priceOverride" ? [PRICE_EVIDENCE_ITEM] : []} label={label} value={value ?? exitValue(k, unit)} changed={f.changed(k)}>
       <RowNumber id={`exit-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} onChange={(v) => report(rows, f.set(k, v))} />
     </ValueRow>
   );
@@ -639,7 +643,7 @@ const SITE_TEXT: [key: string, label: string][] = [
 const META_KEY_OF: Record<string, FieldMetaKey> = { council: "council", lot_dp: "lotDp", zone: "zone", pathway: "pathway", permissibility: "permissibility" };
 
 export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
-  const cfg = configFor(devTypeOf(bundle));
+  const cfg = configForSite(bundle);
   const CONTROL_KEYS = cfg.controlKeys;
   const s = bundle.site;
   const meta = readFieldMeta(s.field_meta);
@@ -655,8 +659,8 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   });
   const startControls = readControls(s.controls);
   const fsrByPathway = fsrOptions(bundle);
-  // From the saved site, like the FSR lines beside it; worked out once, not on every keystroke.
-  const pathway = useMemo(() => pathwayLines(pathwayEvaluation(bundle)), [bundle]);
+  const adoption = useAdoption();
+  const adopted = adoptedOf(bundle)?.decision.wrote ?? null;
   // Site area, frontage and the planning controls: value, source, Confirmed ("yes"/"no").
   const ctrlInitial: Record<string, string> = {
     "siteArea.value": str(s.site_area_m2),
@@ -687,6 +691,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     "c.localProvisions": facts.localProvisions?.accepted ? "yes" : "no",
     "c.lotSizeMap": facts.lotSizeMap?.accepted ? "yes" : "no",
     "c.siteType": facts.siteType?.accepted ? "yes" : "no",
+    "c.adoptedGfa": adopted?.gfaAccepted ? "yes" : "no",
     "lmr.value": "",
     "lmr.checkedOn": new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }),
     "a.siteArea": authorityOf("siteArea"),
@@ -750,6 +755,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     }
     const edit: SiteEdit = {
       facts: Object.keys(factsEdit).length ? factsEdit : undefined,
+      adoptedGfa: adopted && fv["c.adoptedGfa"] !== fx.initial["c.adoptedGfa"] ? fv["c.adoptedGfa"] === "yes" : undefined,
       fieldMeta,
       site: Object.keys(sitePatch).length ? sitePatch : undefined,
       controls: Object.keys(controls).length ? controls : undefined,
@@ -917,11 +923,24 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       <RowGroup title="Development standards" intro="Changing a value unticks Confirmed. Unconfirmed values hold the verdict at Marginal at best.">
         {CONTROL_KEYS.map((k) =>
           confirmableRow(k, cfg.controlLabels[k] ?? k, CONTROL_UNITS[k] ?? "", {
-            reason: k === "maxFSR" && (fsrByPathway.length > 0 || pathway) ? <FsrOptions options={fsrByPathway} pathway={pathway} /> : undefined,
+            reason: k === "maxFSR" && (fsrByPathway.length > 0 || adoption) ? <FsrOptions options={fsrByPathway} /> : undefined,
             confirmLabel: "Confirmed (checked against the LEP or DCP)",
           }),
         )}
-        <ValueRow label="Proposed GFA per dwelling" value={draftValue(scen.values.gfaEach, "m²")} changed={scen.changed("gfaEach")}>
+        <ValueRow
+          id="field-gfaEach"
+          fields={["gfaEach"]}
+          label="Proposed GFA per dwelling"
+          value={draftValue(scen.values.gfaEach, "m²")}
+          changed={scen.changed("gfaEach") || fx.changed("c.adoptedGfa")}
+          confirmed={keepsAdoptedGfa(bundle) && !scen.changed("gfaEach") ? fx.values["c.adoptedGfa"] === "yes" : undefined}
+        >
+          {keepsAdoptedGfa(bundle) && !scen.changed("gfaEach") && (
+            <>
+              <RowNote>The most the adopted pathway&apos;s floor area rule allows. Confirm it once a design shows it fits.</RowNote>
+              <RowConfirm id="site-gfa-ok" checked={fx.values["c.adoptedGfa"] === "yes"} onChange={(on) => setFx("c.adoptedGfa", on ? "yes" : "no")} />
+            </>
+          )}
           <RowNumber id="site-gfa" label="Proposed GFA per dwelling" unit="m²" value={scen.values.gfaEach} onChange={(v) => build(undefined, undefined, scen.set("gfaEach", v))} />
         </ValueRow>
         <ValueRow label="Proposed height" value={draftValue(scen.values.proposedHeight, "m")} changed={scen.changed("proposedHeight")}>
@@ -997,7 +1016,7 @@ function ConfirmedBox({ id, label, checked, onChange }: { id: string; label: str
 
 export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
   const devType = devTypeOf(bundle) ?? "duplex";
-  const cfg = configFor(devType);
+  const cfg = configForSite(bundle);
   const product = productFromJson(bundle.scenario?.product, devType).stored;
   const bedOptions = cfg.productFields.find((x) => x.key === "beds")?.options ?? ["3", "4", "5"];
   const dwellingOptions = cfg.productFields.find((x) => x.key === "dwellings")?.options ?? [];

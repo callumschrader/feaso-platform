@@ -11,7 +11,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
-import { addNearMissSale, createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
+import { addNearMissSale, adoptPathway, createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
@@ -280,7 +280,8 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain("$1,151,913");
       expect(page.body).toContain("Max offer at 20%");
       expect(page.body).toContain("Dual occupancy");
-      expect(page.body).toContain("Semi-detached (Torrens) · coming soon");
+      // Nothing to adopt without a lookup (P4).
+      expect(page.body).not.toContain('data-testid="pathway-adopt"');
       expect(page.body).not.toContain(">Duplex<");
       // The unconfirmed minimum frontage is in To resolve, linking to its field.
       const box = page.body.slice(page.body.indexOf('data-testid="to-resolve"'));
@@ -878,7 +879,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // With a price and costs, the tests and the RLV decide.
       const scen = must(await w.admin.from("scenarios").select("id, inputs").eq("site_id", r.siteId).single(), "scenario");
       ok(await w.admin.from("scenarios").update({ inputs: { ...(scen.inputs as object), priceOverride: 2900000, gfaEach: 156, buildRate: 4200 } }).eq("id", scen.id), "price");
-      const line = "Best on planning tests and RLV: Semi-detached (DA), Marginal, RLV ~$";
+      const line = "Recommended: Semi-detached (DA), Marginal.";
       for (const page of [site(r.siteId, "site"), site(r.siteId), site(r.siteId, "research")]) expect(text((await get(page, await cookieFor(w.users.aAnalyst1))).body)).toContain(line);
       const tested = await get(site(r.siteId, "research"), await cookieFor(w.users.aAnalyst1));
       expect(tested.body).toContain('data-testid="pathways"');
@@ -889,7 +890,6 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // The Pathway step (A2): the switch and the options, best first.
       const step = await get(site(r.siteId, "pathway"), await cookieFor(w.users.aAnalyst1));
       expect(step.body).toContain('data-testid="pathway-step"');
-      expect(step.body).toContain("Semi-detached (Torrens) · coming soon");
       expect(step.body.match(/data-option="([^"]+)"/)![1]).toBe("semi_torrens:DA");
       expect(step.body).toMatch(/aria-current="step"[^>]*data-step="pathway"/);
       // Prior to offer: the best option here (a DA) leaves no checks of its own, so only the due diligence list shows.
@@ -899,7 +899,34 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(prior.body).toContain('data-testid="document-checks"');
       // Viewers can't read the lookup, so they get no pathway line.
       const viewer = await get(site(r.siteId), await cookieFor(w.users.aViewer));
-      expect(text(viewer.body)).not.toContain("Best on planning tests");
+      expect(text(viewer.body)).not.toContain("Recommended:");
+
+      // Adopt (P4): for editors, beside the figures at both prices, wherever the recommendation is.
+      for (const page of [site(r.siteId, "site"), site(r.siteId, "pathway"), site(r.siteId)]) {
+        const owner = await get(page, await cookieFor(w.users.aAnalyst1));
+        expect(owner.body, page).toContain('data-testid="pathway-adopt"');
+        for (const t of ["At scaled price", "At today’s price", "$2,900,000"]) expect(text(owner.body).replace(/&#x27;|'/g, "’"), page).toContain(t);
+        const other = await get(page, await cookieFor(w.users.aAnalyst2));
+        expect(text(other.body), page).toContain(line);
+        expect(other.body, page).not.toContain('data-testid="pathway-adopt"');
+      }
+      const now = versionToken((await loadSiteBundle(w.users.aAnalyst1.client, r.siteId, { includeResearch: true }))!);
+      expect(await adoptPathway(w.users.aAnalyst1.client, a, r.siteId, now, "semi_torrens:DA", null)).toEqual({ ok: true });
+      const adopted = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
+      expect(text(adopted.body)).toContain("Adopted: Semi-detached (DA)");
+      expect(adopted.body).toContain('data-testid="pathway-undo"');
+      expect(adopted.body).not.toContain('data-testid="pathway-adopt"');
+      expect(text(adopted.body)).toMatch(/Price for the adopted product \(≈\d+ m²\) needs sales evidence/);
+      const planningStep = await get(site(r.siteId, "site"), await cookieFor(w.users.aAnalyst1));
+      expect(text(planningStep.body)).toContain("Max FSR (semi-detached, per lot)");
+      expect(planningStep.body).toContain('id="site-gfa-ok"');
+      // Permissibility from the pack, with its clause.
+      expect(text(planningStep.body)).toContain("Semi-detached in land use table");
+      expect(planningStep.body).toMatch(/From rule pack IW: [^<]*Land Use Table, Zone R2/);
+      // A Viewer sees what's adopted, without the recommendation or any button.
+      const seen = await get(site(r.siteId), await cookieFor(w.users.aViewer));
+      expect(text(seen.body)).toContain("Adopted: Semi-detached (DA)");
+      for (const id of ["pathway-adopt", "pathway-undo", "adopt-figures"]) expect(seen.body).not.toContain(`data-testid="${id}"`);
     });
 
     it("a layer that didn't load shows Couldn't check, never clear", async () => {

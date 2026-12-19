@@ -45,7 +45,7 @@ async function StepContent({ params }: Props) {
   const load = await loadSitePage(id);
   if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
   const d = load.data;
-  const pathway = <PathwayStep devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} />;
+  const pathway = <PathwayStep devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} adopted={d.adoption?.adopted?.label ?? null} />;
   const panel: PanelProps = { bundle: d.bundle, inputs: d.inputs, proposedHeight: d.proposedHeight, results: d.results };
   const flags = stillToResolve(d.bundle.site.research_status, d.results, d.inputs);
   const { back, next } = stepNeighbours(step);

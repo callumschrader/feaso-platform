@@ -46,6 +46,48 @@ describe("duplexStandards", () => {
   });
 });
 
+describe("adopted pathways (P4): optional keys", () => {
+  const valid = (x: Partial<DuplexSite>) => validateDuplexSite({ ...site, ...x });
+
+  it("without them the validated site has no new keys", () => {
+    for (const k of ["pathway", "omit", "frontageBasis", "maxGfa", "assumed"]) expect(valid({})).not.toHaveProperty(k);
+  });
+
+  it("semi-detached: no site area test, each lot's half of the frontage, FSR per lot", () => {
+    const { minLot: _m, ...rest } = site;
+    void _m;
+    const s = validateDuplexSite({ ...rest, pathway: "semi_torrens", omit: ["siteArea"], frontageBasis: "each", minFront: 7 });
+    const tests = duplexStandards(s, 150);
+    expect(tests.map((t) => t.id)).toEqual(["permissibility", "frontage", "fsr", "height", "subdivision"]);
+    expect(tests.find((t) => t.id === "frontage")).toMatchObject({ label: "Frontage of each lot ≥ min", detail: "7.5 / 7 m", status: "pass" });
+    expect(duplexStandards({ ...s, minFront: 7.6 }, 150).find((t) => t.id === "frontage")!.status).toBe("fail");
+    expect(tests.find((t) => t.id === "subdivision")!.label).toBe("Each lot ≥ min lot");
+  });
+
+  it("a floor area limit replaces the FSR, at the limit and just over", () => {
+    const { maxFSR: _f, ...rest } = site;
+    void _f;
+    const s = validateDuplexSite({ ...rest, maxGfa: 450 });
+    expect(duplexStandards(s, 225).find((t) => t.id === "fsr")).toMatchObject({ status: "pass", detail: "450 / 450 m²", label: "GFA within the CDC limit" });
+    expect(duplexStandards(s, 225.5).find((t) => t.id === "fsr")!.status).toBe("fail");
+  });
+
+  it("an assumed floor area and price are unresolved", () => {
+    const tests = duplexStandards(valid({ assumed: ["gfaEach", "price"] }), 150);
+    expect(tests.find((t) => t.id === "fsr")).toMatchObject({ status: "unresolved", unconfirmed: ["gfaEach"] });
+    expect(tests.find((t) => t.id === "priceEvidence")).toMatchObject({ status: "unresolved" });
+    // A floor area over the limit still fails.
+    expect(duplexStandards(valid({ assumed: ["gfaEach"] }), 400).find((t) => t.id === "fsr")!.status).toBe("fail");
+  });
+
+  it("a left-out minimum is still needed when its test isn't left out; bad keys are refused", () => {
+    const { minLot: _m, ...rest } = site;
+    void _m;
+    expect(() => validateDuplexSite(rest)).toThrow(EngineInputError);
+    for (const x of [{ omit: ["fsr"] }, { pathway: "kdr" }, { frontageBasis: "half" }, { maxGfa: -1 }, { assumed: ["profit"] }]) expect(() => valid(x as never), JSON.stringify(x)).toThrow(EngineInputError);
+  });
+});
+
 describe("duplexSiteWithDefaults", () => {
   it("defaults the proposed height to 8.5 m", () => {
     expect(duplexSiteWithDefaults({ siteArea: 1 }).proposedHeight).toBe(8.5);

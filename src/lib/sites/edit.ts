@@ -9,6 +9,7 @@
  *
  * Nothing here reads the database or any secret.
  */
+import { adoptedOf } from "./adopted.ts";
 import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
 import { SALES_TIMINGS } from "../engine/core/types.ts";
 import { DUPLEX_TITLES, DUPLEX_TYPES, POOLS, QUALITIES, type DuplexProduct, type ProductLines } from "../engine/duplex/product.ts";
@@ -85,6 +86,8 @@ export type SiteEdit = {
   fieldMeta?: { fields?: Partial<Record<FieldMetaKey, boolean>>; checks?: Record<string, boolean> };
   /** Site facts (pathway engine P1): Confirmed ticks, the LMR viewer's answer, and where site area and frontage came from. */
   facts?: FactsEdit;
+  /** The Confirmed tick on the floor area an adopted pathway set (P4). */
+  adoptedGfa?: boolean;
 };
 
 export type ConfirmableFact = (typeof CONFIRMABLE_FACTS)[number];
@@ -329,7 +332,8 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
       (k === "product" && parts.product) ||
       (k === "sales" && parts.sales) ||
       (k === "fieldMeta" && parts.fieldMeta) ||
-      (k === "facts" && parts.facts);
+      (k === "facts" && parts.facts) ||
+      (k === "adoptedGfa" && t === "site");
     if (!allowed) errors.push(`This tab can't change "${k}"`);
   }
 
@@ -401,6 +405,10 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
 
   if (raw.fieldMeta !== undefined) out.fieldMeta = parseTicks(raw.fieldMeta, errors);
   if (raw.facts !== undefined && parts.facts) out.facts = parseFacts(raw.facts, errors);
+  if (raw.adoptedGfa !== undefined) {
+    if (typeof raw.adoptedGfa !== "boolean") errors.push("Floor area confirmed: must be yes or no");
+    else out.adoptedGfa = raw.adoptedGfa;
+  }
 
   if (raw.inputs !== undefined) {
     if (!isObj(raw.inputs)) errors.push("Inputs: not valid");
@@ -555,6 +563,12 @@ export type AppliedEdit = {
 
 const SALE_FIELDS = ["address", "sold_date", "price", "land_m2", "gfa_m2", "beds", "baths", "cars", "adjustment_pct", "source_url", "licensed", "included", "accepted"] as const;
 
+/** True while the floor area is the one an adopted pathway set. */
+export function keepsAdoptedGfa(bundle: SiteBundle): boolean {
+  const g = adoptedOf(bundle)?.decision.wrote.inputs.gfaEach;
+  return typeof g === "number" && isObj(bundle.scenario?.inputs) && (bundle.scenario!.inputs as Record<string, unknown>).gfaEach === g;
+}
+
 export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext = { userId: null, at: null }): AppliedEdit {
   const issues: string[] = [];
   let site = bundle.site;
@@ -587,6 +601,12 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
     if (facts) patchSite("facts", facts);
   }
 
+  if (edit.adoptedGfa !== undefined) {
+    const d = adoptedOf(bundle)?.decision;
+    if (!d) issues.push("No pathway is adopted on this site");
+    else patchSite("pathway_decision", { ...d, wrote: { ...d.wrote, gfaAccepted: edit.adoptedGfa } });
+  }
+
   let scenario = bundle.scenario;
   let scenarioPatch: AppliedEdit["scenarioPatch"] = null;
   if ((edit.inputs || edit.product) && !scenario) issues.push("This site has no scenario to change");
@@ -603,7 +623,12 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
       const changed = Object.keys(edit.product).some((k) => edit.product![k] !== before[k as keyof typeof before]);
       product = edit.product;
       // As the current tool: the product's cost lines are applied when a selector changes.
-      if (changed) Object.assign(inputs, productLinesFor({ ...bundle, site }, edit.product, site.site_area_m2));
+      if (changed) {
+        const gfa = inputs.gfaEach;
+        Object.assign(inputs, productLinesFor({ ...bundle, site }, edit.product, site.site_area_m2));
+        // An adopted pathway's floor area comes from its rules, not from the bedrooms (P4): it stays, as its price does.
+        if (keepsAdoptedGfa(bundle)) inputs.gfaEach = gfa;
+      }
     }
     scenarioPatch = { inputs, ...(edit.product ? { product: edit.product } : {}) };
     scenario = { ...scenario, inputs: inputs as Json, product };
