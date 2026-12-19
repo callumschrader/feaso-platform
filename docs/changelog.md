@@ -12,8 +12,8 @@ Plan: `docs/plans/research-improvements.md` (approved 18 Dec 2026, from the inve
   - **Wrong link:** staging run `8ae78d26` (18 Dec, prompt 5c-2.3) listed 44 Bayview Avenue with Domain's Earlwood duplex results page, where 37B Earlwood Avenue comes first. Claude gave that URL and the checks only asked whether the run had seen it; merging wasn't involved. Every sale, context sale and near miss link is now checked against its address (`link-match.ts`), and older runs are checked when shown.
   - Context sales already on file (including after "keep both") aren't listed again.
   - "Save or discard your changes before adding a sale."
-- **Backfill:** `npm run backfill:distances` (dry run unless `--apply`) places research sales with no distance and writes only `distance_m`, `distance_basis` and the address key. Staging: 1 sale written (19 Dec 2026). Production: dry run to show the owner, writes only with approval.
-- **Migration** `20261218115022_sales_evidence_research_fields` (`field_sources`, `distance_basis`; owner approval 18–19 Dec 2026): applied to **staging** (19 Dec 2026). Production: not yet (needs the owner's approval).
+- **Backfill:** `npm run backfill:distances` (dry run unless `--apply`) places research sales with no distance and writes only `distance_m`, `distance_basis` and the address key. Staging: 1 sale written (19 Dec 2026). Production: 5 sales written (19 Dec 2026, with the owner's approval after the dry run); none left to place.
+- **Migration** `20261218115022_sales_evidence_research_fields` (`field_sources`, `distance_basis`; owner approval 18–19 Dec 2026): applied to **staging** (19 Dec 2026) and **production** (19 Dec 2026, with the owner's approval after the preview passed; production types identical to staging's). No recalculation (the engine reads neither column).
 
 ## Package A2b: one row per value on every Full feasibility step (18 Dec 2026, branch `package-a2b-rows`)
 

@@ -19,7 +19,7 @@ Branch `research-comps`. Approved 18 Dec 2026 after the investigation of why the
 Near misses on file agree on both pages and can't be added twice; links are checked against the address; context sales on file aren't repeated; clearer "save first" message. Details in the changelog. No schema change.
 
 ## Schema
-Migration `20261218115022_sales_evidence_research_fields`: `field_sources jsonb not null default '{}'` (an object) and `distance_basis text null` ('address', 'parent_lot', 'lot'; only with a distance). No new grants or policies; the audit triggers cover them; the engine reads neither. Staging 19 Dec 2026; production on approval.
+Migration `20261218115022_sales_evidence_research_fields`: `field_sources jsonb not null default '{}'` (an object) and `distance_basis text null` ('address', 'parent_lot', 'lot'; only with a distance). No new grants or policies; the audit triggers cover them; the engine reads neither. Staging 19 Dec 2026; production 19 Dec 2026, with the backfill (5 sales).
 
 ## Cost per run
 Each run still reserves A$12. Before: about A$1.70 (one call). After: two calls; see the live check in the hand-over for the measured figure.
