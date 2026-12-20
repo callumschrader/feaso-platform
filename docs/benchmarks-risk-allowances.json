@@ -1,0 +1,22 @@
+{
+  "note": "Checklist risk allowances benchmark: the worked example docs/worked-examples/risk-allowances (the Earlwood benchmark inputs, without and with two allowances), calculated independently of the engine by risk-allowances.mjs from calc-spec and signed off by the owner on 20 Dec 2026. Values are the script's printed output. The engine must reproduce money values to within $1 and ratios to 0.0001.",
+  "source": "docs/worked-examples/risk-allowances.mjs",
+  "signedOff": "2026-12-20",
+  "tolerance": { "money": 1, "ratio": 0.0001 },
+  "inputsFrom": "earlwood",
+  "cases": [
+    {
+      "name": "Without allowances",
+      "checks": {},
+      "expected": { "months": 15, "holding": 28125.0, "riskCost": 0, "preFinanceCost": 3831778.96, "debt": 2682245.27, "financeTotal": 230709.52, "totalDevelopmentCost": 4062488.48, "profit": 808602.43, "marginOnCost": 0.199041, "residualLandValueAtTarget": 2096952.33 }
+    },
+    {
+      "name": "With allowances",
+      "checks": {
+        "Acid sulfate soils": { "s": "Issue", "n": "Management plan", "sev": "allow", "cost": 40000, "months": 2, "phase": "construction" },
+        "Flood planning area": { "s": "Issue", "n": "Raised floor", "sev": "allow", "cost": 15000, "months": 1, "phase": "approval" }
+      },
+      "expected": { "months": 18, "holding": 33750.0, "riskCost": 55000, "preFinanceCost": 3892403.96, "debt": 2724682.77, "financeTotal": 269929.76, "totalDevelopmentCost": 4162333.72, "profit": 708757.19, "marginOnCost": 0.170279, "residualLandValueAtTarget": 2004614.53 }
+    }
+  ]
+}

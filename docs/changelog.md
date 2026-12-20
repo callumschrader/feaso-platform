@@ -11,8 +11,8 @@ Plan approved 20 Dec 2026 (`docs/plans/checklist-issue-severity.md`). No migrati
 - **To resolve:** "Firm up the allowance (quote/report)" until "Quote or report received" is ticked. It blocks no gate.
 - **Accepting a lookup or research difference** on an Issue now adds the finding to its note. It used to replace the whole item.
 - **`LIST_VERSION` 2.** The snapshot of an archived site is now read whatever the version, so "what came up since archiving" survives.
-- **Worked example** (candidate): `docs/worked-examples/risk-allowances.md`.
-- **Backfill** (`recalc:results -- --list-only`): staging, 20 Dec 2026, 6 sites written; every verdict, margin, max offer and other saved value identical before and after. Production: still to run, straight after the deploy, with the owner's approval.
+- **Worked example** (`docs/worked-examples/risk-allowances.md`): signed off by the owner 20 Dec 2026, now the benchmark `docs/benchmarks-risk-allowances.json`.
+- **Backfill** (`recalc:results -- --list-only`): staging, 20 Dec 2026, 6 sites written; every verdict, margin, max offer and other saved value identical before and after. Production, 20 Dec 2026, with the owner's approval: 4 sites written, identical in the same way. The Sites list's own loader then read every saved count and recommendation as current.
 
 ## Package A3: Sites pipeline (20 Dec 2026, branch `package-a3-pipeline`)
 

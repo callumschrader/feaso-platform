@@ -1,6 +1,6 @@
 # Worked example: checklist risk allowances
 
-**Status: CANDIDATE.** Not a benchmark until the owner has checked it.
+**Status: SIGNED OFF by the owner, 20 Dec 2026.** It is now a benchmark: `docs/benchmarks-risk-allowances.json` holds the script's figures, checked by `src/lib/engine/benchmarks-risk-allowances.test.ts` to $1 / 0.0001. (The script's header still says "candidate"; the script is left exactly as signed off.)
 
 The Earlwood benchmark inputs with two allowances: acid sulfate soils ($40,000 and 2 months, Construction) and flood ($15,000 and 1 month, Approval). `risk-allowances.mjs` is written from `docs/calc-spec.md` §13 and doesn't use the engine. Run `node docs/worked-examples/risk-allowances.mjs`.
 

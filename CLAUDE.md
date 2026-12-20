@@ -5,7 +5,7 @@
 Multi-user development feasibility platform for NSW. v1 covers **duplex (dual occupancy)** and **townhouses**. Class 2 apartments and industrial/self-storage come later, so the calculation engine stays **modular per development type**.
 
 Specs live in `/docs`. Read them before starting a work package:
-`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `benchmarks-townhouses.json`, `benchmarks-pathways.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
+`requirements.md`, `data-model.md`, `calc-spec.md`, `research-brief.md`, `benchmarks.json`, `benchmarks-townhouses.json`, `benchmarks-risk-allowances.json`, `benchmarks-pathways.json`, `reference/` (current single-page tool + `reference-engine.js`), and `changelog.md` (what each phase delivered).
 
 ## Standing rules
 
@@ -21,7 +21,7 @@ How these apply in this codebase:
 - Schema changes go through migrations in `/supabase/migrations`, and only after approval. `docs/data-model.md` is the source of truth.
 - Every new table needs RLS policies **and** explicit grants. These Supabase projects don't auto-grant tables to API roles (see `…_api_grants.sql`).
 - Never edit a migration that has already been applied. Add a new one.
-- The engine must reproduce `docs/benchmarks.json` and `docs/benchmarks-townhouses.json` within $1 for money and 0.0001 for ratios.
+- The engine must reproduce `docs/benchmarks.json`, `docs/benchmarks-townhouses.json` and `docs/benchmarks-risk-allowances.json` within $1 for money and 0.0001 for ratios.
 
 ## Stack
 
@@ -77,7 +77,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  │                   (staged sales), standards-marks (unconfirmed/variation rules shared by types)
 │     │  ├─ duplex/          exits, product rules, standards tests
 │     │  ├─ townhouses/      exits, defaults, product rules, standards tests (Phase 4c)
-│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses (docs/benchmarks-townhouses.json), reference (vs reference-engine.js), properties
+│     │  └─ *.test.ts        benchmarks (docs/benchmarks.json), benchmarks-townhouses, benchmarks-risk-allowances (same names in docs/), reference (vs reference-engine.js), properties
 │     ├─ spend/              monthly spend cap (5c-1). Pure + tested: pricing (US$ per model, cost from usage),
 │     │                      budget (limits, month summary, bands, messages), report (financial years, monthly totals, CSV).
 │     │                      report.server.ts (server-only: names/emails). Tested against staging: ledger.ts
@@ -347,7 +347,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
-- **Checklist issue severity deploy (branch `checklist-issue-severity`):** no migration. `LIST_VERSION` is 2: the Sites list shows no saved counts until `recalc:results -- --list-only` runs (staging: applied 20 Dec 2026, 6 sites; production: straight after the deploy, with the owner's approval).
+- **Checklist issue severity deploy:** merged and live (PR #28, 20 Dec 2026). No migration. The `--list-only` backfill (`LIST_VERSION` 2) has run on staging (6 sites) and production (4 sites, with the owner's approval).
 - **A3 deploy:** `site_not_proceeding` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). The `--list-only` backfill has run on both (production 20 Dec 2026, with the owner's approval: 3 sites written, 1 already current).
 - **Council packs deploy (branch `council-packs-cb52-randwick`):** no migration and no recalculation.
 - **Pathway P4 deploy:** `pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`) is applied to staging and production (19 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't move).
