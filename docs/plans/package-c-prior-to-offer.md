@@ -19,7 +19,7 @@ Each has its own branch, preview and approval.
 2. **Opus 5.5 at medium effort.** One live check (about A$5, both models) once C1 is built, only with the owner's go-ahead.
 3. **Retention:** files on sites Not proceeding for 90 days are listed in Admin → Sites for manual removal. Nothing is deleted automatically.
 4. **Storage usage line** on the Admin page: MB used of the 1 GB plan, with a warning at 80%. Checked 20 Dec 2026: the 1 GB is for the whole Supabase organisation (production, staging and any other project together), so the line counts this project only and says so.
-5. **Anthropic's retention of API requests** is an open item for the owner to confirm in the Console.
+5. **Anthropic's retention of API requests:** confirmed by the owner, 20 Dec 2026. Standard commercial API policy: inputs and outputs deleted within 30 days, not used for training. The Files API isn't used.
 6. **Walk-away price (C3, to confirm then):** likely the land price at the minimum acceptable margin (e.g. 15%), beside the max offer at the target margin (20%).
 
 ## C1
