@@ -152,7 +152,7 @@ describe("toResolve", () => {
     const flags = toResolve(b, evaluateSite(b, NOW)).groups.find((g) => g.key === "flags")!.items.map((i) => i.text);
     expect(flags.some((f) => /variation sought \(cl 4\.6\)/.test(f))).toBe(true);
     expect(flags.some((f) => /fails/.test(f) && !/variation/.test(f))).toBe(true);
-    expect(flags).toContain("Flood planning: issue: Rear of lot in flood zone");
+    expect(flags).toContain("Flood planning: deal-breaker: Rear of lot in flood zone");
     expect(flags.some((f) => f.startsWith("Purchase price is"))).toBe(true);
     expect(flags).toContain("Address not yet researched");
   });

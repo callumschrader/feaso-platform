@@ -74,17 +74,21 @@ export interface FullVerdictInput {
 }
 
 /**
- * Full feasibility. No-go: any standards test fails, any checklist Issue, or
- * MoC more than 5 points below target. Marginal: MoC below target, any test
+ * Full feasibility. No-go: any standards test fails, any checklist Issue that
+ * is a deal-breaker, or MoC more than 5 points below target. An Issue that's
+ * allowed for changes the numbers, not the verdict. Marginal: MoC below target, any test
  * unresolved, or the checklist incomplete.
  */
 export function fullVerdict(x: FullVerdictInput): VerdictResult {
   const m = marginReasons(x.marginOnCost, x.targetPct);
   const failed = x.tests.filter((t) => t.status === "fail");
   const unresolved = x.tests.filter((t) => t.status === "unresolved");
+  const stops = x.checklist.stops ?? [];
+  const unnamed = x.checklist.issues - stops.length;
   const noGo = [
     ...failed.map((t) => `Fails: ${t.label}`),
-    ...(x.checklist.issues ? [`${x.checklist.issues} checklist item(s) marked Issue`] : []),
+    ...stops,
+    ...(unnamed > 0 ? [`${unnamed} checklist item(s) marked Issue`] : []),
     ...m.noGo,
   ];
   const left = x.checklist.total - x.checklist.done;

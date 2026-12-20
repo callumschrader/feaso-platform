@@ -4,15 +4,16 @@ import { useState, type ReactNode } from "react";
 import { InputList, NumberInput, SelectInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
-import { CHECKLIST } from "@/lib/engine/core/checklist";
+import { CHECKLIST, type ChecklistEntry } from "@/lib/engine/core/checklist";
+import { defaultPhase, defaultSeverity } from "@/lib/engine/core/risk";
 import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
-import { CHECK_STATUSES, keepsAdoptedGfa, numberFromField, PRODUCT_OPTIONS, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
+import { CHECK_STATUSES, keepsAdoptedGfa, numberFromField, PRODUCT_OPTIONS, type CheckDraft, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
 import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
-import { money, monthYear, pct, sourceLabel } from "@/lib/sites/format";
+import { checkText, money, monthYear, pct, sourceLabel } from "@/lib/sites/format";
 import { SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { LINK_MISMATCH, shownLinks } from "@/lib/research/link-match";
@@ -29,6 +30,8 @@ import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor } from "@/lib/sites/routes";
 import { draftValue, saleItemIds } from "@/lib/sites/rows";
 import { CONTROL_UNITS } from "./control-units";
+import { IssueFields } from "./issue-fields";
+import { RiskAllowanceRows } from "./risk-rows";
 import { RowConfirm, RowGroup, RowNote, RowNumber, RowSelect, RowSource, RowText, ValueRow } from "./value-row";
 
 /**
@@ -169,6 +172,7 @@ export function CostsForm({ bundle, inputs, onDraft, results }: FormProps) {
           {note && <Note>{note}</Note>}
         </div>
       ))}
+      <RiskAllowanceRows bundle={bundle} show="cost" />
     </div>
   );
 }
@@ -218,6 +222,7 @@ export function FinanceForm({ bundle, inputs, onDraft }: FormProps) {
           </div>
         </ValueRow>
       </RowGroup>
+      <RiskAllowanceRows bundle={bundle} show="months" />
       <RowGroup title="Finance">
         {rate("lvr", "Debt share of costs (LCR)", "%")}
         {rate("rate", "Interest rate", "% p.a.")}
@@ -759,7 +764,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       fieldMeta,
       site: Object.keys(sitePatch).length ? sitePatch : undefined,
       controls: Object.keys(controls).length ? controls : undefined,
-      checks: checksChanged ? (Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, { s: v?.s ?? "", n: v?.n ?? "" }])) as SiteEdit["checks"]) : undefined,
+      checks: checksChanged ? (Object.fromEntries(Object.entries(ch).map(([k, v]) => [k, { ...v, s: v?.s ?? "", n: v?.n ?? "" } satisfies CheckDraft]))) : undefined,
       inputs: changedInputs(scv, scen.initial, ["proposedHeight", "gfaEach"]),
     };
     onDraft(isEmpty(edit) ? null : edit);
@@ -961,11 +966,18 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
             const c = checks[item];
             const id = `check-${group.length}-${i}`;
             const m = meta.checks[item];
-            const setItem = (patch: { s?: string; n?: string }) => {
-              const next = { ...checks, [item]: { s: c?.s ?? "", n: c?.n ?? "", ...patch } };
+            const setItem = (patch: Partial<ChecklistEntry>) => {
+              const was = { s: c?.s ?? "", n: c?.n ?? "" };
+              let entry: ChecklistEntry = { ...c, ...was, ...patch };
+              if (entry.s !== "Issue") entry = { s: entry.s, n: entry.n };
+              // A newly marked Issue starts at the item's usual choice; changing one from before the two choices makes it a deal-breaker.
+              else if (!entry.sev) entry.sev = was.s === "Issue" ? "stop" : defaultSeverity(item);
+              if (entry.sev === "allow") entry.phase ??= defaultPhase(item);
+              else entry = { s: entry.s, n: entry.n, ...(entry.sev ? { sev: entry.sev } : {}) };
+              const next = { ...checks, [item]: entry };
               if (!next[item]!.s && !next[item]!.n) delete next[item];
               setChecks(next);
-              build(undefined, undefined, undefined, next, m ? ticks.set(`c.${item}`, "no") : undefined);
+              build(undefined, undefined, undefined, next, m && (entry.s !== was.s || entry.n !== was.n) ? ticks.set(`c.${item}`, "no") : undefined);
             };
             return (
               <ValueRow
@@ -973,7 +985,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
                 id={checkAnchor(item)}
                 fields={[`check:${item}`]}
                 label={item}
-                value={c?.s || <span className="font-normal text-olive/60">Not checked</span>}
+                value={checkText(c) || <span className="font-normal text-olive/60">Not checked</span>}
                 changed={JSON.stringify(c ?? null) !== JSON.stringify(startChecks[item] ?? null) || (!!m && ticks.changed(`c.${item}`))}
                 confirmed={m ? ticks.values[`c.${item}`] === "yes" : undefined}
               >
@@ -982,6 +994,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
                   <RowSelect id={id} label="Status" value={c?.s ?? ""} options={CHECK_STATUSES.map((st) => [st, st || "Not checked"] as const)} onChange={(v) => setItem({ s: v })} />
                   <RowText id={`${id}-note`} label="Note" value={c?.n ?? ""} onChange={(v) => setItem({ n: v })} />
                 </div>
+                {c?.s === "Issue" && <IssueFields id={id} item={item} entry={c} onChange={setItem} />}
                 {m && <RowConfirm id={`${id}-ok`} checked={ticks.values[`c.${item}`] === "yes"} onChange={(on) => tick(`c.${item}`, on)} />}
               </ValueRow>
             );

@@ -1,4 +1,6 @@
 /** Display formatting for the site screens (pure, tested). AUD, en-AU. */
+import type { ChecklistEntry } from "../engine/core/checklist.ts";
+import { PHASE_LABELS, type RiskAllowance } from "../engine/core/risk.ts";
 
 const money0 = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const num = new Intl.NumberFormat("en-AU", { maximumFractionDigits: 2 });
@@ -8,6 +10,19 @@ const ok = (v: number | null | undefined): v is number => typeof v === "number" 
 /** $1,234,567 (rounded to the dollar); "—" when missing. */
 export function money(v: number | null | undefined): string {
   return ok(v) ? money0.format(Math.round(v) || 0) : "—";
+}
+
+export const monthsText = (n: number): string => `${n} ${n === 1 ? "month" : "months"}`;
+
+/** "$40,000 and 2 months (Construction)". */
+export function allowanceText(a: Pick<RiskAllowance, "cost" | "months" | "phase">): string {
+  return `${[a.cost > 0 && money(a.cost), a.months > 0 && monthsText(a.months)].filter(Boolean).join(" and ")} (${PHASE_LABELS[a.phase]})`;
+}
+
+/** A checklist item's status in words. An Issue from before the two choices is a deal-breaker. */
+export function checkText(e: ChecklistEntry | undefined): string {
+  if (e?.s !== "Issue") return e?.s ?? "";
+  return e.sev === "allow" ? "Issue – allow for it" : "Issue – deal-breaker";
 }
 
 /** $1.23m / $850k / $900 for compact figures. */

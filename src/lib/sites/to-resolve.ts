@@ -15,15 +15,16 @@
  * Viewers can't read research runs or licensed sales (RLS), so their bundle
  * has none and they simply get fewer items.
  */
+import { allowanceOf } from "../engine/core/risk.ts";
 import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
 import { assumedGfa, configForSite, priceNeedsEvidence } from "./adopted.ts";
 import { devTypeOf } from "./dev-types.ts";
-import { controlKeysFor, readControls } from "./engine-request.ts";
+import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
-import { money } from "./format.ts";
+import { allowanceText, money } from "./format.ts";
 import { levyDrift, openMeasures, pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
@@ -69,6 +70,9 @@ export const PATHWAY_FIELD = "pathwayOptions";
 
 /** The adopted product's price has no sales behind it (P4): holds the `full.sales` gate item. */
 export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
+
+/** Item ids of allowances waiting for a quote or report. */
+export const ALLOWANCE_ITEM = "flags:allowance:";
 
 const gfaOf = (b: SiteBundle): number | null => {
   const g = (b.scenario?.inputs as Record<string, unknown> | null | undefined)?.gfaEach;
@@ -255,11 +259,17 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       add({ id: `flags:fail:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails (${t.detail})`, short: `${t.label} — fails`, status: "Flag", href: fullHref(id, "site", "standards") });
     }
   }
-  const checks = (s.checks && typeof s.checks === "object" && !Array.isArray(s.checks) ? s.checks : {}) as Record<string, { s?: unknown; n?: unknown }>;
-  for (const [item, c] of Object.entries(checks)) {
-    if (c?.s === "Issue") {
-      const note = typeof c.n === "string" && c.n.trim() ? `: ${c.n.trim()}` : "";
-      add({ id: `flags:check:${item}`, group: "flags", field: `check:${item}`, text: `${item}: issue${note}`, short: `${item} — issue`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) });
+  for (const [item, c] of Object.entries(readChecks(s.checks))) {
+    if (c?.s !== "Issue") continue;
+    const at = { group: "flags", field: `check:${item}`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) } as const;
+    const a = allowanceOf(item, c);
+    if (a) {
+      // Never blocks a gate (owner, 20 Dec 2026). The offer pack (Package C) lists these as due-diligence conditions.
+      if (!a.firm) add({ ...at, id: `${ALLOWANCE_ITEM}${item}`, text: `${item}: firm up the allowance (quote/report), ${allowanceText(a)}`, short: `${item} — firm up the allowance (quote/report)` });
+    } else if (c.sev === "allow") {
+      add({ ...at, id: `flags:check:${item}`, text: `${item}: the allowance isn't complete, so it counts as a deal-breaker`, short: `${item} — allowance not complete` });
+    } else {
+      add({ ...at, id: `flags:check:${item}`, text: `${item}: deal-breaker${c.n?.trim() ? `: ${c.n.trim()}` : ""}`, short: `${item} — deal-breaker` });
     }
   }
   if (s.permissibility === "Prohibited") {

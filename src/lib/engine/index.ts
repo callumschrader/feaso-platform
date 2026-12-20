@@ -5,6 +5,7 @@
 import { analyse, type Analysis } from "./core/analyse.ts";
 import { summariseChecklist, type Checks } from "./core/checklist.ts";
 import type { DevType, DevTypeModule } from "./core/module.ts";
+import { withRisk } from "./core/risk.ts";
 import type { EngineOptions } from "./core/types.ts";
 import { fullVerdict, quickVerdict, type StandardsTest, type VerdictResult } from "./core/verdict.ts";
 import { duplexModule } from "./duplex/index.ts";
@@ -18,6 +19,7 @@ import { townhouseModule } from "./townhouses/index.ts";
  * change (every stored result was duplex, and duplex results are unchanged).
  * P4 (adopted pathways) didn't either: its site keys are optional, and absent
  * until a pathway is adopted.
+ * Nor did checklist allowances: without one, results and reasons are unchanged.
  */
 export const ENGINE_VERSION = "1.2.0";
 
@@ -55,7 +57,7 @@ export interface FeasibilityResult {
 /** Runs the model, derived measures, standards tests and both verdicts. */
 export function runFeasibility(devType: DevType, req: FeasibilityRequest, options: EngineOptions = {}): FeasibilityResult {
   const mod = getModule(devType);
-  const inputs = mod.toCoreInputs(req.inputs);
+  const inputs = withRisk(mod.toCoreInputs(req.inputs), req.checks);
   const site = mod.validateSite(req.site);
   const analysis = analyse(inputs, options);
   const standards = mod.standards(site, inputs);

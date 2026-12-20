@@ -8,6 +8,7 @@
 import { ENGINE_VERSION, getModule, runFeasibility, type Analysis, type StandardsTest, type VerdictResult } from "../engine/index.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
 import { analyse } from "../engine/core/analyse.ts";
+import { withRisk } from "../engine/core/risk.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { buildEngineRequest, type EngineRequest } from "./engine-request.ts";
 import type { ListBlock } from "./list-block.ts";
@@ -192,7 +193,7 @@ export function evaluateSite(bundle: SiteBundle, now: Date = new Date()): Stored
     // The site part failed but the money may still work: show it without a verdict.
     let analysis: Analysis | null = null;
     try {
-      analysis = analyse(getModule(devType).toCoreInputs(req.inputs));
+      analysis = analyse(withRisk(getModule(devType).toCoreInputs(req.inputs), req.checks));
     } catch (inner) {
       if (!(inner instanceof EngineInputError)) throw inner;
     }

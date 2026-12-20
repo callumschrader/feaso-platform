@@ -5,6 +5,7 @@ import { duty } from "./duty.ts";
 import { averageFinance, establishmentFees, funding, type DebtAllocation } from "./finance.ts";
 import { irr } from "./irr.ts";
 import { revenue } from "./revenue.ts";
+import { withRiskMonths } from "./risk.ts";
 import { compoundingFinance, sCurveDraws } from "./s-curve.ts";
 import {
   compoundingFinanceStaged,
@@ -14,7 +15,7 @@ import {
   stagedProceeds,
   stagedProjectCashFlow,
 } from "./sales-timing.ts";
-import type { CalcOverrides, CompStats, CoreInputs, DrawMethod, EngineOptions } from "./types.ts";
+import type { CalcOverrides, CompStats, CoreInputs, DrawMethod, EngineOptions, RiskTotals } from "./types.ts";
 
 /** One run of the model. Money keys match docs/benchmarks.json where they overlap. */
 export interface CalcResult {
@@ -68,6 +69,8 @@ export interface CalcResult {
   equityCashFlow: number[];
   /** Present only with staged sales (`salesTiming: "staged"`), so at-end results are unchanged. */
   staged?: StagedSales;
+  /** Present only with allowances for checklist issues. `cost` is in `preFinanceCost`; the months are in `months`. */
+  risk?: RiskTotals & { cost: number };
 }
 
 export interface StagedSales {
@@ -84,7 +87,8 @@ export interface StagedSales {
  * reference tool's `calc` step for step, so results match it exactly when
  * `drawMethod` is "average".
  */
-export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOptions = {}): CalcResult {
+export function calc(inputs: CoreInputs, o: CalcOverrides = {}, options: EngineOptions = {}): CalcResult {
+  const s = withRiskMonths(inputs);
   const drawMethod = options.drawMethod ?? "average";
   const P = o.purchase ?? s.purchase;
   const cs = compStats(s.comps);
@@ -92,6 +96,8 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
   const dutyV = s.dutyOverride && o.purchase == null ? s.dutyOverride : duty(P, s.dutyTable);
 
   const c = costs(s, P, dutyV, o.cf || 1);
+  // Allowances are paid with their phase: approval with the soft costs, construction with the build.
+  const paid = s.risk ? { ...c, soft: c.soft + s.risk.approvalCost, hard: c.hard + s.risk.constructionCost } : c;
   const f = funding(s, c.pre);
   const rev = revenue(s, price, P);
 
@@ -105,15 +111,15 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
   let outflows: number[];
   let interestSaved: number | null = null;
   if (drawMethod === "sCurve") {
-    const draws = sCurveDraws(c.hard, s.mBuild);
-    outflows = monthlyOutflows(s, c, (k) => draws[k - 1]);
+    const draws = sCurveDraws(paid.hard, s.mBuild);
+    outflows = monthlyOutflows(s, paid, (k) => draws[k - 1]);
     interest = proceeds
       ? compoundingFinanceStaged(outflows, proceeds, f.equity, f.r)
       : compoundingFinance(outflows, f.equity, f.r).interest;
     fees = establishmentFees(s, f.debt);
     allocation = null;
   } else {
-    const a = averageFinance(s, c, f);
+    const a = averageFinance(s, paid, f);
     interest = a.interest;
     if (proceeds) {
       interestSaved = principalRepayment(f.debt, proceeds, f.r).interestSaved;
@@ -121,7 +127,7 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
     }
     fees = a.fees;
     allocation = a.allocation;
-    outflows = monthlyOutflows(s, c, evenHardDraw(c.hard, s.mBuild));
+    outflows = monthlyOutflows(s, paid, evenHardDraw(paid.hard, s.mBuild));
   }
   const finance = interest + fees;
   const tdc = c.pre + finance;
@@ -175,5 +181,6 @@ export function calc(s: CoreInputs, o: CalcOverrides = {}, options: EngineOption
     projectCashFlow: pcf,
     equityCashFlow: ecf,
     ...(schedule && proceeds ? { staged: { settlements: schedule, proceeds, interestSaved } } : {}),
+    ...(s.risk ? { risk: { cost: c.risk, ...s.risk } } : {}),
   };
 }

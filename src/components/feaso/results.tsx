@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { heatColour, money, pct, quantity } from "@/lib/sites/format";
+import { heatColour, money, monthsText, pct, quantity } from "@/lib/sites/format";
 import type { StoredResults } from "@/lib/sites/results";
 import { Note, OutOfDatePill, Stat, StatGrid, TAX_NOTE, TestPill, VerdictBanner, VerdictChip } from "./bits";
 
@@ -132,6 +132,7 @@ export function QuickResults({ results, source, flags = [], stale }: Props) {
                   ["Floor area", `${a.dwellings} × ${quantity(a.gfa !== null && a.dwellings ? a.gfa / a.dwellings : null, "m²")}`],
                   ["Construction incl. demolition, warranty, contingency", money(a.hardCosts)],
                   ["Consultants, fees, contributions", money(a.softCosts)],
+                  ...(a.risk ? [[riskLabel(a.risk), money(a.risk.cost)]] : []),
                   ["Transfer duty", money(a.transferDuty)],
                   ["Programme", `${a.months} months`],
                   ["Interest & fees", money(a.financeTotal)],
@@ -161,12 +162,22 @@ const COST_PARTS = [
   ["Finance", "financeTotal", "#a9472f"],
 ] as const;
 
+type StoredRisk = NonNullable<NonNullable<StoredResults["analysis"]>["risk"]>;
+
+/** "Risk allowances (+2 months)". */
+function riskLabel(r: StoredRisk): string {
+  const months = (r.approvalMonths ?? 0) + (r.constructionMonths ?? 0);
+  return `Risk allowances${months ? ` (+${monthsText(months)})` : ""}`;
+}
+
 /** Persistent results panel for the full feasibility (requirements 4.5). */
 export function FullResults({ results, source, exit, flags = [], stale }: Props) {
   if (!results) return <NotCalculated />;
   const s = results.summary;
   const a = results.analysis;
   const tdc = a?.totalDevelopmentCost ?? 0;
+  const parts: [label: string, value: number | null, colour: string][] = COST_PARTS.map(([label, key, colour]) => [label, a?.[key] ?? null, colour]);
+  if (a?.risk?.cost) parts.splice(3, 0, ["Risk allowances", a.risk.cost, "#5b4a7a"]);
   return (
     <div className="space-y-4">
       <SourceLine results={results} source={source} stale={stale} />
@@ -209,15 +220,15 @@ export function FullResults({ results, source, exit, flags = [], stale }: Props)
             <figure className="space-y-2">
               <figcaption className="sr-only">Cost breakdown</figcaption>
               <div className="flex h-4 overflow-hidden rounded-full" aria-hidden="true">
-                {COST_PARTS.map(([label, key, colour]) => (
-                  <span key={label} style={{ width: `${Math.max(0, ((a[key] ?? 0) / tdc) * 100)}%`, background: colour }} />
+                {parts.map(([label, value, colour]) => (
+                  <span key={label} style={{ width: `${Math.max(0, ((value ?? 0) / tdc) * 100)}%`, background: colour }} />
                 ))}
               </div>
               <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {COST_PARTS.map(([label, key, colour]) => (
+                {parts.map(([label, value, colour]) => (
                   <li key={label} className="flex items-center gap-1.5">
                     <span className="inline-block h-3 w-3 rounded-sm" style={{ background: colour }} aria-hidden="true" />
-                    {label} {money(a[key])}
+                    {label} {money(value)}
                   </li>
                 ))}
               </ul>
@@ -237,6 +248,7 @@ export function FullResults({ results, source, exit, flags = [], stale }: Props)
                     ["Consultants, fees, contributions", a.softCosts],
                     ["Demolition & construction", a.buildNet],
                     ["HBCF, LSL, contingency", (a.hbcf ?? 0) + (a.lsl ?? 0) + (a.contingency ?? 0)],
+                    ...(a.risk ? [[riskLabel(a.risk), a.risk.cost]] : []),
                     [`Holding (${a.months} mths)`, a.holding],
                     ["Interest & fees", a.financeTotal],
                     ["Selling costs", a.sellingCosts],

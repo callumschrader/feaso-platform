@@ -73,6 +73,16 @@ export interface CoreInputs {
    * only; the duplex module never sets it, so duplex results can't change.
    */
   salesTiming?: SalesTiming;
+  /** Allowances for checklist issues (risk.ts). Absent without any, so results can't change. */
+  risk?: RiskTotals;
+}
+
+/** Costs (AUD, ex GST) and whole months, each in the phase it falls in. */
+export interface RiskTotals {
+  approvalCost: number;
+  constructionCost: number;
+  approvalMonths: number;
+  constructionMonths: number;
 }
 
 export const SALES_TIMINGS = ["end", "staged"] as const;

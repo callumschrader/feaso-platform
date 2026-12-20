@@ -73,7 +73,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │  ├─ index.ts         runFeasibility(devType, …), module registry, public exports
 │     │  ├─ core/            duty (+ duty-tables), comps, costs, finance, s-curve, cashflow, irr,
 │     │  │                   revenue, calc, solvers, sensitivity, analyse, checklist, verdict,
-│     │  │                   validate, defaults, module (DevTypeModule contract), sales-timing
+│     │  │                   risk (checklist issues, allowances), validate, defaults, module (DevTypeModule contract), sales-timing
 │     │  │                   (staged sales), standards-marks (unconfirmed/variation rules shared by types)
 │     │  ├─ duplex/          exits, product rules, standards tests
 │     │  ├─ townhouses/      exits, defaults, product rules, standards tests (Phase 4c)
@@ -152,6 +152,11 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Stored results.** The app saves each scenario's result in `scenarios.results` (shape in `docs/data-model.md`) with `engineVersion` and a `requestHash` of the engine request. Results are out of date when either changes. **Bump `ENGINE_VERSION` in `index.ts` whenever results could change**, then run `recalc:results` (staging, then production on approval). Viewers always see the saved results (they can't read licensed sales); Analysts and Admins see a fresh calculation when the saved one is out of date.
 - **Unconfirmed values.** A standards test that relies on a value marked unconfirmed (a control with `accepted: false`) shows "Unconfirmed" and counts as unresolved, so the verdict is at best Marginal (calc-spec §12, Q3-4b). Users tick "Confirmed" themselves; editing a value doesn't tick it.
 - **Variation sought** (`sites.variations`, engine 1.2.0): a failed standard with a variation shows "Fails: variation sought" and counts as unresolved (calc-spec §12, V-4b).
+- **Checklist issues** (`core/risk.ts`, calc-spec §13): an Issue is "allow for it" (cost and/or months in a phase) or "deal-breaker" (No-go). No `sev` = an older Issue, read as a deal-breaker; keep its request and reason text byte-identical. Incomplete or invalid allowances count as deal-breakers.
+  - Read them with `siteAllowances(bundle)`; pass them to the engine only through `withRisk(inputs, checks)`. Never write them into `mApprove`, `mBuild` or a cost input: adopting a pathway would overwrite them.
+  - Defaults, phases and hints are in `risk.ts`. Planning exclusions (acid sulfate Class 1–2 and CDC) stay in the rule packs.
+  - A lookup or research finding never replaces an Issue: accepting it adds to the note.
+  - To resolve items `flags:allowance:<item>` (`ALLOWANCE_ITEM`) never block a gate. **Package C:** the offer pack lists every allowance not yet firmed up as a due-diligence condition.
 - **Site area and frontage** have their own Confirmed flags (`sites.site_area_accepted` / `frontage_accepted`, 4b-3), fed into `site.unconfirmed` by `unconfirmedKeys`. Changing any confirmable value in the app (site area, frontage, a control) unticks its box; the user re-ticks it. New sites start unconfirmed.
 
 ## Spend cap (Phase 5c-1)
@@ -342,6 +347,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **Checklist issue severity deploy (branch `checklist-issue-severity`):** no migration. `LIST_VERSION` is 2: the Sites list shows no saved counts until `recalc:results -- --list-only` runs (staging: dry run shown 20 Dec 2026, not yet applied; production: straight after the deploy, with the owner's approval).
 - **A3 deploy:** `site_not_proceeding` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). The `--list-only` backfill has run on both (production 20 Dec 2026, with the owner's approval: 3 sites written, 1 already current).
 - **Council packs deploy (branch `council-packs-cb52-randwick`):** no migration and no recalculation.
 - **Pathway P4 deploy:** `pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`) is applied to staging and production (19 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't move).

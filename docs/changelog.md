@@ -1,5 +1,19 @@
 # Changelog
 
+## Checklist issue severity (20 Dec 2026, branch `checklist-issue-severity`)
+
+Plan approved 20 Dec 2026 (`docs/plans/checklist-issue-severity.md`). No migration, `ENGINE_VERSION` bump or change to the benchmarks or pinned request hashes.
+- **An Issue is now "allow for it" or "deal-breaker".** Each item starts at its usual choice (heritage and title: deal-breaker; the rest: allow for it) and can be changed. The flood item says "Floodway or high hazard → choose deal-breaker."
+- **Allow for it** needs a note and a cost (ex GST), whole months (up to 24) or both, in a phase: Approval, or Construction (the default for acid sulfate, contamination and geotech). The verdict follows the numbers.
+- **In the feasibility:** "Risk allowances" is its own cost line, paid with its phase and financed, with no contingency, preliminaries or levy on top. Months lengthen their phase and add up; the programme a person entered isn't changed. It counts in the quick and full figures, the max offer, the sensitivity grid and every pathway's residual land value. Costs and Finance list each allowance with a link to its checklist item.
+- **Deal-breaker** needs a reason, shown in the verdict. No-go on the full verdict only, as before. A HIGH risk on the overview.
+- **Existing Issue items** are unchanged and read as deal-breakers (none on production, one on staging). An allowance that's incomplete or invalid also counts as a deal-breaker.
+- **To resolve:** "Firm up the allowance (quote/report)" until "Quote or report received" is ticked. It blocks no gate.
+- **Accepting a lookup or research difference** on an Issue now adds the finding to its note. It used to replace the whole item.
+- **`LIST_VERSION` 2.** The snapshot of an archived site is now read whatever the version, so "what came up since archiving" survives.
+- **Worked example** (candidate): `docs/worked-examples/risk-allowances.md`.
+- **Backfill:** needs `recalc:results -- --list-only` on staging and production.
+
 ## Package A3: Sites pipeline (20 Dec 2026, branch `package-a3-pipeline`)
 
 Plan approved 20 Dec 2026 (`docs/plans/package-a3-pipeline.md`). No engine change, `ENGINE_VERSION` bump, request-hash move or RLS change.

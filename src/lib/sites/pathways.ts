@@ -7,6 +7,7 @@
  * types, and for anyone who can't read the planning lookup (Viewers).
  */
 import { duplexToCore } from "../engine/duplex/index.ts";
+import { withRisk } from "../engine/core/risk.ts";
 import type { CoreInputs } from "../engine/core/types.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
 import { interpret } from "../planning/interpret.ts";
@@ -35,11 +36,11 @@ export function elasticityFrom(defaults: Json): number {
   return e !== null && e >= 0 && e <= 1.5 ? e : DEFAULT_ELASTICITY;
 }
 
-/** Costs and programme for the options. The purchase price isn't needed: the residual land value replaces it. */
+/** Costs, programme and checklist allowances for the options. The purchase price isn't needed: the residual land value replaces it. */
 function coreOf(bundle: SiteBundle): CoreInputs | null {
-  const { inputs } = buildEngineRequest(bundle);
+  const { inputs, checks } = buildEngineRequest(bundle);
   try {
-    return duplexToCore({ ...inputs, purchase: num(inputs.purchase) ?? 0 });
+    return withRisk(duplexToCore({ ...inputs, purchase: num(inputs.purchase) ?? 0 }), checks);
   } catch (e) {
     if (e instanceof EngineInputError) return null;
     throw e;

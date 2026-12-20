@@ -20,6 +20,7 @@ import { sydneyDay } from "../rules/label.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
 import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_RANK, AUTHORITY_TEXT, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
+import { checkText } from "./format.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
 import { packValues } from "./pack-proposals.ts";
 import type { ControlKey, Json, SiteBundle, SiteRow } from "./types.ts";
@@ -234,7 +235,9 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     const q = p.value as { s: string; n: string };
     const s = c?.s ?? "";
     const n = c?.n ?? "";
-    return { empty: !s && !n, same: s === q.s && n === q.n, display: [s, n].filter(Boolean).join(": ") };
+    // An Issue stays an Issue: a finding only adds to its note, so one already there is nothing new.
+    const same = n === q.n ? s === q.s || s === "Issue" : s === "Issue" && !!q.n && n.includes(q.n);
+    return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": ") };
   }
   const c = readControls(site.controls)[p.field as ControlKey];
   const v = c?.value ?? null;
@@ -275,7 +278,12 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     meta.fields[p.field] = m;
   } else if (p.field.startsWith("check:")) {
     const item = p.field.slice(6);
-    set("checks", { ...readChecks(site.checks), [item]: p.value as { s: string; n: string } });
+    const checks = readChecks(site.checks);
+    const was = checks[item];
+    const found = p.value as { s: string; n: string };
+    // A person's Issue keeps its choice, cost and months, and their note: the finding is added to it.
+    const note = [was?.n?.trim(), was?.n?.includes(found.n) ? "" : found.n].filter(Boolean).join(" ").slice(0, 1000);
+    set("checks", { ...checks, [item]: was?.s === "Issue" ? { ...was, n: note } : found });
     meta.checks[item] = m;
   } else {
     const controls = { ...((site.controls && typeof site.controls === "object" && !Array.isArray(site.controls) ? site.controls : {}) as Record<string, Json>) };

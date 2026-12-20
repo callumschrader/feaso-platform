@@ -2,19 +2,19 @@
  * Top risks and next actions for the site overview (Package A1). Pure, tested.
  *
  * Severity:
- *   HIGH    a failed standard with no variation; not permitted; purchase price
+ *   HIGH    a failed standard with no variation; a checklist deal-breaker; not permitted; purchase price
  *           above the residual land value; a hazard the map couldn't check;
  *           results that can't be calculated
  *   MEDIUM  an unconfirmed value a standards test relies on; a variation
- *           sought; a hazard found on the map; no sales evidence; a checklist
- *           issue; possible duplicate sales
+ *           sought; a hazard found on the map; no sales evidence; an
+ *           allowance to firm up; possible duplicate sales
  *   LOW     everything else still to resolve (differences, other unconfirmed
  *           values, gaps, research not run)
  */
 import { readPlanningRun } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
 import { researchHref, workHref } from "./routes.ts";
-import type { ToResolve, ResolveItem } from "./to-resolve.ts";
+import { ALLOWANCE_ITEM, type ToResolve, type ResolveItem } from "./to-resolve.ts";
 import type { SiteBundle } from "./types.ts";
 import { money } from "./format.ts";
 
@@ -24,7 +24,7 @@ export type Risk = { severity: Severity; text: string; href: string };
 const RANK: Record<Severity, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
 function severityOf(i: ResolveItem, reliedOn: Set<string>): Severity {
-  if (i.id.startsWith("flags:fail:") || i.id === "flags:permissibility" || i.id.startsWith("flags:Purchase price")) return "HIGH";
+  if (i.id.startsWith("flags:fail:") || i.id.startsWith("flags:check:") || i.id === "flags:permissibility" || i.id.startsWith("flags:Purchase price")) return "HIGH";
   if (i.status === "Couldn't check" || i.id.startsWith("gaps:engine:")) return "HIGH";
   if (i.group === "unconfirmed" && reliedOn.has(i.field)) return "MEDIUM";
   if (i.id.startsWith("flags:")) return i.id.startsWith("flags:Address not yet") ? "LOW" : "MEDIUM";
@@ -97,6 +97,8 @@ export function nextActions(bundle: SiteBundle, results: StoredResults | null, o
     } else if (i.id.startsWith("flags:Purchase price")) {
       const rlv = results?.summary?.residualLandValue;
       out.push({ label: rlv ? `Review the price against ${money(rlv)}` : "Review the purchase price", href: i.href });
+    } else if (i.id.startsWith(ALLOWANCE_ITEM)) {
+      out.push({ label: `Firm up ${shortLabel(i.text)}`, href: i.href });
     } else {
       out.push({ label: `Review ${shortLabel(i.text)}`, href: i.href });
     }
