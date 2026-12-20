@@ -4,9 +4,9 @@
  */
 import { adoptedOf, configForSite } from "./adopted.ts";
 import { devTypeOf } from "./dev-types.ts";
-import { controlKeysFor, readControls } from "./engine-request.ts";
+import { controlKeysFor, readControls, siteAllowances } from "./engine-request.ts";
 import { formatUpdated } from "./labels.ts";
-import { money } from "./format.ts";
+import { money, monthsText } from "./format.ts";
 import { pathwayEvaluation, pathwayLines } from "./pathways.ts";
 import { fsrOptions, fsrText } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
@@ -72,15 +72,18 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
     override ? `price set at ${money(override)} each` : null,
   ]);
 
+  const allowances = siteAllowances(bundle);
+  const riskCost = allowances.reduce((t, a) => t + a.cost, 0);
+  const riskMonths = allowances.reduce((t, a) => t + a.months, 0);
   const purchase = num(inputs.purchase);
   const buildRate = num(inputs.buildRate);
-  const costs = join([purchase ? `Purchase ${money(purchase)}` : "Purchase price not entered", buildRate ? `build ${money(buildRate)}/m²` : null]);
+  const costs = join([purchase ? `Purchase ${money(purchase)}` : "Purchase price not entered", buildRate ? `build ${money(buildRate)}/m²` : null, riskCost ? `risk allowances ${money(riskCost)}` : null]);
 
   const months = [num(inputs.mApprove), num(inputs.mBuild), num(inputs.mSell)];
   const finance = join([
     num(inputs.lvr) !== null && `LVR ${num(inputs.lvr)}%`,
     num(inputs.rate) !== null && `${num(inputs.rate)}%`,
-    months.every((m) => m !== null) && `${months.join(" + ")} months`,
+    months.every((m) => m !== null) && `${months.join(" + ")} months${riskMonths ? `, +${monthsText(riskMonths)} risk allowance` : ""}`,
   ]);
 
   let research: string;

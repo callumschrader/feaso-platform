@@ -10,7 +10,8 @@
  * Nothing here reads the database or any secret.
  */
 import { adoptedOf } from "./adopted.ts";
-import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
+import { CHECKLIST_ITEMS, type ChecklistEntry } from "../engine/core/checklist.ts";
+import { defaultPhase, ISSUE_NOTE_MIN, MAX_RISK_MONTHS, RISK_PHASES } from "../engine/core/risk.ts";
 import { SALES_TIMINGS } from "../engine/core/types.ts";
 import { DUPLEX_TITLES, DUPLEX_TYPES, POOLS, QUALITIES, type DuplexProduct, type ProductLines } from "../engine/duplex/product.ts";
 import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
@@ -71,12 +72,15 @@ export type SaleDraft = {
   accepted?: boolean;
 };
 
+/** A checklist item as saved. An Issue also carries its choice and, when allowed for, its allowance (engine/core/risk.ts). */
+export type CheckDraft = ChecklistEntry & { s: string; n: string };
+
 export type SiteEdit = {
   site?: Partial<Record<SiteField, string | number | boolean | null>>;
   /** Replaces the named controls. */
   controls?: Partial<Record<ControlKey, ControlDraft>>;
   /** Replaces the whole checklist. */
-  checks?: Record<string, { s: string; n: string }>;
+  checks?: Record<string, CheckDraft>;
   /** Merged into scenarios.inputs; null removes the key (the default applies). */
   inputs?: Record<string, number | string | null>;
   product?: Record<string, string>;
@@ -311,6 +315,27 @@ export function tabInputs(tab: EditTab, devType: AppDevType = "duplex"): readonl
 }
 
 /**
+ * An Issue's choice. One without a choice was marked before there were two: it
+ * stays as it is (a deal-breaker) until someone changes it.
+ */
+function parseIssue(item: string, note: string, v: Record<string, unknown>, errors: string[]): Partial<ChecklistEntry> {
+  if (v.sev === undefined || v.sev === null) return {};
+  if (v.sev !== "allow" && v.sev !== "stop") {
+    errors.push(`${item}: choose "Allow for it" or "Deal-breaker"`);
+    return {};
+  }
+  if (note.length < ISSUE_NOTE_MIN) errors.push(v.sev === "stop" ? `${item}: give the reason it's a deal-breaker in the note` : `${item}: say what the allowance is for in the note`);
+  if (v.sev === "stop") return { sev: "stop" };
+  const before = errors.length;
+  const cost = number(v.cost, `${item} cost allowance`, errors, { int: true }) ?? 0;
+  const months = number(v.months, `${item} time allowance`, errors, { max: MAX_RISK_MONTHS, int: true }) ?? 0;
+  if (errors.length === before && cost === 0 && months === 0) errors.push(`${item}: enter a cost allowance, a time allowance or both`);
+  const phase = v.phase ?? defaultPhase(item);
+  if (!(RISK_PHASES as readonly unknown[]).includes(phase)) errors.push(`${item}: choose Approval or Construction`);
+  return { sev: "allow", cost, months, phase: String(phase), ...(v.firm === true ? { firm: true } : {}) };
+}
+
+/**
  * Checks an edit against what `tab` may change for the site's development
  * type. Unknown or disallowed parts are refused, not ignored.
  */
@@ -397,7 +422,7 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
         const s = typeof v.s === "string" ? v.s : "";
         if (!(CHECK_STATUSES as readonly string[]).includes(s)) errors.push(`${item}: unknown status`);
         const n = text(v.n ?? null, `${item} note`, errors, MAX_NOTE) ?? "";
-        if (s || n) checks[item] = { s, n };
+        if (s || n) checks[item] = { s, n, ...(s === "Issue" ? parseIssue(item, n, v, errors) : {}) };
       }
       out.checks = checks;
     }

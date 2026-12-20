@@ -115,6 +115,17 @@ export function validateCoreInputs(input: unknown): CoreInputs {
     else out.salesTiming = input.salesTiming;
   }
 
+  if (input.risk !== undefined) {
+    const r = input.risk;
+    const risk: Record<string, number> = {};
+    for (const k of ["approvalCost", "constructionCost", "approvalMonths", "constructionMonths"] as const) {
+      const v = isObj(r) ? r[k] : undefined;
+      if (!isNum(v) || v < 0 || (k.endsWith("Months") && !Number.isInteger(v))) issues.push(`risk.${k}: must be a ${k.endsWith("Months") ? "whole " : ""}number, not negative`);
+      else risk[k] = v;
+    }
+    out.risk = risk;
+  }
+
   if (issues.length) throw new EngineInputError(issues);
   return out as unknown as CoreInputs;
 }

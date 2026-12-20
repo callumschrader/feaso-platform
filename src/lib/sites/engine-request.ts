@@ -18,7 +18,8 @@
  */
 import { duplexWithDefaults, type OrgSettings } from "../engine/index.ts";
 import { DEFAULT_PROPOSED_HEIGHT } from "../engine/duplex/standards.ts";
-import type { Checks } from "../engine/core/checklist.ts";
+import type { ChecklistEntry, Checks } from "../engine/core/checklist.ts";
+import { riskAllowances, type RiskAllowance } from "../engine/core/risk.ts";
 import { sourceExpired } from "../rules/label.ts";
 import { adoptedRequest, controlKeysOf } from "./adopted.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
@@ -145,10 +146,26 @@ export function readChecks(checks: Json): Checks {
   if (!isObj(checks)) return {};
   const out: Checks = {};
   for (const [item, v] of Object.entries(checks)) {
-    if (isObj(v)) out[item] = { s: typeof v.s === "string" ? v.s : "", n: typeof v.n === "string" ? v.n : "" };
+    if (isObj(v)) out[item] = { s: typeof v.s === "string" ? v.s : "", n: typeof v.n === "string" ? v.n : "", ...issueParts(v) };
   }
   return out;
 }
+
+/** What an Issue carries beyond its note. Nothing for other statuses, or an Issue from before the two choices. */
+function issueParts(v: Record<string, unknown>): Partial<ChecklistEntry> {
+  if (v.s !== "Issue" || typeof v.sev !== "string") return {};
+  if (v.sev !== "allow") return { sev: v.sev };
+  return {
+    sev: "allow",
+    cost: v.cost as number,
+    months: v.months as number,
+    ...(v.phase !== undefined ? { phase: String(v.phase) } : {}),
+    ...(v.firm === true ? { firm: true } : {}),
+  };
+}
+
+/** The site's allowances for checklist issues. */
+export const siteAllowances = (bundle: SiteBundle): RiskAllowance[] => riskAllowances(readChecks(bundle.site.checks));
 
 export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   const { site, scenario, sales } = bundle;

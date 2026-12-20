@@ -17,6 +17,8 @@ export interface Costs {
   /** Rates + land tax + insurance per year. */
   holdingPerYear: number;
   holding: number;
+  /** Allowances for checklist issues: no contingency, preliminaries or levies on top, and not scaled by `cf`. */
+  risk: number;
   /** Costs before finance. */
   pre: number;
 }
@@ -41,6 +43,7 @@ export function costs(s: CoreInputs, purchase: number, duty: number, cf = 1): Co
   const T = s.mApprove + s.mBuild + s.mSell;
   const holdingPerYear = s.rates + s.landTax + s.insur;
   const holding = (holdingPerYear * T) / 12;
-  const pre = land + soft + hard + holding;
-  return { gfa, land, soft, buildNet, hbcf, lsl, cont, hard, T, holdingPerYear, holding, pre };
+  const risk = s.risk ? s.risk.approvalCost + s.risk.constructionCost : 0;
+  const pre = land + soft + hard + holding + risk;
+  return { gfa, land, soft, buildNet, hbcf, lsl, cont, hard, T, holdingPerYear, holding, risk, pre };
 }

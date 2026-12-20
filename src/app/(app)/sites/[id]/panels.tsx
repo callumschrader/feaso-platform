@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
+import { allowanceOf } from "@/lib/engine/core/risk";
 import { Fields, Note, Section, UnconfirmedPill } from "@/components/feaso/bits";
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { ruleNumber } from "@/lib/rules/packs";
@@ -11,10 +12,11 @@ import { PRICE_EVIDENCE_ITEM } from "@/lib/sites/to-resolve";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
+import { RiskAllowanceRows } from "./risk-rows";
 import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
 import { checkAnchor } from "@/lib/sites/routes";
 import { saleItemIds, testWord } from "@/lib/sites/rows";
-import { money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
+import { allowanceText, checkText, money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { shownLinks } from "@/lib/research/link-match";
@@ -238,19 +240,25 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
           {items.map((item) => {
             const c = checks[item];
             const m = meta.checks[item];
+            const a = allowanceOf(item, c);
             return (
               <ValueRow
                 key={item}
                 id={checkAnchor(item)}
                 fields={[`check:${item}`]}
                 label={item}
-                value={c?.s || notSet("Not checked")}
+                value={checkText(c) || notSet("Not checked")}
                 confirmed={m ? m.accepted !== false : undefined}
               >
                 {c?.n || m?.source ? (
                   <>
                     {m?.source && <RowSource source={m.source} url={m.sourceUrl} />}
                     {c?.n && <RowNote>{c.n}</RowNote>}
+                    {a && (
+                      <RowNote>
+                        Allowed for: {allowanceText(a)}. {a.firm ? "Quote or report received." : "Not yet firmed up by a quote or report."}
+                      </RowNote>
+                    )}
                   </>
                 ) : undefined}
               </ValueRow>
@@ -455,6 +463,7 @@ export function CostsPanel({ bundle, inputs, results }: PanelProps) {
         {row("landTax", "Land tax", m("landTax"))}
         {row("insur", "Insurance (incl. construction works)", m("insur"))}
       </RowGroup>
+      <RiskAllowanceRows bundle={bundle} show="cost" />
     </div>
   );
 }
@@ -477,6 +486,7 @@ export function FinancePanel({ bundle, inputs }: PanelProps) {
           </RowNote>
         </ValueRow>
       </RowGroup>
+      <RiskAllowanceRows bundle={bundle} show="months" />
       <div className="space-y-2">
         <RowGroup title="Finance">
           <ValueRow label="Debt share of costs (LCR)" value={pctValue(n(inputs, "lvr"))} />

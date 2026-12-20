@@ -24,7 +24,7 @@ import type { ResolveItem } from "./to-resolve.ts";
 import type { SiteBundle } from "./types.ts";
 
 /** Bump when the To resolve or recommendation rules change, then run `recalc:results -- --list-only`. */
-export const LIST_VERSION = 1;
+export const LIST_VERSION = 2;
 
 export type ArchivedSnapshot = {
   at: string;
@@ -56,6 +56,13 @@ export function readListBlock(json: unknown): ListBlock | null {
   if (!isObj(json) || json.version !== LIST_VERSION) return null;
   if (typeof json.basis !== "string" || typeof json.toResolve !== "number" || !FULL_STEPS.includes(json.step as FullStep)) return null;
   return json as unknown as ListBlock;
+}
+
+/** The snapshot taken on archiving, whatever the block's version: a new version must not lose it. */
+function readArchived(bundle: SiteBundle): ArchivedSnapshot | undefined {
+  const list: unknown = readStoredResults(bundle.scenario?.results)?.list;
+  const a = isObj(list) ? list.archived : undefined;
+  return isObj(a) && typeof a.at === "string" && Array.isArray(a.items) ? (a as unknown as ArchivedSnapshot) : undefined;
 }
 
 type RunRef = { id: string; updated_at: string };
@@ -113,7 +120,7 @@ export function listBlock(bundle: SiteBundle, results: StoredResults, now: Date,
   const counts = stepCounts(stage.resolve.items);
   const recommended = recommendedOf(stage);
   // Kept while the site stays archived; dropped when it's restored.
-  const kept = bundle.site.status === "not_proceeding" ? readListBlock(readStoredResults(bundle.scenario?.results)?.list)?.archived : undefined;
+  const kept = bundle.site.status === "not_proceeding" ? readArchived(bundle) : undefined;
   const archived = opts.archive ? { at: now.toISOString(), items: stage.resolve.items.map(itemKey), recommended, ...figuresOf(results, bundle.scenario?.mode) } : kept;
   return {
     version: LIST_VERSION,
@@ -139,7 +146,7 @@ const VERDICT: Record<string, string> = { go: "Go", marginal: "Marginal", "no-go
 
 /** What has come up since the site was archived; null when nothing has, or there's no snapshot to compare with. */
 export function sinceArchived(bundle: SiteBundle, results: StoredResults, stage: SiteGates): SinceArchived | null {
-  const was = readListBlock(readStoredResults(bundle.scenario?.results)?.list)?.archived;
+  const was = readArchived(bundle);
   if (!was) return null;
   const known = new Set(was.items);
   const items = stage.resolve.items.filter((i) => !known.has(itemKey(i))).map(({ id, short, status, href }) => ({ id, short, status, href }));

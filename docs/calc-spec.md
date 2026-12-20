@@ -136,7 +136,7 @@ Duplex v1: dwellings = 2, so the land apportionment is `purchase × sold / 2`, e
 - **Sensitivity grid:** margin on cost for sale-price changes [−10, −5, 0, +5, +10]% (columns) × build-cost changes [−10, −5, 0, +5, +10]% (rows). Price uses `pf`, build uses `cf`.
 - **Verdict labels:** Go / **Marginal** / No-go. The current tool's "Review" was renamed "Marginal" so it isn't confused with the checklist status "Needs review". Margin thresholds: Go at or above target; Marginal below target but no more than 5 points below; No-go more than 5 points below. The target is an org setting (default 20%). Margins exactly on a threshold count as the better outcome: the comparison is made in percentage points with a 1e-9 allowance for floating-point error.
 - **Verdict (full):**
-  - **No-go:** any standards test fails, any checklist item is marked Issue, margin on cost is more than 5 points below target, or the margin can't be calculated.
+  - **No-go:** any standards test fails, any checklist item is an Issue that's a deal-breaker (§13), margin on cost is more than 5 points below target, or the margin can't be calculated.
   - **Marginal:** otherwise, if margin is below target, any test is unresolved, or the checklist is incomplete.
   - **Go:** otherwise.
   - Checklist: only the 25 items of the current tool count (`core/checklist.ts`). An item is done once it has any status; as in the current tool, "Needs review" counts as done.
@@ -284,3 +284,16 @@ Optional site keys for the duplex module, sent only after a pathway is adopted. 
 - `maxGfa`: a floor area limit for both dwellings, in place of site area × FSR. For complying development: 25% of the lot + 300 m² (the rule pack's formula), less 18 m² per dwelling for a second car space.
 - `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal.
 - **Price on adopting:** price per dwelling = reference price × (new floor area ÷ reference floor area)^0.75, as in the evaluator.
+
+## 13. Checklist issues and risk allowances (approved 20 Dec 2026)
+
+A checklist item marked Issue is one of two things (`core/risk.ts`):
+- **Deal-breaker** (`sev: "stop"`, or no `sev`: marked before the choice existed): the full verdict is No-go. The quick verdict doesn't read the checklist.
+- **Allow for it** (`sev: "allow"`): a cost (AUD, ex GST), whole months (0–24) or both, with a note and a phase (`approval` or `construction`). It never sets the verdict itself. One that's incomplete or invalid counts as a deal-breaker.
+
+Allowances add up per phase into `risk = {approvalCost, constructionCost, approvalMonths, constructionMonths}`, which only the checklist sets:
+- `mApprove` and `mBuild` are lengthened by their phase's months before anything is calculated, so T, holding, finance and IRR all follow.
+- `pre = land + soft + hard + holding + riskCost`. Debt is a share of `pre`, as usual.
+- The approval cost is paid and drawn with the soft costs (spread over approval); the construction cost with the hard costs (spread over the build, or on the S-curve).
+- `soft`, `hard`, preliminaries, HBCF, LSL, contingency and a council's percentage levy are worked out without it. The build-cost sensitivity doesn't scale it.
+- Results carry `risk` only when there is an allowance. Without one, requests and results are unchanged, so `ENGINE_VERSION` stays 1.2.0.

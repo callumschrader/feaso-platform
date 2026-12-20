@@ -244,6 +244,33 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain(`id="standards"`);
     });
 
+    it("checklist allowances: the choice on the checklist, and lines on Costs and Finance for editors and Viewers", async () => {
+      const row = must(await w.admin.from("sites").select("checks").eq("id", w.a.sharedSite).single(), "checks");
+      const checks = { ...(row.checks as object), "Acid sulfate soils": { s: "Issue", n: "Management plan", sev: "allow", cost: 41234, months: 2, phase: "construction" }, "Flood planning area": { s: "Issue", n: "Floodway", sev: "stop" } };
+      must(await w.admin.from("sites").update({ checks }).eq("id", w.a.sharedSite).select("id"), "allowance");
+      try {
+        const analyst = await cookieFor(w.users.aAnalyst1);
+        const viewer = await cookieFor(w.users.aViewer);
+        const form = await get(site(w.a.sharedSite, "site"), analyst);
+        expect(form.body.match(/data-testid="issue-fields"/g)).toHaveLength(2);
+        expect(form.body).toContain("Floodway or high hazard → choose deal-breaker.");
+        for (const cookie of [analyst, viewer]) {
+          const checklist = await get(site(w.a.sharedSite, "site"), cookie);
+          expect(checklist.body).toContain("Issue – allow for it");
+          expect(checklist.body).toContain("Issue – deal-breaker");
+          const costs = await get(site(w.a.sharedSite, "costs"), cookie);
+          expect(costs.body).toContain('data-testid="risk-allowances-cost"');
+          expect(costs.body).toContain("$41,234");
+          expect(costs.body).toContain("#field-check-acid-sulfate-soils");
+          expect((await get(site(w.a.sharedSite, "finance"), cookie)).body).toContain('data-testid="risk-allowances-months"');
+        }
+        expect((await get(site(w.a.sharedSite, "site"), viewer)).body).not.toContain('data-testid="issue-fields"');
+      } finally {
+        must(await w.admin.from("sites").update({ checks: row.checks }).eq("id", w.a.sharedSite).select("id"), "put back");
+      }
+      expect((await get(site(w.a.sharedSite, "costs"), await cookieFor(w.users.aViewer))).body).not.toContain("risk-allowances");
+    });
+
     it("Sales tab: the Analyst sees licensed sales, the Viewer doesn't", async () => {
       const analyst = await get(site(w.a.sharedSite, "sales"), await cookieFor(w.users.aAnalyst1));
       expect(analyst.body).toContain("1 Open St");
