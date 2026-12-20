@@ -14,8 +14,8 @@ No `ENGINE_VERSION` or `LIST_VERSION` bump; request hashes and benchmarks unchan
 - **To resolve** lists findings waiting for review. They block no gate (the gate into Offer made is C3).
 - **Removing files:** "Delete file, keep findings"; deleting a site deletes its files first, and the site stays if they can't be deleted. Admin → Sites lists files on sites Not proceeding for 90 days for one-click removal; nothing goes by itself.
 - **Storage line** on Admin → Sites, with a warning at 80% of 1 GB. Supabase's 1 GB is shared across the whole Supabase organisation (production `feaso-platform`, `feaso-platform-staging` and `reo-portal-dev`), so the line counts this project only and says so.
-- **Migration** `20261220100000_site_documents`: applied to staging (20 Dec 2026, with the owner's approval). **Not applied to production.**
-- **Live check** (`npm run live:document`, 20 Dec 2026, with the owner's go-ahead): a made-up 3-page certificate and 5-page contract, typed text rather than scans. US$0.12 (A$0.18) in all. All 19 facts right, each quote word for word on the page given; no repair needed. The made-up names, price, phone number and email didn't come back. Scans and real certificates aren't checked yet.
+- **Migration** `20261220100000_site_documents`: applied to staging and production (20 Dec 2026, both with the owner's approval; production types identical to staging's).
+- **Live check** (`npm run live:document`, 20 Dec 2026, with the owner's go-ahead): a made-up 3-page certificate and 5-page contract, typed text rather than scans. US$0.12 (A$0.18) in all. All 19 facts right, each quote word for word on the page given; no repair needed. The made-up names, price, phone number and email didn't come back. The owner then tested a real s10.7 on the preview: the findings matched the certificate, and Apply and "Delete file, keep findings" worked.
 - **Process (owner):** docs go on the feature branch before merging; list backfills are optional.
 
 ## Checklist issue severity (20 Dec 2026, branch `checklist-issue-severity`)

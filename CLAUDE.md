@@ -349,7 +349,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
-- **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging (20 Dec 2026). **Production needs it, with the owner's approval, before the branch is merged.** No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tests a real s10.7 on the preview before the production dry run.
+- **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tested a real s10.7 on the preview (20 Dec 2026).
 - **Anthropic request data retention (owner to confirm in the Console):** how long Anthropic keeps API requests for this account. From C1 they include s10.7 certificates and contracts. Files are sent inline, never through the Files API, which keeps them until deleted.
 - **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
   - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.
