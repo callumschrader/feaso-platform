@@ -12,8 +12,8 @@ Plan approved 20 Dec 2026 (`docs/plans/package-a3-pipeline.md`). No engine chang
 - **Viewers** see "—" for the count and for a recommended pathway. Adopted pathways show to everyone.
 - **Last updated** is now the later of the site's own change and its results', so cost and sales edits count.
 - **The out-of-date check** reads sites in batches of 50 instead of about 5 queries per site.
-- **Migration** `20261220090000_site_not_proceeding`: applied to **staging** only. Production needs approval.
-- **Backfill:** `npm run recalc:results -- … --list-only` writes only the list block and compares every other saved value before and after. Staging (20 Dec 2026): 6 sites written; every verdict, margin, max offer and other saved value identical before and after. Production needs approval.
+- **Migration** `20261220090000_site_not_proceeding`: applied to staging and production (20 Dec 2026, production with the owner's approval).
+- **Backfill:** `npm run recalc:results -- … --list-only` writes only the list block and compares every other saved value before and after. Staging (20 Dec 2026): 6 sites written; every verdict, margin, max offer and other saved value identical before and after. Production (20 Dec 2026, with the owner's approval): 3 sites written, 1 already current; all 4 identical before and after.
 
 ## Council packs: Canterbury-Bankstown Ch 5.2 and Randwick (20 Dec 2026, branch `council-packs-cb52-randwick`)
 
