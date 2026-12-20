@@ -125,9 +125,23 @@ export type World = {
 
 const RUN_PREFIX = /^rls-\d+-[0-9a-f]{6}/;
 
+/** Deletes every uploaded file of these test organisations (deleting rows doesn't delete files). */
+export async function removeOrgFiles(admin: SupabaseClient, orgIds: string[]) {
+  const bucket = admin.storage.from("site-documents");
+  for (const org of orgIds) {
+    const sites = (await bucket.list(org, { limit: 1000 })).data ?? [];
+    for (const s of sites) {
+      const files = (await bucket.list(`${org}/${s.name}`, { limit: 1000 })).data ?? [];
+      if (files.length) await bucket.remove(files.map((x) => `${org}/${s.name}/${x.name}`));
+    }
+  }
+}
+
 /** Removes leftovers from earlier runs that crashed before teardown (staging only). */
 export async function sweepStale() {
   const admin = adminClient();
+  const old = await admin.from("organisations").select("id").like("name", "rls-%");
+  await removeOrgFiles(admin, (old.data ?? []).map((o) => o.id as string));
   await admin.from("organisations").delete().like("name", "rls-%");
   for (let page = 1; ; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
@@ -283,6 +297,7 @@ export async function createWorld(): Promise<World> {
 export async function destroyWorld(world: World | undefined) {
   if (!world) return;
   const { admin, orgA, orgB, users } = world;
+  await removeOrgFiles(admin, [orgA, orgB]);
   await admin.from("organisations").delete().in("id", [orgA, orgB]);
   for (const u of Object.values(users)) await admin.auth.admin.deleteUser(u.id);
 }
