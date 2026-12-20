@@ -1,5 +1,11 @@
 # Changelog
 
+## Package C1: documents on Prior to offer (in progress, branch `package-c1-documents`)
+
+Phases and the C1 build approved 20 Dec 2026 (`docs/plans/package-c-prior-to-offer.md`).
+- **Migration** `20261220100000_site_documents` written; staging dry run shown to the owner. Not applied.
+- **Process (owner):** docs go on the feature branch before merging; list backfills become optional.
+
 ## Checklist issue severity (20 Dec 2026, branch `checklist-issue-severity`)
 
 Plan approved 20 Dec 2026 (`docs/plans/checklist-issue-severity.md`). No migration, `ENGINE_VERSION` bump or change to the benchmarks or pinned request hashes.

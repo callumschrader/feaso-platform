@@ -13,7 +13,8 @@ Specs live in `/docs`. Read them before starting a work package:
 2. Every calculation has a unit test.
 3. Ask before changing the database schema.
 4. One work package at a time: plan first, then wait for approval.
-5. Update `/docs` and `CLAUDE.md` at the end of each task.
+5. Update `/docs` and `CLAUDE.md` at the end of each task, **on the feature branch before the owner merges**, never on a follow-up docs branch (owner, 20 Dec 2026).
+6. **A release never requires a list backfill** (owner, 20 Dec 2026; built as step 1 of Package C1). After a change to rule packs or To resolve rules, a stale site shows "—" on the Sites list and refreshes its saved list values when it's next opened or saved. `recalc:results -- --list-only` is optional. The list itself never runs the engine.
 
 How these apply in this codebase:
 - Only `NEXT_PUBLIC_*` variables may reach the browser. `SUPABASE_SECRET_KEY` is read only in `src/lib/supabase/admin.ts`, which imports `server-only`. Any file that reads secrets or calls paid APIs (Claude, Domain) must `import "server-only"`.
@@ -332,6 +333,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is written and **not applied anywhere yet**. No paid Claude call without the owner's go-ahead.
+- **Anthropic request data retention (owner to confirm in the Console):** how long Anthropic keeps API requests for this account. From C1 they include s10.7 certificates and contracts. Files are sent inline, never through the Files API, which keeps them until deleted.
 - **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
   - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.
   - **(b) Supabase Pro.** Custom SMTP plus edited templates.
