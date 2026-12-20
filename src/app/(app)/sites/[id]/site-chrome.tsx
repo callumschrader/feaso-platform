@@ -105,7 +105,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
-        <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.editable} page={current} />
+        <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.editable} page={current} archive={data.archive} />
       </div>
       {children}
     </article>

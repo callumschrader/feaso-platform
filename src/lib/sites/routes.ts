@@ -105,6 +105,15 @@ export function stepCounts(items: readonly { field: string }[]): Record<FullStep
 }
 
 /**
+ * Where the Sites list opens a site (A3): its current stage, and in Full
+ * feasibility the first step with something open (`step`, saved with the
+ * results). Stages with no page of their own open the overview.
+ */
+export function openHref(id: string, status: string, step: FullStep | null): string {
+  return status === "full" ? fullHref(id, step ?? "pathway") : (stageHref(id, status) ?? siteHref(id));
+}
+
+/**
  * The page a stage opens in the stage tracker (A2): Quick screen → the quick
  * screen, Full feasibility → its first step, Prior to offer → its page. Offer
  * made, Acquired and Not proceeding have no page of their own: null.

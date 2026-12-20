@@ -80,7 +80,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const cookie = await cookieFor(w.users.aAnalyst1);
     const home = await get("/", cookie);
     expect(home.status).toBe(200);
-    expect(home.body).toContain("Sites, most recently updated first");
+    expect(home.body).toContain("Sites by stage. Choose a column heading to sort.");
     expect(home.body).not.toContain('href="/admin/users"');
 
     const admin = await get("/admin/users", cookie);
@@ -98,7 +98,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const cookie = await cookieFor(w.users.aAdmin);
     const home = await get("/", cookie);
     expect(home.body).toContain("/auth/mfa");
-    expect(home.body).not.toContain("Sites, most recently updated first");
+    expect(home.body).not.toContain("Sites by stage. Choose a column heading to sort.");
 
     const admin = await get("/admin/users", cookie);
     expect(admin.body).not.toContain("Invite someone");
@@ -129,7 +129,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     try {
       const home = await get("/", cookie);
       expect(home.body).toContain("/no-access");
-      expect(home.body).not.toContain("Sites, most recently updated first");
+      expect(home.body).not.toContain("Sites by stage. Choose a column heading to sort.");
       const page = await get("/no-access", cookie);
       expect(page.body).toContain("isn&#x27;t part of an");
     } finally {
@@ -173,14 +173,51 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     // Match the rendered HTML attribute: the words alone could come from an RSC payload.
     const NOT_FOUND = 'data-testid="site-not-found"';
 
-    it("Sites list links each site and shows its saved verdict, profit and margin", async () => {
+    it("Sites list links each site and shows its saved verdict, margin and To resolve count", async () => {
       const home = await get("/", await cookieFor(w.users.aAnalyst1));
-      expect(home.body).toContain(`href="/sites/${w.a.sharedSite}"`);
-      expect(home.body).toContain(`href="/sites/${w.a.privateSite}"`);
+      // Each opens at its current stage.
+      expect(home.body).toContain(`href="/sites/${w.a.sharedSite}/quick"`);
+      expect(home.body).toContain(`href="/sites/${w.a.privateSite}/quick"`);
       expect(home.body).toContain(">Marginal<"); // shared: saved, minFront unconfirmed
-      expect(home.body).toContain("$1,151,913");
       expect(home.body).toContain("26.4%");
+      expect(home.body).toMatch(/data-to-resolve="\d+"/);
       expect(home.body).toContain("Not calculated"); // private: nothing saved yet
+      // The Viewer sees the figures but not the count.
+      const viewer = await get("/", await cookieFor(w.users.aViewer));
+      expect(viewer.body).toContain("26.4%");
+      expect(viewer.body).not.toContain("data-to-resolve");
+    });
+
+    it("Not proceeding: gone from the default list, in its own filter with its reason; the site offers Restore to editors only", async () => {
+      const id = w.a.sharedSite;
+      const was = must(await w.admin.from("sites").select("status").eq("id", id).single(), "stage").status as string;
+      const not_proceeding = { reason: "Vendor sold it", from: "full", by: w.users.aAnalyst1.id, at: "2026-12-20T00:00:00Z" };
+      ok(await w.admin.from("sites").update({ status: "not_proceeding", not_proceeding }).eq("id", id), "archive");
+      try {
+        const cookie = await cookieFor(w.users.aAnalyst1);
+        const home = await get("/", cookie);
+        expect(home.body).toContain(">A private<");
+        expect(home.body).not.toContain(">A shared<");
+        expect(home.body).toContain("Not proceeding · 1");
+        const closed = await get("/?stage=not_proceeding", cookie);
+        expect(closed.body).toContain(">A shared<");
+        expect(closed.body).not.toContain(">A private<");
+        expect(closed.body).toContain("Vendor sold it");
+        const page = await get(`/sites/${id}`, cookie);
+        expect(page.body).toContain("Restore to Full feasibility");
+        expect(page.body).toContain("Vendor sold it");
+        const viewer = await get(`/sites/${id}`, await cookieFor(w.users.aViewer));
+        expect(viewer.body).toContain("Vendor sold it");
+        expect(viewer.body).not.toContain('data-testid="restore"');
+      } finally {
+        ok(await w.admin.from("sites").update({ status: was, not_proceeding: null }).eq("id", id), "put back");
+      }
+    });
+
+    it("the list sorts by a column from its address", async () => {
+      const body = (await get("/?sort=site&dir=desc", await cookieFor(w.users.aAnalyst1))).body;
+      expect(body).toContain('aria-sort="descending"');
+      expect(body.indexOf(">A shared<")).toBeLessThan(body.indexOf(">A private<"));
     });
 
     it("Analyst (owner), full view: steps and saved results; research on its own page", async () => {
@@ -727,11 +764,10 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain("Townhouses (3 to 12 dwellings)");
     });
 
-    it("the Sites list shows each site's type", async () => {
+    it("the Sites list shows Townhouses as the pathway", async () => {
       const home = await get("/", await cookieFor(w.users.aViewer));
-      const row = home.body.slice(home.body.indexOf(`href="/sites/${th}"`));
-      expect(row.slice(0, 600)).toContain(">Townhouses<");
-      expect(home.body).toContain(">Duplex<");
+      const row = home.body.slice(home.body.indexOf(`href="/sites/${th}/`));
+      expect(row.slice(0, 2000)).toContain("Townhouses");
     });
 
     it("Viewer, quick screen: the townhouse wording and dwellings, no editor", async () => {

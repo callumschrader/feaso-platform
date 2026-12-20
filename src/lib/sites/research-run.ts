@@ -41,7 +41,7 @@ import { planFill, type Proposal } from "./proposals.ts";
 import { packForResearch, packValues } from "./pack-proposals.ts";
 import { researchProposals, saleDifference, type PortalValues } from "./research-proposals.ts";
 import { settleConstraints } from "./lookup-constraints.ts";
-import { NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, storeResults, type Actor } from "./save.ts";
+import { NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, refreshResults, type Actor } from "./save.ts";
 import { readSteps, WAITING, type Steps } from "./research-steps.ts";
 import type { Json } from "./types.ts";
 
@@ -321,7 +321,6 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     }
     if (!written) planned = { patch: null, proposals: planned.proposals.map((p) => (p.outcome === "filled" ? { ...p, outcome: "pending" as const } : p)) };
     const all = [...planned.proposals, ...plan.differs.map((d) => saleDifference(d, at))];
-    if (planned.patch && written) await storeResults(db, siteId);
     const partial = checked.issues.length > 0 || steps.planning.status === "failed" || steps.sales.status === "failed";
     result.status = partial ? "partial" : "ok";
     return await finish(db, actor, siteId, runId, steps, result, all, bundle.site.research_status, { skipped: plan.skipped, located, ...(merged ? { merged } : {}) });
@@ -359,6 +358,8 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     if (res.error) console.error("research run finish failed:", res.error.code);
     const researchStatus = status !== "failed" ? "done" : priorResearchStatus === "done" ? "done" : "failed";
     await db2.from("sites").update({ research_status: researchStatus }).eq("id", sid);
+    // After the run is recorded: the results and the Sites list's count read it.
+    await refreshResults(db2, sid);
     const audit = await db2.rpc("log_event", { p_org_id: a.orgId, p_action: "research", p_entity: "research_runs", p_entity_id: rid, p_detail: { step: "claude", status, model, salesAdded: r.salesAdded } });
     if (audit.error) console.error("research audit failed:", audit.error.code);
     return r;

@@ -52,6 +52,8 @@ export type SiteRow = {
   gate_waivers?: Json;
   /** The adopted pathway (P4); see adopted.ts. Optional so older fixtures still type-check. */
   pathway_decision?: Json;
+  /** Why the site is Not proceeding (A3); see archive.ts. Optional so older fixtures still type-check. */
+  not_proceeding?: Json;
   research_status: string;
   visibility: string;
   active_scenario_id: string | null;
@@ -59,7 +61,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, gate_waivers, pathway_decision, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, gate_waivers, pathway_decision, not_proceeding, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;

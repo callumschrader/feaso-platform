@@ -1,0 +1,156 @@
+/**
+ * The `list` block saved with a scenario's results (Package A3), so the Sites
+ * list never runs the engine or the pathway evaluator. Pure, tested.
+ *
+ *   list: { version, basis, toResolve, step, pathway, packId, pack, archived? }
+ *
+ * The count and the recommendation come from `siteGates`, as on the site's own
+ * pages. Viewers can read results, so the block never holds a sale, a price or
+ * a residual land value. `basis` hashes everything the block was worked out
+ * from; the list compares it with today's rows to spot an old block.
+ *
+ * `archived` is what was open, and the figures, when the site was set to Not
+ * proceeding: `sinceArchived` says what has changed since.
+ */
+import { PACKS } from "../rules/packs.ts";
+import { packExpired, sydneyDay } from "../rules/label.ts";
+import { buildEngineRequest } from "./engine-request.ts";
+import { money, pct } from "./format.ts";
+import { siteGates, type SiteGates } from "./gates.ts";
+import { coveringPackOf } from "./pathways.ts";
+import { canonicalJson, evaluateSite, hash53, readStoredResults, requestHash, verdictFor, type Num, type StoredResults } from "./results.ts";
+import { FULL_STEPS, stepCounts, type FullStep } from "./routes.ts";
+import type { ResolveItem } from "./to-resolve.ts";
+import type { SiteBundle } from "./types.ts";
+
+/** Bump when the To resolve or recommendation rules change, then run `recalc:results -- --list-only`. */
+export const LIST_VERSION = 1;
+
+export type ArchivedSnapshot = {
+  at: string;
+  /** Hashed To resolve items: enough to tell which are new. */
+  items: string[];
+  recommended: { key: string; label: string } | null;
+  verdict: string | null;
+  marginOnCost: Num;
+  maxOffer: Num;
+};
+
+export type ListBlock = {
+  version: number;
+  basis: string;
+  toResolve: number;
+  /** The first full feasibility step with something open, else Finance and review. */
+  step: FullStep;
+  /** The recommended pathway, adopted or not. */
+  pathway: { key: string; label: string } | null;
+  packId: string | null;
+  pack: string | null;
+  archived?: ArchivedSnapshot;
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** results.list → the block, or null when it's missing or another version's. */
+export function readListBlock(json: unknown): ListBlock | null {
+  if (!isObj(json) || json.version !== LIST_VERSION) return null;
+  if (typeof json.basis !== "string" || typeof json.toResolve !== "number" || !FULL_STEPS.includes(json.step as FullStep)) return null;
+  return json as unknown as ListBlock;
+}
+
+type RunRef = { id: string; updated_at: string };
+/** What the basis reads: a full bundle, or the list's lighter one (runs by id and version only). */
+export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun"> & { planning?: RunRef | null; researchRun?: RunRef | null };
+
+/** Not read by the To resolve rules: changing them leaves the block current. */
+const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_proceeding", "visibility", "active_scenario_id", "updated_at"];
+
+/** The rule packs a block depends on: its council's and the state's; every pack when no council pack covers the site yet. */
+function packsKey(packId: string | null, today: string): string[] {
+  return PACKS.filter((p) => p.kind === "state" || packId === null || p.id === packId).map((p) => `${p.id}:${p.version}:${packExpired(p, today)}`);
+}
+
+export function listBasis(b: BasisBundle, packId: string | null, today: string): string {
+  const site = Object.fromEntries(Object.entries(b.site).filter(([k]) => !IGNORED.includes(k)));
+  const run = (r: RunRef | null | undefined) => (r ? [r.id, r.updated_at] : null);
+  return hash53(
+    canonicalJson({
+      request: requestHash(buildEngineRequest(b as unknown as SiteBundle)),
+      site,
+      scenario: [b.scenario?.product ?? null, b.scenario?.dev_pathway ?? null],
+      sales: b.sales.map((s) => `${s.id}:${s.updated_at}`).sort(),
+      planning: run(b.planning),
+      research: run(b.researchRun),
+      packs: packsKey(packId, today),
+    }),
+  );
+}
+
+export function listBlockCurrent(block: ListBlock | null, b: BasisBundle, today: string): boolean {
+  return !!block && block.basis === listBasis(b, block.packId, today);
+}
+
+const itemKey = (i: ResolveItem) => hash53(`${i.id}|${i.status}`);
+
+function recommendedOf(stage: SiteGates): { key: string; label: string } | null {
+  const ev = stage.evaluation;
+  if (ev?.state !== "evaluated" || !ev.ranking.length) return null;
+  const o = ev.options.find((x) => x.key === ev.ranking[0]);
+  return o ? { key: o.key, label: o.label } : null;
+}
+
+const figuresOf = (r: StoredResults, mode: string | undefined) => ({
+  verdict: verdictFor(r.summary, mode ?? "quick"),
+  marginOnCost: r.summary?.marginOnCost ?? null,
+  maxOffer: r.summary?.residualLandValue ?? null,
+});
+
+/** The bundle must include the lookup and research runs (an editor's, or the secret key's). `results` is the site's current calculation. */
+export function listBlock(bundle: SiteBundle, results: StoredResults, now: Date, opts: { archive?: boolean } = {}): ListBlock {
+  const today = sydneyDay(now);
+  const stage = siteGates(bundle, results, today);
+  const pack = coveringPackOf(bundle);
+  const counts = stepCounts(stage.resolve.items);
+  const recommended = recommendedOf(stage);
+  // Kept while the site stays archived; dropped when it's restored.
+  const kept = bundle.site.status === "not_proceeding" ? readListBlock(readStoredResults(bundle.scenario?.results)?.list)?.archived : undefined;
+  const archived = opts.archive ? { at: now.toISOString(), items: stage.resolve.items.map(itemKey), recommended, ...figuresOf(results, bundle.scenario?.mode) } : kept;
+  return {
+    version: LIST_VERSION,
+    basis: listBasis(bundle, pack?.id ?? null, today),
+    toResolve: stage.resolve.count,
+    step: FULL_STEPS.find((s) => counts[s] > 0) ?? "finance",
+    pathway: recommended,
+    packId: pack?.id ?? null,
+    pack: pack?.name ?? null,
+    ...(archived ? { archived } : {}),
+  };
+}
+
+/** The site's results as they're stored: calculated now, with the list block. */
+export function resultsToStore(bundle: SiteBundle, now: Date, opts: { archive?: boolean } = {}): StoredResults {
+  const results = evaluateSite(bundle, now);
+  return { ...results, list: listBlock(bundle, results, now, opts) };
+}
+
+export type SinceArchived = { items: Pick<ResolveItem, "id" | "short" | "status" | "href">[]; changes: string[] };
+
+const VERDICT: Record<string, string> = { go: "Go", marginal: "Marginal", "no-go": "No-go" };
+
+/** What has come up since the site was archived; null when nothing has, or there's no snapshot to compare with. */
+export function sinceArchived(bundle: SiteBundle, results: StoredResults, stage: SiteGates): SinceArchived | null {
+  const was = readListBlock(readStoredResults(bundle.scenario?.results)?.list)?.archived;
+  if (!was) return null;
+  const known = new Set(was.items);
+  const items = stage.resolve.items.filter((i) => !known.has(itemKey(i))).map(({ id, short, status, href }) => ({ id, short, status, href }));
+  const now = figuresOf(results, bundle.scenario?.mode);
+  const word = (v: string | null) => (v ? (VERDICT[v] ?? v) : "none");
+  const changes: string[] = [];
+  const differs = (a: Num, b: Num, by: number) => (a === null || b === null ? a !== b : Math.abs(a - b) >= by);
+  if (was.verdict !== now.verdict) changes.push(`Verdict: was ${word(was.verdict)}, now ${word(now.verdict)}`);
+  if (differs(was.marginOnCost, now.marginOnCost, 0.0005)) changes.push(`Margin on cost: was ${pct(was.marginOnCost)}, now ${pct(now.marginOnCost)}`);
+  if (differs(was.maxOffer, now.maxOffer, 1)) changes.push(`Max offer: was ${money(was.maxOffer)}, now ${money(now.maxOffer)}`);
+  const rec = recommendedOf(stage);
+  if ((was.recommended?.key ?? null) !== (rec?.key ?? null)) changes.push(`Recommended pathway: was ${was.recommended?.label ?? "none"}, now ${rec?.label ?? "none"}`);
+  return items.length || changes.length ? { items, changes } : null;
+}

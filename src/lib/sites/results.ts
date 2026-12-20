@@ -10,6 +10,7 @@ import { EngineInputError } from "../engine/core/validate.ts";
 import { analyse } from "../engine/core/analyse.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { buildEngineRequest, type EngineRequest } from "./engine-request.ts";
+import type { ListBlock } from "./list-block.ts";
 import type { SiteBundle } from "./types.ts";
 
 export const RESULTS_SCHEMA = 1;
@@ -60,6 +61,8 @@ export type StoredResults = {
   standards: StandardsTest[] | null;
   quickChecks: StandardsTest[] | null;
   analysis: StoredAnalysis | null;
+  /** For the Sites list (A3); see list-block.ts. Missing until the site is next saved or backfilled. */
+  list?: ListBlock;
 };
 
 const FRIENDLY: Record<string, string> = {

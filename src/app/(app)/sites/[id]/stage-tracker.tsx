@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Menu } from "@/components/menu";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
-import { GATE_OPEN, REASON_MAX, type Gate, type GateItem } from "@/lib/sites/gates";
+import { GATE_OPEN, REASON_MAX, REASON_MIN, type Gate, type GateItem } from "@/lib/sites/gates";
+import { formatUpdated } from "@/lib/sites/labels";
+import type { SinceArchived } from "@/lib/sites/list-block";
 import { stageHref } from "@/lib/sites/routes";
 import { GATE_INTO, nextStage, STAGE_LABELS, STAGE_LINE, stageIndex, type GateKey, type SiteStatus } from "@/lib/sites/stages";
 import { moveStageAction, setWaiverAction } from "./actions";
 import { useLiveStage, useOpenRow } from "./live-stage";
 import type { SitePageKey } from "./site-chrome";
+import type { ArchiveView } from "./site-data";
 
 type Problem = { error: string; errors?: string[]; reload?: boolean };
 
@@ -22,6 +25,8 @@ type Props = {
   editable: boolean;
   /** The page open now, to mark the stage you're looking at. */
   page: SitePageKey;
+  /** Not proceeding: the reason, and the stage to restore to (A3). */
+  archive: ArchiveView | null;
 };
 
 const PAGE_STAGE: Partial<Record<SitePageKey, SiteStatus>> = { quick: "screening", full: "full", prior: "prior_to_offer" };
@@ -50,11 +55,13 @@ const UNREACHABLE: Problem = { error: "Couldn't reach the server, so nothing cha
  *   Stages already reached (and the current one) open their page.
  *   The next stage is the move forward: one click when every gate item is done
  *   or waived; otherwise it opens the gate showing what blocks it.
- *   Later stages wait. "Change stage" moves back, to Not proceeding, or reopens.
+ *   Later stages wait. "Change stage" moves back, or to Not proceeding (with a
+ *   reason). An archived site is restored to the stage it came from, and what
+ *   came up meanwhile is listed.
  *
  * The server checks everything again (`moveStage`, `setWaiver`).
  */
-export function StageTracker({ siteId, token, status, editable, page }: Props) {
+export function StageTracker({ siteId, token, status, editable, page, archive }: Props) {
   const router = useRouter();
   // The same figures as the rail, the step lists and the overview; with unsaved changes, the preview's.
   const live = useLiveStage();
@@ -62,10 +69,16 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  // What came up while the site was archived, after restoring it.
+  const [since, setSince] = useState<SinceArchived | null>(null);
   // The stage just moved to, shown at once while the page reloads.
   const [moved, setMoved] = useState<{ from: string; to: SiteStatus } | null>(null);
   const shown = moved && moved.from === status ? moved.to : status;
   const current = stageIndex(shown);
+  const closed = shown === "not_proceeding";
+  // An archived site keeps the stages it had reached open to read (the quick screen at least).
+  const reachedTo = closed ? Math.max(stageIndex(archive?.from ?? ""), 0) : current;
   const next = nextStage(shown);
   const gateKey = next ? GATE_INTO[next] : undefined;
   const gate = gateKey && gates ? gates[gateKey] : null;
@@ -81,16 +94,24 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
-  const move = (to: SiteStatus) => {
+  const move = (to: SiteStatus, reason: string | null = null) => {
     if (hasUnsaved()) {
       setProblem(UNSAVED);
       return;
     }
+    // Not proceeding asks for its reason first.
+    if (to === "not_proceeding" && reason === null) {
+      setProblem(null);
+      setGateOpen(false);
+      setArchiving(true);
+      return;
+    }
     setProblem(null);
+    setSince(null);
     startTransition(async () => {
       let r;
       try {
-        r = await moveStageAction(siteId, token, to);
+        r = await moveStageAction(siteId, token, to, reason);
       } catch {
         setProblem(UNREACHABLE);
         return;
@@ -105,9 +126,12 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
         return;
       }
       setGateOpen(false);
+      setArchiving(false);
+      setSince(r.since ?? null);
       setMoved({ from: status, to });
       // From a stage's page, open the new stage's page (the mode follows the stage); elsewhere stay put.
-      const href = viewing && to !== viewing ? stageHref(siteId, to) : null;
+      // After restoring, stay put too: the list of what came up is here.
+      const href = viewing && to !== viewing && !closed ? stageHref(siteId, to) : null;
       if (href) router.push(href);
       else router.refresh();
     });
@@ -134,8 +158,8 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
         <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
           {STAGE_LINE.map((s, i) => {
             const here = s === shown;
-            // A site that isn't proceeding has only the quick screen to open; a stage never reached never opens.
-            const reached = current >= 0 ? i <= current : shown === "not_proceeding" && i === 0;
+            // A stage never reached never opens.
+            const reached = i <= reachedTo;
             const href = stageHref(siteId, s);
             const look = here ? "bg-olive font-semibold text-cream" : reached ? "font-medium hover:bg-olive/10" : "text-olive/60";
             const ring = viewing === s ? " ring-2 ring-tan" : "";
@@ -169,7 +193,7 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
               </li>
             );
           })}
-          {shown === "not_proceeding" && (
+          {closed && (
             <li className="ml-2 inline-flex min-h-11 items-center rounded-full border-2 border-[#8f3a25] px-3 font-semibold text-[#8f3a25]" aria-current="step">
               Not proceeding
             </li>
@@ -192,11 +216,47 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
               </button>
             </>
           )}
-          <OtherMoves status={shown} pending={pending} onMove={move} />
+          {closed && archive?.from && (
+            <button type="button" className={buttonClass.secondary} disabled={pending} onClick={() => move(archive.from!)} data-testid="restore">
+              {pending ? "Restoring…" : `Restore to ${STAGE_LABELS[archive.from]}`}
+            </button>
+          )}
+          <OtherMoves status={shown} from={archive?.from ?? null} pending={pending} onMove={move} />
         </div>
       )}
 
-      {problem && !gateOpen && <ProblemNotice problem={problem} />}
+      {closed && archive && (
+        <div className="space-y-1 rounded-md bg-tan/10 px-3 py-2 text-sm" data-testid="archive">
+          <p className="break-words">
+            <span className="font-semibold">Not proceeding:</span> {archive.reason}
+          </p>
+          {(archive.by || archive.at) && <p className="text-olive/75">{[archive.by, archive.at && formatUpdated(archive.at)].filter(Boolean).join(", ")}</p>}
+          {archive.since && <Since since={archive.since} />}
+        </div>
+      )}
+
+      {!closed && since && (
+        <Notice tone="info">
+          <Since since={since} />
+          <button type="button" className={buttonClass.quiet} onClick={() => setSince(null)}>
+            Dismiss
+          </button>
+        </Notice>
+      )}
+
+      {archiving && !closed && (
+        <ArchiveForm
+          pending={pending}
+          onCancel={() => {
+            setArchiving(false);
+            setProblem(null);
+          }}
+          onSave={(reason) => move("not_proceeding", reason)}
+        />
+      )}
+
+      {/* The gate panel shows it instead, when there is one (an archived site has none). */}
+      {problem && !(gateOpen && gate) && <ProblemNotice problem={problem} />}
 
       {gates && gate && next && gateOpen && (
         <GatePanel
@@ -216,6 +276,54 @@ export function StageTracker({ siteId, token, status, editable, page }: Props) {
         />
       )}
     </section>
+  );
+}
+
+/** To resolve items, and changes to the figures, that came up while the site was archived. */
+function Since({ since }: { since: SinceArchived }) {
+  return (
+    <div className="space-y-1" data-testid="since-archived">
+      <p className="font-medium">Since this site was archived:</p>
+      <ul>
+        {since.changes.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+        {since.items.map((i) => (
+          <li key={i.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+            <span className="min-w-0 break-words">{i.short}</span>
+            <GoTo href={i.href} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ArchiveForm({ pending, onSave, onCancel }: { pending: boolean; onSave: (reason: string) => void; onCancel: () => void }) {
+  const [reason, setReason] = useState("");
+  return (
+    <form
+      className="space-y-2 rounded-md border-2 border-tan bg-white/70 p-3 text-sm"
+      data-testid="archive-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(reason);
+      }}
+    >
+      <label className="block space-y-1">
+        <span>Why is this site not proceeding? (required)</span>
+        <textarea className={`${inputClass} min-h-20 py-2`} value={reason} minLength={REASON_MIN} maxLength={REASON_MAX} onChange={(e) => setReason(e.target.value)} required autoFocus />
+      </label>
+      <p className="text-olive/75">It leaves the Sites list&apos;s active view. Its data is kept, and you can restore it.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={buttonClass.primary} disabled={pending}>
+          {pending ? "Saving…" : "Set to Not proceeding"}
+        </button>
+        <button type="button" className={buttonClass.quiet} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -241,12 +349,12 @@ function ProblemNotice({ problem }: { problem: Problem }) {
   );
 }
 
-/** Back to an earlier stage, Not proceeding, or (when not proceeding) reopen at a stage. */
-function OtherMoves({ status, pending, onMove }: { status: string; pending: boolean; onMove: (to: SiteStatus) => void }) {
+/** Back to an earlier stage, Not proceeding, or (when not proceeding) reopen at another stage than the one Restore offers. */
+function OtherMoves({ status, from, pending, onMove }: { status: string; from: SiteStatus | null; pending: boolean; onMove: (to: SiteStatus) => void }) {
   const current = stageIndex(status);
   const targets: [SiteStatus, string][] =
     status === "not_proceeding"
-      ? STAGE_LINE.map((s) => [s, `Reopen at ${STAGE_LABELS[s]}`])
+      ? STAGE_LINE.filter((s) => s !== from).map((s) => [s, `Reopen at ${STAGE_LABELS[s]}`])
       : [...STAGE_LINE.slice(0, Math.max(current, 0)).map((s): [SiteStatus, string] => [s, `Move back to ${STAGE_LABELS[s]}`]), ["not_proceeding", "Not proceeding"]];
   return (
     <Menu summaryClassName={buttonClass.quiet} label="Change stage ▾" testId="change-stage">

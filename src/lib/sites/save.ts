@@ -23,6 +23,8 @@ import { pathwayDrift, pathwayEvaluation } from "./pathways.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
 import { blockingItems, canWaiveSales, GATE_OPEN, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
+import { movesFrom } from "./archive.ts";
+import { resultsToStore, sinceArchived, type SinceArchived } from "./list-block.ts";
 import { loadSiteBundle } from "./load.ts";
 import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
 import { evaluateSite } from "./results.ts";
@@ -38,6 +40,9 @@ import { type Json, type SiteBundle, type SiteRow } from "./types.ts";
 export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
 
 export type SaveResult = { ok: true } | { ok: false; error: string; errors?: string[] };
+
+/** `since`: what came up while a restored site was archived (A3). */
+export type MoveResult = { ok: true; since?: SinceArchived } | Extract<SaveResult, { ok: false }>;
 
 export const CONFLICT = "Someone else changed this site. Reload to see their changes.";
 export const NOT_FOUND = "Site not found.";
@@ -81,17 +86,30 @@ export class SaveError extends Error {
   }
 }
 
-/** Recalculates and stores the site's results (skipped if the scenario changed meanwhile). */
-export async function storeResults(db: SupabaseClient, siteId: string, now: Date = new Date()): Promise<boolean> {
-  const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
+/**
+ * Recalculates and stores the site's results, with the Sites list's block
+ * (skipped if the scenario changed meanwhile). `archive` records what's open
+ * as the site is set to Not proceeding.
+ */
+export async function storeResults(db: SupabaseClient, siteId: string, now: Date = new Date(), opts: { archive?: boolean } = {}): Promise<boolean> {
+  const bundle = await loadSiteBundle(db, siteId, { includeResearch: true });
   if (!bundle?.scenario) return false;
-  const results = evaluateSite(bundle, now);
+  const results = resultsToStore(bundle, now, opts);
   const res = await db.from("scenarios").update({ results }).eq("id", bundle.scenario.id).eq("updated_at", bundle.scenario.updated_at).select("id");
   return !res.error && (res.data?.length ?? 0) > 0;
 }
 
+/** storeResults for work that has already succeeded: a failure is logged, and the results are just out of date. */
+export async function refreshResults(db: SupabaseClient, siteId: string, now: Date = new Date(), opts: { archive?: boolean } = {}): Promise<void> {
+  try {
+    await storeResults(db, siteId, now, opts);
+  } catch (e) {
+    console.error("results refresh failed:", e instanceof Error ? e.message : "unknown");
+  }
+}
+
 /** Runs a save, turning unexpected errors into a plain message (details only in the server log). */
-export async function runSave(fn: () => Promise<SaveResult>): Promise<SaveResult> {
+export async function runSave<T = SaveResult>(fn: () => Promise<T>): Promise<T | Extract<SaveResult, { ok: false }>> {
   try {
     return await fn();
   } catch (e) {
@@ -302,28 +320,46 @@ export { GATE_OPEN };
 /**
  * Moves a site to a stage (Package A2). Forward moves pass every gate on the
  * way (`gatesCrossed`): each item done or waived, and the result calculating.
- * Moving back, or to Not proceeding, always works. The mode follows the stage
+ * Moving back always works. Not proceeding needs a reason, and records the
+ * stage it came from; restoring to that stage passes no gate, and says what
+ * has come up since (`since`, A3). The mode follows the stage
  * (Quick screen → quick, later stages → full; Not proceeding keeps it). The
  * mode isn't in the request hash, so the stored results stay current.
  */
-export function moveStage(db: SupabaseClient, actor: Actor, siteId: string, token: string, to: string, now = new Date()): Promise<SaveResult> {
-  return runSave(async () => {
+export function moveStage(db: SupabaseClient, actor: Actor, siteId: string, token: string, to: string, now = new Date(), reason: unknown = null): Promise<MoveResult> {
+  return runSave(async (): Promise<MoveResult> => {
     if (!isSiteStatus(to)) return { ok: false, error: "Unknown stage." };
     const loaded = await loadForGate(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     if (bundle.site.status === to) return { ok: true };
-    if (gatesCrossed(bundle.site.status, to).length) {
-      const { gates } = siteGates(bundle, evaluateSite(bundle, now), sydneyDay(now));
-      const open = blockingItems(gates, bundle.site.status, to);
+    const archiving = to === "not_proceeding";
+    const restoring = bundle.site.status === "not_proceeding";
+    let why: string | null = null;
+    if (archiving) {
+      const r = parseWaiverReason(reason, "Give a short reason for not proceeding.");
+      if (!r.ok) return { ok: false, error: r.error };
+      why = r.reason;
+    }
+    const from = movesFrom(bundle.site);
+    let since: SinceArchived | null = null;
+    if (restoring || gatesCrossed(from, to).length) {
+      const results = evaluateSite(bundle, now);
+      const stage = siteGates(bundle, results, sydneyDay(now));
+      if (restoring) since = sinceArchived(bundle, results, stage);
+      const open = blockingItems(stage.gates, from, to);
       if (open.length) return { ok: false, error: GATE_OPEN, errors: open.map((i) => `${i.label}: ${i.detail}`) };
     }
     const mode = modeFor(to);
     if (mode && bundle.scenario && bundle.scenario.mode !== mode) {
       if (!(await guardedUpdate(db, "scenarios", bundle.scenario.id, bundle.scenario.updated_at, { mode }))) return { ok: false, error: CONFLICT };
     }
-    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { status: to }))) return { ok: false, error: CONFLICT };
-    return { ok: true };
+    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, {
+      status: to,
+      ...(archiving ? { not_proceeding: { reason: why, from: bundle.site.status, by: actor.userId, at: now.toISOString() } } : restoring ? { not_proceeding: null } : {}),
+    }))) return { ok: false, error: CONFLICT };
+    if (archiving || restoring) await refreshResults(db, siteId, now, { archive: archiving });
+    return since ? { ok: true, since } : { ok: true };
   });
 }
 
