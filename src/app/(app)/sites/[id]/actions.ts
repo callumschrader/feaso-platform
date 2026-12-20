@@ -6,7 +6,7 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
-import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, undoPathway, type Actor, type SaveResult } from "@/lib/sites/save";
+import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, undoPathway, type Actor, type MoveResult, type SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -55,10 +55,10 @@ export async function addNearMissSaleAction(siteId: string, token: string, reque
   return addNearMissSale(db, actor, str(siteId), str(token), request, serverFetch);
 }
 
-/** Moves the site to a stage (A2): forward moves pass the gates; the mode follows the stage. */
-export async function moveStageAction(siteId: string, token: string, stage: string): Promise<SaveResult> {
+/** Moves the site to a stage (A2): forward moves pass the gates; the mode follows the stage. Not proceeding needs `reason` (A3). */
+export async function moveStageAction(siteId: string, token: string, stage: string, reason: string | null = null): Promise<MoveResult> {
   const { actor, db } = await context();
-  return moveStage(db, actor, str(siteId), str(token), str(stage));
+  return moveStage(db, actor, str(siteId), str(token), str(stage), new Date(), reason === null ? null : str(reason));
 }
 
 /** Waives a gate item with a reason, or withdraws the waiver (reason null). */

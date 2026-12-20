@@ -112,6 +112,9 @@ function coveringPack(x: ReturnType<typeof pathwayInputs>): RulePack | null {
   return x && pack?.applies!.zones.includes(x.site.zone) ? pack : null;
 }
 
+/** The council rule pack covering the site, or null. */
+export const coveringPackOf = (bundle: SiteBundle): RulePack | null => coveringPack(pathwayInputs(bundle));
+
 const SETTLED = ["Clear / complies", "N/A"];
 
 /** What the council's rules need measured on site (Randwick: the neighbours' front setbacks), until the checklist item says it's settled. */

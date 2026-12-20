@@ -22,7 +22,7 @@ import { interpret } from "../planning/interpret.ts";
 import { lookUpPlanning, type QueryOpts } from "../planning/lookup.ts";
 import { loadSiteBundle } from "./load.ts";
 import { acceptPatch, planFill, planningProposals, readProposals, type Proposal } from "./proposals.ts";
-import { CONFLICT, NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, loadForEdit, runSave, storeResults, type Actor, type SaveResult } from "./save.ts";
+import { CONFLICT, NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, loadForEdit, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
 import { devTypeOf } from "./dev-types.ts";
 import type { Json } from "./types.ts";
 
@@ -105,7 +105,8 @@ export async function runPlanningLookup(
       error,
       finished_at: finishedAt,
     });
-    if (planned.patch && written) await storeResults(db, siteId, now);
+    // Always: the count on the Sites list reads the lookup, even when it filled nothing.
+    await refreshResults(db, siteId, now);
     const audit = await db.rpc("log_event", { p_org_id: bundle.site.org_id, p_action: "research", p_entity: "research_runs", p_entity_id: runId, p_detail: { step: "planning", status } });
     if (audit.error) console.error("planning run audit failed:", audit.error.code);
     return {
@@ -161,7 +162,7 @@ export function decideProposal(
     }
     const next = proposals.map((p, j) => (j === i ? { ...p, outcome: decision === "accept" ? "accepted" : "rejected", decidedBy: actor.userId, decidedAt: at } : p));
     if (!(await guardedUpdate(db, "research_runs", runId, run.data.updated_at as string, { proposals: next as unknown as Json }))) return { ok: false, error: CONFLICT };
-    if (decision === "accept") await storeResults(db, siteId, now);
+    await refreshResults(db, siteId, now);
     return { ok: true };
   });
 }

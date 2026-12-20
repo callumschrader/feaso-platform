@@ -7,8 +7,9 @@
  * A move to a later stage passes every gate on the way from the Quick screen
  * to it, except the ones the site has already passed (it's moving forward from
  * its current stage). Moving back never passes a gate. A site that isn't
- * proceeding has passed nothing, so reopening it at Full feasibility or later
- * passes the gates again.
+ * proceeding moves from the stage it was archived at (A3, `movesFrom` in
+ * archive.ts), so restoring it there passes no gate; when that stage isn't
+ * known it has passed nothing.
  *
  * The working mode follows the stage: the Quick screen is the quick page,
  * every later stage the full one. Not proceeding leaves the mode as it was.

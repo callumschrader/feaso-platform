@@ -1,5 +1,20 @@
 # Changelog
 
+## Package A3: Sites pipeline (20 Dec 2026, branch `package-a3-pipeline`)
+
+Plan approved 20 Dec 2026 (`docs/plans/package-a3-pipeline.md`). No engine change, `ENGINE_VERSION` bump, request-hash move or RLS change.
+- **The list** shows active sites by default (Quick screen to Offer made). Filter chips with counts; Acquired and Not proceeding have their own. One row per site: council or rule pack, stage, pathway marked Adopted or Recommended, verdict, margin, max offer, To resolve count, last updated. Furthest stage first, then newest. Column headings sort on wide screens; cards below 1024 px. The filter and sort are in the address. No totals.
+- **Opening a site** goes to its current stage, and in Full feasibility to the first step with something open.
+- **Not proceeding is the archive.** It needs a reason (3 to 300 characters) and records the stage, person and time. Restoring to that stage passes no gate; going further passes the gates from there. Sites archived before A3 have no earlier stage on record and pass every gate, as before.
+- **After restoring** (and on the archived site, for editors), the header lists what came up meanwhile: new To resolve items, and changes to the verdict, margin, max offer and recommended pathway.
+- **Saved with the results:** the To resolve count, the recommendation, the rule pack and the first open step (`results.list`). The list reads only saved values and compares hashes; it never runs the engine or the pathway evaluator (tested). Old figures show "Results out of date", an old count "Count out of date".
+- **Planning lookups, research runs and Reject now save results too**, because the count reads them.
+- **Viewers** see "—" for the count and for a recommended pathway. Adopted pathways show to everyone.
+- **Last updated** is now the later of the site's own change and its results', so cost and sales edits count.
+- **The out-of-date check** reads sites in batches of 50 instead of about 5 queries per site.
+- **Migration** `20261220090000_site_not_proceeding`: applied to **staging** only. Production needs approval.
+- **Backfill:** `npm run recalc:results -- … --list-only` writes only the list block and compares every other saved value before and after. Staging (20 Dec 2026): 6 sites written; every verdict, margin, max offer and other saved value identical before and after. Production needs approval.
+
 ## Council packs: Canterbury-Bankstown Ch 5.2 and Randwick (20 Dec 2026, branch `council-packs-cb52-randwick`)
 
 Plan approved 20 Dec 2026. No schema change, migration, `ENGINE_VERSION` bump or recalculation; request hashes and the existing benchmarks unchanged.

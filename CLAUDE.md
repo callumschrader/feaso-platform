@@ -109,6 +109,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      Database-taking, tested against staging: load.ts (loadSiteBundle),
 │     │                      save.ts (saves, variations, stage moves and gate waivers, New site), delete.ts (Admin → Sites), recalc.ts (backfill),
 │     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
+│     │                      pipeline.ts (the Sites list, A3; list.ts rows/filters/sorting, list-block.ts, archive.ts),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
 │     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…");
 │     │                      backfill-distances.ts (research sales' distances, tested against staging)
@@ -248,7 +249,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Stages, gates and steps (Package A2)
 
-- **Stages** (`src/lib/sites/stages.ts`): `screening` (Quick screen) → `full` → `prior_to_offer` → `offer` → `acquired`, plus `not_proceeding`. Move a site only with `moveStage` (`save.ts`): a forward move passes every gate on the way (`gatesCrossed`), moving back or to Not proceeding never does, and the scenario's mode follows the stage. Never set `sites.status` from anywhere else in the app.
+- **Stages** (`src/lib/sites/stages.ts`): `screening` (Quick screen) → `full` → `prior_to_offer` → `offer` → `acquired`, plus `not_proceeding`. Move a site only with `moveStage` (`save.ts`): a forward move passes every gate on the way (`gatesCrossed`), moving back never does, Not proceeding needs a reason (A3), and the scenario's mode follows the stage. Never set `sites.status` from anywhere else in the app.
 - **Gates** come only from `siteGates` / `gateFor` (`src/lib/sites/gates.ts`), built on `toResolve`, so the overview, the tracker and (A3) the Sites list agree. "The result calculates" is never waivable (the database refuses it too). The price override's reason is the `full.sales` waiver, and needs an override set. Waive or withdraw only with `setWaiver`; the server sets `by` and `at`.
 - **Gates guide the work; they are not access control.** RLS still decides who may change a site.
 - **Pathway assessment** (`pathwayAssessment`) feeds both the gate item `full.pathway` and the To resolve item `pathway:assessment` (field `pathwayOptions`, not `pathway`, which is the approval pathway). Where a rule pack covers the site, the gate item needs an adopted pathway (P4).
@@ -261,6 +262,14 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Rows (A2b):** every Full feasibility step shows one `ValueRow` per value (`value-row.tsx`): label, value, status word, chevron; opening it (native `<details>`, starts closed) shows source, reasoning, controls and Confirmed. The word comes only from `rowStatus(rowItems(liveItems, fields, ids))` (`src/lib/sites/rows.ts`; a sale's row matches its item ids, `saleItemIds`): never compute it any other way. Keep the existing ids on rows and inputs.
 - **Possible duplicates (A2b):** flagged pairs come only from `duplicatePairs` (`dedupe.ts`). "Same sale – merge" goes through `mergeSales` (`save.ts`, plan in `merge-sales.ts`): the row used in the price is kept and its values stand unless the person accepts the other's price and date. "Not a duplicate – keep both" goes through `keepBothSales`: both rows list each other in `sales_evidence.distinct_from`, which nothing else may write (research and lookups patch only their own fields). A merge carries the duplicate's decisions to the kept row.
 - **Prior to offer** (`/sites/[id]/prior`) is a placeholder until Package C (checklist, s10.7 upload, its gate into Offer made).
+
+## Sites pipeline (Package A3)
+
+- **The Sites list never calculates.** `loadPipeline` (`src/lib/sites/pipeline.ts`) reads saved results and compares hashes (`currencyOf`, `staleness.ts`); `tests/db/pipeline.test.ts` fails if it runs the engine or the evaluator. Don't add a column that needs either: save the value in the list block.
+- **List block** (`results.list`, `list-block.ts`): count, recommendation, rule pack and first open step, from `siteGates`. Anything that changes what `toResolve` reads must end with `storeResults` or `refreshResults`. Bump `LIST_VERSION` when the To resolve or recommendation rules change. After that, or after a rule pack change, run `recalc:results -- --list-only`.
+- Viewers can read results: never put a sale or an option's RLV in the block. Their count and recommendation are left out in `pipelineRow`.
+- **Not proceeding** (`archive.ts`): only through `moveStage`, with a reason. `movesFrom` gives the stage whose gates apply. Restoring to the earlier stage passes none, and `sinceArchived` lists what came up (from the `archived` snapshot, taken by `storeResults(…, { archive: true })`).
+- Links to a site from the list use `openHref` (`routes.ts`).
 
 ## Editing sites (Phase 4b-2)
 
@@ -298,7 +307,7 @@ npm run dev                    # http://localhost:3000
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
-| `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--apply]` | recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
+| `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--list-only] [--apply]` | `--list-only` writes only the Sites list's saved count and recommendation, and shows every site before and after. Otherwise recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
 
 Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase: connected** once the URL and publishable key are set and the project is reachable.
 
@@ -333,6 +342,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
 - **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
+- **A3 deploy (branch `package-a3-pipeline`):** `site_not_proceeding` is applied to staging only. Production needs the owner's approval: the migration, then deploy straight after (the old app can't set Not proceeding once it's applied), then `recalc:results -- --list-only`.
 - **Council packs deploy (branch `council-packs-cb52-randwick`):** no migration and no recalculation.
 - **Pathway P4 deploy:** `pathway_decision` (`scenarios.dev_pathway`, `scenarios.pathway_eval`, `sites.pathway_decision`) is applied to staging and production (19 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation needed (request hashes don't move).
 - **CB parking and landscaping deploy (branch `cb-dcp-parking-landscape`):** no migration and no recalculation.

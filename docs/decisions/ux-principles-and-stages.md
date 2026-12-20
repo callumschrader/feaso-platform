@@ -67,3 +67,8 @@ Keep the current JAC colours: cream ground, dark olive header, Jost type. Verdic
 - The status word comes only from To resolve, so the row, the rail, the step list and the gate agree. Plain assumptions show no word unless something is open.
 - Product, Sales, Costs and Finance and review followed the same pattern after the owner's preview of Site and planning.
 - Possible duplicate sales show side by side on the Sales step with "Same sale – merge" and "Not a duplicate – keep both" (remembered for the pair).
+
+## As built (Package A3, 20 Dec 2026)
+- The Sites list is the pipeline above, with two additions: the council or rule pack, and last updated. Phones and tablets get cards instead of a scrolling table.
+- Not proceeding is the archive: a reason is required, and one click restores the site to the stage it came from with no gate, listing what came up meanwhile.
+- Viewers see "—" for the To resolve count and for a recommended pathway, because they can't read research (owner's decision).

@@ -3,9 +3,11 @@ import type { ResultsSource } from "@/components/feaso/results";
 import { requireUser, type Member } from "@/lib/auth/session";
 import { adoptionView, type AdoptionView } from "@/lib/sites/adopt";
 import { adoptedOf } from "@/lib/sites/adopted";
+import { readArchive, type Archive } from "@/lib/sites/archive";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { versionToken } from "@/lib/sites/edit";
 import { siteGates, type SiteGates } from "@/lib/sites/gates";
+import { sinceArchived, type SinceArchived } from "@/lib/sites/list-block";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
 import { canEdit } from "@/lib/sites/save";
@@ -31,7 +33,11 @@ export type SitePageData = {
   stage: SiteGates;
   /** The recommended and the adopted pathway (P4); null when there is neither. */
   adoption: AdoptionView | null;
+  /** Not proceeding (A3): why, who, the stage to restore to, and (editors) what has come up since. */
+  archive: ArchiveView | null;
 };
+
+export type ArchiveView = Pick<Archive, "reason" | "from" | "at"> & { by: string | null; since: SinceArchived | null };
 
 export type SiteLoad = { kind: "ok"; data: SitePageData } | { kind: "missing" } | { kind: "error" };
 
@@ -80,13 +86,16 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
   const req = buildEngineRequest(bundle);
   const editable = canEdit({ userId: user.id, orgId: user.membership.orgId, role }, bundle.site);
   const stage = siteGates(bundle, results);
-  // Who adopted it: a name only when this person may read it.
-  const byId = adoptedOf(bundle)?.decision.by ?? null;
-  let by = byId === user.id ? (user.membership.displayName ?? "you") : null;
-  if (byId && !by) {
-    const m = await supabase.from("memberships").select("display_name").eq("org_id", bundle.site.org_id).eq("user_id", byId).maybeSingle();
-    by = (m.data?.display_name as string | null | undefined) ?? null;
-  }
+  // Who adopted or archived it: a name only when this person may read it.
+  const orgId = bundle.site.org_id;
+  const nameOf = async (id: string | null): Promise<string | null> => {
+    if (!id) return null;
+    if (id === user.id) return user.membership.displayName ?? "you";
+    const m = await supabase.from("memberships").select("display_name").eq("org_id", orgId).eq("user_id", id).maybeSingle();
+    return (m.data?.display_name as string | null | undefined) ?? null;
+  };
+  const archived = bundle.site.status === "not_proceeding" ? readArchive(bundle.site.not_proceeding) : null;
+  const [by, archivedBy] = await Promise.all([nameOf(adoptedOf(bundle)?.decision.by ?? null), nameOf(archived?.by ?? null)]);
   return {
     kind: "ok",
     data: {
@@ -104,6 +113,7 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
       mode: bundle.scenario?.mode === "full" ? "full" : "quick",
       stage,
       adoption: adoptionView(bundle, stage.evaluation, { editable, by }),
+      archive: archived && { reason: archived.reason, from: archived.from, at: archived.at, by: archivedBy, since: editable && results ? sinceArchived(bundle, results, stage) : null },
     },
   };
 }

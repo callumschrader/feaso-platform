@@ -513,10 +513,10 @@ describe("stages and gates (A2)", () => {
     must(await w.admin.from("sites").update({ gate_waivers: {} }).eq("id", w.a.privateSite).select("id"), "no waivers");
     expect(await moveStage(db(), me(), w.a.privateSite, await t(), "screening")).toEqual({ ok: true });
     expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("quick");
-    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "not_proceeding")).toEqual({ ok: true });
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "not_proceeding", new Date(), "Not stacking up")).toEqual({ ok: true });
     expect((await siteRow(w.a.privateSite)).status).toBe("not_proceeding");
     expect((await inputsOf(w.a.scenarioPrivate)).mode).toBe("quick");
-    // Reopening past the quick screen passes its gate again.
+    // Reopening further than the stage it came from passes the gates from there.
     expect(await moveStage(db(), me(), w.a.privateSite, await t(), "full")).toMatchObject({ ok: false, error: GATE_OPEN });
     expect(await moveStage(db(), me(), w.a.privateSite, await t(), "screening")).toEqual({ ok: true });
     expect((await moveStage(db(), me(), w.a.privateSite, await t(), "sold")).ok).toBe(false);

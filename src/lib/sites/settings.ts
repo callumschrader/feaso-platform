@@ -90,7 +90,9 @@ export async function saveTargetMargin(
     if (!res.data?.length) return { ok: false, error: SETTINGS_CONFLICT };
 
     const plan = await planRecalc(db, actor.orgId, now);
-    const applied = await applyRecalc(db, plan);
+    // Only results the new target put out of date (not blocks that are merely old).
+    const changed = new Set(plan.rows.filter((r) => r.action === "new" || r.action === "updated").map((r) => r.scenarioId));
+    const applied = await applyRecalc(db, { ...plan, writes: plan.writes.filter((w) => changed.has(w.scenarioId)) });
     return { ok: true, recalculated: applied.written, outOfDate: applied.changedMeanwhile.length };
   } catch (e) {
     console.error("settings save failed:", e instanceof Error ? e.message : "unknown");

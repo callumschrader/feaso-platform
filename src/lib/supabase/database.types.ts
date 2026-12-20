@@ -641,6 +641,7 @@ export type Database = {
           lng: number | null
           lot_dp: string | null
           name: string
+          not_proceeding: Json | null
           org_id: string
           pathway: string | null
           pathway_decision: Json | null
@@ -675,6 +676,7 @@ export type Database = {
           lng?: number | null
           lot_dp?: string | null
           name: string
+          not_proceeding?: Json | null
           org_id: string
           pathway?: string | null
           pathway_decision?: Json | null
@@ -708,6 +710,7 @@ export type Database = {
           lng?: number | null
           lot_dp?: string | null
           name?: string
+          not_proceeding?: Json | null
           org_id?: string
           pathway?: string | null
           pathway_decision?: Json | null
