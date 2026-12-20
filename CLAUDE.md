@@ -290,7 +290,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Only `applyReview` writes findings to a site**, from the stored reading plus the person's decisions (`planApply`); the browser never sends values. A difference always needs a decision, and the verdict, margin, max offer and recommended pathway are shown before and after.
 - **Authority:** an applied s10.7 or plan value is `outranked`-proof: lookups and research can't replace it (`proposals.ts`). Applied certificate findings (`facts.certificate`) overlay the hazard maps in the pathway land tests; "affected" with no class is never read as clear.
 - **Deleting a site** removes its files first (`removeSiteFiles`); if that fails the site stays. Never delete `sites` rows any other way once files exist. Files on sites Not proceeding for 90 days are offered for removal, never removed automatically.
-- **Storage:** Supabase's 1 GB is shared by every project in the organisation, staging included. The Admin line counts this project only.
+- **Storage:** Supabase's 1 GB is shared across the Supabase organisation (production, staging and `reo-portal-dev`). The Admin line counts this project only; the total is in the Supabase dashboard under Usage.
 
 ## Editing sites (Phase 4b-2)
 
@@ -349,7 +349,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
-- **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging (20 Dec 2026). **Production needs it, with the owner's approval, before the branch is merged.** No recalculation or backfill. The paid live check (`live:document`) hasn't been run and needs the owner's go-ahead.
+- **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging (20 Dec 2026). **Production needs it, with the owner's approval, before the branch is merged.** No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tests a real s10.7 on the preview before the production dry run.
 - **Anthropic request data retention (owner to confirm in the Console):** how long Anthropic keeps API requests for this account. From C1 they include s10.7 certificates and contracts. Files are sent inline, never through the Files API, which keeps them until deleted.
 - **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
   - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.

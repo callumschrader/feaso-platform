@@ -118,7 +118,7 @@ Migration `20261220100000_site_documents`: applied to staging (20 Dec 2026), **n
 - **Rows:** read by Admins, and by Analysts who can read the site; written by Admins and the site's owner. Viewers see none.
 - **Files** (policies on `storage.objects`): opened, uploaded and deleted by Admins (2FA) and the site's owner only. An upload needs its row in `uploading` first; a file is never replaced.
 - At most 20 files per site, deleted ones not counted.
-- `storage_usage_bytes()` (secret key only): bytes stored in the project, for the Admin page.
+- `storage_usage_bytes()` (secret key only): bytes stored in this project, for the Admin page. Supabase's 1 GB is shared across the organisation (production, staging and `reo-portal-dev`), so this isn't the whole of it.
 - The same migration adds: `research_runs` kind `document` with `document_id` and `step_document` (a read's findings); `sites.facts` keys `certificate` and `title` (Viewers can read `facts`, so never a quote); `api_usage` kind `document`; and `step_document`, `proposals` and `facts` to the columns left out of the audit log's copy of a deleted row.
 
 ### sales_evidence

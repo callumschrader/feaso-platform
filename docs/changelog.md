@@ -13,9 +13,9 @@ No `ENGINE_VERSION` or `LIST_VERSION` bump; request hashes and benchmarks unchan
 - **Authority:** what a certificate or plan gave is confirmed, and later lookups and research can't replace it. Applied certificate findings feed the pathway land tests.
 - **To resolve** lists findings waiting for review. They block no gate (the gate into Offer made is C3).
 - **Removing files:** "Delete file, keep findings"; deleting a site deletes its files first, and the site stays if they can't be deleted. Admin → Sites lists files on sites Not proceeding for 90 days for one-click removal; nothing goes by itself.
-- **Storage line** on Admin → Sites, with a warning at 80% of 1 GB. Supabase's 1 GB is for the whole organisation, not per project, so the line counts this project only and says so.
+- **Storage line** on Admin → Sites, with a warning at 80% of 1 GB. Supabase's 1 GB is shared across the whole Supabase organisation (production `feaso-platform`, `feaso-platform-staging` and `reo-portal-dev`), so the line counts this project only and says so.
 - **Migration** `20261220100000_site_documents`: applied to staging (20 Dec 2026, with the owner's approval). **Not applied to production.**
-- **Not checked live yet:** the paid Claude check (`npm run live:document`) waits for the owner's go-ahead.
+- **Live check** (`npm run live:document`, 20 Dec 2026, with the owner's go-ahead): a made-up 3-page certificate and 5-page contract, typed text rather than scans. US$0.12 (A$0.18) in all. All 19 facts right, each quote word for word on the page given; no repair needed. The made-up names, price, phone number and email didn't come back. Scans and real certificates aren't checked yet.
 - **Process (owner):** docs go on the feature branch before merging; list backfills are optional.
 
 ## Checklist issue severity (20 Dec 2026, branch `checklist-issue-severity`)
