@@ -12,7 +12,7 @@ Plan approved 20 Dec 2026 (`docs/plans/checklist-issue-severity.md`). No migrati
 - **Accepting a lookup or research difference** on an Issue now adds the finding to its note. It used to replace the whole item.
 - **`LIST_VERSION` 2.** The snapshot of an archived site is now read whatever the version, so "what came up since archiving" survives.
 - **Worked example** (candidate): `docs/worked-examples/risk-allowances.md`.
-- **Backfill:** needs `recalc:results -- --list-only` on staging and production.
+- **Backfill** (`recalc:results -- --list-only`): staging, 20 Dec 2026, 6 sites written; every verdict, margin, max offer and other saved value identical before and after. Production: still to run, straight after the deploy, with the owner's approval.
 
 ## Package A3: Sites pipeline (20 Dec 2026, branch `package-a3-pipeline`)
 
