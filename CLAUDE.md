@@ -13,7 +13,8 @@ Specs live in `/docs`. Read them before starting a work package:
 2. Every calculation has a unit test.
 3. Ask before changing the database schema.
 4. One work package at a time: plan first, then wait for approval.
-5. Update `/docs` and `CLAUDE.md` at the end of each task.
+5. Update `/docs` and `CLAUDE.md` at the end of each task, **on the feature branch before the owner merges**, never on a follow-up docs branch (owner, 20 Dec 2026).
+6. **A release never requires a list backfill** (owner, 20 Dec 2026; built as step 1 of Package C1). After a change to rule packs or To resolve rules, a stale site shows "—" on the Sites list and refreshes its saved list values when it's next opened or saved. `recalc:results -- --list-only` is optional. The list itself never runs the engine.
 
 How these apply in this codebase:
 - Only `NEXT_PUBLIC_*` variables may reach the browser. `SUPABASE_SECRET_KEY` is read only in `src/lib/supabase/admin.ts`, which imports `server-only`. Any file that reads secrets or calls paid APIs (Claude, Domain) must `import "server-only"`.
@@ -64,7 +65,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
 │  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (placeholder),
-│  │                          sites/[id] (overview; quick/, full/[step]/, prior/, research/; site-data.ts loads every
+│  │                          sites/[id] (overview; quick/, full/[step]/, prior/ (documents; [runId]/ reviews one), research/; site-data.ts loads every
 │  │                          site page, site-chrome.tsx the header: Overview/Research links and the stage tracker), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
 │  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
@@ -87,6 +88,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      transcript (usage, sources seen, searches, JSON), validate (the checks, near misses), link-match (is a link about its sale), comps (address key,
 │     │                      distance, flags, sale plans), dedupe (same-sale matching, merges), locate (placing a sale), suburbs (nearby suburbs).
 │     │                      client.server.ts (server-only: the SDK and ANTHROPIC_API_KEY); test-claude.ts (replay)
+│     ├─ documents/          Reading uploaded documents (C1). Pure + tested: files (limits, real type, pages), pdf (pdf-lib),
+│     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate; test-documents.ts (made-up answers)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -112,6 +115,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      pipeline.ts (the Sites list, A3; list.ts rows/filters/sorting, list-block.ts, archive.ts),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
 │     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…");
+│     │                      document-review (findings against the site, what Apply writes), documents-view; document-run.ts,
+│     │                      document-files.ts (C1, tested against staging);
 │     │                      backfill-distances.ts (research sales' distances, tested against staging)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
@@ -266,15 +271,26 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Dates a user enters** ("checked on") compare with `sydneyDay`, never the UTC date.
 - **Rows (A2b):** every Full feasibility step shows one `ValueRow` per value (`value-row.tsx`): label, value, status word, chevron; opening it (native `<details>`, starts closed) shows source, reasoning, controls and Confirmed. The word comes only from `rowStatus(rowItems(liveItems, fields, ids))` (`src/lib/sites/rows.ts`; a sale's row matches its item ids, `saleItemIds`): never compute it any other way. Keep the existing ids on rows and inputs.
 - **Possible duplicates (A2b):** flagged pairs come only from `duplicatePairs` (`dedupe.ts`). "Same sale – merge" goes through `mergeSales` (`save.ts`, plan in `merge-sales.ts`): the row used in the price is kept and its values stand unless the person accepts the other's price and date. "Not a duplicate – keep both" goes through `keepBothSales`: both rows list each other in `sales_evidence.distinct_from`, which nothing else may write (research and lookups patch only their own fields). A merge carries the duplicate's decisions to the kept row.
-- **Prior to offer** (`/sites/[id]/prior`) is a placeholder until Package C (checklist, s10.7 upload, its gate into Offer made).
+- **Prior to offer** (`/sites/[id]/prior`): the s10.7 certificate and contract are live (C1); the other rows come in C2 and the gate into Offer made in C3.
 
 ## Sites pipeline (Package A3)
 
 - **The Sites list never calculates.** `loadPipeline` (`src/lib/sites/pipeline.ts`) reads saved results and compares hashes (`currencyOf`, `staleness.ts`); `tests/db/pipeline.test.ts` fails if it runs the engine or the evaluator. Don't add a column that needs either: save the value in the list block.
-- **List block** (`results.list`, `list-block.ts`): count, recommendation, rule pack and first open step, from `siteGates`. Anything that changes what `toResolve` reads must end with `storeResults` or `refreshResults`. Bump `LIST_VERSION` when the To resolve or recommendation rules change. After that, or after a rule pack change, run `recalc:results -- --list-only`.
+- **List block** (`results.list`, `list-block.ts`): count, recommendation, rule pack and first open step, from `siteGates`. Anything that changes what `toResolve` reads must end with `storeResults` or `refreshResults`. Bump `LIST_VERSION` when the To resolve or recommendation rules change. Nothing else is needed: an old block shows "—", and `refreshListBlock` (`save.ts`, called by `site-data.ts` before the version token is worked out) saves a fresh one when someone who can edit the site opens it. It writes the block only, never figures. `recalc:results -- --list-only` is optional.
 - Viewers can read results: never put a sale or an option's RLV in the block. Their count and recommendation are left out in `pipelineRow`.
 - **Not proceeding** (`archive.ts`): only through `moveStage`, with a reason. `movesFrom` gives the stage whose gates apply. Restoring to the earlier stage passes none, and `sinceArchived` lists what came up (from the `archived` snapshot, taken by `storeResults(…, { archive: true })`).
 - Links to a site from the list use `openHref` (`routes.ts`).
+
+## Documents (Package C1)
+
+- **Files** live in the private bucket `site-documents`, for Admins (2FA) and the site's owner only; rows and findings for anyone who may author on a site they can read; Viewers get neither. Use the user's RLS client for every file and row; only the spend ledger and `storage_usage_bytes` use the secret key.
+- **Never keep or log** a file name, a quote or any contents. Quotes stay in `research_runs.step_document`; site columns, `facts` and `field_meta` (Viewers can read them) get values and source lines only.
+- **Upload:** `startUpload` → the browser PUTs to a one-time link → `finishUpload` checks the real contents. Open through `openDocument` (60 seconds, audited first).
+- **Reading** (`startRead` / `executeRead`) follows the spend cap rules with kind `document`: free token count, reserve the worst case, settle the actual. Send files inline, never through the Files API. It **never changes the site**. Bump `DOCUMENT_PROMPT_VERSION` when the prompt or format changes.
+- **Only `applyReview` writes findings to a site**, from the stored reading plus the person's decisions (`planApply`); the browser never sends values. A difference always needs a decision, and the verdict, margin, max offer and recommended pathway are shown before and after.
+- **Authority:** an applied s10.7 or plan value is `outranked`-proof: lookups and research can't replace it (`proposals.ts`). Applied certificate findings (`facts.certificate`) overlay the hazard maps in the pathway land tests; "affected" with no class is never read as clear.
+- **Deleting a site** removes its files first (`removeSiteFiles`); if that fails the site stays. Never delete `sites` rows any other way once files exist. Files on sites Not proceeding for 90 days are offered for removal, never removed automatically.
+- **Storage:** Supabase's 1 GB is shared across the Supabase organisation (production, staging and `reo-portal-dev`). The Admin line counts this project only; the total is in the Supabase dashboard under Usage.
 
 ## Editing sites (Phase 4b-2)
 
@@ -310,6 +326,7 @@ npm run dev                    # http://localhost:3000
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
+| `npm run live:document -- --confirm-spend` | **spends money**: reads a made-up certificate and contract with Claude, using the staging key; only with the owner's go-ahead |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
 | `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--list-only] [--apply]` | `--list-only` writes only the Sites list's saved count and recommendation, and shows every site before and after. Otherwise recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
@@ -332,6 +349,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tested a real s10.7 on the preview (20 Dec 2026).
+- **Anthropic request data retention (owner to confirm in the Console):** how long Anthropic keeps API requests for this account. From C1 they include s10.7 certificates and contracts. Files are sent inline, never through the Files API, which keeps them until deleted.
 - **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
   - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.
   - **(b) Supabase Pro.** Custom SMTP plus edited templates.

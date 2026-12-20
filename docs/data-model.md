@@ -102,6 +102,25 @@ Unique (org_id, user_id).
 - The run's planning step is its own `kind = 'planning'` run (or a reused one under 7 days old).
 - The old tool's imported research (`kind = 'imported'`) is still shown, under "Earlier research (imported)".
 
+### site_documents (Package C1)
+Migration `20261220100000_site_documents`: applied to staging and production (20 Dec 2026). One row per uploaded file: metadata only, never the uploader's file name or anything read from the document. The files are in the private bucket `site-documents`.
+| Column | Type | Notes |
+| --- | --- | --- |
+| org_id, site_id | uuid | cascade on site delete (the app deletes the files first) |
+| uploaded_by | uuid | |
+| kind | text check in ('certificate','contract','plan','sewer_diagram') | what it was uploaded as; a finding's authority follows the part it was read from |
+| mime_type, size_bytes | text, bigint | PDF to 20 MB; PNG or JPG to 7 MB |
+| page_count, sha256 | int, text null | set by the server once the file is checked |
+| storage_path | text unique | always `<org>/<site>/<id>.<ext>` (checked), so a row can't point at another site's file |
+| status | text check in ('uploading','stored','deleted') | deleted = file gone, findings kept |
+| file_deleted_at, file_deleted_by | | |
+
+- **Rows:** read by Admins, and by Analysts who can read the site; written by Admins and the site's owner. Viewers see none.
+- **Files** (policies on `storage.objects`): opened, uploaded and deleted by Admins (2FA) and the site's owner only. An upload needs its row in `uploading` first; a file is never replaced.
+- At most 20 files per site, deleted ones not counted.
+- `storage_usage_bytes()` (secret key only): bytes stored in this project, for the Admin page. Supabase's 1 GB is shared across the organisation (production, staging and `reo-portal-dev`), so this isn't the whole of it.
+- The same migration adds: `research_runs` kind `document` with `document_id` and `step_document` (a read's findings); `sites.facts` keys `certificate` and `title` (Viewers can read `facts`, so never a quote); `api_usage` kind `document`; and `step_document`, `proposals` and `facts` to the columns left out of the audit log's copy of a deleted row.
+
 ### sales_evidence
 | Column | Type | Notes |
 | --- | --- | --- |

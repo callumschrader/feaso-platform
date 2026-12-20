@@ -19,7 +19,7 @@ import type { PlanningLookup } from "../planning/lookup.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
 import { readChecks, readControls } from "./engine-request.ts";
-import { AUTHORITY_RANK, AUTHORITY_TEXT, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
+import { AUTHORITY_RANK, AUTHORITY_TEXT, certificateSource, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
 import { checkText } from "./format.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
 import { packValues } from "./pack-proposals.ts";
@@ -228,7 +228,7 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     const shown = v;
     if (p.field === "permissibility" && v === "Check") v = "";
     if (!v) return { empty: true, same: false, display: shown };
-    return { empty: !v, same: !!v && v.toLowerCase() === String(p.value).toLowerCase(), display: v };
+    return { empty: !v, same: !!v && v.toLowerCase() === String(p.value).toLowerCase(), display: v, settled: settled(readFieldMeta(site.field_meta).fields[p.field]?.authority ?? null, p.authority ?? "map") };
   }
   if (p.field.startsWith("check:")) {
     const c = readChecks(site.checks)[p.field.slice(6)];
@@ -237,11 +237,11 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     const n = c?.n ?? "";
     // An Issue stays an Issue: a finding only adds to its note, so one already there is nothing new.
     const same = n === q.n ? s === q.s || s === "Issue" : s === "Issue" && !!q.n && n.includes(q.n);
-    return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": ") };
+    return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": "), settled: settled(readFieldMeta(site.field_meta).checks[p.field.slice(6)]?.authority ?? null, p.authority ?? "map") };
   }
   const c = readControls(site.controls)[p.field as ControlKey];
   const v = c?.value ?? null;
-  return { empty: v === null, same: v !== null && v === p.value, display: v === null ? "" : String(v) };
+  return { empty: v === null, same: v !== null && v === p.value, display: v === null ? "" : String(v), settled: v !== null && certificateSource(c?.source) };
 }
 
 /** Writes one proposal's value into a site patch (unconfirmed unless it arrives confirmed, with its source). */
@@ -304,7 +304,8 @@ export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at
   let s = site;
   const out = proposals.map((p): Proposal => {
     const c = currentOf(s, p);
-    if (p.hold) return { ...p, outcome: "pending", current: c.display };
+    // An applied certificate or plan settles it, even against research that differs from the Portal.
+    if (p.hold && !(c.settled && !c.empty && !c.same)) return { ...p, outcome: "pending", current: c.display };
     if (c.empty) {
       s = write(s, meta, patch, p, runId, at);
       return { ...p, outcome: "filled" };

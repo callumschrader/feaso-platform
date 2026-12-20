@@ -362,6 +362,7 @@ export type Database = {
         Row: {
           cost_aud: number
           created_at: string
+          document_id: string | null
           error: string | null
           finished_at: string | null
           id: string
@@ -376,6 +377,7 @@ export type Database = {
           started_at: string
           status: string
           step_claude: Json | null
+          step_document: Json | null
           step_planning: Json | null
           step_sales: Json | null
           steps: NonNullable<Json>
@@ -385,6 +387,7 @@ export type Database = {
         Insert: {
           cost_aud?: number
           created_at?: string
+          document_id?: string | null
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -399,6 +402,7 @@ export type Database = {
           started_at?: string
           status?: string
           step_claude?: Json | null
+          step_document?: Json | null
           step_planning?: Json | null
           step_sales?: Json | null
           steps?: NonNullable<Json>
@@ -407,6 +411,7 @@ export type Database = {
         Update: {
           cost_aud?: number
           created_at?: string
+          document_id?: string | null
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -421,12 +426,20 @@ export type Database = {
           started_at?: string
           status?: string
           step_claude?: Json | null
+          step_document?: Json | null
           step_planning?: Json | null
           step_sales?: Json | null
           steps?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "research_runs_document_fk"
+            columns: ["document_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "site_documents"
+            referencedColumns: ["id", "site_id"]
+          },
           {
             foreignKeyName: "research_runs_site_id_org_id_fkey"
             columns: ["site_id", "org_id"]
@@ -621,6 +634,69 @@ export type Database = {
           },
         ]
       }
+      site_documents: {
+        Row: {
+          created_at: string
+          file_deleted_at: string | null
+          file_deleted_by: string | null
+          id: string
+          kind: string
+          mime_type: string
+          org_id: string
+          page_count: number | null
+          sha256: string | null
+          site_id: string
+          size_bytes: number
+          status: string
+          storage_path: string
+          updated_at: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          file_deleted_at?: string | null
+          file_deleted_by?: string | null
+          id?: string
+          kind: string
+          mime_type: string
+          org_id: string
+          page_count?: number | null
+          sha256?: string | null
+          site_id: string
+          size_bytes: number
+          status?: string
+          storage_path: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_deleted_at?: string | null
+          file_deleted_by?: string | null
+          id?: string
+          kind?: string
+          mime_type?: string
+          org_id?: string
+          page_count?: number | null
+          sha256?: string | null
+          site_id?: string
+          size_bytes?: number
+          status?: string
+          storage_path?: string
+          updated_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_documents_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       sites: {
         Row: {
           active_scenario_id: string | null
@@ -803,6 +879,7 @@ export type Database = {
         Returns: number
       }
       spend_band: { Args: { p_org: string }; Returns: string }
+      storage_usage_bytes: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {
       [_ in never]: never

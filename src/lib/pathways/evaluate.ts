@@ -85,7 +85,10 @@ function landTest(rule: Rule, site: PathwaySite, confirmed: boolean): PathwayTes
   const hit = read.filter((r) => r.on === true).map((r) => r.name);
   const unread = read.filter((r) => r.on === null).map((r) => r.name);
   const result = hit.length && rule.effect !== "check" ? "fail" : hit.length || unread.length || !confirmed ? "unconfirmed" : "pass";
-  const detail = hit.length ? `On the map: ${hit.join(", ")}` : unread.length ? `Couldn't check: ${unread.join(", ")}` : "Not affected per map (confirm via s10.7)";
+  const layers = rule.excludes!.map((x) => site.land[x.layer]);
+  const certified = layers.every((l) => l?.certificate);
+  const onCertificate = hit.length > 0 && rule.excludes!.every((x, i) => read[i].on !== true || layers[i]?.certificate);
+  const detail = hit.length ? `${onCertificate ? "Per the s10.7 certificate" : "On the map"}: ${hit.join(", ")}` : unread.length ? `Couldn't check: ${unread.join(", ")}` : certified ? "Not affected per the s10.7 certificate" : "Not affected per map (confirm via s10.7)";
   return { id: rule.id, label: rule.label, measure: "land", kind: rule.kind, result, detail, margin: null, clause: `${rule.instrument} ${rule.clause}`, note: rule.note ?? null };
 }
 

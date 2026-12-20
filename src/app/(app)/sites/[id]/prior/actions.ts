@@ -1,0 +1,66 @@
+"use server";
+
+import { after } from "next/server";
+import { requireUser } from "@/lib/auth/session";
+import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.server";
+import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, previewApply, startRead, startUpload, type Preview, type UploadStart } from "@/lib/sites/document-run";
+import type { SaveResult } from "@/lib/sites/save";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/**
+ * Documents on Prior to offer (Package C1). Each action checks the signed-in
+ * user, then runs the tested logic with their own RLS client. Only the spend
+ * ledger uses the secret key.
+ */
+async function context() {
+  const user = await requireUser();
+  return { actor: { userId: user.id, orgId: user.membership.orgId, role: user.membership.role }, db: await createSupabaseServerClient() };
+}
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+type Failed = { ok: false; error: string };
+
+export async function startUploadAction(siteId: string, file: { kind: string; mime: string; size: number }): Promise<UploadStart> {
+  const { actor, db } = await context();
+  return startUpload(db, actor, str(siteId), { kind: file?.kind, mime: file?.mime, size: file?.size });
+}
+
+export async function finishUploadAction(siteId: string, documentId: string): Promise<{ ok: true; pages: number } | Failed> {
+  const { actor, db } = await context();
+  return finishUpload(db, actor, str(siteId), str(documentId));
+}
+
+/** Reserves the worst case and returns; the read carries on after the response, and the page polls. */
+export async function readDocumentAction(siteId: string, documentId: string, pages: string): Promise<{ ok: true } | Failed> {
+  const { actor, db } = await context();
+  if (!claudeConfigured()) return { ok: false, error: "Reading documents isn't set up on this server." };
+  const secret = createSupabaseAdminClient();
+  const claude = serverDocumentClaude();
+  const started = await startRead(db, secret, claude.count, actor, str(siteId), str(documentId), str(pages));
+  if (!started.ok) return started;
+  after(async () => {
+    await executeRead(db, secret, claude.send, actor, str(siteId), started.runId, started.usageId);
+  });
+  return { ok: true };
+}
+
+/** A link to the file that works for 60 seconds (audited). */
+export async function openDocumentAction(siteId: string, documentId: string): Promise<{ ok: true; url: string } | Failed> {
+  const { actor, db } = await context();
+  return openDocument(db, actor, str(siteId), str(documentId));
+}
+
+export async function deleteDocumentAction(siteId: string, documentId: string): Promise<{ ok: true } | Failed> {
+  const { actor, db } = await context();
+  return deleteDocument(db, actor, str(siteId), str(documentId));
+}
+
+export async function previewReviewAction(siteId: string, token: string, runId: string, request: unknown): Promise<({ ok: true } & Preview) | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewApply(db, actor, str(siteId), str(token), str(runId), request);
+}
+
+export async function applyReviewAction(siteId: string, token: string, runId: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return applyReview(db, actor, str(siteId), str(token), str(runId), request);
+}

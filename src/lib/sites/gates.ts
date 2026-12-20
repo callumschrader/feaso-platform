@@ -19,7 +19,7 @@ import type { StoredResults } from "./results.ts";
 import { fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
 import { gatesCrossed, type GateKey, type SiteStatus } from "./stages.ts";
 import { adoptedOf, priceNeedsEvidence } from "./adopted.ts";
-import { PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
+import { DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const WAIVABLE_ITEMS = [
@@ -183,7 +183,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
     );
   }
 
-  const differences = by((i) => i.group === "differences");
+  const differences = by((i) => i.group === "differences" && i.field !== DOCUMENTS_FIELD);
   const unconfirmed = by((i) => i.group === "unconfirmed" && i.field !== "sales");
   const couldnt = by((i) => i.status === "Couldn't check" && i.field !== PATHWAY_FIELD);
   const sales = confirmedSalesInPrice(bundle);

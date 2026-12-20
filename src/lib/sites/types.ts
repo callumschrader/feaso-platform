@@ -162,6 +162,38 @@ export type ResearchRunRow = {
 
 export const RESEARCH_RUN_COLUMNS = "id, status, started_at, finished_at, error, steps, step_claude, step_sales, proposals, updated_at";
 
+/** An uploaded file (C1): metadata only. */
+export type DocumentRow = {
+  id: string;
+  site_id: string;
+  kind: string;
+  mime_type: string;
+  size_bytes: number;
+  page_count: number | null;
+  sha256: string | null;
+  storage_path: string;
+  status: string;
+  file_deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export const DOCUMENT_COLUMNS = "id, site_id, kind, mime_type, size_bytes, page_count, sha256, storage_path, status, file_deleted_at, created_at, updated_at";
+
+/** A read of an uploaded document (C1): research_runs with kind 'document'. */
+export type DocumentRunRow = {
+  id: string;
+  document_id: string | null;
+  status: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  step_document: Json;
+  updated_at: string;
+};
+
+export const DOCUMENT_RUN_COLUMNS = "id, document_id, status, started_at, finished_at, error, step_document, updated_at";
+
 /** Everything the site screens and the engine need for one site. */
 export type SiteBundle = {
   site: SiteRow;
@@ -173,6 +205,8 @@ export type SiteBundle = {
   planning?: PlanningRunRow | null;
   /** Latest Claude research run (5c-2), any state; null if none or not readable (Viewers). */
   researchRun?: ResearchRunRow | null;
+  /** Every read of the site's documents (C1), newest first; missing or empty if none or not readable (Viewers). */
+  documentRuns?: DocumentRunRow[];
   /** organisations.defaults */
   orgDefaults: Json;
 };

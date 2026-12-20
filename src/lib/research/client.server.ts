@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import type { DocumentClaude } from "../documents/call.ts";
 import type { ClaudeFn } from "./call.ts";
 import type { ClaudeMessage } from "./transcript.ts";
 
@@ -17,14 +18,28 @@ export function claudeConfigured(): boolean {
   return !!process.env.ANTHROPIC_API_KEY?.trim();
 }
 
-export function serverClaude(): ClaudeFn {
+function sdk(): Anthropic {
   if (process.env.VITEST) throw new Error("Tests must not call the Claude API: pass a replayed ClaudeFn.");
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) throw new Error(NO_KEY);
-  const client = new Anthropic({ apiKey, timeout: 10 * 60 * 1000, maxRetries: 2 });
+  return new Anthropic({ apiKey, timeout: 10 * 60 * 1000, maxRetries: 2 });
+}
+
+export function serverClaude(): ClaudeFn {
+  const client = sdk();
   return async (req) => {
     // The request is built and typed by call.ts; the SDK's param types lag the beta fields.
     const stream = client.beta.messages.stream(req as unknown as Parameters<typeof client.beta.messages.stream>[0]);
     return (await stream.finalMessage()) as unknown as ClaudeMessage;
+  };
+}
+
+/** Reading documents (C1): the free token count, and the paid call. */
+export function serverDocumentClaude(): DocumentClaude {
+  const client = sdk();
+  return {
+    count: async ({ model, system, messages }) =>
+      (await client.beta.messages.countTokens({ model, system, messages } as unknown as Parameters<typeof client.beta.messages.countTokens>[0])).input_tokens,
+    send: serverClaude(),
   };
 }

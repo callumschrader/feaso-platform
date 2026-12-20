@@ -30,7 +30,10 @@ import { readPlanningRun } from "./planning-view.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { readResearchRun } from "./research-run-view.ts";
 import type { StoredResults } from "./results.ts";
-import { fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
+import { latestRuns } from "./documents-view.ts";
+import { openFindings, readStepDocument } from "./document-review.ts";
+import { KIND_LABELS } from "../documents/files.ts";
+import { documentHref, fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
 import type { SiteBundle } from "./types.ts";
 
 export type GroupKey = "differences" | "unconfirmed" | "flags" | "gaps" | "duplicates";
@@ -70,6 +73,9 @@ export const PATHWAY_FIELD = "pathwayOptions";
 
 /** The adopted product's price has no sales behind it (P4): holds the `full.sales` gate item. */
 export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
+
+/** The field of document findings waiting for review (C1): on Prior to offer, not a full feasibility step or gate. */
+export const DOCUMENTS_FIELD = "documents";
 
 /** Item ids of allowances waiting for a quote or report. */
 export const ALLOWANCE_ITEM = "flags:allowance:";
@@ -139,6 +145,14 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       status: "Differs",
       href: researchHref(id, "differences"),
     });
+  }
+
+  for (const run of latestRuns(bundle.documentRuns ?? []).values()) {
+    const step = readStepDocument(run.step_document);
+    const n = openFindings(step);
+    if (!n) continue;
+    const what = `${KIND_LABELS[step!.kind]}: ${n} finding${n === 1 ? "" : "s"} to review`;
+    add({ id: `differences:document:${run.id}`, group: "differences", field: DOCUMENTS_FIELD, text: what, status: "Differs", href: documentHref(id, run.id) });
   }
 
   // --- Site area, frontage and controls: unconfirmed, or a gap --------------
@@ -317,6 +331,8 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   };
   for (const f of planning?.findings ?? []) {
     if ((f.state === "unmapped" || f.state === "unread") && f.group === "controls" && confirmedValue(f.field)) continue;
+    // An applied s10.7 certificate answers what the map didn't (C1).
+    if (f.field.startsWith("check:") && meta.checks[f.field.slice(6)]?.authority === "s10.7") continue;
     // Most LEPs have no Clause Application map: nothing to do unless it couldn't be read.
     if (f.field === "localProvisions" && f.state === "unmapped") continue;
     if (f.field === "lmr" && f.state === "unmapped") {

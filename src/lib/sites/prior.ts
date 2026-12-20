@@ -1,13 +1,12 @@
 /**
- * Prior to offer (Package A2 placeholder; Package C makes it a checklist).
+ * Prior to offer: what due diligence still has to cover. The s10.7 certificate
+ * and the vendor's contract are live rows (documents-view.ts, C1).
  * Pure, tested: the due-diligence items from docs/decisions/ux-principles-and-stages.md,
  * and the checks the best pathway option leaves for before an offer.
  */
 import type { PathwayEvaluation } from "../pathways/types.ts";
 
 export const PRIOR_ITEMS: readonly string[] = [
-  "s10.7 certificate: upload and read as the authority",
-  "Vendor's contract: title, deposited plan, 88B instrument, sewer diagram",
   "Contributions: the council's plan (or the Inner West defaults)",
   "Street lot survey",
   "Precedents in the street",

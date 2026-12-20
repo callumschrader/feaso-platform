@@ -4,6 +4,7 @@
  * entry counts as confirmed (as site area and frontage did in 4b-3), so sites
  * entered by hand behave exactly as before. Pure, tested.
  */
+import { AUTHORITIES, type Authority } from "./facts.ts";
 import type { Json, SiteRow } from "./types.ts";
 
 export const FIELD_META_KEYS = ["zone", "permissibility", "council", "lotDp", "location", "pathway"] as const;
@@ -18,7 +19,7 @@ export const META_COLUMN: Record<Exclude<FieldMetaKey, "location">, keyof SiteRo
   pathway: "pathway",
 };
 
-export type MetaEntry = { source: string | null; sourceUrl: string | null; accepted: boolean; runId: string | null; at: string | null };
+export type MetaEntry = { source: string | null; sourceUrl: string | null; accepted: boolean; runId: string | null; at: string | null; /** Set when a document gave the value (C1): a weaker source's difference is then settled. */ authority?: Authority };
 
 export type FieldMeta = { fields: Partial<Record<FieldMetaKey, MetaEntry>>; checks: Record<string, MetaEntry> };
 
@@ -31,7 +32,8 @@ const httpUrl = (v: unknown): string | null => {
 
 function entry(v: unknown): MetaEntry | null {
   if (!isObj(v)) return null;
-  return { source: str(v.source), sourceUrl: httpUrl(v.sourceUrl), accepted: v.accepted !== false, runId: str(v.runId), at: str(v.at) };
+  const authority = AUTHORITIES.find((a) => a === v.authority);
+  return { source: str(v.source), sourceUrl: httpUrl(v.sourceUrl), accepted: v.accepted !== false, runId: str(v.runId), at: str(v.at), ...(authority ? { authority } : {}) };
 }
 
 export function readFieldMeta(json: Json | undefined): FieldMeta {

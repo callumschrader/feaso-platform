@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import { CERTIFICATE_ANSWER, CONTRACT_ANSWER } from "../documents/test-documents";
+import { validateDocument } from "../documents/validate";
+import { interpret } from "../planning/interpret";
+import { lookUpPlanning } from "../planning/lookup";
+import { FIXTURES, replayFetch } from "../planning/test-fetch";
+import { entryFor, openFindings, parseDecisions, planApply, readStepDocument, reviewOf, startingDecisions, type Decisions, type StepDocument } from "./document-review";
+import { buildEngineRequest } from "./engine-request";
+import { readCertificate, readFacts } from "./facts";
+import { readFieldMeta } from "./field-meta";
+import { siteGates } from "./gates";
+import { listBasis } from "./list-block";
+import { pathwayInputs } from "./pathways";
+import { planFill, planningProposals } from "./proposals";
+import { evaluateSite } from "./results";
+import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { toResolve } from "./to-resolve";
+import type { DocumentRunRow, Json, PlanningRunRow, SiteBundle, SiteRow } from "./types";
+
+const AT = "2026-12-20T02:00:00.000Z";
+const ctx = { runId: "doc-run", userId: "u", at: AT };
+const PAGES = [1, 2, 3, 4, 5, 6, 7, 8];
+const FLOOD = "Flood planning area";
+const out = (a: unknown) => validateDocument(a, PAGES).output;
+const item = (r: ReturnType<typeof reviewOf>, id: string) => r.items.find((i) => i.id === id)!;
+const apply = (b: SiteBundle, a: unknown, change: Decisions = {}) => {
+  const r = reviewOf(b, out(a));
+  return planApply(b, r, { ...startingDecisions(r.items), ...change }, ctx);
+};
+
+describe("reviewOf", () => {
+  it("a certificate: same, new, constraints and information", () => {
+    const r = reviewOf(benchmarkBundle(0), out(CERTIFICATE_ANSWER));
+    expect(r.match).toBe("match");
+    expect(Object.fromEntries(r.items.map((i) => [i.id, i.group]))).toMatchObject({
+      "value:zone": "same",
+      "value:lep": "new",
+      "value:lotDp": "new",
+      "check:Flood planning area": "checklist",
+      "topic:complyingDevelopment": "info",
+    });
+    expect(item(r, "check:Bushfire prone land").check?.action).toBe("clear");
+    expect(item(r, `check:${FLOOD}`).check).toMatchObject({ action: "issue", note: expect.stringContaining("s10.7 certificate dated 2026-11-03, p. 4") });
+  });
+
+  it("a contract: old plan units are converted and differ, so a person decides", () => {
+    const r = reviewOf(benchmarkBundle(0), out(CONTRACT_ANSWER));
+    expect(item(r, "value:siteArea")).toMatchObject({ group: "differs", display: "607 m² (from 24 perch)", current: "600 m²" });
+    expect(item(r, "value:frontage")).toMatchObject({ group: "differs", current: "15 m" });
+    expect(startingDecisions(r.items)).not.toHaveProperty("value:siteArea");
+    expect(r.match).toBe("unknown"); // The site has no Lot / DP to compare.
+  });
+
+  it("another lot is a mismatch", () => {
+    expect(reviewOf(benchmarkBundle(0, { site: { lot_dp: "Lot 9 DP 999" } }), out(CONTRACT_ANSWER)).match).toBe("mismatch");
+  });
+
+  it("dual occupancy says nothing about a townhouse site", () => {
+    expect(item(reviewOf(townhouseBundle(), out(CERTIFICATE_ANSWER)), "value:dualOccupancy")).toMatchObject({ group: "info", why: "Not this site's development type" });
+  });
+
+  it("one document showing no easement, or part of an item, clears nothing", () => {
+    const clear = (a: object, topic: string, page: number) => ({ ...a, findings: [{ topic, status: "not affected", class: null, detail: "", page, quote: "Not affected by any such matter" }] });
+    for (const [t, a] of [
+      ["easement", clear(CONTRACT_ANSWER, "easement", 6)],
+      ["contamination", clear(CERTIFICATE_ANSWER, "contamination", 3)],
+    ] as const) {
+      const r = reviewOf(benchmarkBundle(0), out(a));
+      expect(r.items.filter((i) => i.id.startsWith("check:")).map((i) => i.group), t).toEqual(["info"]);
+      expect(r.checks).toEqual([]);
+    }
+  });
+});
+
+describe("decisions", () => {
+  const r = reviewOf(benchmarkBundle(0), out(CONTRACT_ANSWER));
+  it("every difference needs one", () => {
+    expect(parseDecisions(startingDecisions(r.items), r.items)).toEqual({ ok: false, errors: ["Site area: accept or reject it", "Frontage: accept or reject it"] });
+    expect(parseDecisions(null, r.items).ok).toBe(false);
+  });
+  it("bad figures and an empty note are refused; unknown ids are ignored", () => {
+    const base = { ...startingDecisions(r.items), "value:siteArea": { accept: false }, "value:frontage": { accept: false } };
+    const id = "check:Easements / Sydney Water sewer or stormwater assets";
+    const bad = (d: object) => parseDecisions({ ...base, [id]: { accept: true, severity: "allow", note: "Easement at rear", ...d } }, r.items).ok;
+    expect(bad({ cost: 20000, months: 2 })).toBe(true);
+    expect([bad({ cost: -1 }), bad({ cost: "20000" }), bad({ months: 1.5 }), bad({ months: 999 }), bad({ note: " " })]).toEqual([false, false, false, false, false]);
+    const ok = parseDecisions({ ...base, "value:zone": { accept: true } }, r.items);
+    expect(ok.ok && Object.keys(ok.decisions)).not.toContain("value:zone");
+  });
+});
+
+describe("entryFor", () => {
+  const check = { item: FLOOD, action: "issue" as const, note: "Flood controls apply", severity: "allow" as const, phase: "approval" };
+  it("an allowance with no figures waits as Needs review; with figures it's an Issue; a deal-breaker needs none", () => {
+    expect(entryFor(check, { accept: true, severity: "allow", cost: null, months: null }, undefined)).toEqual({ s: "Needs review", n: "Flood controls apply" });
+    expect(entryFor(check, { accept: true, severity: "allow", cost: 30000, months: 1, phase: "approval" }, undefined)).toMatchObject({ s: "Issue", sev: "allow", cost: 30000, months: 1 });
+    expect(entryFor(check, { accept: true, severity: "stop" }, undefined)).toEqual({ s: "Issue", sev: "stop", n: "Flood controls apply" });
+  });
+  it("a person's Issue keeps its choice and figures; the finding joins the note once", () => {
+    const was = { s: "Issue", sev: "allow", cost: 5000, months: 0, phase: "approval", n: "Mine" } as const;
+    const once = entryFor({ ...check, action: "note" }, { accept: true }, was);
+    expect(once).toEqual({ ...was, n: "Mine Flood controls apply" });
+    expect(entryFor({ ...check, action: "note" }, { accept: true }, once)).toEqual(once);
+  });
+});
+
+describe("planApply", () => {
+  it("writes only what was accepted, confirmed, with its source and authority", () => {
+    const b = benchmarkBundle(0);
+    const p = apply(b, CONTRACT_ANSWER, { "value:siteArea": { accept: true }, "value:frontage": { accept: false } });
+    expect(p.patch).toMatchObject({ site_area_m2: 607, site_area_accepted: true, site_area_source: "Deposited plan, p. 5", lot_dp: "Lot 12 DP 34567" });
+    expect(p.patch).not.toHaveProperty("frontage_m");
+    expect(readFacts(p.bundle.site.facts).siteArea).toMatchObject({ authority: "plan", accepted: true, value: 607 });
+    expect(p.record.items.find((i) => i.id === "value:frontage")!.decision).toBe("rejected");
+    expect(b.site.site_area_m2).toBe(600);
+  });
+
+  it("rejecting everything writes nothing", () => {
+    const r = reviewOf(benchmarkBundle(0), out(CERTIFICATE_ANSWER));
+    expect(planApply(benchmarkBundle(0), r, Object.fromEntries(r.items.map((i) => [i.id, { accept: false }])), ctx).patch).toEqual({});
+  });
+
+  it("no quote from a document reaches the site, which Viewers can read", () => {
+    for (const a of [CERTIFICATE_ANSWER, CONTRACT_ANSWER]) {
+      const text = JSON.stringify(apply(benchmarkBundle(0), a, { "value:siteArea": { accept: true }, "value:frontage": { accept: true } }).patch);
+      for (const q of [...a.values, ...a.findings].map((x) => x.quote).filter((q) => !text.includes("Local Environmental Plan") || !q.includes("Local Environmental Plan"))) expect(text).not.toContain(q);
+    }
+  });
+
+  it("a deal-breaker moves the verdict only once applied", () => {
+    const b = benchmarkBundle(0);
+    const now = new Date(AT);
+    expect(evaluateSite(b, now).summary!.verdictFull).toBe("marginal");
+    expect(evaluateSite(apply(b, CONTRACT_ANSWER).bundle, now).summary!.verdictFull).toBe("no-go");
+  });
+});
+
+describe("after the certificate is applied", () => {
+  const lookup = () => lookUpPlanning(replayFetch(["earlwood"]), FIXTURES.earlwood.address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
+
+  it("a later lookup never replaces it", async () => {
+    const l = await lookup();
+    const changed = { ...CERTIFICATE_ANSWER, values: CERTIFICATE_ANSWER.values.map((v) => (v.key === "zone" ? { ...v, text: "R3 Medium Density Residential", quote: "Zone R3 Medium Density Residential" } : v)) };
+    const b = apply(benchmarkBundle(0), changed, { "value:zone": { accept: true } }).bundle;
+    expect(b.site.zone).toBe("R3 Medium Density Residential");
+    const fill = planFill(b.site, planningProposals(l, interpret(l.layers, "2026-12-20", l.lmr?.screen ?? null), b), "later", AT);
+    const by = Object.fromEntries(fill.proposals.map((p) => [p.field, p.outcome]));
+    expect(by.zone).toBe("outranked");
+    expect(by[`check:${FLOOD}`]).toBe("outranked");
+    expect({ ...b.site, ...fill.patch }).toMatchObject({ zone: "R3 Medium Density Residential" });
+    expect(readFieldMeta(({ ...b.site, ...fill.patch } as SiteRow).field_meta).fields.zone?.authority).toBe("s10.7");
+  });
+
+  it("its findings drive the pathway land tests; affected with no class is never read as clear", async () => {
+    const l = await lookup();
+    const b = benchmarkBundle(0);
+    b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
+    const land = (x: SiteBundle) => pathwayInputs(x)!.site.land;
+    expect(land(b).flood?.certificate).toBeUndefined();
+    const after = land(apply(b, CERTIFICATE_ANSWER).bundle);
+    expect(after.flood).toMatchObject({ status: "found", certificate: true });
+    expect(after.bushfire).toEqual({ status: "not found", classes: [], certificate: true });
+    expect(after.acidSulfate).toEqual({ status: "found", classes: ["Class 5"], certificate: true });
+    const noClass = { ...CERTIFICATE_ANSWER, findings: [{ topic: "aircraftNoise", status: "affected", class: null, detail: "Aircraft noise affects the land", page: 4, quote: "The land is affected by aircraft noise" }] };
+    const x = apply(b, noClass).bundle;
+    expect(readCertificate(x.site.facts)!.findings.aircraftNoise).toEqual({ status: "affected", class: null });
+    expect(land(x).airportNoise?.status).not.toBe("not found");
+  });
+});
+
+describe("findings waiting for review", () => {
+  const step: StepDocument = { schema: 1, promptVersion: "t", model: "m", fallbackModel: null, kind: "certificate", pages: [1], output: out(CERTIFICATE_ANSWER), issues: [], review: null };
+  const run = (s: StepDocument) => ({ id: "run-d", document_id: "d", status: "ok", error: null, started_at: AT, updated_at: AT, step_document: s as unknown as Json }) as DocumentRunRow;
+  const reviewed = { ...step, review: { at: AT, by: "u", items: [] } };
+
+  it("are one To resolve item, linked to the review, that blocks no gate", () => {
+    const b = benchmarkBundle(0);
+    const results = evaluateSite(b, new Date(AT));
+    const open = { ...b, documentRuns: [run(step)] };
+    const found = toResolve(open, results).items.filter((i) => i.field === "documents");
+    expect(found).toEqual([expect.objectContaining({ id: "differences:document:run-d", href: `/sites/${b.site.id}/prior/run-d`, text: expect.stringContaining("8 findings to review") })]);
+    expect(toResolve({ ...b, documentRuns: [run(reviewed)] }, results).items.filter((i) => i.field === "documents")).toEqual([]);
+    const differences = (x: SiteBundle) => JSON.stringify(siteGates(x, results)).match(/"id":"full\.differences"[^}]*/)?.[0];
+    expect(differences(b)).toBeDefined();
+    expect(differences(open)).toBe(differences(b));
+  });
+
+  it("reading a document changes neither the engine request nor another site's list block", () => {
+    const b = benchmarkBundle(0);
+    const open = { ...b, documentRuns: [run(step)] };
+    expect(buildEngineRequest(open)).toEqual(buildEngineRequest(b));
+    expect(listBasis({ ...b, documentRuns: [] }, null, "2026-12-20")).toBe(listBasis(b, null, "2026-12-20"));
+    expect(listBasis(open, null, "2026-12-20")).not.toBe(listBasis(b, null, "2026-12-20"));
+  });
+
+  it("an unknown shape is nothing to review", () => {
+    expect([openFindings(step), openFindings(reviewed), openFindings(null)]).toEqual([8, 0, 0]);
+    expect(readStepDocument({ schema: 2, kind: "certificate" })).toBeNull();
+  });
+});
