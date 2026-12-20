@@ -1,10 +1,22 @@
 # Changelog
 
-## Package C1: documents on Prior to offer (in progress, branch `package-c1-documents`)
+## Package C1: documents on Prior to offer (20 Dec 2026, branch `package-c1-documents`)
 
 Phases and the C1 build approved 20 Dec 2026 (`docs/plans/package-c-prior-to-offer.md`).
-- **Migration** `20261220100000_site_documents` written; staging dry run shown to the owner. Not applied.
-- **Process (owner):** docs go on the feature branch before merging; list backfills become optional.
+No `ENGINE_VERSION` or `LIST_VERSION` bump; request hashes and benchmarks unchanged. Existing sites keep their verdicts.
+- **An old count on the Sites list shows "—"** with "Open the site to refresh" (or "Refreshes when its owner opens it"). Opening the site as someone who can edit it saves a fresh list block and nothing else. Prefetches don't trigger it, and the list still never runs the engine. The `--list-only` backfill is now optional.
+- **Documents on Prior to offer:** upload an s10.7 certificate, the vendor's contract, a deposited plan or a sewer diagram. PDF up to 20 MB, PNG or JPG up to 7 MB, 20 files per site. The server checks the real contents; the file name is never kept. Files open through a 60-second link, recorded in the audit log.
+- **Who:** files are for the site's owner and Admins. Analysts on a shared site see the findings. Viewers see neither.
+- **Reading** (Opus 5.5, medium effort, no tools): a free token count, then the worst case is reserved and the actual cost settled. Only the chosen pages are sent. Names, prices and contact details aren't asked for, and phone numbers and emails are stripped. Spend shows as "Document".
+- **Review before anything changes:** each finding is Same, Differs (a person must decide), New, a constraint, or information only. The verdict, margin, max offer and recommended pathway are shown before and after, above Apply. A document for another or an unknown property is blocked until someone confirms it.
+- **Constraints:** an allowance with no figures yet is saved as "Needs review". A person's existing Issue keeps its choice and figures. One document showing no easement never clears the easement item.
+- **Authority:** what a certificate or plan gave is confirmed, and later lookups and research can't replace it. Applied certificate findings feed the pathway land tests.
+- **To resolve** lists findings waiting for review. They block no gate (the gate into Offer made is C3).
+- **Removing files:** "Delete file, keep findings"; deleting a site deletes its files first, and the site stays if they can't be deleted. Admin → Sites lists files on sites Not proceeding for 90 days for one-click removal; nothing goes by itself.
+- **Storage line** on Admin → Sites, with a warning at 80% of 1 GB. Supabase's 1 GB is for the whole organisation, not per project, so the line counts this project only and says so.
+- **Migration** `20261220100000_site_documents`: applied to staging (20 Dec 2026, with the owner's approval). **Not applied to production.**
+- **Not checked live yet:** the paid Claude check (`npm run live:document`) waits for the owner's go-ahead.
+- **Process (owner):** docs go on the feature branch before merging; list backfills are optional.
 
 ## Checklist issue severity (20 Dec 2026, branch `checklist-issue-severity`)
 

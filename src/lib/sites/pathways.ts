@@ -20,7 +20,7 @@ import type { RulePack } from "../rules/types.ts";
 import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
-import { lmrOf, readFacts } from "./facts.ts";
+import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
 import { moneyShort } from "./format.ts";
 import { formOf, jurisdictionOf, zoneCode } from "./pack-proposals.ts";
 import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
@@ -50,6 +50,18 @@ function coreOf(bundle: SiteBundle): CoreInputs | null {
 /** Lot areas the site's two Torrens lots would have, and a survey of the street's lots: no screen records these yet (P4). */
 export type PathwayExtras = Pick<PathwaySite, "lots" | "streetLots">;
 
+const CERTIFICATE_LAYERS: Record<string, string> = { heritage: "heritage", flood: "flood", bushfire: "bushfire", landslip: "landslide", acidSulfate: "acidSulfate", aircraftNoise: "airportNoise" };
+/** Layers the rules judge by class. */
+const NEEDS_CLASS = ["acidSulfate", "airportNoise"];
+
+/** "Affected" with no class keeps the map's class; with neither it can't be judged, so it's never read as clear. */
+function certified(c: CertificateFinding, map: MapLand | undefined, byClass: boolean): MapLand {
+  if (c.status === "not affected") return { status: "not found", classes: [], certificate: true };
+  if (c.class) return { status: "found", classes: [c.class], certificate: true };
+  if (!byClass) return { status: "found", classes: map?.status === "found" ? map.classes : [], certificate: true };
+  return map?.status === "found" ? map : { status: "failed", classes: [] };
+}
+
 export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): { site: PathwaySite; money: PathwayMoney } | null {
   if (devTypeOf(stored) !== "duplex" || !stored.planning) return null;
   const bundle = { ...evaluationBasis(stored), planning: stored.planning };
@@ -71,6 +83,12 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
   const land: Record<string, MapLand> = Object.fromEntries(
     layers.map((l) => [l.key, { status: l.status, classes: l.features.map((f) => text(f.ANEF_CODE) || text(f.LAY_CLASS) || text(f.d_Category) || text(f.Category)) }]),
   );
+  // An applied s10.7 certificate outranks the hazard maps (C1).
+  const certificate = readCertificate(s.facts)?.findings ?? {};
+  for (const [topic, layer] of Object.entries(CERTIFICATE_LAYERS)) {
+    const c = certificate[topic];
+    if (c) land[layer] = certified(c, land[layer], NEEDS_CLASS.includes(layer));
+  }
   const lotSize = layers.find((l) => l.key === "lotSize")?.status;
   const recorded = lmrOf(s);
   const lmr: LmrAnswer = recorded?.value ?? screen?.state ?? "unread";

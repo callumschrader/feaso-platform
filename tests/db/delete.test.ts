@@ -34,7 +34,7 @@ describe("Admin → Sites", () => {
     const id = await siteWithChildren(`${w.runId} listed`);
     const rows = await listSitesForAdmin(w.users.aAdmin.client, w.orgA);
     const row = rows!.find((r) => r.id === id)!;
-    expect(row.counts).toEqual({ scenarios: 1, sales: 1, researchRuns: 1, lenderTerms: 0, reports: 0 });
+    expect(row.counts).toEqual({ scenarios: 1, sales: 1, researchRuns: 1, lenderTerms: 0, reports: 0, files: 0 });
     expect(rows!.every((r) => r.id !== w.b.site)).toBe(true);
   });
 

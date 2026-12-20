@@ -23,7 +23,11 @@ import { FULL_STEPS, stepCounts, type FullStep } from "./routes.ts";
 import type { ResolveItem } from "./to-resolve.ts";
 import type { SiteBundle } from "./types.ts";
 
-/** Bump when the To resolve or recommendation rules change, then run `recalc:results -- --list-only`. */
+/**
+ * Bump when the To resolve or recommendation rules change. Nothing else is
+ * needed: the list shows "—" for older blocks, and each site saves a fresh one
+ * when it's next opened or saved (`recalc:results -- --list-only` is optional).
+ */
 export const LIST_VERSION = 2;
 
 export type ArchivedSnapshot = {
@@ -67,7 +71,7 @@ function readArchived(bundle: SiteBundle): ArchivedSnapshot | undefined {
 
 type RunRef = { id: string; updated_at: string };
 /** What the basis reads: a full bundle, or the list's lighter one (runs by id and version only). */
-export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun"> & { planning?: RunRef | null; researchRun?: RunRef | null };
+export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun" | "documentRuns"> & { planning?: RunRef | null; researchRun?: RunRef | null; documentRuns?: readonly RunRef[] };
 
 /** Not read by the To resolve rules: changing them leaves the block current. */
 const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_proceeding", "visibility", "active_scenario_id", "updated_at"];
@@ -88,6 +92,8 @@ export function listBasis(b: BasisBundle, packId: string | null, today: string):
       sales: b.sales.map((s) => `${s.id}:${s.updated_at}`).sort(),
       planning: run(b.planning),
       research: run(b.researchRun),
+      // Only once a document has been read, so every other site's block stays current.
+      ...(b.documentRuns?.length ? { documents: b.documentRuns.map((r) => `${r.id}:${r.updated_at}`).sort() } : {}),
       packs: packsKey(packId, today),
     }),
   );

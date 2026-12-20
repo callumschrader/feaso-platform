@@ -4,7 +4,7 @@
  *   /sites/[id]                 overview
  *   /sites/[id]/quick           quick screen (editor or read-only)
  *   /sites/[id]/full/[step]     full feasibility steps (A2): pathway, site, product, sales, costs, finance
- *   /sites/[id]/prior           prior to offer (A2 placeholder; Package C)
+ *   /sites/[id]/prior           prior to offer; /prior/[runId] reviews one document's findings (C1)
  *   /sites/[id]/research        planning lookup and Claude research
  *
  * Old links still work: /sites/[id]?tab=x (before A1) and /sites/[id]/full?tab=x
@@ -29,6 +29,8 @@ export const siteHref = (id: string) => base(id);
 export const quickHref = (id: string, anchor?: string) => `${base(id)}/quick${hash(anchor)}`;
 export const fullHref = (id: string, step: FullStep = "pathway", anchor?: string) => `${base(id)}/full/${step}${hash(anchor)}`;
 export const priorHref = (id: string) => `${base(id)}/prior`;
+/** Reviewing what one document said (C1). */
+export const documentHref = (id: string, runId: string) => `${base(id)}/prior/${encodeURIComponent(runId)}`;
 export const researchHref = (id: string, anchor?: string) => `${base(id)}/research${hash(anchor)}`;
 
 /** The working view for the site's mode: the quick screen, or the full feasibility (from its first step). */
@@ -90,7 +92,7 @@ export function stepOfField(field: string): FullStep | null {
   if (field === "pathwayOptions") return "pathway";
   if (field === "sales") return "sales";
   if (field === "purchase" || field === "contrib") return "costs";
-  if (field === "research" || field === "inputs") return null;
+  if (field === "research" || field === "inputs" || field === "documents") return null;
   return "site";
 }
 

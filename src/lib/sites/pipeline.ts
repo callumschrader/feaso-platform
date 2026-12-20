@@ -16,12 +16,12 @@ export type Pipeline = { rows: PipelineRow[]; counts: Record<StageFilter, number
 export async function loadPipeline(
   userDb: SupabaseClient,
   privilegedDb: SupabaseClient,
-  user: { orgId: string; role: "admin" | "analyst" | "viewer" },
+  user: { orgId: string; role: "admin" | "analyst" | "viewer"; userId?: string },
   query: ListQuery,
 ): Promise<Pipeline> {
   const res = await userDb
     .from("sites")
-    .select("id, name, address, site_area_m2, council, status, updated_at, active_scenario_id, pathway_decision, not_proceeding")
+    .select("id, created_by, name, address, site_area_m2, council, status, updated_at, active_scenario_id, pathway_decision, not_proceeding")
     .eq("org_id", user.orgId)
     .order("updated_at", { ascending: false })
     .limit(LIST_LIMIT);
@@ -47,6 +47,6 @@ export async function loadPipeline(
   });
   const [current] = await Promise.all([checkCurrent, loadScenarios]);
 
-  const rows = sites.map((s) => pipelineRow(s, scenarios.get(s.active_scenario_id ?? "") ?? null, current.get(s.id) ?? null, user.role === "viewer"));
+  const rows = sites.map((s) => pipelineRow(s, scenarios.get(s.active_scenario_id ?? "") ?? null, current.get(s.id) ?? null, user.role === "viewer", user.role === "admin" || s.created_by === user.userId));
   return { rows: sortRows(rows, query.sort, query.dir), counts: stageCounts(all), total: all.length };
 }

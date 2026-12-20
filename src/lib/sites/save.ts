@@ -24,10 +24,10 @@ import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-ty
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
 import { blockingItems, canWaiveSales, GATE_OPEN, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
 import { movesFrom } from "./archive.ts";
-import { resultsToStore, sinceArchived, type SinceArchived } from "./list-block.ts";
+import { listBlock, listBlockCurrent, readListBlock, resultsToStore, sinceArchived, type SinceArchived } from "./list-block.ts";
 import { loadSiteBundle } from "./load.ts";
 import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
-import { evaluateSite } from "./results.ts";
+import { evaluateSite, readStoredResults, type StoredResults } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
 import { nearMissOnFile, nearMissRow, parseNearMissAdd, readNearMisses } from "./near-misses.ts";
@@ -105,6 +105,30 @@ export async function refreshResults(db: SupabaseClient, siteId: string, now: Da
     await storeResults(db, siteId, now, opts);
   } catch (e) {
     console.error("results refresh failed:", e instanceof Error ? e.message : "unknown");
+  }
+}
+
+/**
+ * Saves a fresh Sites list block when someone who may edit the site opens it
+ * and the saved one is old (the rules, a rule pack or the site changed). Only
+ * the block: the saved verdict, margin, max offer and their date stay as they
+ * are. Returns the bundle to carry on with, its version included, so the
+ * page's token matches what's now saved. Never fails the page.
+ */
+export async function refreshListBlock(db: SupabaseClient, actor: Actor, bundle: SiteBundle, results: StoredResults | null, now: Date = new Date()): Promise<SiteBundle> {
+  const sc = bundle.scenario;
+  const stored = readStoredResults(sc?.results);
+  if (!sc || !stored || !results || !canEdit(actor, bundle.site)) return bundle;
+  try {
+    if (listBlockCurrent(readListBlock(stored.list), bundle, sydneyDay(now))) return bundle;
+    const next = { ...stored, list: listBlock(bundle, results, now) };
+    const res = await db.from("scenarios").update({ results: next }).eq("id", sc.id).eq("updated_at", sc.updated_at).select("updated_at");
+    const saved = res.data?.[0] as { updated_at: string } | undefined;
+    if (res.error || !saved) return bundle;
+    return { ...bundle, scenario: { ...sc, results: next as unknown as Json, updated_at: saved.updated_at } };
+  } catch (e) {
+    console.error("list refresh failed:", e instanceof Error ? e.message : "unknown");
+    return bundle;
   }
 }
 

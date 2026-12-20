@@ -10,7 +10,7 @@ import { siteGates, type SiteGates } from "@/lib/sites/gates";
 import { sinceArchived, type SinceArchived } from "@/lib/sites/list-block";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
-import { canEdit } from "@/lib/sites/save";
+import { canEdit, refreshListBlock } from "@/lib/sites/save";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import type { SiteBundle } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -83,8 +83,11 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
     }
   }
 
+  const actor = { userId: user.id, orgId: user.membership.orgId, role };
+  const editable = canEdit(actor, bundle.site);
+  // Before anything reads the version token: this save moves it.
+  if (editable) bundle = await refreshListBlock(supabase, actor, bundle, results);
   const req = buildEngineRequest(bundle);
-  const editable = canEdit({ userId: user.id, orgId: user.membership.orgId, role }, bundle.site);
   const stage = siteGates(bundle, results);
   // Who adopted or archived it: a name only when this person may read it.
   const orgId = bundle.site.org_id;

@@ -8,7 +8,7 @@ import type { Measure, PathwayId, RouteId, RuleKind } from "../rules/types.ts";
 export type Fact = { value: number | null; confirmed: boolean };
 
 /** A hazard or planning map at the site: what's on it, or that it couldn't be read. */
-export type MapLand = { status: "found" | "not found" | "failed"; classes: string[] };
+export type MapLand = { status: "found" | "not found" | "failed"; classes: string[]; /** The answer is an applied s10.7 certificate's (C1). */ certificate?: true };
 
 /** "check": near a station or centre, but the walk isn't known. "unread": the screen hasn't run. */
 export type LmrAnswer = "inside" | "outside" | "check" | "unread";

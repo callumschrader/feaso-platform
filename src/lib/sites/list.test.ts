@@ -61,12 +61,12 @@ describe("pipelineRow", () => {
       address: null,
       updated: "2026-12-12T00:00:00.000Z",
       resultsOld: false,
-      listOld: false,
+      listOld: null,
     });
   });
 
   it("a Viewer's row has no count and no recommendation; an adopted pathway shows to everyone", () => {
-    expect(pipelineRow(site(), scenario(), { results: true, list: false }, true)).toMatchObject({ pathway: null, toResolve: null, listOld: false });
+    expect(pipelineRow(site(), scenario(), { results: true, list: false }, true)).toMatchObject({ pathway: null, toResolve: null, listOld: null });
     const snap = { inputs: {}, controls: {}, variations: {}, route: null, permissibility: null, meta: {}, title: null };
     const pathway_decision = {
       pathway: "semi_torrens",
@@ -85,14 +85,18 @@ describe("pipelineRow", () => {
   });
 
   it("no saved block: blanks, never zero or 'none'", () => {
-    expect(pipelineRow(site(), scenario({ list: null }), { results: true, list: false }, false)).toMatchObject({ toResolve: null, pathway: null, council: "Waverley", packed: false, listOld: false });
+    expect(pipelineRow(site(), scenario({ list: null }), { results: true, list: false }, false)).toMatchObject({ toResolve: null, pathway: null, council: "Waverley", packed: false, listOld: null });
     expect(pipelineRow(site(), null, null, false)).toMatchObject({ verdict: null, toResolve: null, resultsOld: false });
   });
 
-  it("flags old results and an old count separately; an unanswered check flags nothing", () => {
-    expect(pipelineRow(site(), scenario(), { results: false, list: false }, false)).toMatchObject({ resultsOld: true, listOld: true });
-    expect(pipelineRow(site(), scenario(), { results: true, list: false }, false)).toMatchObject({ resultsOld: false, listOld: true });
-    expect(pipelineRow(site(), scenario(), null, false)).toMatchObject({ resultsOld: false, listOld: false });
+  it("an old count and recommendation are never shown, only how to refresh them; old results are flagged separately", () => {
+    expect(pipelineRow(site(), scenario(), { results: false, list: false }, false)).toMatchObject({ resultsOld: true, listOld: "open", toResolve: null, pathway: null, marginOnCost: 0.199 });
+    expect(pipelineRow(site(), scenario(), { results: true, list: false }, false)).toMatchObject({ resultsOld: false, listOld: "open" });
+    // Someone who can't edit the site can't refresh it.
+    expect(pipelineRow(site(), scenario(), { results: true, list: false }, false, false)).toMatchObject({ listOld: "owner", toResolve: null });
+    // A block saved under older rules counts as old before any check.
+    expect(pipelineRow(site(), scenario({ list: { ...list, version: LIST_VERSION - 1 } }), null, false)).toMatchObject({ listOld: "open", toResolve: null });
+    expect(pipelineRow(site(), scenario(), null, false)).toMatchObject({ resultsOld: false, listOld: null, toResolve: 4 });
   });
 
   it("townhouses, and nothing to recommend", () => {

@@ -40,7 +40,7 @@ async function SiteList({ searchParams }: { searchParams: Search }) {
   const { orgId, role } = user.membership;
   let list: Pipeline;
   try {
-    list = await sitesPipeline({ orgId, role }, query);
+    list = await sitesPipeline({ orgId, role, userId: user.id }, query);
   } catch (e) {
     console.error("sites list failed:", e instanceof Error ? e.message : "unknown");
     return (
@@ -158,18 +158,23 @@ function Verdict({ r }: { r: PipelineRow }) {
 }
 
 function ToResolve({ r }: { r: PipelineRow }) {
-  if (r.toResolve === null) return <>—</>;
+  if (r.toResolve === null) {
+    return (
+      <>
+        —
+        {r.listOld && (
+          <span data-testid="count-out-of-date" className="mt-1 block text-xs text-olive/75" title="The rules, the site or its research have changed since this was worked out">
+            {r.listOld === "open" ? "Open the site to refresh" : "Refreshes when its owner opens it"}
+          </span>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <span data-to-resolve={r.toResolve} className={`inline-block min-w-8 rounded-full px-2.5 py-0.5 text-center text-sm font-semibold ${r.toResolve ? "bg-olive text-cream" : "border border-olive/40"}`}>
         {r.toResolve}
       </span>
-      {/* Out-of-date results already say so beside the verdict. */}
-      {r.listOld && !r.resultsOld && (
-        <span data-testid="count-out-of-date" className="mt-1 block text-xs text-olive/75" title="The site, its research or the rules have changed since this count was saved">
-          Count out of date
-        </span>
-      )}
     </>
   );
 }

@@ -17,7 +17,7 @@ import { loadPipeline } from "@/lib/sites/pipeline";
 import { decideProposal, runPlanningLookup } from "@/lib/sites/planning-run";
 import { applyRecalc, figuresKey, planRecalc } from "@/lib/sites/recalc";
 import { evaluateSite } from "@/lib/sites/results";
-import { createSite, moveStage, NOT_ALLOWED, NOT_FOUND, saveEdit, setVariation, storeResults, type Actor } from "@/lib/sites/save";
+import { createSite, moveStage, NOT_ALLOWED, NOT_FOUND, refreshListBlock, saveEdit, setVariation, storeResults, type Actor } from "@/lib/sites/save";
 import { currencyOf } from "@/lib/sites/staleness";
 import { seedFeasoSites } from "./feaso-fixtures";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
@@ -38,7 +38,7 @@ const actor = (u: TestUser, role: Actor["role"], org?: string): Actor => ({ user
 const token = async (db: SupabaseClient, id: string) => versionToken((await loadSiteBundle(db, id, { includeResearch: false }))!);
 const row = async (id: string) => must(await w.admin.from("sites").select("*").eq("id", id).single(), "site") as Record<string, unknown>;
 const resultsOf = async (id: string) => (await loadSiteBundle(w.admin, id, { includeResearch: true }))!.scenario!.results as Record<string, unknown>;
-const list = (u: TestUser, role: Actor["role"], stage?: string, org = w.orgA) => loadPipeline(u.client, w.admin, { orgId: org, role }, parseListQuery({ stage }));
+const list = (u: TestUser, role: Actor["role"], stage?: string, org = w.orgA) => loadPipeline(u.client, w.admin, { orgId: org, role, userId: u.id }, parseListQuery({ stage }));
 const me = () => actor(w.users.aAnalyst1, "analyst");
 const db = () => w.users.aAnalyst1.client;
 
@@ -96,7 +96,7 @@ describe("the saved count and recommendation", () => {
     const r = rows.find((x) => x.id === site)!;
     const block = readListBlock((await resultsOf(site)).list)!;
     expect(block.pathway).not.toBeNull();
-    expect(r).toMatchObject({ toResolve: block.toResolve, packed: true, resultsOld: false, listOld: false, pathway: { mark: "Recommended", text: block.pathway!.label } });
+    expect(r).toMatchObject({ toResolve: block.toResolve, packed: true, resultsOld: false, listOld: null, pathway: { mark: "Recommended", text: block.pathway!.label } });
     // The mocks are wired: a site page's calculation does count.
     const b = (await loadSiteBundle(w.admin, site, { includeResearch: true }))!;
     siteGates(b, evaluateSite(b));
@@ -116,9 +116,58 @@ describe("the saved count and recommendation", () => {
   it("a change the app didn't save shows as out of date", async () => {
     must(await w.admin.from("sites").update({ checks: { "Flood planning area": { s: "Issue", n: "" } } }).eq("id", site).select("id"), "edit");
     const r = (await list(w.users.aAnalyst1, "analyst")).rows.find((x) => x.id === site)!;
-    expect(r.listOld || r.resultsOld).toBe(true);
+    expect(r.listOld).not.toBeNull();
+    expect(r).toMatchObject({ toResolve: null, pathway: null });
     expect(await storeResults(w.admin, site)).toBe(true);
     await expectCurrent(site, "stored again");
+  });
+});
+
+describe("an old count, refreshed by opening the site", () => {
+  /** As if the To resolve rules had changed since the block was saved. */
+  const age = async () => {
+    const b = (await loadSiteBundle(w.admin, site, { includeResearch: true }))!;
+    const results = b.scenario!.results as Record<string, unknown>;
+    must(await w.admin.from("scenarios").update({ results: { ...results, list: { ...(results.list as object), version: 1 } } }).eq("id", b.scenario!.id).select("id"), "age");
+  };
+  const open = async (u: TestUser, role: Actor["role"]) => {
+    const b = (await loadSiteBundle(u.client, site, { includeResearch: role !== "viewer" }))!;
+    return refreshListBlock(u.client, actor(u, role), b, evaluateSite(b));
+  };
+  const shown = async (u: TestUser, role: Actor["role"]) => {
+    const { rows } = await loadPipeline(u.client, w.admin, { orgId: w.orgA, role, userId: u.id }, parseListQuery({}));
+    return rows.find((r) => r.id === site)!;
+  };
+
+  it("shows — on the list, and says who can refresh it", async () => {
+    await age();
+    expect(await shown(w.users.aAnalyst1, "analyst")).toMatchObject({ toResolve: null, pathway: null, listOld: "open" });
+    expect(await shown(w.users.aAdmin, "admin")).toMatchObject({ toResolve: null, listOld: "open" });
+    expect(await shown(w.users.aAnalyst2, "analyst")).toMatchObject({ toResolve: null, listOld: "owner" });
+    expect(await shown(w.users.aViewer, "viewer")).toMatchObject({ toResolve: null, listOld: null });
+  });
+
+  it("someone who can't edit the site doesn't refresh it, even with a forged role", async () => {
+    const before = await resultsOf(site);
+    await open(w.users.aAnalyst2, "analyst");
+    await open(w.users.aViewer, "viewer");
+    await open(w.users.aAnalyst2, "admin");
+    expect(await resultsOf(site)).toEqual(before);
+  });
+
+  it("its owner's opening saves only the block, and the next save isn't a conflict", async () => {
+    const before = await resultsOf(site);
+    const b = await open(w.users.aAnalyst1, "analyst");
+    const { list: block, ...rest } = await resultsOf(site);
+    const { list: _old, ...was } = before;
+    expect(rest).toEqual(was);
+    expect(_old).not.toEqual(block);
+    await expectCurrent(site, "opened");
+    expect((await shown(w.users.aAnalyst1, "analyst")).listOld).toBeNull();
+    // The page's version is the one now saved; a second opening writes nothing.
+    expect(versionToken(b)).toBe(await token(db(), site));
+    expect(versionToken(await open(w.users.aAnalyst1, "analyst"))).toBe(versionToken(b));
+    expect(await saveEdit(db(), me(), site, versionToken(b), "costs", { inputs: { demo: 41000 } })).toEqual({ ok: true });
   });
 });
 

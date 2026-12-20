@@ -23,7 +23,7 @@ export type ReportRow = {
   byUserId: string | null;
   models: string[];
   unpriced: string[];
-  kind: "research" | "paste_sales";
+  kind: "research" | "paste_sales" | "document";
   status: "reserved" | "settled" | "released";
   notSettled: boolean;
   siteName: string | null;
@@ -110,7 +110,7 @@ export function yearTotals(rows: ReportRow[], fy: number): YearTotals {
   return { months, total: { calls: total.calls, usd: r6(total.usd), aud: r4(total.aud), reservedAud: r4(total.reservedAud) } };
 }
 
-export const KIND_LABEL = { research: "Research", paste_sales: "Paste extraction" } as const;
+export const KIND_LABEL = { research: "Research", paste_sales: "Paste extraction", document: "Document" } as const;
 
 export function statusLabel(r: Pick<ReportRow, "status" | "notSettled" | "costAud" | "reservedAud">): string {
   if (r.status === "settled") return r.costAud !== null && r.costAud > r.reservedAud ? "Settled, over the estimate" : "Settled";

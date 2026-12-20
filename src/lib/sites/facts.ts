@@ -10,7 +10,7 @@
  */
 import type { Json, SiteRow } from "./types.ts";
 
-export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage"] as const;
+export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title"] as const;
 export type FactKey = (typeof FACT_KEYS)[number];
 
 export const AUTHORITIES = ["map", "cadastre", "user", "plan", "s10.7"] as const;
@@ -112,12 +112,29 @@ export function settled(current: Authority | null, incoming: Authority): boolean
   return current !== null && AUTHORITY_RANK[current] >= SETTLES_AT_RANK && AUTHORITY_RANK[current] > AUTHORITY_RANK[incoming];
 }
 
+/** A control's value that came from an applied s10.7 certificate (controls keep only a source line; see document-review.ts). */
+export const certificateSource = (source: string | null | undefined): boolean => /^s10\.7 certificate\b/.test(source ?? "");
+
 /** Facts the user hasn't confirmed yet, among those the app asks them to confirm. */
 export const CONFIRMABLE_FACTS = ["localProvisions", "lotSizeMap", "siteType"] as const satisfies readonly FactKey[];
 
 export function unconfirmedFacts(site: Pick<SiteRow, "facts">): (typeof CONFIRMABLE_FACTS)[number][] {
   const f = readFacts(site.facts);
   return CONFIRMABLE_FACTS.filter((k) => f[k] && !f[k]!.accepted);
+}
+
+/** What an applied s10.7 certificate says about each constraint (C1). Viewers can read it: never a quote. */
+export type CertificateFinding = { status: "affected" | "not affected"; class: string | null };
+export type Certificate = { date: string | null; findings: Record<string, CertificateFinding> };
+
+export function readCertificate(facts: Json | undefined): Certificate | null {
+  const v = readFacts(facts).certificate?.value;
+  if (!isObj(v) || !isObj(v.findings)) return null;
+  const findings: Certificate["findings"] = {};
+  for (const [topic, f] of Object.entries(v.findings)) {
+    if (isObj(f) && (f.status === "affected" || f.status === "not affected")) findings[topic] = { status: f.status, class: str(f.class) };
+  }
+  return { date: str(v.date), findings };
 }
 
 /** The low and mid-rise housing answer the site holds (null when the lookup hasn't run). */

@@ -1,16 +1,25 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Section } from "@/components/feaso/bits";
+import { Notice } from "@/components/ui";
+import { claudeConfigured } from "@/lib/research/client.server";
+import { documentGroups } from "@/lib/sites/documents-view";
+import { DOCUMENT_COLUMNS, type DocumentRow } from "@/lib/sites/types";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DOCUMENT_CHECKS, pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
 import { councilChecks } from "@/lib/sites/pathways";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
 import { loadSitePage } from "../site-data";
+import { DocumentRows } from "./documents";
 
 export const metadata: Metadata = { title: "Prior to offer · JACulator" };
 
+// Reading a document carries on after its server action returns (after()), for up to 5 minutes.
+export const maxDuration = 300;
+
 type Props = { params: Promise<{ id: string }> };
 
-/** Prior to offer (A2 placeholder): what due diligence will cover. Package C turns it into the checklist and the offer pack. */
+/** Prior to offer: the s10.7 certificate and the vendor's contract (C1), and what else due diligence covers. */
 export default function PriorPage({ params }: Props) {
   return (
     <Suspense fallback={<Loading />}>
@@ -35,15 +44,23 @@ async function PriorContent({ params }: Props) {
   const d = load.data;
   const fromPathway = pathwayChecks(d.stage.evaluation, d.adoption?.adopted?.key);
   const council = councilChecks(d.bundle);
+  // Viewers see neither files nor findings.
+  const docs = d.author ? await (await createSupabaseServerClient()).from("site_documents").select(DOCUMENT_COLUMNS).eq("site_id", id).order("created_at") : null;
+  const groups = docs && !docs.error ? documentGroups(docs.data as unknown as DocumentRow[], d.bundle.documentRuns ?? [], new Date()) : null;
   return (
     <SiteFrame data={d} current="prior">
       <div className="space-y-6" data-testid="prior-to-offer">
+        {d.author && (
+          <Section title="Documents" intro="Upload the certificate and contract, have Claude read them, then review what they say. Nothing on the site changes until you apply it.">
+            {groups ? <DocumentRows siteId={id} groups={groups} editable={d.editable} available={claudeConfigured()} /> : <Notice tone="error">Couldn&apos;t load the documents. Reload to try again.</Notice>}
+          </Section>
+        )}
         <section aria-label="Coming next" className="space-y-1 rounded-xl border-2 border-dashed border-olive/25 bg-white/50 p-4" data-testid="prior-coming">
-          <h2 className="font-semibold">Coming in Package C</h2>
+          <h2 className="font-semibold">Coming next</h2>
           <p className="text-sm">
-            s10.7 and contract uploads, contributions, street lot survey, lender terms, quotes, and the offer pack (max offer, walk-away price, recommended conditions and a risk register).
+            Contributions, street lot survey, lender terms, quotes, and the offer pack (max offer, walk-away price, recommended conditions and a risk register).
           </p>
-          <p className="text-sm text-olive/75">Until then, this page lists what due diligence will cover. Nothing here is tracked yet, and moving to Offer made has no gate.</p>
+          <p className="text-sm text-olive/75">Until then, the lists below show what due diligence covers. They aren&apos;t tracked yet, and moving to Offer made has no gate.</p>
         </section>
         {fromPathway && fromPathway.checks.length > 0 && (
           <Section title="To check before an offer" intro={`Left open by the best pathway option, ${fromPathway.option}: no map settles them.`}>

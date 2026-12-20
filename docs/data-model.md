@@ -103,7 +103,7 @@ Unique (org_id, user_id).
 - The old tool's imported research (`kind = 'imported'`) is still shown, under "Earlier research (imported)".
 
 ### site_documents (Package C1)
-Migration `20261220100000_site_documents`: **written, not yet applied to staging or production.** One row per uploaded file: metadata only, never the uploader's file name or anything read from the document. The files are in the private bucket `site-documents`.
+Migration `20261220100000_site_documents`: applied to staging (20 Dec 2026), **not yet to production.** One row per uploaded file: metadata only, never the uploader's file name or anything read from the document. The files are in the private bucket `site-documents`.
 | Column | Type | Notes |
 | --- | --- | --- |
 | org_id, site_id | uuid | cascade on site delete (the app deletes the files first) |

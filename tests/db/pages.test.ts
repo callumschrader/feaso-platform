@@ -21,6 +21,7 @@ import { executeResearch, startResearch } from "@/lib/sites/research-run";
 import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
+import { seedReadDocument } from "./document-fixtures";
 import { totp } from "./totp";
 
 const BASE = process.env.E2E_BASE_URL;
@@ -697,13 +698,73 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       ok(await w.admin.from("scenarios").update({ mode: "quick" }).eq("site_id", id), "reset mode");
     });
 
+    it("Documents (C1): the owner and Admins get the files, an Analyst on a shared site the findings, a Viewer neither", async () => {
+      const me = w.users.aAnalyst1;
+      const made = await createSite(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A documents", address: "43 Prince Edward Avenue, Earlwood", share: true });
+      if (!made.ok) throw new Error(made.error);
+      const id = made.siteId;
+      const runId = await seedReadDocument(w, id);
+      const prior = `/sites/${id}/prior`;
+      const review = `${prior}/${runId}`;
+      const owner = await cookieFor(me);
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      const reader = await cookieFor(w.users.aAnalyst2);
+      const viewer = await cookieFor(w.users.aViewer);
+
+      for (const cookie of [owner, admin]) {
+        const page = (await get(prior, cookie)).body;
+        expect(page).toContain('data-document-status="8 to review"');
+        expect(page).toContain('type="file"');
+        expect(text(page)).toContain("Delete file, keep findings");
+        expect(page).toContain(`href="${review}"`);
+        const r = (await get(review, cookie)).body;
+        expect(r).toContain('data-testid="apply-review"');
+        expect(text(r)).toContain("The land is subject to flood related development controls");
+      }
+      const shared = (await get(prior, reader)).body;
+      expect(shared).toContain('data-document-status="8 to review"');
+      expect(shared).not.toContain('type="file"');
+      expect(text(shared)).not.toContain("Get file link");
+      const findings = (await get(review, reader)).body;
+      expect(findings).toContain('data-review="value:lep"');
+      expect(findings).not.toContain('data-testid="apply-review"');
+
+      expect((await get(prior, viewer)).body).not.toContain('data-testid="documents-certificate"');
+      const none = (await get(review, viewer)).body;
+      expect(text(none)).toContain("There are no findings here.");
+      expect(text(none)).not.toContain("flood related development controls");
+
+      // To resolve on the overview links to the review.
+      expect((await get(`/sites/${id}`, owner)).body).toContain(review);
+      // Admin → Sites: the usage line, for this project only.
+      const sites = await get("/admin/sites", admin);
+      expect(sites.body).toContain('data-testid="storage-used"');
+      expect(text(sites.body)).toContain("shared by every project in the same Supabase organisation");
+    });
+
+    it("An old count: — on the Sites list; a prefetch leaves it, opening the site refreshes it", async () => {
+      const id = w.a.sharedSite;
+      const cookie = await cookieFor(w.users.aAnalyst1);
+      const saved = async () => must(await w.admin.from("scenarios").select("id, results").eq("site_id", id).single(), "scenario") as { id: string; results: { list?: { version: number } } };
+      await get(`/sites/${id}`, cookie);
+      const was = await saved();
+      ok(await w.admin.from("scenarios").update({ results: { ...was.results, list: { ...was.results.list, version: 1 } } }).eq("id", was.id), "age");
+      expect((await get("/", cookie)).body).toContain('data-testid="count-out-of-date"');
+      // What the browser sends for a link on screen (it follows the redirect that adds _rsc).
+      const pre = await fetch(`${BASE}/sites/${id}`, { headers: { cookie, rsc: "1", "next-router-prefetch": "1", "next-router-segment-prefetch": "/_tree" } });
+      await pre.text();
+      expect(pre.status).toBe(200);
+      expect((await saved()).results.list!.version).toBe(1);
+      await get(`/sites/${id}`, cookie);
+      expect((await saved()).results.list!.version).toBeGreaterThan(1);
+    });
+
     it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {
       for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
         const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
-        expect(text(page.body)).toContain("Coming in Package C");
-        expect(text(page.body)).toContain("s10.7 and contract uploads, contributions, street lot survey, lender terms, quotes, and the offer pack");
+        expect(text(page.body)).toContain("Coming next");
+        expect(text(page.body)).toContain("Contributions, street lot survey, lender terms, quotes, and the offer pack");
         expect(page.body).toContain('data-testid="prior-items"');
-        expect(text(page.body)).toContain("s10.7 certificate");
         expect(text(page.body)).toContain("Sites›A shared›Prior to offer");
       }
     });
@@ -1124,9 +1185,12 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const analyst = await cookieFor(w.users.aAnalyst1);
       expect((await get("/", analyst)).body).not.toContain(NOTICE);
 
-      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 14 }).eq("id", w.orgA), "small cap");
+      // Earlier tests' replayed reads count towards the month, so the cap follows what's spent.
+      const used = must(await w.admin.from("api_usage").select("cost_aud").eq("org_id", w.orgA), "spent") as { cost_aud: number | null }[];
+      const spent = used.reduce((t, u) => t + Number(u.cost_aud ?? 0), 0);
+      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: Math.ceil(spent) + 13 }).eq("id", w.orgA), "small cap");
       const r = await reserveSpend(w.admin, { orgId: w.orgA, siteId: null, runId: null, userId: w.users.aAnalyst1.id, kind: "research", amountAud: 12 });
-      if (!r.ok) throw new Error("reserve for the notice test failed");
+      if (!r.ok) throw new Error(`reserve for the notice test failed: ${JSON.stringify(r)}, spent ${spent}`);
       try {
         for (const path of ["/", "/sites/new"]) {
           const page = await get(path, analyst);

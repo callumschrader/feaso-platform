@@ -33,6 +33,7 @@ export function listSummary(row: { mode?: unknown; status?: unknown; summary?: u
 
 export type SiteListRow = {
   id: string;
+  created_by?: string;
   name: string;
   address: string | null;
   site_area_m2: number | null;
@@ -73,8 +74,8 @@ export type PipelineRow = ListSummary & {
   updated: string;
   /** The verdict, margin and max offer no longer match the inputs. */
   resultsOld: boolean;
-  /** The count and recommendation no longer match. */
-  listOld: boolean;
+  /** The count and recommendation no longer match, so they aren't shown. "open": this person refreshes them by opening the site; "owner": its owner or an Admin does. */
+  listOld: "open" | "owner" | null;
   archive: Archive | null;
 };
 
@@ -85,15 +86,16 @@ const later = (a: string, b: unknown) => (typeof b === "string" && Date.parse(b)
  * items: `viewer` leaves the count and a recommendation out (an adopted
  * pathway still shows).
  */
-export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null, current: { results: boolean; list: boolean } | null, viewer: boolean): PipelineRow {
+export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null, current: { results: boolean; list: boolean } | null, viewer: boolean, mayEdit = true): PipelineRow {
   const summary = listSummary(scenario);
   const block = readListBlock(scenario?.list);
+  const old = !!scenario && !viewer && (scenario.list ?? null) !== null && (!block || current?.list === false);
   const adopted = adoptedOf({ site, scenario } as unknown as Pick<SiteBundle, "site" | "scenario">);
   const pathway: PathwayCell | null = adopted
     ? { mark: "Adopted", text: adopted.label }
     : scenario && scenario.dev_type !== "duplex"
       ? { mark: null, text: devTypeLabel(scenario.dev_type) }
-      : viewer || !block
+      : viewer || !block || old
         ? null
         : block.pathway
           ? { mark: "Recommended", text: block.pathway.label }
@@ -110,11 +112,11 @@ export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null,
     council: block?.pack ?? site.council,
     packed: !!block?.pack,
     pathway,
-    toResolve: viewer ? null : (block?.toResolve ?? null),
+    toResolve: viewer || old ? null : (block?.toResolve ?? null),
     // Costs and sales live in other rows: saving them recalculates, which is the later date.
     updated: later(site.updated_at, scenario?.computedAt),
     resultsOld: saved && current?.results === false,
-    listOld: !viewer && !!block && current?.list === false,
+    listOld: old ? (mayEdit ? "open" : "owner") : null,
     archive: site.status === "not_proceeding" ? readArchive(site.not_proceeding) : null,
   };
 }
