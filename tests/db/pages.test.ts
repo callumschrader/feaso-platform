@@ -807,16 +807,24 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
       // An applied quote: Amend, Undo and its history for the owner; history only for another Analyst.
       const tok = versionToken((await loadSiteBundle(me.client, id, { includeResearch: true }))!);
-      const demo = { scope: "demolition", amount: 22000, gst: "ex", floorArea: null, issued: null, expires: null, includes: [], hazmat: { mode: "included" }, allowance: null };
+      const demo = { scope: "demolition", amount: 22000, gst: "ex", floorArea: null, issued: null, expires: null, includes: [], hazmat: { mode: "allowance", cost: 15000 }, allowance: null };
       const applied = await applyQuote(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, id, tok, { draft: demo });
       expect(applied).toEqual({ ok: true });
       const withQuote = (await get(prior, await cookieFor(me))).body;
       expect(withQuote).toContain('data-testid="amend-quote-');
       expect(withQuote).toContain('data-testid="quote-history-');
       expect(withQuote).toContain('data-testid="undo-quote"');
+      // The asbestos allowance it made shows under it, with the sum, Amend, the checklist link and Firm up.
+      expect(text(withQuote)).toContain("Demolition $22,000 + $15,000 asbestos allowance = $37,000 ex GST");
+      expect(text(withQuote)).toContain("Asbestos / hazmat: $15,000 allowance · Construction · Not yet firmed up");
+      expect(text(withQuote)).toContain("Asbestos / hazmat: $15,000 allowance · Construction");
+      for (const t of ["amend-allowance-", "checklist-link", "firm-up-"]) expect(withQuote).toContain(`data-testid="${t}`);
       const readerQuote = (await get(prior, await cookieFor(w.users.aAnalyst2))).body;
       expect(readerQuote).toContain('data-testid="quote-history-');
       expect(readerQuote).not.toContain('data-testid="amend-quote-');
+      expect(readerQuote).toContain('data-testid="linked-allowance"');
+      expect(readerQuote).not.toContain('data-testid="amend-allowance-');
+      expect(readerQuote).not.toContain('data-testid="firm-up-');
     });
 
     it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {

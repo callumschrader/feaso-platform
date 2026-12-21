@@ -8,7 +8,7 @@ import { runFeasibility } from "../engine/index";
 import { additionalDwellings, contributionFlags, contributionsJson, HISTORY_MAX, hpcBasis, planUndoContributions, parseItems, planContributions, readContributions, startingItems, suggestedItems, totalOf } from "./contributions";
 import { buildEngineRequest } from "./engine-request";
 import { appliedTerms, draftOf, termsChanges, feesDollars, noContacts, parseTerms, planTerms, planUndoTerms, solveTerms, termsColumns, termsFlags, type TermsDraft } from "./lender";
-import { buildBasis, buildLines, draftOfQuote, exGst, HAZMAT_ITEM, parseDraft, planQuote, planUndoQuote, quoteChanges, quoteFlags, readApplied, versionsOf, type QuoteDraft } from "./quotes";
+import { appliedText, buildBasis, buildLines, draftOfQuote, exGst, HAZMAT_ITEM, linkedAllowance, parseDraft, quoteSummary, planQuote, planUndoQuote, quoteChanges, quoteFlags, readApplied, versionsOf, type QuoteDraft } from "./quotes";
 import { requestHash } from "./results";
 import { benchmarkBundle } from "./test-bundle";
 import type { Json, QuoteRow, SiteBundle, TermsRow } from "./types";
@@ -253,7 +253,7 @@ describe("quotes", () => {
     const two = applyQuote(one.bundle, amended, "q2");
     expect(buildEngineRequest(two.bundle).inputs.demo).toBe(22000);
     expect(buildEngineRequest(two.bundle).checks[HAZMAT_ITEM]).toMatchObject({ cost: 9000 });
-    expect(quoteChanges(one.row, { draft: amended, inclusions: [], exclusions: [], record: readApplied(two.row.applied)! })).toEqual(["Amount $22,000 ex GST → $24,200 inc GST", "Hazmat: allowance $9,000"]);
+    expect(quoteChanges(one.row, { draft: amended, inclusions: [], exclusions: [], record: readApplied(two.row.applied)! })).toEqual(["Amount $22,000 ex GST → $24,200 inc GST", "Asbestos / hazmat: $8,000 allowance · Construction → $9,000 allowance · Construction"]);
     const back = undo(two.bundle, two.row);
     expect(buildEngineRequest(back.bundle).checks[HAZMAT_ITEM]).toMatchObject({ cost: 8000 });
     expect(requestHash(buildEngineRequest(back.bundle))).toBe(requestHash(buildEngineRequest(one.bundle)));
@@ -431,5 +431,65 @@ describe("wiring (To resolve, the list, readings)", () => {
     expect(t).toMatchObject({ lender: "Example Lending Pty Ltd", limit: 2400000, rate: 9.5, term: 24 });
     const r = quoteDraftFrom(validateMoney(REPORT_ANSWER, [1, 2, 3], "report").output);
     expect(r).toMatchObject({ scope: "allowance", amount: 8800, gst: "inc", allowance: { choice: "use" } });
+  });
+});
+
+describe("a quote's linked allowance (preview feedback)", () => {
+  const demo = (hazmat: QuoteDraft["hazmat"]) => draft({ scope: "demolition", amount: 38500, gst: "ex", hazmat });
+
+  it("shows the asbestos allowance under the demolition quote, with the sum", () => {
+    const one = applyQuote(example(), demo({ mode: "allowance", cost: 15000 }));
+    expect(linkedAllowance(one.bundle, one.row)).toMatchObject({ item: HAZMAT_ITEM, state: "allowance", cost: 15000, fromQuote: true, firmedBy: null, text: "Asbestos / hazmat: $15,000 allowance · Construction · Not yet firmed up" });
+    expect(quoteSummary(one.bundle, one.row)).toBe("Demolition $38,500 + $15,000 asbestos allowance = $53,500 ex GST");
+    expect(appliedText(demo({ mode: "allowance", cost: 15000, phase: "construction", months: 0 }), { inputs: {}, amountExGst: 38500, record: readApplied(one.row.applied)! })).toEqual([
+      "Demolition $38,500 ex GST",
+      "Asbestos / hazmat: $15,000 allowance · Construction",
+    ]);
+  });
+
+  it("a line of the quote firms it up; included says so; the demolition figure leaves the line out", () => {
+    const line = applyQuote(example(), demo({ mode: "line", amount: 4000 }));
+    expect(linkedAllowance(line.bundle, line.row)).toMatchObject({ state: "firm", text: "Asbestos / hazmat: $4,000 in the quote · Construction · Firmed up: a line of this quote" });
+    expect(quoteSummary(line.bundle, line.row)).toBe("Demolition $34,500 + $4,000 asbestos in the quote = $38,500 ex GST");
+    const inc = applyQuote(example(), demo({ mode: "included" }));
+    expect(linkedAllowance(inc.bundle, inc.row)).toMatchObject({ state: "included", text: "Asbestos / hazmat: in the demolition price" });
+    expect(quoteSummary(inc.bundle, inc.row)).toBe("Demolition $38,500 ex GST, asbestos included");
+  });
+
+  it("Amend changes the allowance's amount, phase and time; the history says so; Undo steps back", () => {
+    const one = applyQuote(example(), demo({ mode: "allowance", cost: 15000 }));
+    const start = draftOfQuote(one.row);
+    expect(start.hazmat).toEqual({ mode: "allowance", cost: 15000, phase: "construction", months: 0 });
+    const parsed = parseDraft({ ...start, hazmat: { mode: "allowance", cost: 18000, phase: "approval", months: 2 } }, TODAY);
+    if (!parsed.ok) throw new Error(parsed.errors.join());
+    const two = applyQuote(one.bundle, parsed.value, "q2");
+    expect(buildEngineRequest(two.bundle).checks[HAZMAT_ITEM]).toMatchObject({ cost: 18000, phase: "approval", months: 2, n: buildEngineRequest(one.bundle).checks[HAZMAT_ITEM]?.n });
+    expect(buildEngineRequest(two.bundle).inputs.demo).toBe(38500);
+    expect(linkedAllowance(two.bundle, two.row)!.text).toBe("Asbestos / hazmat: $18,000 allowance · Approval · 2 months · Not yet firmed up");
+    expect(quoteChanges(one.row, { draft: parsed.value, inclusions: [], exclusions: [], record: readApplied(two.row.applied)! })).toEqual([
+      "Asbestos / hazmat: $15,000 allowance · Construction → $18,000 allowance · Approval · 2 months",
+    ]);
+    const back = undo(two.bundle, two.row);
+    expect(requestHash(buildEngineRequest(back.bundle))).toBe(requestHash(buildEngineRequest(one.bundle)));
+  });
+
+  it("parsing refuses a bad phase or time", () => {
+    expect(parseDraft({ scope: "demolition", amount: 1000, gst: "ex", hazmat: { mode: "allowance", cost: 500, phase: "later" } }, TODAY).ok).toBe(false);
+    expect(parseDraft({ scope: "demolition", amount: 1000, gst: "ex", hazmat: { mode: "allowance", cost: 500, months: 1.5 } }, TODAY).ok).toBe(false);
+  });
+
+  it("Firm up: a survey quote on the item shows as firmed up by a quote, under both quotes", () => {
+    const one = applyQuote(example(), demo({ mode: "allowance", cost: 15000 }));
+    const survey = applyQuote(one.bundle, draft({ scope: "allowance", amount: 12000, gst: "ex", allowance: { item: HAZMAT_ITEM, choice: "use", months: 0, phase: "construction", note: "Hazmat survey: removal quoted" } }), "q2");
+    const row = survey.bundle.quotes!.find((q) => q.id === "q1")!;
+    expect(linkedAllowance(survey.bundle, row)).toMatchObject({ state: "firm", cost: 12000, changedSince: true, firmedBy: { id: "q2" }, text: "Asbestos / hazmat: $12,000 allowance · Construction · Firmed up by a quote" });
+    expect(quoteSummary(survey.bundle, row)).toBe("Demolition $38,500 + $12,000 asbestos (firmed up) = $50,500 ex GST");
+    expect(linkedAllowance(survey.bundle, survey.row)).toMatchObject({ item: HAZMAT_ITEM, state: "firm", fromQuote: true });
+  });
+
+  it("a build quote links no allowance", () => {
+    const b = applyQuote(example(), draft({ scope: "build", amount: 1400000, gst: "ex" }));
+    expect(linkedAllowance(b.bundle, b.row)).toBeNull();
+    expect(quoteSummary(b.bundle, b.row)).toBeNull();
   });
 });
