@@ -154,7 +154,7 @@ Unique (site_id, address, sold_date). Unique (site_id, address_key, sale month) 
 Checks (5c-2): `source not in ('claude','paste') or accepted or not included` (a research or paste sale must be confirmed before it's used in the price); `source <> 'claude' or licensed` (owner decision 5c Q2: Claude-found sales are licensed, so Viewers never see them).
 
 ### quotes (Package C2a)
-Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026); production awaits the owner's approval. One row per quote or report applied by hand or from a reading. Never a builder's or consultant's name, ABN or contact.
+Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026); production awaits the owner's approval. One row per quote or report applied by hand or from a reading. No ABN or person's contact; the contractor's business name is kept in the reading (`research_runs.step_document`), not here.
 | Column | Type | Notes |
 | --- | --- | --- |
 | org_id, site_id, created_by | uuid | org and site can't change |

@@ -140,7 +140,8 @@ describe("readings", () => {
     expect((await step(runId)).review?.items[0].decision).toBe("applied");
     const q = (await bundle()).quotes!.find((x) => x.run_id === runId)!;
     expect(q).toMatchObject({ amount_stated: 38500, gst_basis: "inc", amount_ex_gst: 35000, issued_on: "2026-12-01" });
-    expect(q.inclusions).toEqual(["Site fencing", "[removed] will cap services"]);
+    expect(q.inclusions).toEqual(["Site fencing", "Made-Up Demolitions Pty Ltd [removed] will cap services"]);
+    expect(s.money?.quote?.contractor).toBe("Made-Up Demolitions Pty Ltd [removed]");
     // A reading is applied once.
     expect((await applyQuote(db(), me(), site, await token(), { draft, runId })).ok).toBe(false);
   });

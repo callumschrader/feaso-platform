@@ -11,7 +11,7 @@ const replay = (...list: ClaudeMessage[]) => {
   const requests: ClaudeRequest[] = [];
   return { requests, send: async (r: ClaudeRequest) => (requests.push(structuredClone(r)), list.shift() ?? Promise.reject(new Error("no more answers"))) };
 };
-const PRIVATE = /Testperson|0400 111 222|jt@example|12 345 678 901|DL12345|Jane Officer|9999 8888|Sam Broker|broker\.example|0411 222 333|Alex Surveyor|Made-Up Demolitions/;
+const PRIVATE = /Testperson|0400 111 222|jt@example|12 345 678 901|DL12345|Jane Officer|9999 8888|Sam Broker|broker\.example|0411 222 333|Alex Surveyor/;
 
 describe("the request (C2a)", () => {
   it("money kinds get their own prompt; the certificate's is unchanged", () => {
@@ -42,9 +42,14 @@ describe("a quote", () => {
     expect(output.quote!.lines.map((l) => l.value)).toEqual([30000, 5000]);
     expect(issues).toContain("Line 3: left out, the figure isn't in the quoted text.");
   });
-  it("leaves out names, phones, emails, ABNs, licences and business names", () => {
+  it("keeps the contractor's business name; leaves out people, phones, emails, ABNs and licences", () => {
     expect(JSON.stringify(output)).not.toMatch(PRIVATE);
-    expect(output.quote!.inclusions[0]).toBe("Site fencing");
+    expect(output.quote!.contractor).toBe("Made-Up Demolitions Pty Ltd [removed]");
+    expect(output.quote!.inclusions).toEqual(["Site fencing", "Made-Up Demolitions Pty Ltd [removed] will cap services"]);
+  });
+  it("a report's consultant business goes", () => {
+    const r = validateMoney({ ...REPORT_ANSWER, report: { ...REPORT_ANSWER.report, finding: "Surveyed by Example Hygiene Pty Ltd: bonded asbestos" } }, [1, 2, 3], "report");
+    expect(r.output.report!.finding).toBe("Surveyed by [removed]: bonded asbestos");
   });
   it("a figure on a page not read, or out of range, is dropped and listed", () => {
     const r = validateMoney({ ...QUOTE_ANSWER, quote: { ...QUOTE_ANSWER.quote, total: { ...QUOTE_ANSWER.quote.total, page: 5 } } }, [1, 2], "quote");

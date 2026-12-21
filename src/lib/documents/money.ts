@@ -12,7 +12,7 @@
  */
 import { quoted } from "./validate.ts";
 
-export const MONEY_PROMPT_VERSION = "c2a.1";
+export const MONEY_PROMPT_VERSION = "c2a.2";
 export const MONEY_KINDS = ["quote", "term_sheet", "report"] as const;
 export type MoneyKind = (typeof MONEY_KINDS)[number];
 export const isMoneyKind = (k: unknown): k is MoneyKind => (MONEY_KINDS as readonly unknown[]).includes(k);
@@ -24,10 +24,11 @@ Rules
 - Pages are counted from 1 in the file you were given, not by printed page numbers.
 - Every figure needs the page it is on and a short quote from that page (at most 200 characters) that contains the figure as written. If you can't quote it, leave it out.
 - Never guess, infer or fill a gap. Leave out anything the document doesn't say, and use null.
-- Personal details: never write a person's name, a phone number, an email, an address of a business, an ABN, ACN, licence number or bank detail, in any field. Don't name the builder or consultant. Shorten a quote to avoid them. The only name you may give is a lender's business name, in "lender".
+- Personal details: never write a person's name, a phone number, an email, an address of a business, an ABN, ACN, licence number or bank detail, in any field. Shorten a quote to avoid them. The only names you may give are businesses' names: the lender's, in "lender", and the builder's or contractor's, in "contractor". Never a consultant's or any person's.
 - Money as written, in dollars, without converting. Say whether a total includes GST only where the document says so.
 
 For a quote (kind "quote")
+- contractor: the business giving the quote (e.g. "Example Builders Pty Ltd"), without its ABN or licence; null if only a person is named.
 - scope: "demolition", "build" or "other" (anything else, e.g. hazmat removal, a pool, landscaping).
 - total: the quoted total. lines: up to 20 priced lines, each in a few words of your own.
 - inclusions and exclusions: what the quote says it includes and excludes, each in a few words (up to 20 each).
@@ -49,7 +50,7 @@ For a report (kind "report")
 Reply with only this JSON object, nothing before or after it:
 {
   "kind": "quote" | "term_sheet" | "report",
-  "quote": null or {"scope": "demolition" | "build" | "other", "total": {"value": 1, "gst": "inc" | "ex" | null, "page": 1, "quote": "..."} or null, "lines": [{"label": "...", "value": 1, "page": 1, "quote": "..."}], "inclusions": ["..."], "exclusions": ["..."], "hazmat": "included" | "excluded" | "not stated", "floorArea": {"value": 1, "page": 1, "quote": "..."} or null, "issued": "YYYY-MM-DD" or null, "expires": "YYYY-MM-DD" or null, "validDays": 30 or null},
+  "quote": null or {"contractor": "..." or null, "scope": "demolition" | "build" | "other", "total": {"value": 1, "gst": "inc" | "ex" | null, "page": 1, "quote": "..."} or null, "lines": [{"label": "...", "value": 1, "page": 1, "quote": "..."}], "inclusions": ["..."], "exclusions": ["..."], "hazmat": "included" | "excluded" | "not stated", "floorArea": {"value": 1, "page": 1, "quote": "..."} or null, "issued": "YYYY-MM-DD" or null, "expires": "YYYY-MM-DD" or null, "validDays": 30 or null},
   "terms": null or {"lender": "..." or null, "facilityLimit": F, "lcr": F, "lcrBasis": "incl_finance" | "excl_finance" | null, "lvr": F, "lvrBasis": "grv_inc_gst" | "grv_ex_gst" | null, "rate": F, "rateText": "..." or null, "establishmentFee": F, "lineFee": F, "otherFees": [{"label": "...", "amount": F, "percent": F}], "termMonths": F, "presales": "..." or null, "equity": "..." or null, "conditions": ["..."], "issued": "YYYY-MM-DD" or null, "expires": "YYYY-MM-DD" or null},
   "report": null or {"topic": "...", "finding": "...", "cost": {"value": 1, "gst": "inc" | "ex" | null, "page": 1, "quote": "..."} or null, "months": F, "issued": "YYYY-MM-DD" or null},
   "unreadable": [3]
@@ -66,6 +67,8 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.i
 /** A figure with where it was read. */
 export type Figure = { value: number; page: number; quote: string };
 export type MoneyQuote = {
+  /** The contractor's business name (kept, owner 21 Dec 2026); never a person's. */
+  contractor: string | null;
   scope: "demolition" | "build" | "other";
   total: (Figure & { gst: "inc" | "ex" | null }) | null;
   lines: (Figure & { label: string })[];
@@ -144,7 +147,7 @@ export function validateMoney(answer: unknown, pages: readonly number[], kind: M
     if (v === null || v === undefined) return null;
     const o = isObj(v) ? v : {};
     const page = seen(o.page);
-    const quote = stripContacts(o.quote, QUOTE_MAX, { keepBusiness: kind === "term_sheet" });
+    const quote = stripContacts(o.quote, QUOTE_MAX, { keepBusiness: kind !== "report" });
     const value = typeof o.value === "number" && Number.isFinite(o.value) ? o.value : null;
     const why = value === null ? "no figure" : page === null ? "not on a page that was read" : !quote ? "no quote" : !quoted(value, quote) ? "the figure isn't in the quoted text" : value < range[0] || value > range[1] ? "out of range" : null;
     if (why) {
@@ -154,7 +157,8 @@ export function validateMoney(answer: unknown, pages: readonly number[], kind: M
     return { value: value!, page: pages[page! - 1], quote };
   };
   const gstOf = (v: unknown): "inc" | "ex" | null => (isObj(v) && (v.gst === "inc" || v.gst === "ex") ? v.gst : null);
-  const texts = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => stripContacts(x, TEXT_MAX)).filter(Boolean).slice(0, n);
+  // Business names stay on quotes and term sheets (owner, 21 Dec 2026); a report's consultant goes.
+  const texts = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => stripContacts(x, TEXT_MAX, { keepBusiness: kind !== "report" })).filter(Boolean).slice(0, n);
   const date = (v: unknown) => (isDate(v) ? v : null);
 
   if (a.kind !== undefined && a.kind !== kind) issues.push(`It was uploaded as ${kind.replace("_", " ")}, but reads like ${String(a.kind).replace("_", " ")}. Check the upload.`);
@@ -168,11 +172,12 @@ export function validateMoney(answer: unknown, pages: readonly number[], kind: M
     const issued = date(q.issued);
     const days = typeof q.validDays === "number" && Number.isInteger(q.validDays) && q.validDays > 0 && q.validDays <= 730 ? q.validDays : null;
     quote = {
+      contractor: stripContacts(q.contractor, 120, { keepBusiness: true }) || null,
       scope: q.scope === "demolition" || q.scope === "build" ? q.scope : "other",
       total: total ? { ...total, gst: gstOf(q.total) } : null,
       lines: (Array.isArray(q.lines) ? q.lines : []).slice(0, 20).flatMap((l, i) => {
         const f = figure(l, `Line ${i + 1}`);
-        const label = stripContacts(isObj(l) ? l.label : "", 80);
+        const label = stripContacts(isObj(l) ? l.label : "", 80, { keepBusiness: true });
         return f && label ? [{ ...f, label }] : [];
       }),
       inclusions: texts(q.inclusions, 20),

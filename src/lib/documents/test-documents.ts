@@ -39,10 +39,11 @@ export const CONTRACT_ANSWER = {
   unreadable: [],
 };
 
-/** A made-up demolition quote, with a made-up person, phone, email, ABN and licence that must never come back. */
+/** A made-up demolition quote: the contractor's business name stays; its person, phone, email, ABN and licence never come back. */
 export const QUOTE_ANSWER = {
   kind: "quote",
   quote: {
+    contractor: "Made-Up Demolitions Pty Ltd ABN 12 345 678 901",
     scope: "demolition",
     total: { value: 38500, gst: "inc", page: 1, quote: "Total price $38,500 incl. GST. Contact Mr John Testperson on 0400 111 222" },
     lines: [

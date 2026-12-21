@@ -789,7 +789,8 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(review).toContain('data-testid="money-review"');
       expect(review).toContain('data-testid="quote-form"');
       expect(text(review)).toContain("Demolition and removal $30,000");
-      expect(text(review)).not.toMatch(/Testperson|0400 111 222/);
+      expect(text(review)).not.toMatch(/Testperson|0400 111 222|12 345 678 901/);
+      expect(text(review)).toContain("From: Made-Up Demolitions Pty Ltd");
       const viewerReview = (await get(`${prior}/${runId}`, await cookieFor(w.users.aViewer))).body;
       expect(viewerReview).not.toContain('data-testid="money-review"');
     });

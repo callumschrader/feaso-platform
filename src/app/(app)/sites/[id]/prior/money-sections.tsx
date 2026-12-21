@@ -5,6 +5,7 @@ import { currentContrib, readContributions, startingItems, suggestedItems } from
 import { siteAllowances } from "@/lib/sites/engine-request";
 import { money } from "@/lib/sites/format";
 import { appliedTerms, termsFlags } from "@/lib/sites/lender";
+import { readStepDocument } from "@/lib/sites/document-review";
 import { appliedQuotes, quoteFlags, quoteLine, readApplied, textList } from "@/lib/sites/quotes";
 import type { SiteBundle } from "@/lib/sites/types";
 import { ContributionsEditor, HandQuote, HandTerms, UndoButton } from "./money";
@@ -42,9 +43,12 @@ function Quotes({ siteId, token, bundle, editable, today }: Omit<Props, "author"
           {applied.map((q) => {
             const exclusions = textList(q.exclusions);
             const mine = flags.filter((f) => f.quoteId === q.id);
+            // The contractor's business name lives in the reading (owner, 21 Dec 2026).
+            const contractor = q.run_id ? readStepDocument((bundle.documentRuns ?? []).find((r) => r.id === q.run_id)?.step_document)?.money?.quote?.contractor : null;
             return (
               <li key={q.id} className="space-y-1 px-3 py-3 text-sm" data-quote={q.id}>
                 <p className="font-medium">{quoteLine(q)}</p>
+                {contractor && <p data-testid="quote-contractor">From {contractor}</p>}
                 {mine.map((f) => (
                   <p key={f.kind} className="text-tan" data-flag="quote">
                     {f.text}

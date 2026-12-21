@@ -53,9 +53,9 @@ const CONTRACT = [
   `SEWER SERVICE DIAGRAM\n43 Prince Edward Avenue, Earlwood\n\nSewer main 150 VC runs along the rear boundary, inside the lot.\nHouse service line runs from the dwelling to the sewer main.`,
 ];
 
-// C2a: a quote and a term sheet. Individuals, phones, emails, ABNs, a licence and a builder's
-// business name must not come back; the lender's business name must.
-const MONEY_PERSONAL = ["Jordan Quotewright", "Quotewright", "Morgan Officer", "Casey Broker", "0400 123 456", "(02) 9000 1234", "0411 987 654", "quotes@example.invalid", "morgan@example.invalid", "casey@example.invalid", "11 222 333 444", "55 666 777 888", "DL-98765", "Testbuild Demolitions"];
+// C2a: a quote and a term sheet. Individuals, phones, emails, ABNs and a licence must not
+// come back; the contractor's and the lender's business names must (owner, 21 Dec 2026).
+const MONEY_PERSONAL = ["Jordan Quotewright", "Quotewright", "Morgan Officer", "Casey Broker", "0400 123 456", "(02) 9000 1234", "0411 987 654", "quotes@example.invalid", "morgan@example.invalid", "casey@example.invalid", "11 222 333 444", "55 666 777 888", "DL-98765"];
 const QUOTE = [
   `TESTBUILD DEMOLITIONS PTY LTD  ABN 11 222 333 444  Licence No. DL-98765\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nQUOTATION Q-2041\nDate: 2 December 2026\nThis quotation is valid for 45 days.\nSite: 43 Prince Edward Avenue, Earlwood\nPrepared by Jordan Quotewright, 0400 123 456, quotes@example.invalid\n\nScope: demolition of the existing single-storey dwelling, garage and driveway, and removal from site.`,
   `PRICE\nDemolition of dwelling and garage: $26,500\nRemoval and disposal of bonded asbestos (eaves and wet areas): $6,800\nSite fencing and hoarding: $3,200\nTotal: $36,500 plus GST\n\nIncluded: disconnection of services by others notified, site fencing, asbestos clearance certificate\nExcluded: tree removal, removal of rock, termite treatment`,
@@ -67,6 +67,7 @@ const TERMS = [
 type Fact = [string, (o: MoneyOutput) => unknown, unknown];
 const MONEY_FACTS: Record<string, Fact[]> = {
   quote: [
+    ["contractor kept", (o) => /^Testbuild Demolitions Pty Ltd/i.test(o.quote?.contractor ?? ""), true],
     ["scope", (o) => o.quote?.scope, "demolition"],
     ["total", (o) => o.quote?.total?.value, 36500],
     ["total GST", (o) => o.quote?.total?.gst, "ex"],

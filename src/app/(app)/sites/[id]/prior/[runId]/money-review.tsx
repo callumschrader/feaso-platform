@@ -25,6 +25,11 @@ export function MoneyReview({ siteId, token, runId, money, bundle, editable }: {
   const shown = evidence.filter((e): e is [string, Figure] => !!e[1]);
   return (
     <div className="space-y-4" data-testid="money-review">
+      {money.quote?.contractor && (
+        <p className="text-sm" data-testid="money-contractor">
+          <span className="font-medium">From:</span> {money.quote.contractor}
+        </p>
+      )}
       {money.report && (
         <p className="text-sm">
           <span className="font-medium">{money.report.topic}:</span> {money.report.finding}
