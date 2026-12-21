@@ -8,6 +8,7 @@ import { readStepDocument, reviewOf, startingDecisions } from "@/lib/sites/docum
 import { priorHref } from "@/lib/sites/routes";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../../site-chrome";
 import { loadSitePage } from "../../site-data";
+import { MoneyReview } from "./money-review";
 import { Review } from "./review";
 
 export const metadata: Metadata = { title: "Document findings · JACulator" };
@@ -41,6 +42,41 @@ async function Content({ params }: Props) {
       ‹ Prior to offer
     </Link>
   );
+  if (step?.money && !step.output) {
+    return (
+      <SiteFrame data={d} current="prior">
+        <div className="space-y-5">
+          {back}
+          <Section title={`${KIND_LABELS[step.kind]}: what it says`} intro={`Claude read page${step.pages.length === 1 ? "" : "s"} ${pagesText(step.pages)}. Names, ABNs and contact details are left out. Check each figure against the document, correct the form, then apply.`}>
+            {step.issues.length > 0 && (
+              <Notice tone="info">
+                <p className="font-semibold">Left out or unclear</p>
+                <ul className="list-disc pl-5">
+                  {step.issues.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
+              </Notice>
+            )}
+            {step.review ? (
+              <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="document-reviewed">
+                {step.review.items.map((i) => (
+                  <li key={i.id} className="flex flex-wrap justify-between gap-x-4 px-3 py-2 text-sm">
+                    <span>
+                      {i.label}: {i.display}
+                    </span>
+                    <span className="font-semibold">{i.decision === "applied" ? "Applied" : "Set aside"}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <MoneyReview key={d.token} siteId={id} token={d.token} runId={runId} money={step.money} bundle={d.bundle} editable={d.editable} />
+            )}
+          </Section>
+        </div>
+      </SiteFrame>
+    );
+  }
   if (!step?.output) {
     return (
       <SiteFrame data={d} current="prior">

@@ -92,7 +92,7 @@ export function stepOfField(field: string): FullStep | null {
   if (field === "pathwayOptions") return "pathway";
   if (field === "sales") return "sales";
   if (field === "purchase" || field === "contrib") return "costs";
-  if (field === "research" || field === "inputs" || field === "documents") return null;
+  if (field === "research" || field === "inputs" || field === "documents" || field === "contributions" || field === "quotes" || field === "lenderTerms") return null;
   return "site";
 }
 

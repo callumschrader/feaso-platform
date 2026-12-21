@@ -1,17 +1,15 @@
 /**
  * Prior to offer: what due diligence still has to cover. The s10.7 certificate
- * and the vendor's contract are live rows (documents-view.ts, C1).
+ * and the vendor's contract are live rows (documents-view.ts, C1); contributions,
+ * quotes and lender terms have their own sections (C2a).
  * Pure, tested: the due-diligence items from docs/decisions/ux-principles-and-stages.md,
  * and the checks the best pathway option leaves for before an offer.
  */
 import type { PathwayEvaluation } from "../pathways/types.ts";
 
 export const PRIOR_ITEMS: readonly string[] = [
-  "Contributions: the council's plan (or the Inner West defaults)",
   "Street lot survey",
   "Precedents in the street",
-  "Lender terms",
-  "Quotes: demolition (with a hazmat allowance) and build",
   "Pre-DA meeting notes",
   "Reports the DA is likely to need",
 ];

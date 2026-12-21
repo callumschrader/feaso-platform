@@ -144,70 +144,108 @@ export type Database = {
       }
       lender_terms: {
         Row: {
+          applied: Json | null
           conditions: NonNullable<Json>
           created_at: string
+          document_id: string | null
           equity_required: string | null
           establishment_fee_pct: number | null
+          expires_on: string | null
           facility_limit: number | null
+          fees: NonNullable<Json>
           file_path: string | null
           id: string
           interest_rate_pct: number | null
+          issued_on: string | null
+          lcr_basis: string | null
           lcr_pct: number | null
           lender: string | null
           line_fee_pct: number | null
+          lvr_basis: string | null
           lvr_pct: number | null
           org_id: string
           presales_required: string | null
+          run_id: string | null
           site_id: string | null
           term_months: number | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          applied?: Json | null
           conditions?: NonNullable<Json>
           created_at?: string
+          document_id?: string | null
           equity_required?: string | null
           establishment_fee_pct?: number | null
+          expires_on?: string | null
           facility_limit?: number | null
+          fees?: NonNullable<Json>
           file_path?: string | null
           id?: string
           interest_rate_pct?: number | null
+          issued_on?: string | null
+          lcr_basis?: string | null
           lcr_pct?: number | null
           lender?: string | null
           line_fee_pct?: number | null
+          lvr_basis?: string | null
           lvr_pct?: number | null
           org_id: string
           presales_required?: string | null
+          run_id?: string | null
           site_id?: string | null
           term_months?: number | null
           updated_at?: string
         }
         Update: {
+          applied?: Json | null
           conditions?: NonNullable<Json>
           created_at?: string
+          document_id?: string | null
           equity_required?: string | null
           establishment_fee_pct?: number | null
+          expires_on?: string | null
           facility_limit?: number | null
+          fees?: NonNullable<Json>
           file_path?: string | null
           id?: string
           interest_rate_pct?: number | null
+          issued_on?: string | null
+          lcr_basis?: string | null
           lcr_pct?: number | null
           lender?: string | null
           line_fee_pct?: number | null
+          lvr_basis?: string | null
           lvr_pct?: number | null
           org_id?: string
           presales_required?: string | null
+          run_id?: string | null
           site_id?: string | null
           term_months?: number | null
           updated_at?: string
         }
         Relationships: [
           {
+            foreignKeyName: "lender_terms_document_fk"
+            columns: ["document_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "site_documents"
+            referencedColumns: ["id", "site_id"]
+          },
+          {
             foreignKeyName: "lender_terms_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organisations"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lender_terms_run_fk"
+            columns: ["run_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "research_runs"
+            referencedColumns: ["id", "site_id"]
           },
           {
             foreignKeyName: "lender_terms_site_id_org_id_fkey"
@@ -290,6 +328,101 @@ export type Database = {
           usd_aud_rate?: number
         }
         Relationships: []
+      }
+      quotes: {
+        Row: {
+          allowance_item: string | null
+          amount_ex_gst: number | null
+          amount_stated: number | null
+          applied: Json | null
+          created_at: string
+          created_by: string | null
+          document_id: string | null
+          exclusions: NonNullable<Json>
+          expires_on: string | null
+          floor_area_m2: number | null
+          gst_basis: string | null
+          id: string
+          inclusions: NonNullable<Json>
+          issued_on: string | null
+          lines: NonNullable<Json>
+          org_id: string
+          run_id: string | null
+          scope: string
+          site_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowance_item?: string | null
+          amount_ex_gst?: number | null
+          amount_stated?: number | null
+          applied?: Json | null
+          created_at?: string
+          created_by?: string | null
+          document_id?: string | null
+          exclusions?: NonNullable<Json>
+          expires_on?: string | null
+          floor_area_m2?: number | null
+          gst_basis?: string | null
+          id?: string
+          inclusions?: NonNullable<Json>
+          issued_on?: string | null
+          lines?: NonNullable<Json>
+          org_id: string
+          run_id?: string | null
+          scope: string
+          site_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          allowance_item?: string | null
+          amount_ex_gst?: number | null
+          amount_stated?: number | null
+          applied?: Json | null
+          created_at?: string
+          created_by?: string | null
+          document_id?: string | null
+          exclusions?: NonNullable<Json>
+          expires_on?: string | null
+          floor_area_m2?: number | null
+          gst_basis?: string | null
+          id?: string
+          inclusions?: NonNullable<Json>
+          issued_on?: string | null
+          lines?: NonNullable<Json>
+          org_id?: string
+          run_id?: string | null
+          scope?: string
+          site_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_document_fk"
+            columns: ["document_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "site_documents"
+            referencedColumns: ["id", "site_id"]
+          },
+          {
+            foreignKeyName: "quotes_run_fk"
+            columns: ["run_id", "site_id"]
+            isOneToOne: false
+            referencedRelation: "research_runs"
+            referencedColumns: ["id", "site_id"]
+          },
+          {
+            foreignKeyName: "quotes_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
       }
       reports: {
         Row: {
@@ -569,6 +702,7 @@ export type Database = {
       }
       scenarios: {
         Row: {
+          contributions: Json | null
           created_at: string
           dev_pathway: string | null
           dev_type: string
@@ -586,6 +720,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          contributions?: Json | null
           created_at?: string
           dev_pathway?: string | null
           dev_type: string
@@ -602,6 +737,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          contributions?: Json | null
           created_at?: string
           dev_pathway?: string | null
           dev_type?: string

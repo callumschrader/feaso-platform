@@ -74,10 +74,14 @@ export type ScenarioRow = {
   results: Json;
   /** The pathway the feasibility models (P4); null = not adopted. */
   dev_pathway?: string | null;
+  /** The items behind inputs.contrib (C2a); null = one figure. */
+  contributions?: Json;
+  /** The term sheet the finance inputs came from (C2a); null = none applied. */
+  lender_terms_id?: string | null;
   updated_at: string;
 };
 
-export const SCENARIO_COLUMNS = "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, results, updated_at";
+export const SCENARIO_COLUMNS = "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, results, contributions, lender_terms_id, updated_at";
 
 export type SaleRow = {
   id: string;
@@ -194,6 +198,60 @@ export type DocumentRunRow = {
 
 export const DOCUMENT_RUN_COLUMNS = "id, document_id, status, started_at, finished_at, error, step_document, updated_at";
 
+/** A quote or report (C2a). No names, ABNs or contacts. */
+export type QuoteRow = {
+  id: string;
+  site_id: string;
+  document_id: string | null;
+  run_id: string | null;
+  scope: "demolition" | "build" | "allowance";
+  amount_stated: number | null;
+  gst_basis: "ex" | "inc" | null;
+  amount_ex_gst: number | null;
+  floor_area_m2: number | null;
+  lines: Json;
+  inclusions: Json;
+  exclusions: Json;
+  issued_on: string | null;
+  expires_on: string | null;
+  allowance_item: string | null;
+  status: "received" | "applied" | "superseded" | "withdrawn";
+  applied: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export const QUOTE_COLUMNS = "id, site_id, document_id, run_id, scope, amount_stated, gst_basis, amount_ex_gst, floor_area_m2, lines, inclusions, exclusions, issued_on, expires_on, allowance_item, status, applied, created_at, updated_at";
+
+/** A lender's term sheet for the site (C2a). The lender is a business; no individual's details. */
+export type TermsRow = {
+  id: string;
+  site_id: string | null;
+  document_id: string | null;
+  run_id: string | null;
+  lender: string | null;
+  facility_limit: number | null;
+  lcr_pct: number | null;
+  lcr_basis: "incl_finance" | "excl_finance" | null;
+  lvr_pct: number | null;
+  lvr_basis: "grv_inc_gst" | "grv_ex_gst" | null;
+  interest_rate_pct: number | null;
+  establishment_fee_pct: number | null;
+  line_fee_pct: number | null;
+  fees: Json;
+  term_months: number | null;
+  presales_required: string | null;
+  equity_required: string | null;
+  conditions: Json;
+  issued_on: string | null;
+  expires_on: string | null;
+  applied: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export const TERMS_COLUMNS = "id, site_id, document_id, run_id, lender, facility_limit, lcr_pct, lcr_basis, lvr_pct, lvr_basis, interest_rate_pct, establishment_fee_pct, line_fee_pct, fees, term_months, presales_required, equity_required, conditions, issued_on, expires_on, applied, created_at, updated_at";
+
 /** Everything the site screens and the engine need for one site. */
 export type SiteBundle = {
   site: SiteRow;
@@ -207,6 +265,10 @@ export type SiteBundle = {
   researchRun?: ResearchRunRow | null;
   /** Every read of the site's documents (C1), newest first; missing or empty if none or not readable (Viewers). */
   documentRuns?: DocumentRunRow[];
+  /** Quotes and reports (C2a), oldest first; missing or empty if none or not readable (Viewers). */
+  quotes?: QuoteRow[];
+  /** The site's term sheets (C2a), oldest first; missing or empty if none or not readable (Viewers). */
+  lenderTerms?: TermsRow[];
   /** organisations.defaults */
   orgDefaults: Json;
 };

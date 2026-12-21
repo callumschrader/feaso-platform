@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CERTIFICATE_ANSWER } from "../documents/test-documents";
 import { validateDocument } from "../documents/validate";
 import type { StepDocument } from "./document-review";
-import { documentGroups, documentView, latestRuns } from "./documents-view";
+import { documentGroups, documentView, latestRuns, moneyGroups } from "./documents-view";
 import type { DocumentRow, DocumentRunRow, Json } from "./types";
 
 const AT = "2026-12-20T02:00:00.000Z";
@@ -48,5 +48,27 @@ describe("the two rows", () => {
     expect(certificate).toMatchObject({ word: "8 to review", documents: [{ id: "d", file: false }] });
     expect(contract).toMatchObject({ word: "Uploaded", documents: [{ id: "p" }] });
     expect(documentGroups([], [], NOW).map((g) => g.word)).toEqual(["To do", "To do"]);
+  });
+});
+
+describe("money sections (C2a)", () => {
+  it("a quote shows where its reading puts it; unread, it shows under each kind of quote", async () => {
+    const { validateMoney } = await import("../documents/money");
+    const { QUOTE_ANSWER } = await import("../documents/test-documents");
+    const docs = [
+      { id: "unread", site_id: "s", kind: "quote", mime_type: "application/pdf", size_bytes: 1, page_count: 2, sha256: null, storage_path: "x", status: "stored", uploaded_by: "u", created_at: NOW.toISOString(), updated_at: NOW.toISOString(), file_deleted_at: null, file_deleted_by: null },
+      { id: "demo", site_id: "s", kind: "quote", mime_type: "application/pdf", size_bytes: 1, page_count: 2, sha256: null, storage_path: "y", status: "stored", uploaded_by: "u", created_at: NOW.toISOString(), updated_at: NOW.toISOString(), file_deleted_at: null, file_deleted_by: null },
+      { id: "ts", site_id: "s", kind: "term_sheet", mime_type: "application/pdf", size_bytes: 1, page_count: 2, sha256: null, storage_path: "z", status: "stored", uploaded_by: "u", created_at: NOW.toISOString(), updated_at: NOW.toISOString(), file_deleted_at: null, file_deleted_by: null },
+    ];
+    const money = validateMoney(QUOTE_ANSWER, [1, 2], "quote").output;
+    const runs = [{ id: "r1", document_id: "demo", status: "ok", started_at: NOW.toISOString(), updated_at: NOW.toISOString(), error: null, step_document: { schema: 1, promptVersion: "c2a.2", model: "m", fallbackModel: null, kind: "quote", pages: [1, 2], output: null, money, issues: [], review: null } }];
+    const g = moneyGroups(docs as never, runs as never, NOW);
+    expect(g.demolition.documents.map((d) => d.id).sort()).toEqual(["demo", "unread"]);
+    expect(g.build.documents.map((d) => d.id)).toEqual(["unread"]);
+    expect(g.allowance.documents.map((d) => d.id)).toEqual(["unread"]);
+    expect(g.terms.documents.map((d) => d.id)).toEqual(["ts"]);
+    expect(g.demolition.kinds).toEqual(["quote"]);
+    expect(g.allowance.kinds).toEqual(["quote", "report"]);
+    expect(documentGroups(docs as never, runs as never, NOW).flatMap((x) => x.documents)).toEqual([]);
   });
 });

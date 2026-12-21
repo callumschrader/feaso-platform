@@ -16,6 +16,7 @@
 import { CHECKLIST_ITEMS, type ChecklistEntry } from "../engine/core/checklist.ts";
 import { allowanceOf, defaultPhase, defaultSeverity, ISSUE_NOTE_MIN, MAX_RISK_MONTHS, RISK_PHASES, type Severity } from "../engine/core/risk.ts";
 import { KIND_LABELS, type DocumentKind } from "../documents/files.ts";
+import type { MoneyOutput } from "../documents/money.ts";
 import type { PartType, Topic, ValueKey } from "../documents/prompt.ts";
 import { lotKeys, propertyMatch, valueName, type DocFinding, type DocumentOutput, type PropertyMatch } from "../documents/validate.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
@@ -38,6 +39,8 @@ export type StepDocument = {
   kind: DocumentKind;
   pages: number[];
   output: DocumentOutput | null;
+  /** A quote, term sheet or report (C2a): read here, applied on its own review page. */
+  money?: MoneyOutput | null;
   issues: string[];
   review: ReviewRecord | null;
 };
@@ -210,8 +213,13 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
 
 /** What a run is waiting for: 0 once it's reviewed, or when there's nothing to decide. */
 export function openFindings(step: StepDocument | null): number {
-  return step?.output && !step.review ? step.output.values.length + step.output.findings.length : 0;
+  if (!step || step.review) return 0;
+  if (step.money) return 1;
+  return step.output ? step.output.values.length + step.output.findings.length : 0;
 }
+
+/** A reading with something to show: a C1 document's findings, or a quote, term sheet or report. */
+export const hasReading = (step: StepDocument | null): boolean => !!(step?.output || step?.money);
 
 export type Decision = { accept: boolean; severity?: Severity; cost?: number | null; months?: number | null; phase?: string; note?: string };
 export type Decisions = Record<string, Decision>;

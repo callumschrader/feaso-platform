@@ -18,6 +18,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { documentRequest, readDocument, worstCaseAud, DOCUMENT_MODEL, type CountFn } from "../documents/call.ts";
 import { BUCKET, isKind, isMime, MAX_FILES, OPEN_SECONDS, parsePages, sniff, storagePath, uploadProblem, type DocumentKind, type DocumentMime } from "../documents/files.ts";
 import { keepPages, pdfPages } from "../documents/pdf.ts";
+import { isMoneyKind, MONEY_PROMPT_VERSION, validateMoney } from "../documents/money.ts";
 import { DOCUMENT_PROMPT_VERSION } from "../documents/prompt.ts";
 import { validateDocument } from "../documents/validate.ts";
 import { CallError, type ClaudeFn } from "../research/call.ts";
@@ -209,7 +210,7 @@ export async function startRead(db: SupabaseClient, secret: SupabaseClient, coun
   }
   const run = await db
     .from("research_runs")
-    .insert({ org_id: actor.orgId, site_id: siteId, kind: "document", document_id: doc.id, started_at: now.toISOString(), status: "running", model: DOCUMENT_MODEL, inputs: { kind: "document", promptVersion: DOCUMENT_PROMPT_VERSION, pages: chosen.pages } })
+    .insert({ org_id: actor.orgId, site_id: siteId, kind: "document", document_id: doc.id, started_at: now.toISOString(), status: "running", model: DOCUMENT_MODEL, inputs: { kind: "document", promptVersion: isMoneyKind(doc.kind) ? MONEY_PROMPT_VERSION : DOCUMENT_PROMPT_VERSION, pages: chosen.pages } })
     .select("id")
     .single();
   if (run.error) {
@@ -241,9 +242,21 @@ export async function executeRead(db: SupabaseClient, secret: SupabaseClient, se
       called = true;
       const r = await readDocument(send, request);
       ({ usage, model } = r);
-      const checked = r.answer ? validateDocument(r.answer, pages) : null;
-      const step: StepDocument = { schema: DOCUMENT_SCHEMA, promptVersion: DOCUMENT_PROMPT_VERSION, model: r.model, fallbackModel: r.fallbackModel, kind: doc.kind as DocumentKind, pages, output: checked?.output ?? null, issues: checked?.issues ?? [], review: null };
-      end = { status: !checked ? "failed" : checked.issues.length ? "partial" : "ok", error: r.error, step };
+      const kind = doc.kind as DocumentKind;
+      const base = { schema: DOCUMENT_SCHEMA, model: r.model, fallbackModel: r.fallbackModel, kind, pages, review: null } as const;
+      let step: StepDocument;
+      let issues: string[] | null = null;
+      if (isMoneyKind(kind)) {
+        // A quote, term sheet or report (C2a).
+        const checked = r.answer ? validateMoney(r.answer, pages, kind) : null;
+        issues = checked?.issues ?? null;
+        step = { ...base, promptVersion: MONEY_PROMPT_VERSION, output: null, money: checked?.output ?? null, issues: checked?.issues ?? [] };
+      } else {
+        const checked = r.answer ? validateDocument(r.answer, pages) : null;
+        issues = checked?.issues ?? null;
+        step = { ...base, promptVersion: DOCUMENT_PROMPT_VERSION, output: checked?.output ?? null, issues: checked?.issues ?? [] };
+      }
+      end = { status: !issues ? "failed" : issues.length ? "partial" : "ok", error: r.error, step };
     }
   } catch (e) {
     if (e instanceof CallError) ({ usage, model } = e);

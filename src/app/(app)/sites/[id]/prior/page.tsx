@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Section } from "@/components/feaso/bits";
 import { Notice } from "@/components/ui";
 import { claudeConfigured } from "@/lib/research/client.server";
-import { documentGroups } from "@/lib/sites/documents-view";
+import { documentGroups, moneyGroups } from "@/lib/sites/documents-view";
 import { DOCUMENT_COLUMNS, type DocumentRow } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DOCUMENT_CHECKS, pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
@@ -11,6 +11,7 @@ import { councilChecks } from "@/lib/sites/pathways";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../site-chrome";
 import { loadSitePage } from "../site-data";
 import { DocumentRows } from "./documents";
+import { MoneySections } from "./money-sections";
 
 export const metadata: Metadata = { title: "Prior to offer · JACulator" };
 
@@ -46,7 +47,9 @@ async function PriorContent({ params }: Props) {
   const council = councilChecks(d.bundle);
   // Viewers see neither files nor findings.
   const docs = d.author ? await (await createSupabaseServerClient()).from("site_documents").select(DOCUMENT_COLUMNS).eq("site_id", id).order("created_at") : null;
-  const groups = docs && !docs.error ? documentGroups(docs.data as unknown as DocumentRow[], d.bundle.documentRuns ?? [], new Date()) : null;
+  const rows = docs && !docs.error ? (docs.data as unknown as DocumentRow[]) : null;
+  const groups = rows ? documentGroups(rows, d.bundle.documentRuns ?? [], new Date()) : null;
+  const money = rows ? moneyGroups(rows, d.bundle.documentRuns ?? [], new Date()) : null;
   return (
     <SiteFrame data={d} current="prior">
       <div className="space-y-6" data-testid="prior-to-offer">
@@ -55,10 +58,11 @@ async function PriorContent({ params }: Props) {
             {groups ? <DocumentRows siteId={id} groups={groups} editable={d.editable} available={claudeConfigured()} /> : <Notice tone="error">Couldn&apos;t load the documents. Reload to try again.</Notice>}
           </Section>
         )}
+        <MoneySections siteId={id} token={d.token} bundle={d.bundle} editable={d.editable} author={d.author} groups={money} available={claudeConfigured()} />
         <section aria-label="Coming next" className="space-y-1 rounded-xl border-2 border-dashed border-olive/25 bg-white/50 p-4" data-testid="prior-coming">
           <h2 className="font-semibold">Coming next</h2>
           <p className="text-sm">
-            Contributions, street lot survey, lender terms, quotes, and the offer pack (max offer, walk-away price, recommended conditions and a risk register).
+            Street lot survey, precedents, and the offer pack (max offer, walk-away price, recommended conditions and a risk register).
           </p>
           <p className="text-sm text-olive/75">Until then, the lists below show what due diligence covers. They aren&apos;t tracked yet, and moving to Offer made has no gate.</p>
         </section>

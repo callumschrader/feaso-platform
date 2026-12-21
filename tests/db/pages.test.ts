@@ -22,6 +22,8 @@ import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { seedReadDocument } from "./document-fixtures";
+import { applyQuote } from "@/lib/sites/money-run";
+import { QUOTE_ANSWER } from "@/lib/documents/test-documents";
 import { totp } from "./totp";
 
 const BASE = process.env.E2E_BASE_URL;
@@ -759,11 +761,77 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect((await saved()).results.list!.version).toBeGreaterThan(1);
     });
 
+    it("Money (C2a): contributions for everyone, editable by the owner; quotes and terms for authors; a quote reading has its form", async () => {
+      const me = w.users.aAnalyst1;
+      const made = await createSite(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A money", address: "43 Prince Edward Avenue, Earlwood", share: true });
+      if (!made.ok) throw new Error(made.error);
+      const id = made.siteId;
+      const prior = `/sites/${id}/prior`;
+      const owner = (await get(prior, await cookieFor(me))).body;
+      expect(owner).toContain('id="contributions"');
+      expect(owner).toContain('data-testid="save-contributions"');
+      expect(owner).toContain('id="quotes"');
+      expect(owner).toContain('id="lender-terms"');
+      for (const s of ["build", "demolition", "allowance"]) {
+        expect(owner).toContain(`data-testid="quote-section-${s}"`);
+        expect(owner).toContain(`data-testid="enter-${s}"`);
+        expect(owner).toContain(`id="upload-${s}"`);
+      }
+      expect(owner).toContain('data-testid="enter-terms"');
+      expect(owner).toContain('id="upload-terms"');
+      expect(text(owner)).toContain("None yet");
+      // The Documents section keeps only the certificate and the contract.
+      expect(owner).not.toContain('data-testid="documents-quotes"');
+      expect(owner).toContain('data-contribution="hpc"');
+      const reader = (await get(prior, await cookieFor(w.users.aAnalyst2))).body;
+      expect(reader).toContain('id="quotes"');
+      expect(reader).not.toContain('data-testid="save-contributions"');
+      expect(reader).not.toContain('data-testid="enter-build"');
+      expect(reader).not.toContain('id="upload-build"');
+      const viewer = (await get(prior, await cookieFor(w.users.aViewer))).body;
+      expect(viewer).toContain('id="contributions"');
+      expect(viewer).not.toContain('id="quotes"');
+      expect(viewer).not.toContain('id="lender-terms"');
+
+      const runId = await seedReadDocument(w, id, QUOTE_ANSWER, "quote");
+      const page = (await get(prior, await cookieFor(me))).body;
+      expect(text(page)).toContain("Read: review it, then apply it or set it aside");
+      const review = (await get(`${prior}/${runId}`, await cookieFor(me))).body;
+      expect(review).toContain('data-testid="money-review"');
+      expect(review).toContain('data-testid="quote-form"');
+      expect(text(review)).toContain("Demolition and removal $30,000");
+      expect(text(review)).not.toMatch(/Testperson|0400 111 222|12 345 678 901/);
+      expect(text(review)).toContain("From: Made-Up Demolitions Pty Ltd");
+      const viewerReview = (await get(`${prior}/${runId}`, await cookieFor(w.users.aViewer))).body;
+      expect(viewerReview).not.toContain('data-testid="money-review"');
+
+      // An applied quote: Amend, Undo and its history for the owner; history only for another Analyst.
+      const tok = versionToken((await loadSiteBundle(me.client, id, { includeResearch: true }))!);
+      const demo = { scope: "demolition", amount: 22000, gst: "ex", floorArea: null, issued: null, expires: null, includes: [], hazmat: { mode: "allowance", cost: 15000 }, allowance: null };
+      const applied = await applyQuote(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, id, tok, { draft: demo });
+      expect(applied).toEqual({ ok: true });
+      const withQuote = (await get(prior, await cookieFor(me))).body;
+      expect(withQuote).toContain('data-testid="amend-quote-');
+      expect(withQuote).toContain('data-testid="quote-history-');
+      expect(withQuote).toContain('data-testid="undo-quote"');
+      // The asbestos allowance it made shows under it, with the sum, Amend, the checklist link and Firm up.
+      expect(text(withQuote)).toContain("Demolition $22,000 + $15,000 asbestos allowance = $37,000 ex GST");
+      expect(text(withQuote)).toContain("Asbestos / hazmat: $15,000 allowance · Construction · Not yet firmed up");
+      expect(text(withQuote)).toContain("Asbestos / hazmat: $15,000 allowance · Construction");
+      for (const t of ["amend-allowance-", "checklist-link", "firm-up-"]) expect(withQuote).toContain(`data-testid="${t}`);
+      const readerQuote = (await get(prior, await cookieFor(w.users.aAnalyst2))).body;
+      expect(readerQuote).toContain('data-testid="quote-history-');
+      expect(readerQuote).not.toContain('data-testid="amend-quote-');
+      expect(readerQuote).toContain('data-testid="linked-allowance"');
+      expect(readerQuote).not.toContain('data-testid="amend-allowance-');
+      expect(readerQuote).not.toContain('data-testid="firm-up-');
+    });
+
     it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {
       for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
         const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
         expect(text(page.body)).toContain("Coming next");
-        expect(text(page.body)).toContain("Contributions, street lot survey, lender terms, quotes, and the offer pack");
+        expect(text(page.body)).toContain("Street lot survey, precedents, and the offer pack");
         expect(page.body).toContain('data-testid="prior-items"');
         expect(text(page.body)).toContain("Sites›A shared›Prior to offer");
       }
