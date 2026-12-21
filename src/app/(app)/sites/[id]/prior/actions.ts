@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.server";
 import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, previewApply, startRead, startUpload, type Preview, type UploadStart } from "@/lib/sites/document-run";
+import { applyQuote, applyTerms, previewQuote, previewTerms, saveContributions, setAsideReading, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import type { SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -63,4 +64,46 @@ export async function previewReviewAction(siteId: string, token: string, runId: 
 export async function applyReviewAction(siteId: string, token: string, runId: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return applyReview(db, actor, str(siteId), str(token), str(runId), request);
+}
+
+/* ---------------- Contributions, quotes and lender terms (C2a) ---------------- */
+
+export async function saveContributionsAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveContributions(db, actor, str(siteId), str(token), request);
+}
+
+export async function previewQuoteAction(siteId: string, token: string, request: unknown): Promise<MoneyPreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewQuote(db, actor, str(siteId), str(token), request);
+}
+
+export async function applyQuoteAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return applyQuote(db, actor, str(siteId), str(token), request);
+}
+
+export async function undoQuoteAction(siteId: string, token: string, quoteId: string): Promise<SaveResult & { kept?: string[] }> {
+  const { actor, db } = await context();
+  return undoQuote(db, actor, str(siteId), str(token), str(quoteId));
+}
+
+export async function previewTermsAction(siteId: string, token: string, request: unknown): Promise<TermsPreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewTerms(db, actor, str(siteId), str(token), request);
+}
+
+export async function applyTermsAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return applyTerms(db, actor, str(siteId), str(token), request);
+}
+
+export async function undoTermsAction(siteId: string, token: string): Promise<SaveResult & { kept?: string[] }> {
+  const { actor, db } = await context();
+  return undoTerms(db, actor, str(siteId), str(token));
+}
+
+export async function setAsideAction(siteId: string, token: string, runId: string): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return setAsideReading(db, actor, str(siteId), str(token), str(runId));
 }

@@ -33,7 +33,11 @@ import type { StoredResults } from "./results.ts";
 import { latestRuns } from "./documents-view.ts";
 import { openFindings, readStepDocument } from "./document-review.ts";
 import { KIND_LABELS } from "../documents/files.ts";
-import { documentHref, fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
+import { contributionFlags, readContributions } from "./contributions.ts";
+import { termsFlags } from "./lender.ts";
+import { quoteFlags } from "./quotes.ts";
+import { sydneyDay } from "../rules/label.ts";
+import { documentHref, fieldHref, fullHref, priorHref, quickHref, researchHref } from "./routes.ts";
 import type { SiteBundle } from "./types.ts";
 
 export type GroupKey = "differences" | "unconfirmed" | "flags" | "gaps" | "duplicates";
@@ -76,6 +80,10 @@ export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
 
 /** The field of document findings waiting for review (C1): on Prior to offer, not a full feasibility step or gate. */
 export const DOCUMENTS_FIELD = "documents";
+/** Prior to offer rows (C2a): no Full feasibility step. */
+export const CONTRIBUTIONS_FIELD = "contributions";
+export const QUOTES_FIELD = "quotes";
+export const TERMS_FIELD = "lenderTerms";
 
 /** Item ids of allowances waiting for a quote or report. */
 export const ALLOWANCE_ITEM = "flags:allowance:";
@@ -151,7 +159,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     const step = readStepDocument(run.step_document);
     const n = openFindings(step);
     if (!n) continue;
-    const what = `${KIND_LABELS[step!.kind]}: ${n} finding${n === 1 ? "" : "s"} to review`;
+    const what = step!.money ? `${KIND_LABELS[step!.kind]}: read, waiting to be applied or set aside` : `${KIND_LABELS[step!.kind]}: ${n} finding${n === 1 ? "" : "s"} to review`;
     add({ id: `differences:document:${run.id}`, group: "differences", field: DOCUMENTS_FIELD, text: what, status: "Differs", href: documentHref(id, run.id) });
   }
 
@@ -301,10 +309,17 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     add({ id: `flags:${f.slice(0, 24)}`, group: "flags", ...where, text: f, status: "Flag" });
   }
 
-  const levy = levyDrift(bundle);
+  // An itemised list (C2a) has its own flags, so the adopted pathway's levy check stands aside.
+  const levy = readContributions(bundle.scenario?.contributions)?.items.length ? null : levyDrift(bundle);
   if (levy) {
     add({ id: "flags:contrib", group: "flags", field: "contrib", text: `Contributions: the council's levy follows the building cost, which now gives ${money(levy.now)}. The site has ${money(levy.was)}`, short: `Contributions — costs now give ${money(levy.now)}`, status: "Flag", href: fieldHref(id, "full", "contrib") });
   }
+
+  // Contributions, quotes and lender terms (C2a): only once something is itemised or applied.
+  const today = opts.today ?? sydneyDay(new Date());
+  for (const f of contributionFlags(bundle)) add({ id: `flags:contrib:${f.kind}`, group: "flags", field: CONTRIBUTIONS_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#contributions` });
+  for (const f of quoteFlags(bundle, today)) add({ id: `flags:quote:${f.quoteId}:${f.kind}`, group: "flags", field: QUOTES_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#quotes` });
+  for (const f of termsFlags(bundle, today)) add({ id: `flags:terms:${f.kind}`, group: "flags", field: TERMS_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#lender-terms` });
 
   // --- Gaps and couldn't check ----------------------------------------------
   if (!s.address?.trim()) add({ id: "gaps:address", group: "gaps", field: "address", text: "Address: not entered", short: "Address — not entered", status: "Gap", href: fieldHref(id, mode, "address") });

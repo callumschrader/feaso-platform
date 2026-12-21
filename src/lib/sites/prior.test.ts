@@ -8,8 +8,9 @@ const ev = (ranking: string[]): PathwayEvaluation =>
 
 describe("prior to offer", () => {
   it("lists the due diligence items from the stages decision", () => {
-    expect(PRIOR_ITEMS).toHaveLength(7);
-    expect(PRIOR_ITEMS[0]).toMatch(/^Contributions/);
+    expect(PRIOR_ITEMS).toHaveLength(4);
+    expect(PRIOR_ITEMS[0]).toBe("Street lot survey");
+    expect(PRIOR_ITEMS.join(" ")).not.toMatch(/Contributions|Quotes|Lender/);
   });
   it("names the document that answers each constraint the web can't (5c-2.9)", () => {
     expect(DOCUMENT_CHECKS.map((c) => c.answeredBy)).toEqual([expect.stringContaining("88B instrument"), expect.stringMatching(/Site visit.*tree register/), expect.stringMatching(/s10\.7 certificate or a council flood certificate/), expect.stringContaining("vegetation mapping")]);

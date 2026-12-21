@@ -1,5 +1,16 @@
 # Changelog
 
+## Package C2a: money on Prior to offer (21 Dec 2026, branch `package-c2a`)
+
+Plan approved 21 Dec 2026 (`docs/plans/package-c2a-money.md`, owner's decisions in §7). No `ENGINE_VERSION` or `LIST_VERSION` bump; request hashes, benchmarks and existing sites unchanged until someone applies something.
+- **Contributions, itemised:** suggested from the council's rule pack and the Housing and Productivity Contribution, each item with a source and the date checked; editable by the site's owner and Admins, read by everyone. Saving writes the total to the feasibility; a refundable bond isn't a cost. The HPC is offered at the medium-density rate ($10,833 as at 1 July 2026), with the lot rate ($13,000) beside it, marked VERIFY (`docs/research/hpc-order-2024.md`). The packs still say $13,000.
+- **Quotes:** demolition (asbestos included, a hazmat allowance with no contingency, or a hazmat line that firms the allowance up), build (the rate is solved so the build lines equal the quote, and what it includes goes to zero) and a quote or report for an allowance (use its figure, estimate stands, clear it, or make it a deal-breaker). One applied quote per kind; a new one replaces it. Undo puts back what was replaced.
+- **Lender terms:** rate, limit, loan to cost, loan to value, fees and term. The largest debt share that fits every limit is written to the feasibility's debt share, rate and fees; the binding limit is shown. Undo restores the defaults.
+- **Before and after** (verdict, margin, max offer, total cost, equity, pathway) are shown above Apply, as in C1.
+- **Reading quotes, term sheets and reports** (Opus 5.5, prompt `c2a.1`): figures must be quoted from the page. Names, phones, emails, ABNs, licence and bank numbers are stripped; a lender's business name is kept. The reading prefills a form a person checks and applies, or sets aside.
+- **To resolve:** an expired quote or term sheet, a quote the model no longer matches, a programme past the loan term, a loan over a limit, and a contributions total that differs from the feasibility. None blocks a gate.
+- **Migration** `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026). Production waits for the owner's approval.
+
 ## Package C1: documents on Prior to offer (20 Dec 2026, branch `package-c1-documents`)
 
 Phases and the C1 build approved 20 Dec 2026 (`docs/plans/package-c-prior-to-offer.md`).

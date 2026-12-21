@@ -68,7 +68,8 @@ Unique (org_id, user_id).
 | product | jsonb | type-specific selectors (see calc-spec) |
 | inputs | jsonb | all engine inputs (see calc-spec, "Inputs"), plus `proposedHeight` (m, default 8.5) for the height test. `targetMarginPct` here is ignored: the target always comes from `organisations.defaults` |
 | results | jsonb | last saved outputs; see "Stored results" below |
-| lender_terms_id | uuid null | |
+| lender_terms_id | uuid null | the applied lender terms (C2a); null = the finance defaults |
+| contributions | jsonb null | C2a. The itemised list `{items: [{id, label, amount, basis: fixed/levy/bond, source, sourceUrl, checked}], by, at}`. Saving it writes the total (bonds excluded) to `inputs.contrib`; the engine reads only that. Null = never itemised |
 
 ### research_runs
 | Column | Type | Notes |
@@ -108,7 +109,7 @@ Migration `20261220100000_site_documents`: applied to staging and production (20
 | --- | --- | --- |
 | org_id, site_id | uuid | cascade on site delete (the app deletes the files first) |
 | uploaded_by | uuid | |
-| kind | text check in ('certificate','contract','plan','sewer_diagram') | what it was uploaded as; a finding's authority follows the part it was read from |
+| kind | text check in ('certificate','contract','plan','sewer_diagram','quote','term_sheet','report') | what it was uploaded as; a finding's authority follows the part it was read from |
 | mime_type, size_bytes | text, bigint | PDF to 20 MB; PNG or JPG to 7 MB |
 | page_count, sha256 | int, text null | set by the server once the file is checked |
 | storage_path | text unique | always `<org>/<site>/<id>.<ext>` (checked), so a row can't point at another site's file |
@@ -152,17 +153,38 @@ Migration `20261220100000_site_documents`: applied to staging and production (20
 Unique (site_id, address, sold_date). Unique (site_id, address_key, sale month) where both are set (5c-2).
 Checks (5c-2): `source not in ('claude','paste') or accepted or not included` (a research or paste sale must be confirmed before it's used in the price); `source <> 'claude' or licensed` (owner decision 5c Q2: Claude-found sales are licensed, so Viewers never see them).
 
+### quotes (Package C2a)
+Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026); production awaits the owner's approval. One row per quote or report applied by hand or from a reading. Never a builder's or consultant's name, ABN or contact.
+| Column | Type | Notes |
+| --- | --- | --- |
+| org_id, site_id, created_by | uuid | org and site can't change |
+| document_id, run_id | uuid null | the upload and its reading, if any (same site; set null if deleted) |
+| scope | text check in ('demolition','build','allowance') | |
+| amount_stated, gst_basis, amount_ex_gst | numeric, text ex/inc, numeric | ex GST = inc ÷ 1.1, to the cent |
+| floor_area_m2 | numeric null | a build quote's floor area |
+| lines, inclusions, exclusions | jsonb arrays | from the reading |
+| issued_on, expires_on | date null | an expired quote stays in the figures, flagged |
+| allowance_item | text null | the checklist item a quote or report firms up |
+| status | text check in ('received','applied','superseded','withdrawn') | one applied per scope (other than allowance), one per allowance item |
+| applied | jsonb null | `{before, wrote, by, at}`: what Apply replaced and wrote (inputs and checklist entries), for Undo |
+
+- **RLS:** read by Admins and Analysts who can read the site; written by whoever may change the site (Admins, the owner). Viewers see none.
+
 ### lender_terms
 | Column | Type | Notes |
 | --- | --- | --- |
 | org_id | uuid | |
 | site_id | uuid null | null = organisation-wide |
-| lender | text | |
+| lender | text | the lender's business name. Individuals (broker, bank officer) are stripped (owner, 21 Dec 2026) |
 | facility_limit | numeric | |
 | lcr_pct, lvr_pct, interest_rate_pct, establishment_fee_pct, line_fee_pct | numeric | |
+| lcr_basis, lvr_basis | text null | C2a: `incl_finance`/`excl_finance`; `grv_inc_gst`/`grv_ex_gst` |
+| fees | jsonb | C2a: other fees `[{label, amount, percent}]` |
 | term_months | int | |
 | presales_required, equity_required | text | |
 | conditions | jsonb | string array |
+| document_id, run_id, issued_on, expires_on | | C2a: the upload, its reading and dates |
+| applied | jsonb null | C2a: `{before, wrote, by, at}` for Undo; `scenarios.lender_terms_id` says which is applied |
 | file_path | text | Storage path of the uploaded document |
 
 ### reports

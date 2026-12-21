@@ -71,7 +71,15 @@ function readArchived(bundle: SiteBundle): ArchivedSnapshot | undefined {
 
 type RunRef = { id: string; updated_at: string };
 /** What the basis reads: a full bundle, or the list's lighter one (runs by id and version only). */
-export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun" | "documentRuns"> & { planning?: RunRef | null; researchRun?: RunRef | null; documentRuns?: readonly RunRef[] };
+/** A quote or term sheet as the list needs it (C2a): its expiry changes To resolve without a save. */
+export type MoneyRef = { id: string; updated_at: string; expires_on: string | null };
+export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun" | "documentRuns" | "quotes" | "lenderTerms"> & {
+  planning?: RunRef | null;
+  researchRun?: RunRef | null;
+  documentRuns?: readonly RunRef[];
+  quotes?: readonly MoneyRef[];
+  lenderTerms?: readonly MoneyRef[];
+};
 
 /** Not read by the To resolve rules: changing them leaves the block current. */
 const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_proceeding", "visibility", "active_scenario_id", "updated_at"];
@@ -94,6 +102,8 @@ export function listBasis(b: BasisBundle, packId: string | null, today: string):
       research: run(b.researchRun),
       // Only once a document has been read, so every other site's block stays current.
       ...(b.documentRuns?.length ? { documents: b.documentRuns.map((r) => `${r.id}:${r.updated_at}`).sort() } : {}),
+      // Only once a quote or term sheet exists (C2a), with whether each has expired today.
+      ...(b.quotes?.length || b.lenderTerms?.length ? { money: [...(b.quotes ?? []), ...(b.lenderTerms ?? [])].map((r) => `${r.id}:${r.updated_at}:${!!r.expires_on && r.expires_on < today}`).sort() } : {}),
       packs: packsKey(packId, today),
     }),
   );

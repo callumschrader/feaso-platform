@@ -11,6 +11,7 @@ import { CallError, FALLBACK_BETA, type CallOutcome, type ClaudeFn, type ClaudeR
 import { answerText, extractJson, usageOf, usedFallback, type ClaudeMessage } from "../research/transcript.ts";
 import { addUsage, MODEL_PRICES_USD_PER_MTOK, NO_USAGE, toAud } from "../spend/pricing.ts";
 import type { DocumentKind, DocumentMime } from "./files.ts";
+import { isMoneyKind, MONEY_PROMPT, moneyShapeProblems, moneyUserText } from "./money.ts";
 import { DOCUMENT_PROMPT, userText } from "./prompt.ts";
 import { documentShapeProblems } from "./validate.ts";
 
@@ -28,9 +29,10 @@ export function documentRequest(kind: DocumentKind, mime: DocumentMime, base64: 
     max_tokens: DOCUMENT_MAX_TOKENS,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
-    system: [{ type: "text", text: DOCUMENT_PROMPT }],
+    // Quotes, term sheets and reports (C2a) have their own prompt; certificates and contracts keep C1's.
+    system: [{ type: "text", text: isMoneyKind(kind) ? MONEY_PROMPT : DOCUMENT_PROMPT }],
     output_config: { effort: "medium" },
-    messages: [{ role: "user", content: [{ type: mime === "application/pdf" ? "document" : "image", source }, { type: "text", text: userText(kind, pages) }] }],
+    messages: [{ role: "user", content: [{ type: mime === "application/pdf" ? "document" : "image", source }, { type: "text", text: isMoneyKind(kind) ? moneyUserText(kind, pages) : userText(kind, pages) }] }],
   };
 }
 
@@ -41,11 +43,14 @@ export function worstCaseAud(inputTokens: number, rate: number): number {
   return Math.ceil(toAud(usd, rate) * 10) / 10;
 }
 
-function problemsIn(msg: ClaudeMessage): { answer: unknown; problems: string[] } {
+function problemsIn(msg: ClaudeMessage, shape: (a: unknown) => string[]): { answer: unknown; problems: string[] } {
   if (msg.stop_reason === "max_tokens") return { answer: null, problems: ["it was cut off before the end"] };
   const answer = extractJson(answerText(msg));
-  return answer ? { answer, problems: documentShapeProblems(answer) } : { answer: null, problems: ["it wasn't valid JSON"] };
+  return answer ? { answer, problems: shape(answer) } : { answer: null, problems: ["it wasn't valid JSON"] };
 }
+
+/** The format the request asked for: told apart by its system prompt. */
+const shapeOf = (request: ClaudeRequest): ((a: unknown) => string[]) => (JSON.stringify(request.system ?? null).includes(JSON.stringify(MONEY_PROMPT).slice(1, 80)) ? moneyShapeProblems : documentShapeProblems);
 
 export async function readDocument(send: ClaudeFn, request: ClaudeRequest): Promise<CallOutcome> {
   const messages: ClaudeMessage[] = [];
@@ -66,7 +71,8 @@ export async function readDocument(send: ClaudeFn, request: ClaudeRequest): Prom
 
   const first = await ask(request.messages);
   if (first.stop_reason === "refusal") return done(first, { error: "Claude declined to read this document." });
-  const one = problemsIn(first);
+  const shape = shapeOf(request);
+  const one = problemsIn(first, shape);
   if (!one.problems.length) return done(first, { answer: one.answer });
   const second = await ask([
     ...request.messages,
@@ -74,6 +80,6 @@ export async function readDocument(send: ClaudeFn, request: ClaudeRequest): Prom
     { role: "user", content: `Your last reply couldn't be used: ${one.problems.join("; ")}. Reply with only the corrected JSON object in the format from your instructions, nothing before or after it.` },
   ]);
   if (second.stop_reason === "refusal") return done(second, { error: "Claude declined to read this document.", repair: "failed" });
-  const two = problemsIn(second);
+  const two = problemsIn(second, shape);
   return two.problems.length ? done(second, { error: `The answer couldn't be used, even after one repair attempt (${two.problems.join("; ")}).`, repair: "failed" }) : done(second, { answer: two.answer, repair: "ok" });
 }

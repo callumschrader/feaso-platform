@@ -36,7 +36,7 @@ Example for every case: a duplex bought at $1.65m, 2 × 180 m² at $3,400/m², s
 | Contributions $33,000 → $30,833 | $3,733,482 | 17.47% | $1,576,030 |
 | Demolition $45,000 → $38,500, plus a $15,000 hazmat allowance | $3,743,916 | 17.14% | $1,566,233 |
 | Build quote $1,595,000 inc GST | $3,811,451 | 15.06% | $1,502,826 |
-| Term sheet | $3,777,626 | 16.10% | $1,536,172 |
+| Term sheet | $3,777,624 | 16.10% | $1,536,173 |
 | **All four** | $3,859,782 | 13.62% (No-go) | $1,460,098 |
 
 The last row shows why the before and after matters: each item alone leaves the quick verdict at Marginal, but together they make it No-go.
@@ -66,7 +66,7 @@ Example: LCR 75%, LVR 65%, limit $2.5m, 9.25%, 1.5% establishment, 1% a year lin
 | --- | --- | --- |
 | Debt share of costs | 70% | 63.8% (facility limit binds) |
 | Rate | 8.5% | 9.25% |
-| Interest and fees | $197,162 | $238,986 |
+| Interest and fees | $197,162 | $238,984 |
 | **Your equity** | $1,061,592 | **$1,280,988** |
 
 - Equity is shown beside the usual figures, as it's often the largest change. Copying 75% straight across would overstate the loan by about $396,000.
@@ -126,3 +126,8 @@ To keep a failed save safe, the quote or term sheet is marked applied first, the
 2. **HPC:** the itemised contributions list offers the lower medium-density rate now. The packs change separately, once the figure is confirmed against the department's document. That check also covers whether a CDC with a later Torrens subdivision (two consents) pays the per-lot subdivision rate instead, so the HPC may differ by pathway.
 3. **The lender's name is kept** on term sheets. Individuals' names, emails and phone numbers (broker, bank officer) are still stripped.
 4. **An expired quote stays in the figures with a flag.** C3: the offer pack lists expired quotes to refresh.
+
+## 8. Built (21 Dec 2026)
+- Pure and unit-tested: `src/lib/sites/contributions.ts`, `quotes.ts`, `lender.ts` (`money.test.ts`, against §2's worked example), `src/lib/documents/money.ts` (`money.test.ts`, made-up answers in `test-documents.ts`).
+- Saves: `src/lib/sites/money-run.ts` (tested against staging in `tests/db/money.test.ts`). Screens: `prior/money.tsx`, `prior/money-sections.tsx`, `prior/[runId]/money-review.tsx`; page tests in `tests/db/pages.test.ts`.
+- **For C3:** the offer pack lists expired quotes and term sheets to refresh (`quoteFlags` / `termsFlags` kind `expired`), and the term sheet's pre-sale, equity and other conditions.

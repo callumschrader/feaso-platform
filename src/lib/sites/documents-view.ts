@@ -1,7 +1,7 @@
 /** The documents on Prior to offer, as shown (Package C1). Pure, tested. */
 import { KIND_LABELS, pagesText, type DocumentKind } from "../documents/files.ts";
 import { STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
-import { openFindings, readStepDocument } from "./document-review.ts";
+import { hasReading, openFindings, readStepDocument } from "./document-review.ts";
 import type { DocumentRow, DocumentRunRow } from "./types.ts";
 
 export type DocumentState = "unread" | "reading" | "review" | "done" | "failed";
@@ -42,19 +42,19 @@ export function documentView(d: DocumentRow, run: DocumentRunRow | undefined, no
     ? ["unread", "Not read yet"]
     : going
       ? ["reading", "Reading. This takes a minute or two; you can leave the page."]
-      : !step?.output
+      : !step || !hasReading(step)
         ? ["failed", run.status === "running" ? "The reading stopped. Read it again." : (run.error ?? "The document couldn't be read.")]
         : step.review
           ? ["done", applied.length ? `${read}. Applied: ${applied.map((i) => i.label).join(", ")}` : `${read}. Nothing applied`]
           : open
-            ? ["review", `${open} finding${open === 1 ? "" : "s"} to review`]
+            ? ["review", step.money ? "Read: review it, then apply it or set it aside" : `${open} finding${open === 1 ? "" : "s"} to review`]
             : ["done", `${read}. Nothing found to review`];
   return { id: d.id, kind: d.kind as DocumentKind, label: KIND_LABELS[d.kind as DocumentKind], pages: d.page_count ?? 1, image: d.mime_type !== "application/pdf", uploaded: d.created_at, file: d.status === "stored", state, runId: run?.id ?? null, open, text };
 }
 
-export type DocumentGroup = { key: "certificate" | "contract"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
+export type DocumentGroup = { key: "certificate" | "contract" | "quotes" | "terms"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
 
-/** The two rows of the checklist that take files. */
+/** The rows of Prior to offer that take files: the certificate and contract (C1), then quotes and reports, and term sheets (C2a). */
 export function documentGroups(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentGroup[] {
   const latest = latestRuns(runs);
   // A deleted file stays listed only while it has a reading to show.
@@ -69,5 +69,7 @@ export function documentGroups(docs: readonly DocumentRow[], runs: readonly Docu
   return [
     group("certificate", "s10.7 planning certificate", "The authority for zoning, flood, bushfire, heritage and other constraints.", ["certificate"]),
     group("contract", "Vendor's contract", "Title search, deposited plan, 88B instrument and sewer diagram: one file, or one each.", ["contract", "plan", "sewer_diagram"]),
+    group("quotes", "Quotes and reports", "Demolition and build quotes, and quotes or reports that firm up an allowance.", ["quote", "report"]),
+    group("terms", "Lender's term sheets", "Rate, limits and fees: they replace the finance defaults when applied.", ["term_sheet"]),
   ];
 }

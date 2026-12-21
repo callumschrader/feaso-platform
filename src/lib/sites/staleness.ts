@@ -52,6 +52,7 @@ const groupBy = <T extends { site_id: string }>(rows: readonly T[]) => {
 };
 
 type Run = { id: string; site_id: string; updated_at: string };
+type Money = Run & { expires_on: string | null };
 type Saved = { schema: unknown; status: unknown; requestHash: unknown; engineVersion: unknown; list: unknown };
 
 export type Currency = { results: boolean; list: boolean };
@@ -62,7 +63,7 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
   const today = sydneyDay(now);
   await Promise.all(
     batches([...new Set(readableIds.filter(isUuid))]).map(async (ids) => {
-      const [sites, scenarios, sales, lookups, research, documents] = await Promise.all([
+      const [sites, scenarios, sales, lookups, research, documents, quotes, terms] = await Promise.all([
         allRows<SiteRow>("sites", (a, b) => db.from("sites").select(SITE_COLUMNS).in("id", ids).order("id").range(a, b)),
         allRows<ScenarioRow & Saved>("scenarios", (a, b) =>
           db
@@ -84,12 +85,14 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
         ),
         allRows<Run>("research", (a, b) => db.from("research_runs").select("id, site_id, updated_at").in("site_id", ids).eq("kind", "research").order("started_at", { ascending: false }).order("id").range(a, b)),
         allRows<Run>("documents", (a, b) => db.from("research_runs").select("id, site_id, updated_at").in("site_id", ids).eq("kind", "document").order("id").range(a, b)),
+        allRows<Money>("quotes", (a, b) => db.from("quotes").select("id, site_id, updated_at, expires_on").in("site_id", ids).order("id").range(a, b)),
+        allRows<Money>("lender terms", (a, b) => db.from("lender_terms").select("id, site_id, updated_at, expires_on").in("site_id", ids).order("id").range(a, b)),
       ]);
       const orgIds = [...new Set(sites.map((s) => s.org_id))];
       const orgs = await db.from("organisations").select("id, defaults").in("id", orgIds);
       if (orgs.error) throw new Error(`organisations: ${orgs.error.code}`);
       const defaults = new Map(((orgs.data ?? []) as { id: string; defaults: Json }[]).map((o) => [o.id, o.defaults]));
-      const [scenariosOf, salesOf, lookupsOf, researchOf, documentsOf] = [groupBy(scenarios), groupBy(sales), groupBy(lookups), groupBy(research), groupBy(documents)];
+      const [scenariosOf, salesOf, lookupsOf, researchOf, documentsOf, quotesOf, termsOf] = [groupBy(scenarios), groupBy(sales), groupBy(lookups), groupBy(research), groupBy(documents), groupBy(quotes), groupBy(terms)];
       for (const site of sites) {
         const mine = scenariosOf.get(site.id) ?? [];
         const scenario = (site.active_scenario_id ? mine.find((s) => s.id === site.active_scenario_id) : mine[0]) ?? null;
@@ -102,6 +105,8 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
           planning: lookupsOf.get(site.id)?.[0] ?? null,
           researchRun: researchOf.get(site.id)?.[0] ?? null,
           documentRuns: documentsOf.get(site.id) ?? [],
+          quotes: quotesOf.get(site.id) ?? [],
+          lenderTerms: termsOf.get(site.id) ?? [],
         };
         const stored = scenario && readStoredResults({ schema: scenario.schema, status: scenario.status, requestHash: scenario.requestHash, engineVersion: scenario.engineVersion });
         out.set(site.id, { results: isCurrent(stored, bundle as unknown as SiteBundle), list: listBlockCurrent(readListBlock(scenario?.list), bundle, today) });

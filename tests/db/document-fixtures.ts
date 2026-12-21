@@ -29,10 +29,10 @@ export const count = async () => 20_000;
 export const replay = (...answers: unknown[]): ClaudeFn => async () => (answers.length ? answerMessage(answers.shift()) : Promise.reject(new Error("no more answers")));
 
 /** A six-page certificate on the owner's site, read and waiting for review. Returns the run. */
-export async function seedReadDocument(w: World, site: string, answer: unknown = CERTIFICATE_ANSWER): Promise<string> {
+export async function seedReadDocument(w: World, site: string, answer: unknown = CERTIFICATE_ANSWER, kind: DocumentKind = "certificate"): Promise<string> {
   const me = w.users.aAnalyst1;
   const actor: Actor = { userId: me.id, orgId: w.orgA, role: "analyst" };
-  const u = await upload(me.client, actor, site, await blankPdf(6));
+  const u = await upload(me.client, actor, site, await blankPdf(6), kind);
   if (!u.ok) throw new Error(u.error);
   const r = await startRead(me.client, w.admin, count, actor, site, u.documentId!, "");
   if (!r.ok) throw new Error(r.error);

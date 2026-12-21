@@ -47,6 +47,6 @@ describe("the two rows", () => {
     const [certificate, contract] = documentGroups([doc({ status: "deleted" }), doc({ id: "gone", status: "deleted" }), doc({ id: "up", status: "uploading" }), doc({ id: "p", kind: "plan" })], [run()], NOW);
     expect(certificate).toMatchObject({ word: "8 to review", documents: [{ id: "d", file: false }] });
     expect(contract).toMatchObject({ word: "Uploaded", documents: [{ id: "p" }] });
-    expect(documentGroups([], [], NOW).map((g) => g.word)).toEqual(["To do", "To do"]);
+    expect(documentGroups([], [], NOW).map((g) => g.word)).toEqual(["To do", "To do", "To do", "To do"]);
   });
 });

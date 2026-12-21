@@ -89,7 +89,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      distance, flags, sale plans), dedupe (same-sale matching, merges), locate (placing a sale), suburbs (nearby suburbs).
 │     │                      client.server.ts (server-only: the SDK and ANTHROPIC_API_KEY); test-claude.ts (replay)
 │     ├─ documents/          Reading uploaded documents (C1). Pure + tested: files (limits, real type, pages), pdf (pdf-lib),
-│     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate; test-documents.ts (made-up answers)
+│     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate, money (C2a: quotes, term sheets, reports);
+│     │                      test-documents.ts (made-up answers)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -116,7 +117,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
 │     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…");
 │     │                      document-review (findings against the site, what Apply writes), documents-view; document-run.ts,
-│     │                      document-files.ts (C1, tested against staging);
+│     │                      document-files.ts (C1, tested against staging); pure + tested: contributions, quotes, lender (C2a);
+│     │                      money-run.ts (C2a saves, tested against staging);
 │     │                      backfill-distances.ts (research sales' distances, tested against staging)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
@@ -271,7 +273,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Dates a user enters** ("checked on") compare with `sydneyDay`, never the UTC date.
 - **Rows (A2b):** every Full feasibility step shows one `ValueRow` per value (`value-row.tsx`): label, value, status word, chevron; opening it (native `<details>`, starts closed) shows source, reasoning, controls and Confirmed. The word comes only from `rowStatus(rowItems(liveItems, fields, ids))` (`src/lib/sites/rows.ts`; a sale's row matches its item ids, `saleItemIds`): never compute it any other way. Keep the existing ids on rows and inputs.
 - **Possible duplicates (A2b):** flagged pairs come only from `duplicatePairs` (`dedupe.ts`). "Same sale – merge" goes through `mergeSales` (`save.ts`, plan in `merge-sales.ts`): the row used in the price is kept and its values stand unless the person accepts the other's price and date. "Not a duplicate – keep both" goes through `keepBothSales`: both rows list each other in `sales_evidence.distinct_from`, which nothing else may write (research and lookups patch only their own fields). A merge carries the duplicate's decisions to the kept row.
-- **Prior to offer** (`/sites/[id]/prior`): the s10.7 certificate and contract are live (C1); the other rows come in C2 and the gate into Offer made in C3.
+- **Prior to offer** (`/sites/[id]/prior`): the s10.7 certificate and contract (C1), contributions, quotes and lender terms (C2a) are live; the street lot survey and precedents come in C2b and the gate into Offer made in C3.
 
 ## Sites pipeline (Package A3)
 
@@ -292,6 +294,15 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Authority:** an applied s10.7 or plan value is `outranked`-proof: lookups and research can't replace it (`proposals.ts`). Applied certificate findings (`facts.certificate`) overlay the hazard maps in the pathway land tests; "affected" with no class is never read as clear.
 - **Deleting a site** removes its files first (`removeSiteFiles`); if that fails the site stays. Never delete `sites` rows any other way once files exist. Files on sites Not proceeding for 90 days are offered for removal, never removed automatically.
 - **Storage:** Supabase's 1 GB is shared across the Supabase organisation (production, staging and `reo-portal-dev`). The Admin line counts this project only; the total is in the Supabase dashboard under Usage.
+
+## Money on Prior to offer (Package C2a)
+
+- **Contributions** (`contributions.ts`): `scenarios.contributions` holds the itemised list; saving writes its total (bonds left out) to `inputs.contrib`, the only thing the engine reads. HPC numbers live in `src/lib/rules/data/hpc.json`, never in code. The packs' `hpc` stays $13,000 until the owner approves a change (it moves RLVs and the pathway benchmark).
+- **Quotes** (`quotes.ts`) and **lender terms** (`lender.ts`): `planQuote` / `planTerms` work out every value; `money-run.ts` writes them, guarded by the version token. Each applied row keeps `applied.before` and `wrote`; Undo puts back `before` except values edited since. Never write `demo`, `buildRate`, `lvr`, `rate` or `estab` from a quote or term sheet anywhere else.
+- **Hazmat** is a checklist allowance on "Building, pest and asbestos inspection" (no contingency), firmed up by a survey or removal quote. Allowances still reach the engine only through `withRisk`.
+- **Lender's name is kept; individuals are stripped** (`stripContacts`, `noContacts`). Builders' and consultants' names, ABNs and contacts are never kept.
+- **Readings** of quotes, term sheets and reports use `MONEY_PROMPT` (bump `MONEY_PROMPT_VERSION` when it changes) and store `step_document.money`; they never change the site. A person applies the prefilled form or sets the reading aside.
+- **Flags** (expired, drift, term, limit, contributions mismatch) go into To resolve under fields `contributions`, `quotes` and `lenderTerms` (no Full feasibility step) and block no gate. An expired quote stays in the figures. The list basis includes quotes and terms (with expiry) only when a site has them.
 
 ## Editing sites (Phase 4b-2)
 
@@ -350,6 +361,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package C2a (branch `package-c2a`):** migration `20261221090000_prior_to_offer_money` is applied to staging (21 Dec 2026); production needs the owner's approval. No recalculation or backfill. The paid live check of a quote and a term sheet (about A$0.25) needs the owner's go-ahead. **C3:** the offer pack lists expired quotes and term sheets to refresh. **HPC:** change the packs to the medium-density rate only with the owner's approval, after deciding how a CDC with a later Torrens subdivision is charged (`docs/research/hpc-order-2024.md`).
 - **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tested a real s10.7 on the preview (20 Dec 2026).
 - **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
   - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.

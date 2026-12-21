@@ -11,7 +11,11 @@ import {
   SALE_COLUMNS,
   SCENARIO_COLUMNS,
   SITE_COLUMNS,
+  QUOTE_COLUMNS,
+  TERMS_COLUMNS,
   type DocumentRunRow,
+  type QuoteRow,
+  type TermsRow,
   type PlanningRunRow,
   type ResearchRow,
   type ResearchRunRow,
@@ -46,7 +50,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning, researchRun, documentRuns] = await Promise.all([
+  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -83,8 +87,11 @@ export async function loadSiteBundle(
     opts.includeResearch
       ? db.from("research_runs").select(DOCUMENT_RUN_COLUMNS).eq("site_id", site.id).eq("kind", "document").order("started_at", { ascending: false }).order("id")
       : Promise.resolve({ data: null, error: null }),
+    // Quotes and term sheets (C2a): RLS gives Viewers none.
+    db.from("quotes").select(QUOTE_COLUMNS).eq("site_id", site.id).order("created_at").order("id"),
+    db.from("lender_terms").select(TERMS_COLUMNS).eq("site_id", site.id).order("created_at").order("id"),
   ]);
-  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns]] as const) {
+  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
   }
 
@@ -96,6 +103,8 @@ export async function loadSiteBundle(
     planning: (planning.data as unknown as PlanningRunRow | null) ?? null,
     researchRun: (researchRun.data as unknown as ResearchRunRow | null) ?? null,
     documentRuns: (documentRuns.data as unknown as DocumentRunRow[] | null) ?? [],
+    quotes: (quotes.data as unknown as QuoteRow[] | null) ?? [],
+    lenderTerms: (terms.data as unknown as TermsRow[] | null) ?? [],
     orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
   };
 }

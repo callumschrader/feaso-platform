@@ -38,3 +38,57 @@ export const CONTRACT_ANSWER = {
   ],
   unreadable: [],
 };
+
+/** A made-up demolition quote, with a made-up person, phone, email, ABN and licence that must never come back. */
+export const QUOTE_ANSWER = {
+  kind: "quote",
+  quote: {
+    scope: "demolition",
+    total: { value: 38500, gst: "inc", page: 1, quote: "Total price $38,500 incl. GST. Contact Mr John Testperson on 0400 111 222" },
+    lines: [
+      { label: "Demolition and removal", value: 30000, page: 1, quote: "Demolition and removal $30,000" },
+      { label: "Asbestos removal, email jt@example.com", value: 5000, page: 1, quote: "Asbestos removal (Class B) $5,000" },
+      { label: "Made up", value: 999, page: 1, quote: "nothing here" },
+    ],
+    inclusions: ["Site fencing", "Made-Up Demolitions Pty Ltd ABN 12 345 678 901 will cap services"],
+    exclusions: ["Tree removal", "Licence No. DL12345 holder to attend"],
+    hazmat: "included",
+    floorArea: null,
+    issued: "2026-12-01",
+    expires: null,
+    validDays: 30,
+  },
+  unreadable: [],
+};
+
+/** A made-up term sheet: the lender's business name stays; the broker and bank officer go. */
+export const TERMS_ANSWER = {
+  kind: "term_sheet",
+  terms: {
+    lender: "Example Lending Pty Ltd",
+    facilityLimit: { value: 2400000, page: 1, quote: "Facility limit: $2,400,000" },
+    lcr: { value: 65, page: 1, quote: "LCR 65% of total development costs" },
+    lcrBasis: "incl_finance",
+    lvr: { value: 70, page: 1, quote: "LVR 70% of gross realisation (ex GST)" },
+    lvrBasis: "grv_ex_gst",
+    rate: { value: 9.5, page: 2, quote: "Interest rate 9.50% p.a." },
+    rateText: null,
+    establishmentFee: { value: 1.5, page: 2, quote: "Establishment fee 1.5%" },
+    lineFee: { value: 0.5, page: 2, quote: "Line fee 0.5% p.a." },
+    otherFees: [{ label: "Valuation fee, call Ms Jane Officer on (02) 9999 8888", amount: { value: 4400, page: 2, quote: "Valuation fee $4,400" }, percent: null }],
+    termMonths: { value: 24, page: 1, quote: "Term: 24 months" },
+    presales: "Two qualifying presales",
+    equity: null,
+    conditions: ["Broker: Mr Sam Broker, sam@broker.example, 0411 222 333"],
+    issued: "2026-12-10",
+    expires: "2027-01-31",
+  },
+  unreadable: [],
+};
+
+/** A made-up hazmat survey with a removal cost. */
+export const REPORT_ANSWER = {
+  kind: "report",
+  report: { topic: "Hazardous materials survey", finding: "Bonded asbestos in eaves and wet areas, prepared by Dr Alex Surveyor", cost: { value: 8800, gst: "inc", page: 3, quote: "Estimated removal cost $8,800 inc GST" }, months: null, issued: "2026-12-05" },
+  unreadable: [],
+};

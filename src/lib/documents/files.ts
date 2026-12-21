@@ -2,7 +2,7 @@
  * Uploaded documents (Package C1): what may be uploaded, and checking a file
  * is what it says it is. Pure, tested. pdf.ts opens PDFs.
  */
-export const DOCUMENT_KINDS = ["certificate", "contract", "plan", "sewer_diagram"] as const;
+export const DOCUMENT_KINDS = ["certificate", "contract", "plan", "sewer_diagram", "quote", "term_sheet", "report"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export const KIND_LABELS: Record<DocumentKind, string> = {
@@ -10,6 +10,9 @@ export const KIND_LABELS: Record<DocumentKind, string> = {
   contract: "Vendor's contract",
   plan: "Deposited plan or survey",
   sewer_diagram: "Sewer diagram",
+  quote: "Quote",
+  term_sheet: "Lender's term sheet",
+  report: "Report",
 };
 
 export const BUCKET = "site-documents";
