@@ -19,6 +19,8 @@ export type DocumentView = {
   open: number;
   /** One line: what it gave the site, or what happened. */
   text: string;
+  /** A quote's scope, once read (C2a): which section it shows in. */
+  scope: "build" | "demolition" | "other" | null;
 };
 
 /** The latest read of each document. An unfinished one that has gone quiet has stopped. */
@@ -49,27 +51,48 @@ export function documentView(d: DocumentRow, run: DocumentRunRow | undefined, no
           : open
             ? ["review", step.money ? "Read: review it, then apply it or set it aside" : `${open} finding${open === 1 ? "" : "s"} to review`]
             : ["done", `${read}. Nothing found to review`];
-  return { id: d.id, kind: d.kind as DocumentKind, label: KIND_LABELS[d.kind as DocumentKind], pages: d.page_count ?? 1, image: d.mime_type !== "application/pdf", uploaded: d.created_at, file: d.status === "stored", state, runId: run?.id ?? null, open, text };
+  return { id: d.id, kind: d.kind as DocumentKind, label: KIND_LABELS[d.kind as DocumentKind], pages: d.page_count ?? 1, image: d.mime_type !== "application/pdf", uploaded: d.created_at, file: d.status === "stored", state, runId: run?.id ?? null, open, text, scope: step?.money?.quote?.scope ?? null };
 }
 
-export type DocumentGroup = { key: "certificate" | "contract" | "quotes" | "terms"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
+export type DocumentGroup = { key: "certificate" | "contract" | "terms" | "build" | "demolition" | "allowance"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
 
-/** The rows of Prior to offer that take files: the certificate and contract (C1), then quotes and reports, and term sheets (C2a). */
-export function documentGroups(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentGroup[] {
+function viewsOf(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentView[] {
   const latest = latestRuns(runs);
   // A deleted file stays listed only while it has a reading to show.
-  const views = docs.filter((d) => d.status === "stored" || (d.status === "deleted" && latest.has(d.id))).map((d) => documentView(d, latest.get(d.id), now));
-  const group = (key: DocumentGroup["key"], title: string, intro: string, kinds: DocumentKind[]): DocumentGroup => {
-    const documents = views.filter((v) => kinds.includes(v.kind));
-    const n = documents.reduce((t, d) => t + (d.state === "review" ? d.open : 0), 0);
-    const has = (s: DocumentState) => documents.some((d) => d.state === s);
-    const word = n ? `${n} to review` : has("reading") ? "Reading" : has("done") ? "Done" : has("failed") ? "Couldn't be read" : has("unread") ? "Uploaded" : "To do";
-    return { key, title, intro, kinds, word, documents };
-  };
+  return docs.filter((d) => d.status === "stored" || (d.status === "deleted" && latest.has(d.id))).map((d) => documentView(d, latest.get(d.id), now));
+}
+
+function groupOf(views: readonly DocumentView[], key: DocumentGroup["key"], title: string, intro: string, kinds: DocumentKind[], belongs: (v: DocumentView) => boolean = () => true): DocumentGroup {
+  const documents = views.filter((v) => kinds.includes(v.kind) && belongs(v));
+  const n = documents.reduce((t, d) => t + (d.state === "review" ? d.open : 0), 0);
+  const has = (s: DocumentState) => documents.some((d) => d.state === s);
+  const word = n ? `${n} to review` : has("reading") ? "Reading" : has("done") ? "Done" : has("failed") ? "Couldn't be read" : has("unread") ? "Uploaded" : "To do";
+  return { key, title, intro, kinds, word, documents };
+}
+
+/** The Documents section of Prior to offer: the certificate and the contract (C1). */
+export function documentGroups(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentGroup[] {
+  const views = viewsOf(docs, runs, now);
   return [
-    group("certificate", "s10.7 planning certificate", "The authority for zoning, flood, bushfire, heritage and other constraints.", ["certificate"]),
-    group("contract", "Vendor's contract", "Title search, deposited plan, 88B instrument and sewer diagram: one file, or one each.", ["contract", "plan", "sewer_diagram"]),
-    group("quotes", "Quotes and reports", "Demolition and build quotes, and quotes or reports that firm up an allowance.", ["quote", "report"]),
-    group("terms", "Lender's term sheets", "Rate, limits and fees: they replace the finance defaults when applied.", ["term_sheet"]),
+    groupOf(views, "certificate", "s10.7 planning certificate", "The authority for zoning, flood, bushfire, heritage and other constraints.", ["certificate"]),
+    groupOf(views, "contract", "Vendor's contract", "Title search, deposited plan, 88B instrument and sewer diagram: one file, or one each.", ["contract", "plan", "sewer_diagram"]),
   ];
+}
+
+export type MoneyGroups = Record<"terms" | "build" | "demolition" | "allowance", DocumentGroup>;
+
+/**
+ * The uploads inside each money section (C2a, preview feedback). A quote goes
+ * where its reading puts it; until it's read nobody knows, so it shows in each
+ * quote section.
+ */
+export function moneyGroups(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): MoneyGroups {
+  const views = viewsOf(docs, runs, now);
+  const quote = (scope: DocumentView["scope"]) => (v: DocumentView) => v.kind !== "quote" || v.scope === scope || v.scope === null;
+  return {
+    terms: groupOf(views, "terms", "Lender's term sheets", "", ["term_sheet"]),
+    build: groupOf(views, "build", "Build quotes", "", ["quote"], quote("build")),
+    demolition: groupOf(views, "demolition", "Demolition quotes", "", ["quote"], quote("demolition")),
+    allowance: groupOf(views, "allowance", "Quotes and reports for allowances", "", ["quote", "report"], quote("other")),
+  };
 }

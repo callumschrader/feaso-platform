@@ -772,12 +772,22 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(owner).toContain('data-testid="save-contributions"');
       expect(owner).toContain('id="quotes"');
       expect(owner).toContain('id="lender-terms"');
-      expect(text(owner)).toContain("Enter a quote by hand");
+      for (const s of ["build", "demolition", "allowance"]) {
+        expect(owner).toContain(`data-testid="quote-section-${s}"`);
+        expect(owner).toContain(`data-testid="enter-${s}"`);
+        expect(owner).toContain(`id="upload-${s}"`);
+      }
+      expect(owner).toContain('data-testid="enter-terms"');
+      expect(owner).toContain('id="upload-terms"');
+      expect(text(owner)).toContain("None yet");
+      // The Documents section keeps only the certificate and the contract.
+      expect(owner).not.toContain('data-testid="documents-quotes"');
       expect(owner).toContain('data-contribution="hpc"');
       const reader = (await get(prior, await cookieFor(w.users.aAnalyst2))).body;
       expect(reader).toContain('id="quotes"');
       expect(reader).not.toContain('data-testid="save-contributions"');
-      expect(text(reader)).not.toContain("Enter a quote by hand");
+      expect(reader).not.toContain('data-testid="enter-build"');
+      expect(reader).not.toContain('id="upload-build"');
       const viewer = (await get(prior, await cookieFor(w.users.aViewer))).body;
       expect(viewer).toContain('id="contributions"');
       expect(viewer).not.toContain('id="quotes"');

@@ -47,6 +47,35 @@ export function DocumentRows({ siteId, groups, editable, available }: { siteId: 
   );
 }
 
+/**
+ * One money section's uploads (C2a): its documents and an upload, with no
+ * heading of its own. Reading a document shows its review and Apply.
+ */
+export function DocumentList({ siteId, group, editable, available }: { siteId: string; group: DocumentGroup; editable: boolean; available: boolean }) {
+  const router = useRouter();
+  const reading = group.documents.some((d) => d.state === "reading");
+  useEffect(() => {
+    if (!reading) return;
+    const id = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(id);
+  }, [reading, router]);
+  return (
+    <div className="space-y-2" data-testid={`documents-${group.key}`}>
+      {group.documents.length > 0 && (
+        <ul className="divide-y divide-olive/10">
+          {group.documents.map((d) => (
+            <Document key={d.id} siteId={siteId} d={d} editable={editable} available={available} />
+          ))}
+        </ul>
+      )}
+      {group.kinds.includes("quote") && group.documents.some((d) => d.kind === "quote" && d.state === "unread") && (
+        <p className="text-sm text-olive/75">A quote not read yet shows under each kind of quote; once read, it shows under the one it&apos;s for.</p>
+      )}
+      {editable && <Upload siteId={siteId} kinds={group.kinds} idSuffix={group.key} />}
+    </div>
+  );
+}
+
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
 function Document({ siteId, d, editable, available }: { siteId: string; d: DocumentView; editable: boolean; available: boolean }) {
@@ -149,13 +178,13 @@ function Document({ siteId, d, editable, available }: { siteId: string; d: Docum
   );
 }
 
-function Upload({ siteId, kinds }: { siteId: string; kinds: DocumentKind[] }) {
+function Upload({ siteId, kinds, idSuffix }: { siteId: string; kinds: DocumentKind[]; idSuffix?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<DocumentKind>(kinds[0]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const id = `upload-${kinds[0]}`;
+  const id = `upload-${idSuffix ?? kinds[0]}`;
 
   const send = async (file: File): Promise<string | null> => {
     const problem = uploadProblem(file.type, file.size);

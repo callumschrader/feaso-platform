@@ -268,11 +268,11 @@ function ContributionsForm({ siteId, token, start, suggestions, figure, today, o
 
 export type QuoteStart = Partial<QuoteDraft> & { lines?: string[]; inclusions?: string[]; exclusions?: string[] };
 
-export function QuoteForm({ siteId, token, start, runId = null, amends = null, items, allowances, onDone }: { siteId: string; token: string; start: QuoteStart; runId?: string | null; amends?: string | null; items: readonly string[]; allowances: string[]; onDone?: () => void }) {
+export function QuoteForm({ siteId, token, start, runId = null, amends = null, fixedScope = null, items, allowances, onDone }: { siteId: string; token: string; start: QuoteStart; runId?: string | null; amends?: string | null; fixedScope?: QuoteDraft["scope"] | null; items: readonly string[]; allowances: string[]; onDone?: () => void }) {
   const [inclusions, setInclusions] = useState((start.inclusions ?? []).join("\n"));
   const [exclusions, setExclusions] = useState((start.exclusions ?? []).join("\n"));
   const router = useRouter();
-  const [scope, setScope] = useState<QuoteDraft["scope"]>(start.scope ?? "build");
+  const [scope, setScope] = useState<QuoteDraft["scope"]>(fixedScope ?? start.scope ?? "build");
   const [amount, setAmount] = useState(text(start.amount));
   const [gst, setGst] = useState<string>(start.gst ?? "");
   const [floorArea, setFloorArea] = useState(text(start.floorArea));
@@ -318,7 +318,7 @@ export function QuoteForm({ siteId, token, start, runId = null, amends = null, i
           <span className="font-medium">{SCOPE_LABELS[scope]}</span>
           {scope === "allowance" && <> for &ldquo;{item}&rdquo;</>}. To change what it&apos;s for, Undo it and enter a new one.
         </p>
-      ) : (
+      ) : fixedScope ? null : (
         <RowSelect id={`${id}-scope`} label="What is it?" value={scope} options={SCOPES.map((s) => [s, SCOPE_LABELS[s]] as const)} onChange={(v) => setScope(v as QuoteDraft["scope"])} />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -597,9 +597,13 @@ export function UndoButton({ siteId, token, kind, quoteId, label = "Undo" }: { s
   );
 }
 
-/** "Enter a quote by hand": the form opens on demand and closes once applied. */
-export function HandQuote({ siteId, token, items, allowances }: { siteId: string; token: string; items: readonly string[]; allowances: string[] }) {
-  return <Reveal label="Enter a quote by hand">{(close) => <QuoteForm siteId={siteId} token={token} start={{ scope: "build" }} items={items} allowances={allowances} onDone={close} />}</Reveal>;
+/** "Enter manually" in a quote section: the same form, for that kind of quote; it replaces the one applied. */
+export function EnterQuote({ siteId, token, scope, items, allowances }: { siteId: string; token: string; scope: QuoteDraft["scope"]; items: readonly string[]; allowances: string[] }) {
+  return (
+    <Reveal label="Enter manually" testId={`enter-${scope}`}>
+      {(close) => <QuoteForm siteId={siteId} token={token} start={{ scope }} fixedScope={scope} items={items} allowances={allowances} onDone={close} />}
+    </Reveal>
+  );
 }
 
 /** "Amend": the applied quote's own values in the same form; Apply writes a new version. */
@@ -611,9 +615,13 @@ export function AmendTerms({ siteId, token, termsId, start }: { siteId: string; 
   return <Reveal label="Amend" testId="amend-terms">{(close) => <TermsForm siteId={siteId} token={token} start={start} amends={termsId} onDone={close} />}</Reveal>;
 }
 
-/** "Enter terms by hand". */
-export function HandTerms({ siteId, token, label }: { siteId: string; token: string; label: string }) {
-  return <Reveal label={label}>{(close) => <TermsForm siteId={siteId} token={token} start={null} onDone={close} />}</Reveal>;
+/** "Enter manually" for lender terms: replaces the terms applied. */
+export function EnterTerms({ siteId, token }: { siteId: string; token: string }) {
+  return (
+    <Reveal label="Enter manually" testId="enter-terms">
+      {(close) => <TermsForm siteId={siteId} token={token} start={null} onDone={close} />}
+    </Reveal>
+  );
 }
 
 /** A form that opens on demand. Client-only: its children are a function. */
