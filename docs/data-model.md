@@ -69,7 +69,7 @@ Unique (org_id, user_id).
 | inputs | jsonb | all engine inputs (see calc-spec, "Inputs"), plus `proposedHeight` (m, default 8.5) for the height test. `targetMarginPct` here is ignored: the target always comes from `organisations.defaults` |
 | results | jsonb | last saved outputs; see "Stored results" below |
 | lender_terms_id | uuid null | the applied lender terms (C2a); null = the finance defaults |
-| contributions | jsonb null | C2a. The itemised list `{items: [{id, label, amount, basis: fixed/levy/bond, source, sourceUrl, checked}], by, at}`. Saving it writes the total (bonds excluded) to `inputs.contrib`; the engine reads only that. Null = never itemised |
+| contributions | jsonb null | C2a. The itemised list `{items: [{id, label, amount, basis: fixed/levy/bond, source, sourceUrl, checked}], by, at}`, with optional `changes` and `history` (up to 10 earlier versions `{items or null, contrib, by, at, changes}`, newest first, for Undo). Saving it writes the total (bonds excluded) to `inputs.contrib`; the engine reads only that. Null = never itemised |
 
 ### research_runs
 | Column | Type | Notes |
@@ -166,7 +166,7 @@ Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026
 | issued_on, expires_on | date null | an expired quote stays in the figures, flagged |
 | allowance_item | text null | the checklist item a quote or report firms up |
 | status | text check in ('received','applied','superseded','withdrawn') | one applied per scope (other than allowance), one per allowance item |
-| applied | jsonb null | `{before, wrote, by, at}`: what Apply replaced and wrote (inputs and checklist entries), for Undo |
+| applied | jsonb null | `{before, wrote, by, at}`: what Apply replaced and wrote (inputs and checklist entries), for Undo; optional `previous` (the version replaced: Undo steps back to it), `edited` (amended after a document was read), `changes` (text list). Migration `20261221130000_money_versions` |
 
 - **RLS:** read by Admins and Analysts who can read the site; written by whoever may change the site (Admins, the owner). Viewers see none.
 
@@ -184,7 +184,7 @@ Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026
 | presales_required, equity_required | text | |
 | conditions | jsonb | string array |
 | document_id, run_id, issued_on, expires_on | | C2a: the upload, its reading and dates |
-| applied | jsonb null | C2a: `{before, wrote, by, at}` for Undo; `scenarios.lender_terms_id` says which is applied |
+| applied | jsonb null | C2a: `{before, wrote, by, at}` for Undo, with optional `previous`, `edited`, `changes` as for quotes; `scenarios.lender_terms_id` says which is applied |
 | file_path | text | Storage path of the uploaded document |
 
 ### reports

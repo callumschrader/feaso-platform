@@ -9,7 +9,10 @@ import type { StepDocument } from "@/lib/sites/document-review";
 import { executeRead, startRead } from "@/lib/sites/document-run";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
-import { applyQuote, applyTerms, previewQuote, previewTerms, saveContributions, setAsideReading, undoQuote, undoTerms } from "@/lib/sites/money-run";
+import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms } from "@/lib/sites/money-run";
+import { draftOfQuote, readApplied } from "@/lib/sites/quotes";
+import { draftOf } from "@/lib/sites/lender";
+import { readContributions } from "@/lib/sites/contributions";
 import { requestHash } from "@/lib/sites/results";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { CONFLICT, createSite, type Actor } from "@/lib/sites/save";
@@ -153,5 +156,70 @@ describe("readings", () => {
     expect(await setAsideReading(db(), me(), site, await token(), runId)).toEqual({ ok: true });
     expect((await step(runId)).review?.items[0].decision).toBe("rejected");
     expect(await hash()).toBe(start);
+  });
+});
+
+describe("amend (C2a preview feedback)", () => {
+  it("contributions: preview, amend, history, and Undo one save at a time", async () => {
+    const before = (await inputs()).contrib;
+    const list = readContributions((await bundle()).scenario!.contributions)!;
+    const items = list.items.map((i, n) => (n === 0 ? { ...i, amount: i.amount + 1000 } : i));
+    const p = await previewContributions(db(), me(), site, await token(), { items });
+    expect(p).toMatchObject({ ok: true, notes: [expect.stringMatching(/→/)] });
+    expect(await saveContributions(db(), me(), site, await token(), { items })).toEqual({ ok: true });
+    const now = readContributions((await bundle()).scenario!.contributions)!;
+    expect(now.changes![0]).toMatch(/→/);
+    expect(now.history![0].items).toEqual(list.items);
+    expect((await inputs()).contrib).toBe((before as number) + 1000);
+    expect(await undoContributions(db(), me(), site, await token())).toMatchObject({ ok: true });
+    expect((await inputs()).contrib).toBe(before);
+    expect(readContributions((await bundle()).scenario!.contributions)!.items).toEqual(list.items);
+    const other = await undoContributions(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), site, await token());
+    expect(other.ok).toBe(false);
+  });
+
+  it("quotes: Amend writes a new version linked to the old; Undo steps back to it; a quote from a reading is marked edited", async () => {
+    const live = () => bundle().then((b) => b.quotes!.filter((q) => q.status === "applied"));
+    const [first] = await live();
+    const draft = draftOfQuote(first);
+    const amended = { ...draft, amount: (draft.amount ?? 0) + 2200, expires: "2027-04-30" };
+    const p = await previewQuote(db(), me(), site, await token(), { draft: amended, amends: first.id });
+    expect(p).toMatchObject({ ok: true });
+    expect((p as { notes: string[] }).notes.join(" ")).toMatch(/Amount .* → /);
+    expect(await applyQuote(db(), me(), site, await token(), { draft: amended, amends: first.id, inclusions: ["Site fencing"], exclusions: [] })).toEqual({ ok: true });
+    const [second] = await live();
+    const rec = readApplied(second.applied)!;
+    expect(rec).toMatchObject({ previous: first.id, edited: true });
+    expect(rec.changes).toEqual(expect.arrayContaining([expect.stringMatching(/^Amount/), expect.stringMatching(/^Valid until/)]));
+    expect(second).toMatchObject({ run_id: first.run_id, expires_on: "2027-04-30", inclusions: ["Site fencing"] });
+    // Changing what it's for isn't an amend.
+    const wrongScope = await applyQuote(db(), me(), site, await token(), { draft: { ...amended, scope: "build", includes: [] }, amends: second.id });
+    expect(wrongScope).toMatchObject({ ok: false, error: expect.stringMatching(/Undo it and enter a new one/) });
+    expect(await undoQuote(db(), me(), site, await token(), second.id)).toMatchObject({ ok: true });
+    const [back] = await live();
+    expect(back.id).toBe(first.id);
+    expect((await inputs()).demo).toBe(first.amount_ex_gst);
+    // Someone who can't edit the site can't amend.
+    const r = await applyQuote(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), site, await token(), { draft: amended, amends: first.id });
+    expect(r.ok).toBe(false);
+  });
+
+  it("lender terms: Amend links the versions; Undo steps back to the earlier terms, then the defaults", async () => {
+    const start = await inputs();
+    expect(await applyTerms(db(), me(), site, await token(), { draft: TERMS })).toEqual({ ok: true });
+    const one = (await bundle()).scenario!.lender_terms_id!;
+    const t1 = (await bundle()).lenderTerms!.find((t) => t.id === one)!;
+    expect(await applyTerms(db(), me(), site, await token(), { draft: { ...draftOf(t1), rate: 8.75 }, amends: one })).toEqual({ ok: true });
+    const b = await bundle();
+    const t2 = b.lenderTerms!.find((t) => t.id === b.scenario!.lender_terms_id)!;
+    expect(readApplied(t2.applied)).toMatchObject({ previous: one, changes: ["Rate 9.5% → 8.75%"] });
+    expect(readApplied(t2.applied)!.edited).toBeFalsy();
+    expect((await inputs()).rate).toBe(8.75);
+    expect(await undoTerms(db(), me(), site, await token())).toMatchObject({ ok: true });
+    expect((await bundle()).scenario!.lender_terms_id).toBe(one);
+    expect((await inputs()).rate).toBe(9.5);
+    expect(await undoTerms(db(), me(), site, await token())).toMatchObject({ ok: true });
+    expect((await bundle()).scenario!.lender_terms_id).toBeNull();
+    expect((await inputs()).rate).toEqual(start.rate);
   });
 });

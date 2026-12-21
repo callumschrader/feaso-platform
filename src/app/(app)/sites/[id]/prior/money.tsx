@@ -12,7 +12,7 @@ import { BINDING_TEXT, LCR_BASES, LCR_LABELS, LVR_BASES, LVR_LABELS, type Solved
 import type { MoneyFigures } from "@/lib/sites/money-run";
 import { CHOICE_LABELS, CHOICES, HAZMAT_ITEM, INCLUDE_LABELS, INCLUDES, SCOPE_LABELS, SCOPES, type QuoteDraft } from "@/lib/sites/quotes";
 import { RowNumber, RowSelect, RowText } from "../value-row";
-import { applyQuoteAction, applyTermsAction, previewQuoteAction, previewTermsAction, saveContributionsAction, setAsideAction, undoQuoteAction, undoTermsAction } from "./actions";
+import { applyQuoteAction, applyTermsAction, previewContributionsAction, previewQuoteAction, previewTermsAction, saveContributionsAction, setAsideAction, undoContributionsAction, undoQuoteAction, undoTermsAction } from "./actions";
 
 type Failed = { ok: false; error: string; errors?: string[] };
 const text = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? String(v) : "");
@@ -98,26 +98,104 @@ function usePreview<P extends { ok: true }>(request: unknown, ask: (r: unknown) 
 type Row = Omit<ContributionItem, "amount"> & { amount: string };
 const rowOf = (i: ContributionItem): Row => ({ ...i, amount: text(i.amount) });
 
-export function ContributionsEditor({ siteId, token, start, suggestions, editable, figure, today }: { siteId: string; token: string; start: ContributionItem[]; suggestions: Suggestion[]; editable: boolean; figure: number | null; today: string }) {
+/** One version of an item, for its history. */
+export type HistoryEntry = { who: string; when: string; changes: string[]; edited?: boolean };
+
+export function History({ entries, testId }: { entries: HistoryEntry[]; testId: string }) {
+  if (!entries.length) return null;
+  return (
+    <details className="text-sm" data-testid={testId}>
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium">History ({entries.length})</summary>
+      <ol className="space-y-1 border-l-2 border-olive/15 pl-3">
+        {entries.map((e, n) => (
+          <li key={n}>
+            <span className="text-olive/75">
+              {e.when}, {e.who}
+              {n === 0 ? " (current)" : ""}:
+            </span>{" "}
+            {e.changes.join("; ") || "Applied"}
+            {e.edited ? " (edited after reading)" : ""}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+export function ContributionsEditor({
+  siteId,
+  token,
+  start,
+  suggestions,
+  editable,
+  figure,
+  today,
+  saved,
+  history = [],
+  undoable = false,
+}: {
+  siteId: string;
+  token: string;
+  start: ContributionItem[];
+  suggestions: Suggestion[];
+  editable: boolean;
+  figure: number | null;
+  today: string;
+  /** A list has been saved: it shows read-only, with Amend. */
+  saved: boolean;
+  history?: HistoryEntry[];
+  undoable?: boolean;
+}) {
+  const [editing, setEditing] = useState(!saved);
+  if (!editable || (saved && !editing)) {
+    return (
+      <div className="space-y-3" data-testid="contributions">
+        <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
+          {start.map((i) => (
+            <li key={i.id} className="flex flex-wrap justify-between gap-x-4 px-3 py-3 text-sm" data-contribution={i.id}>
+              <span>
+                {i.label}
+                {i.basis === "bond" && " (refundable, not a cost)"}
+                <span className="block text-olive/75">
+                  {i.source}, checked {i.checked}
+                </span>
+              </span>
+              <strong className="tabular-nums">{money(i.amount)}</strong>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm">
+          <strong>Total in the feasibility: {money(start.filter((i) => i.basis !== "bond").reduce((t, i) => t + i.amount, 0))}</strong>
+        </p>
+        {editable && (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass.secondary} onClick={() => setEditing(true)} data-testid="amend-contributions">
+              Amend
+            </button>
+            {undoable && <UndoButton siteId={siteId} token={token} kind="contributions" />}
+          </div>
+        )}
+        <History entries={history} testId="contributions-history" />
+      </div>
+    );
+  }
+  return <ContributionsForm siteId={siteId} token={token} start={start} suggestions={suggestions} figure={figure} today={today} onCancel={saved ? () => setEditing(false) : undefined} />;
+}
+
+function ContributionsForm({ siteId, token, start, suggestions, figure, today, onCancel }: { siteId: string; token: string; start: ContributionItem[]; suggestions: Suggestion[]; figure: number | null; today: string; onCancel?: () => void }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(start.map(rowOf));
-  const [problems, setProblems] = useState<string[]>([]);
-  const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const total = rows.filter((r) => r.basis !== "bond").reduce((t, r) => t + (numberFromField(r.amount) ?? 0), 0);
-  const set = (n: number, patch: Partial<Row>) => {
-    setSaved(false);
-    setRows((rs) => rs.map((r, i) => (i === n ? { ...r, ...patch } : r)));
-  };
-  const save = () =>
+  const set = (n: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, i) => (i === n ? { ...r, ...patch } : r)));
+  const request = { items: rows.map((r) => ({ ...r, amount: numberFromField(r.amount), sourceUrl: r.sourceUrl || null })) };
+  const { preview, problems, setProblems } = usePreview(request, useCallback((r: unknown) => previewContributionsAction(siteId, token, r), [siteId, token]), true);
+  const apply = () =>
     startTransition(async () => {
-      const items = rows.map((r) => ({ ...r, amount: numberFromField(r.amount), sourceUrl: r.sourceUrl || null }));
-      const r = await saveContributionsAction(siteId, token, { items }).catch((): Failed => ({ ok: false, error: "Couldn't save. Try again." }));
-      setProblems(r.ok ? [] : problemsOf(r));
-      if (r.ok) {
-        setSaved(true);
-        router.refresh();
-      }
+      const r = await saveContributionsAction(siteId, token, request).catch((): Failed => ({ ok: false, error: "Couldn't save. Try again." }));
+      if (!r.ok) return setProblems(problemsOf(r));
+      onCancel?.();
+      router.refresh();
     });
   const hpc = suggestions.find((s) => s.id === "hpc");
   return (
@@ -128,62 +206,60 @@ export function ContributionsEditor({ siteId, token, start, suggestions, editabl
           const id = `contrib-${n}`;
           return (
             <li key={n} className="space-y-2 px-3 py-3 text-sm" data-contribution={r.id}>
-              {editable ? (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-                    <RowText id={`${id}-label`} label="Item" value={r.label} onChange={(label) => set(n, { label })} />
-                    <RowNumber id={`${id}-amount`} label="Amount" unit="$" value={r.amount} onChange={(amount) => set(n, { amount })} />
-                    <RowSelect id={`${id}-basis`} label="Kind" value={r.basis} options={BASES.map((b) => [b, BASIS_LABELS[b]] as const)} onChange={(v) => set(n, { basis: v as Row["basis"] })} />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-                    <RowText id={`${id}-source`} label="Source" hint="Where the amount comes from: the plan, a consent, a council letter." value={r.source} onChange={(source) => set(n, { source })} />
-                    <RowText id={`${id}-checked`} label="Checked on" type="date" value={r.checked} onChange={(checked) => set(n, { checked })} />
-                  </div>
-                  <RowText id={`${id}-url`} label="Link (optional)" hint="https:// only" value={r.sourceUrl ?? ""} onChange={(sourceUrl) => set(n, { sourceUrl })} />
-                  {s?.status === "VERIFY" && <p className="text-olive/80">Unconfirmed (VERIFY). {s.note}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    {r.id === "hpc" && hpc?.alternative && (
-                      <button type="button" className={buttonClass.quiet} onClick={() => set(n, { amount: text(numberFromField(r.amount) === hpc.amount ? hpc.alternative!.amount : hpc.amount) })}>
-                        {numberFromField(r.amount) === hpc.amount ? `Use the ${hpc.alternative.label.toLowerCase()} (${money(hpc.alternative.amount)})` : `Use the ${(hpc.rateLabel ?? "suggested rate").toLowerCase()} (${money(hpc.amount)})`}
-                      </button>
-                    )}
-                    <button type="button" className={buttonClass.quiet} onClick={() => (setSaved(false), setRows((rs) => rs.filter((_, i) => i !== n)))}>
-                      Remove
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <p className="flex flex-wrap justify-between gap-x-4">
-                  <span>
-                    {r.label}
-                    {r.basis === "bond" && " (refundable, not a cost)"}
-                    <span className="block text-olive/75">
-                      {r.source}, checked {r.checked}
-                    </span>
-                  </span>
-                  <strong className="tabular-nums">{money(numberFromField(r.amount))}</strong>
-                </p>
-              )}
+              <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+                <RowText id={`${id}-label`} label="Item" value={r.label} onChange={(label) => set(n, { label })} />
+                <RowNumber id={`${id}-amount`} label="Amount" unit="$" value={r.amount} onChange={(amount) => set(n, { amount })} />
+                <RowSelect id={`${id}-basis`} label="Kind" value={r.basis} options={BASES.map((b) => [b, BASIS_LABELS[b]] as const)} onChange={(v) => set(n, { basis: v as Row["basis"] })} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+                <RowText id={`${id}-source`} label="Source" hint="Where the amount comes from: the plan, a consent, a council letter." value={r.source} onChange={(source) => set(n, { source })} />
+                <RowText id={`${id}-checked`} label="Checked on" type="date" value={r.checked} onChange={(checked) => set(n, { checked })} />
+              </div>
+              <RowText id={`${id}-url`} label="Link (optional)" hint="https:// only" value={r.sourceUrl ?? ""} onChange={(sourceUrl) => set(n, { sourceUrl })} />
+              {s?.status === "VERIFY" && <p className="text-olive/80">Unconfirmed (VERIFY). {s.note}</p>}
+              <div className="flex flex-wrap gap-2">
+                {r.id === "hpc" && hpc?.alternative && (
+                  <button type="button" className={buttonClass.quiet} onClick={() => set(n, { amount: text(numberFromField(r.amount) === hpc.amount ? hpc.alternative!.amount : hpc.amount) })}>
+                    {numberFromField(r.amount) === hpc.amount ? `Use the ${hpc.alternative.label.toLowerCase()} (${money(hpc.alternative.amount)})` : `Use the ${(hpc.rateLabel ?? "suggested rate").toLowerCase()} (${money(hpc.amount)})`}
+                  </button>
+                )}
+                <button type="button" className={buttonClass.quiet} onClick={() => setRows((rs) => rs.filter((_, i) => i !== n))}>
+                  Remove
+                </button>
+              </div>
             </li>
           );
         })}
       </ul>
       <p className="text-sm">
         <strong>Total in the feasibility: {money(total)}</strong>
-        {figure !== null && Math.abs(figure - total) >= 1 && <> (it has {money(figure)} now; saving changes it)</>}
+        {figure !== null && Math.abs(figure - total) >= 1 && <> (it has {money(figure)} now)</>}
       </p>
-      {editable && (
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={buttonClass.secondary} onClick={() => setRows((rs) => [...rs, { id: `item${rs.length + 1}`, label: "", amount: "", basis: "fixed", source: "", sourceUrl: null, checked: today }])}>
+          Add an item
+        </button>
+      </div>
+      <section aria-label="Apply" className="space-y-3 rounded-xl border-2 border-olive/20 bg-white/70 p-4" data-testid="money-apply">
+        <h3 className="text-lg font-semibold">What Apply changes</h3>
+        <Problems list={problems} />
+        {!preview && !problems.length && (
+          <p role="status" className="text-sm">
+            Working out the change…
+          </p>
+        )}
+        {preview && <Change {...preview} />}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={buttonClass.secondary} onClick={() => (setSaved(false), setRows((rs) => [...rs, { id: `item${rs.length + 1}`, label: "", amount: "", basis: "fixed", source: "", sourceUrl: null, checked: today }]))}>
-            Add an item
+          <button type="button" className={buttonClass.primary} disabled={!preview || pending} onClick={apply} data-testid="save-contributions">
+            {pending ? "Applying…" : "Apply"}
           </button>
-          <button type="button" className={buttonClass.primary} disabled={pending} onClick={save} data-testid="save-contributions">
-            {pending ? "Saving…" : "Save contributions"}
-          </button>
+          {onCancel && (
+            <button type="button" className={buttonClass.quiet} onClick={onCancel}>
+              Cancel
+            </button>
+          )}
         </div>
-      )}
-      <Problems list={problems} />
-      {saved && <Notice tone="success">Saved. The feasibility uses the new total.</Notice>}
+      </section>
     </div>
   );
 }
@@ -192,7 +268,9 @@ export function ContributionsEditor({ siteId, token, start, suggestions, editabl
 
 export type QuoteStart = Partial<QuoteDraft> & { lines?: string[]; inclusions?: string[]; exclusions?: string[] };
 
-export function QuoteForm({ siteId, token, start, runId = null, items, allowances, onDone }: { siteId: string; token: string; start: QuoteStart; runId?: string | null; items: readonly string[]; allowances: string[]; onDone?: () => void }) {
+export function QuoteForm({ siteId, token, start, runId = null, amends = null, items, allowances, onDone }: { siteId: string; token: string; start: QuoteStart; runId?: string | null; amends?: string | null; items: readonly string[]; allowances: string[]; onDone?: () => void }) {
+  const [inclusions, setInclusions] = useState((start.inclusions ?? []).join("\n"));
+  const [exclusions, setExclusions] = useState((start.exclusions ?? []).join("\n"));
   const router = useRouter();
   const [scope, setScope] = useState<QuoteDraft["scope"]>(start.scope ?? "build");
   const [amount, setAmount] = useState(text(start.amount));
@@ -221,7 +299,8 @@ export function QuoteForm({ siteId, token, start, runId = null, items, allowance
     hazmat: scope !== "demolition" ? null : hazmat === "included" ? { mode: "included" } : hazmat === "allowance" ? { mode: "allowance", cost: numberFromField(hazmatValue) } : hazmat === "line" ? { mode: "line", amount: numberFromField(hazmatValue) } : null,
     allowance: scope === "allowance" ? { item, choice, months: numberFromField(months), phase, note } : null,
   };
-  const request = { draft, runId };
+  const lines = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
+  const request = { draft, runId, amends, inclusions: lines(inclusions), exclusions: lines(exclusions) };
   const { preview, problems, setProblems } = usePreview(request, useCallback((r: unknown) => previewQuoteAction(siteId, token, r), [siteId, token]), true);
   const apply = () =>
     startTransition(async () => {
@@ -234,7 +313,14 @@ export function QuoteForm({ siteId, token, start, runId = null, items, allowance
   const tick = (k: string, on: boolean) => setIncludes((xs) => (on ? [...xs, k] : xs.filter((x) => x !== k)));
   return (
     <div className="space-y-4" data-testid="quote-form">
-      <RowSelect id={`${id}-scope`} label="What is it?" value={scope} options={SCOPES.map((s) => [s, SCOPE_LABELS[s]] as const)} onChange={(v) => setScope(v as QuoteDraft["scope"])} />
+      {amends ? (
+        <p className="text-sm">
+          <span className="font-medium">{SCOPE_LABELS[scope]}</span>
+          {scope === "allowance" && <> for &ldquo;{item}&rdquo;</>}. To change what it&apos;s for, Undo it and enter a new one.
+        </p>
+      ) : (
+        <RowSelect id={`${id}-scope`} label="What is it?" value={scope} options={SCOPES.map((s) => [s, SCOPE_LABELS[s]] as const)} onChange={(v) => setScope(v as QuoteDraft["scope"])} />
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <RowNumber id={`${id}-amount`} label="Amount as quoted" unit="$" value={amount} onChange={setAmount} hint={scope === "allowance" ? "Leave blank for a report with no cost" : undefined} />
         <RowSelect
@@ -288,7 +374,7 @@ export function QuoteForm({ siteId, token, start, runId = null, items, allowance
       {scope === "allowance" && (
         <fieldset className="space-y-3 rounded-lg bg-cream/80 p-3 text-sm">
           <legend className="font-medium">The allowance it firms up</legend>
-          <RowSelect id={`${id}-item`} label="Checklist item" value={item} options={items.map((i) => [i, allowances.includes(i) ? `${i} (has an allowance)` : i] as const)} onChange={setItem} />
+          {!amends && <RowSelect id={`${id}-item`} label="Checklist item" value={item} options={items.map((i) => [i, allowances.includes(i) ? `${i} (has an allowance)` : i] as const)} onChange={setItem} />}
           <RowSelect id={`${id}-choice`} label="What it does" value={choice} options={CHOICES.map((c) => [c, CHOICE_LABELS[c]] as const)} onChange={setChoice} />
           {choice === "use" && (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -299,7 +385,25 @@ export function QuoteForm({ siteId, token, start, runId = null, items, allowance
           <RowText id={`${id}-note`} label="Note" hint="What it found. Saved on the site, where Viewers can read it: leave out names." value={note} onChange={setNote} />
         </fieldset>
       )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextList id={`${id}-inclusions`} label="Inclusions" value={inclusions} onChange={setInclusions} />
+        <TextList id={`${id}-exclusions`} label="Exclusions" value={exclusions} onChange={setExclusions} />
+      </div>
       <ApplyBox preview={preview} problems={problems} pending={pending} onApply={apply} runId={runId} siteId={siteId} token={token} />
+    </div>
+  );
+}
+
+function TextList({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium">
+        {label}
+      </label>
+      <textarea id={id} rows={3} className={`${inputClass} py-2`} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={`${id}-hint`} />
+      <p id={`${id}-hint`} className="text-xs text-olive/70">
+        One per line. Leave out people&apos;s names and contact details.
+      </p>
     </div>
   );
 }
@@ -353,7 +457,7 @@ function ApplyBox({ preview, problems, pending, onApply, runId, siteId, token, e
 
 type FeeRow = { label: string; amount: string; percent: string };
 
-export function TermsForm({ siteId, token, start, runId = null, onDone }: { siteId: string; token: string; start: TermsDraft | null; runId?: string | null; onDone?: () => void }) {
+export function TermsForm({ siteId, token, start, runId = null, amends = null, onDone }: { siteId: string; token: string; start: TermsDraft | null; runId?: string | null; amends?: string | null; onDone?: () => void }) {
   const router = useRouter();
   const s = start;
   const [lender, setLender] = useState(s?.lender ?? "");
@@ -388,7 +492,7 @@ export function TermsForm({ siteId, token, start, runId = null, onDone }: { site
     issued: issued || null,
     expires: expires || null,
   };
-  const request = { draft, runId };
+  const request = { draft, runId, amends };
   const { preview, problems, setProblems } = usePreview<{ ok: true; before: MoneyFigures; after: MoneyFigures; notes: string[]; solved: Solved }>(request, useCallback((r: unknown) => previewTermsAction(siteId, token, r), [siteId, token]), true);
   const apply = () =>
     startTransition(async () => {
@@ -465,7 +569,7 @@ export function TermsForm({ siteId, token, start, runId = null, onDone }: { site
 
 /* ---------------- Applied, with Undo ---------------- */
 
-export function UndoButton({ siteId, token, kind, quoteId }: { siteId: string; token: string; kind: "quote" | "terms"; quoteId?: string }) {
+export function UndoButton({ siteId, token, kind, quoteId, label = "Undo" }: { siteId: string; token: string; kind: "quote" | "terms" | "contributions"; quoteId?: string; label?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
@@ -478,7 +582,7 @@ export function UndoButton({ siteId, token, kind, quoteId }: { siteId: string; t
         data-testid={`undo-${kind}`}
         onClick={() =>
           startTransition(async () => {
-            const r = await (kind === "quote" ? undoQuoteAction(siteId, token, quoteId!) : undoTermsAction(siteId, token)).catch((): Failed => ({ ok: false, error: "Couldn't save. Try again." }));
+            const r = await (kind === "quote" ? undoQuoteAction(siteId, token, quoteId!) : kind === "terms" ? undoTermsAction(siteId, token) : undoContributionsAction(siteId, token)).catch((): Failed => ({ ok: false, error: "Couldn't save. Try again." }));
             if (!r.ok) return setMessage({ tone: "error", text: r.error });
             const kept = "kept" in r && r.kept?.length ? ` Kept, as changed since: ${r.kept.join(", ")}.` : "";
             setMessage({ tone: "success", text: `Undone.${kept}` });
@@ -486,7 +590,7 @@ export function UndoButton({ siteId, token, kind, quoteId }: { siteId: string; t
           })
         }
       >
-        {pending ? "Undoing…" : "Undo"}
+        {pending ? "Undoing…" : label}
       </button>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
     </>
@@ -498,13 +602,22 @@ export function HandQuote({ siteId, token, items, allowances }: { siteId: string
   return <Reveal label="Enter a quote by hand">{(close) => <QuoteForm siteId={siteId} token={token} start={{ scope: "build" }} items={items} allowances={allowances} onDone={close} />}</Reveal>;
 }
 
+/** "Amend": the applied quote's own values in the same form; Apply writes a new version. */
+export function AmendQuote({ siteId, token, quoteId, start, items, allowances }: { siteId: string; token: string; quoteId: string; start: QuoteStart; items: readonly string[]; allowances: string[] }) {
+  return <Reveal label="Amend" testId={`amend-quote-${quoteId}`}>{(close) => <QuoteForm siteId={siteId} token={token} start={start} amends={quoteId} items={items} allowances={allowances} onDone={close} />}</Reveal>;
+}
+
+export function AmendTerms({ siteId, token, termsId, start }: { siteId: string; token: string; termsId: string; start: TermsDraft }) {
+  return <Reveal label="Amend" testId="amend-terms">{(close) => <TermsForm siteId={siteId} token={token} start={start} amends={termsId} onDone={close} />}</Reveal>;
+}
+
 /** "Enter terms by hand". */
 export function HandTerms({ siteId, token, label }: { siteId: string; token: string; label: string }) {
   return <Reveal label={label}>{(close) => <TermsForm siteId={siteId} token={token} start={null} onDone={close} />}</Reveal>;
 }
 
 /** A form that opens on demand. Client-only: its children are a function. */
-function Reveal({ label, children }: { label: string; children: (close: () => void) => React.ReactNode }) {
+function Reveal({ label, children, testId }: { label: string; children: (close: () => void) => React.ReactNode; testId?: string }) {
   const [open, setOpen] = useState(false);
   return open ? (
     <div className="space-y-3 rounded-lg border-2 border-olive/10 bg-white/50 p-4">
@@ -514,7 +627,7 @@ function Reveal({ label, children }: { label: string; children: (close: () => vo
       </button>
     </div>
   ) : (
-    <button type="button" className={buttonClass.secondary} onClick={() => setOpen(true)}>
+    <button type="button" className={buttonClass.secondary} onClick={() => setOpen(true)} data-testid={testId}>
       {label}
     </button>
   );

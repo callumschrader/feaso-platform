@@ -5,10 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { runFeasibility } from "../engine/index";
-import { additionalDwellings, contributionFlags, hpcBasis, parseItems, planContributions, readContributions, startingItems, suggestedItems, totalOf } from "./contributions";
+import { additionalDwellings, contributionFlags, contributionsJson, HISTORY_MAX, hpcBasis, planUndoContributions, parseItems, planContributions, readContributions, startingItems, suggestedItems, totalOf } from "./contributions";
 import { buildEngineRequest } from "./engine-request";
-import { appliedTerms, draftOf, feesDollars, noContacts, parseTerms, planTerms, planUndoTerms, solveTerms, termsColumns, termsFlags, type TermsDraft } from "./lender";
-import { buildBasis, buildLines, exGst, HAZMAT_ITEM, parseDraft, planQuote, planUndoQuote, quoteFlags, type QuoteDraft } from "./quotes";
+import { appliedTerms, draftOf, termsChanges, feesDollars, noContacts, parseTerms, planTerms, planUndoTerms, solveTerms, termsColumns, termsFlags, type TermsDraft } from "./lender";
+import { buildBasis, buildLines, draftOfQuote, exGst, HAZMAT_ITEM, parseDraft, planQuote, planUndoQuote, quoteChanges, quoteFlags, readApplied, versionsOf, type QuoteDraft } from "./quotes";
 import { requestHash } from "./results";
 import { benchmarkBundle } from "./test-bundle";
 import type { Json, QuoteRow, SiteBundle, TermsRow } from "./types";
@@ -40,6 +40,14 @@ function applyQuote(b: SiteBundle, d: QuoteDraft, id = "q1"): { bundle: SiteBund
   const row = quoteRow({ id, scope: d.scope, amount_stated: d.amount, gst_basis: d.gst, amount_ex_gst: p.plan.amountExGst, floor_area_m2: d.floorArea, expires_on: d.expires, allowance_item: d.allowance?.item ?? null, applied: p.plan.record as unknown as Json });
   const quotes = (b.quotes ?? []).map((q) => (q.id === p.plan.supersedes?.id ? { ...q, status: "superseded" as const } : q));
   return { bundle: { ...withInputs(b, p.plan.inputs, p.plan.checks), quotes: [...quotes, row] }, row };
+}
+
+/** Undo as the app does it: the inputs and checklist, then the statuses. */
+function undo(b: SiteBundle, row: QuoteRow): { bundle: SiteBundle } {
+  const u = planUndoQuote(b, row)!;
+  const quotes = b.quotes!.map((q) => (q.id === row.id ? { ...q, status: "withdrawn" as const } : q.id === u.restores?.id ? { ...q, status: "applied" as const } : q));
+  const raw = b.scenario!.inputs as Record<string, unknown>;
+  return { bundle: { ...withInputs(b, u.inputs ?? raw, u.checks), quotes } };
 }
 
 describe("the worked example", () => {
@@ -79,6 +87,39 @@ describe("contributions", () => {
     expect(hpcBasis(adopted as SiteBundle)).toBe("lot");
     const dual = { ...adopted, scenario: { ...adopted.scenario, dev_pathway: "dual_occ_torrens" }, site: { ...b.site, pathway_decision: decision("dual_occ_torrens") } };
     expect(hpcBasis(dual as SiteBundle)).toBe("lot");
+  });
+
+  it("amend and Undo: each save keeps the one before; Undo steps back one save, then to the single figure", () => {
+    const b = example();
+    const first = startingItems(b, TODAY);
+    const one = planContributions(b, first, ctx);
+    expect(one.contributions.history).toEqual([{ items: null, contrib: 33000, by: null, at: null, changes: [] }]);
+    expect(one.contributions.changes).toEqual(["Itemised: $33,000 (was $33,000)"]);
+    const b1 = withInputs({ ...b, scenario: { ...b.scenario!, contributions: contributionsJson(one.contributions) as Json } }, one.inputs);
+    const edited = first.map((i) => (i.id === "council" ? { ...i, amount: 25000 } : i));
+    const two = planContributions(b1, edited, ctx);
+    expect(two.contributions.changes).toEqual(["Council contributions (s7.11 or s7.12) $20,000 → $25,000"]);
+    expect(two.total).toBe(38000);
+    const b2 = withInputs({ ...b1, scenario: { ...b1.scenario!, contributions: contributionsJson(two.contributions) as Json } }, two.inputs);
+    const u = planUndoContributions(b2)!;
+    expect(u.inputs.contrib).toBe(33000);
+    expect(u.contributions!.items).toEqual(first);
+    const b3 = withInputs({ ...b2, scenario: { ...b2.scenario!, contributions: contributionsJson(u.contributions!) as Json } }, u.inputs);
+    const u2 = planUndoContributions(b3)!;
+    expect(u2.contributions).toBeNull();
+    expect(u2.inputs.contrib).toBe(33000);
+    expect(planUndoContributions({ ...b3, scenario: { ...b3.scenario!, contributions: null } })).toBeNull();
+    // A figure changed since the list was saved stays.
+    expect(planUndoContributions(withInputs(b2, { ...two.inputs, contrib: 1 }))!.kept).toEqual(["contrib"]);
+  });
+
+  it("history is capped", () => {
+    let b = example();
+    for (let n = 0; n < HISTORY_MAX + 3; n++) {
+      const p = planContributions(b, startingItems(b, TODAY).map((i) => ({ ...i, amount: i.amount + n })), ctx);
+      b = withInputs({ ...b, scenario: { ...b.scenario!, contributions: contributionsJson(p.contributions) as Json } }, p.inputs);
+    }
+    expect(readContributions(b.scenario!.contributions)!.history).toHaveLength(HISTORY_MAX);
   });
 
   it("with no rule pack: today's figure, less the HPC, as the council's line", () => {
@@ -189,14 +230,45 @@ describe("quotes", () => {
     expect((undo.inputs as Record<string, unknown>).buildRate).toBe(3400);
   });
 
-  it("a second build quote supersedes the first, and one Undo goes back to the start", () => {
+  it("a second build quote supersedes the first; Undo steps back one version at a time", () => {
     const start = example();
     const one = applyQuote(start, draft({ amount: 1450000, gst: "ex", includes: ["external", "prelims"] }), "q1");
     const two = applyQuote(one.bundle, draft({ amount: 1500000, gst: "ex", includes: ["prelims"] }), "q2");
     expect(two.bundle.quotes!.map((q) => q.status)).toEqual(["superseded", "applied"]);
+    expect(readApplied(two.row.applied)!.previous).toBe("q1");
     expect(buildEngineRequest(two.bundle).inputs.external).toBe(80000); // the first quote's zero went back
-    const undo = planUndoQuote(two.bundle, two.row)!;
-    expect(requestHash(buildEngineRequest(withInputs(two.bundle, undo.inputs!)))).toBe(requestHash(buildEngineRequest(start)));
+    const back = undo(two.bundle, two.row);
+    expect(back.bundle.quotes!.map((q) => q.status)).toEqual(["applied", "withdrawn"]);
+    expect(requestHash(buildEngineRequest(back.bundle))).toBe(requestHash(buildEngineRequest(one.bundle)));
+    const again = undo(back.bundle, back.bundle.quotes![0]);
+    expect(requestHash(buildEngineRequest(again.bundle))).toBe(requestHash(buildEngineRequest(start)));
+  });
+
+  it("amend: a demolition quote with its own hazmat allowance can be amended, and Undo puts the first version back", () => {
+    const start = example();
+    const one = applyQuote(start, draft({ scope: "demolition", amount: 22000, gst: "ex", expires: "2027-03-01", hazmat: { mode: "allowance", cost: 8000 } }), "q1");
+    const was = draftOfQuote(one.row);
+    expect(was).toMatchObject({ scope: "demolition", amount: 22000, gst: "ex", expires: "2027-03-01", hazmat: { mode: "allowance", cost: 8000 } });
+    const amended = { ...was, amount: 24200, gst: "inc" as const, hazmat: { mode: "allowance" as const, cost: 9000 } };
+    const two = applyQuote(one.bundle, amended, "q2");
+    expect(buildEngineRequest(two.bundle).inputs.demo).toBe(22000);
+    expect(buildEngineRequest(two.bundle).checks[HAZMAT_ITEM]).toMatchObject({ cost: 9000 });
+    expect(quoteChanges(one.row, { draft: amended, inclusions: [], exclusions: [], record: readApplied(two.row.applied)! })).toEqual(["Amount $22,000 ex GST → $24,200 inc GST", "Hazmat: allowance $9,000"]);
+    const back = undo(two.bundle, two.row);
+    expect(buildEngineRequest(back.bundle).checks[HAZMAT_ITEM]).toMatchObject({ cost: 8000 });
+    expect(requestHash(buildEngineRequest(back.bundle))).toBe(requestHash(buildEngineRequest(one.bundle)));
+    expect(versionsOf(two.bundle.quotes!, two.row).map((v) => v.id)).toEqual(["q2", "q1"]);
+  });
+
+  it("amend: a build quote's includes come back in the form, and an amend that drops one puts its value back", () => {
+    const start = example();
+    const one = applyQuote(start, draft({ amount: 1450000, gst: "ex", includes: ["external", "prelims"] }), "q1");
+    expect(draftOfQuote(one.row).includes.sort()).toEqual(["external", "prelims"]);
+    const two = applyQuote(one.bundle, { ...draftOfQuote(one.row), includes: ["prelims"] }, "q2");
+    expect(buildEngineRequest(two.bundle).inputs.external).toBe(80000);
+    const back = undo(two.bundle, two.row);
+    expect(buildEngineRequest(back.bundle).inputs.external).toBe(0);
+    expect(requestHash(buildEngineRequest(back.bundle))).toBe(requestHash(buildEngineRequest(one.bundle)));
   });
 
   it("firm-up: a report's figure replaces the estimate and clears the To resolve item's cause", () => {
@@ -269,6 +341,31 @@ describe("lender terms", () => {
     const longer = withInputs(after, { ...p.inputs, mBuild: 14 });
     expect(termsFlags(longer, TODAY).map((f) => f.kind)).toContain("term");
     expect(draftOf(row).lender).toBe("Example Bank");
+  });
+
+  it("amend: new terms link to the old; Undo steps back to the old terms, then to the defaults", () => {
+    const apply = (b: SiteBundle, d: TermsDraft, id: string) => {
+      const s = solveTerms(b, d);
+      if (!s.ok) throw new Error(s.error);
+      const p = planTerms(b, s.solved, ctx);
+      const row = { id, applied: p.record as unknown as Json, ...termsColumns(d) } as unknown as TermsRow;
+      const next: SiteBundle = { ...withInputs(b, p.inputs), lenderTerms: [...(b.lenderTerms ?? []), row] };
+      next.scenario = { ...next.scenario!, lender_terms_id: id };
+      return { bundle: next, row };
+    };
+    const one = apply(example(), TERMS, "t1");
+    const amended = { ...TERMS, rate: 8.75, expires: "2027-03-31" };
+    const two = apply(one.bundle, amended, "t2");
+    expect(readApplied(two.row.applied)!.previous).toBe("t1");
+    expect(termsChanges(draftOf(one.row), amended)).toEqual(["Rate 9.25% → 8.75%", "Valid until 2027-01-31 → 2027-03-31"]);
+    const u = planUndoTerms(two.bundle, two.row)!;
+    expect(u.restores?.id).toBe("t1");
+    const back = { ...withInputs(two.bundle, u.inputs), scenario: { ...two.bundle.scenario!, inputs: u.inputs as Json, lender_terms_id: "t1" } };
+    expect(requestHash(buildEngineRequest(back))).toBe(requestHash(buildEngineRequest(one.bundle)));
+    const u2 = planUndoTerms(back, one.row)!;
+    expect(u2.restores).toBeNull();
+    expect(requestHash(buildEngineRequest(withInputs(back, u2.inputs)))).toBe(requestHash(buildEngineRequest(example())));
+    expect(versionsOf(two.bundle.lenderTerms!, two.row).map((v) => v.id)).toEqual(["t2", "t1"]);
   });
 
   it("needs a rate and a limit; strips an officer's details but keeps the lender", () => {

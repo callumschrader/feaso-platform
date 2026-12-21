@@ -14,17 +14,17 @@
  * If step 3 is refused, the new row is removed and the replaced one restored.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isMoneyKind, type MoneyOutput } from "../documents/money.ts";
-import { parseItems, planContributions } from "./contributions.ts";
+import { isMoneyKind, stripContacts, type MoneyOutput } from "../documents/money.ts";
+import { contributionsJson, parseItems, planContributions, planUndoContributions } from "./contributions.ts";
 import { readStepDocument, type ReviewRecord, type StepDocument } from "./document-review.ts";
 import { figuresOf, type Figures } from "./document-run.ts";
 import { versionToken } from "./edit.ts";
-import { draftOf, parseTerms, planTerms, planUndoTerms, solveTerms, termsColumns, type Solved, type TermsDraft } from "./lender.ts";
+import { appliedTerms, draftOf, parseTerms, planTerms, planUndoTerms, solveTerms, termsChanges, termsColumns, type Solved, type TermsDraft } from "./lender.ts";
 import { isUuid, loadSiteBundle } from "./load.ts";
-import { parseDraft, planQuote, planUndoQuote, quoteLine, SCOPE_LABELS, type QuoteDraft, type QuotePlan } from "./quotes.ts";
+import { appliedQuotes, parseDraft, planQuote, planUndoQuote, quoteChanges, quoteLine, readApplied, recordJson, SCOPE_LABELS, textList, type QuoteDraft, type QuotePlan } from "./quotes.ts";
 import { evaluateSite } from "./results.ts";
 import { CONFLICT, guardedUpdate, loadForEdit, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
-import type { Json, QuoteRow, SiteBundle } from "./types.ts";
+import type { Json, QuoteRow, SiteBundle, TermsRow } from "./types.ts";
 
 type Fail = Extract<SaveResult, { ok: false }>;
 const fail = (error: string, errors?: string[]): Fail => ({ ok: false, error, ...(errors ? { errors } : {}) });
@@ -72,6 +72,18 @@ async function markReviewed(db: SupabaseClient, r: Reading, record: ReviewRecord
 /* Contributions                                                        */
 /* ------------------------------------------------------------------ */
 
+export function previewContributions(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<MoneyPreview | Fail> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const items = parseItems((raw as { items?: unknown } | null)?.items);
+    if (!items.ok) return fail("Check the items.", items.errors);
+    const p = planContributions(f.bundle, items.value, { userId: actor.userId, at: now.toISOString() });
+    const after = { ...f.bundle, scenario: { ...f.bundle.scenario!, inputs: p.inputs as Json } };
+    return { ok: true as const, before: moneyFigures(f.bundle, now), after: moneyFigures(after, now), notes: p.contributions.changes ?? [] };
+  });
+}
+
 export function saveContributions(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
     const f = await fresh(db, actor, siteId, token);
@@ -80,9 +92,23 @@ export function saveContributions(db: SupabaseClient, actor: Actor, siteId: stri
     if (!items.ok) return fail("Check the items.", items.errors);
     const p = planContributions(f.bundle, items.value, { userId: actor.userId, at: now.toISOString() });
     const sc = f.bundle.scenario!;
-    if (!(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, { inputs: p.inputs, contributions: p.contributions }))) return fail(CONFLICT);
+    if (!(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, { inputs: p.inputs, contributions: contributionsJson(p.contributions) }))) return fail(CONFLICT);
     await refreshResults(db, siteId, now);
     return { ok: true };
+  });
+}
+
+/** Undo steps back one save of the list (to the single figure from the first). */
+export function undoContributions(db: SupabaseClient, actor: Actor, siteId: string, token: string, now = new Date()): Promise<SaveResult & { kept?: string[] }> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const u = planUndoContributions(f.bundle);
+    if (!u) return fail("There's nothing to undo. Reload the page.");
+    const sc = f.bundle.scenario!;
+    if (!(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, { inputs: u.inputs, contributions: u.contributions ? contributionsJson(u.contributions) : null }))) return fail(CONFLICT);
+    await refreshResults(db, siteId, now);
+    return { ok: true, kept: u.kept };
   });
 }
 
@@ -90,20 +116,44 @@ export function saveContributions(db: SupabaseClient, actor: Actor, siteId: stri
 /* Quotes                                                               */
 /* ------------------------------------------------------------------ */
 
-type QuoteReady = { ok: true; bundle: SiteBundle; draft: QuoteDraft; plan: QuotePlan; reading: Reading | null };
+type QuoteReady = { ok: true; bundle: SiteBundle; draft: QuoteDraft; plan: QuotePlan; reading: Reading | null; amends: QuoteRow | null; inclusions: string[]; exclusions: string[] };
+
+/** Inclusions or exclusions typed by hand: one per line, contact details stripped, business names kept. */
+const typedList = (v: unknown): string[] | null => (Array.isArray(v) ? v.map((x) => stripContacts(x, 160, { keepBusiness: true })).filter(Boolean).slice(0, 20) : null);
+const AMEND_SCOPE = "To change what the quote is for, Undo it and enter a new one.";
 
 async function quoteReady(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now: Date): Promise<QuoteReady | Fail> {
   const f = await fresh(db, actor, siteId, token);
   if (!f.ok) return f;
-  const o = (raw ?? {}) as { draft?: unknown; runId?: unknown };
+  const o = (raw ?? {}) as { draft?: unknown; runId?: unknown; amends?: unknown; inclusions?: unknown; exclusions?: unknown };
   const reading = readingOf(f.bundle, o.runId);
   if (reading === null) return fail(GONE);
   if (reading !== "none" && reading.money.kind === "term_sheet") return fail(GONE);
   const parsed = parseDraft(o.draft);
   if (!parsed.ok) return fail("Check the quote.", parsed.errors);
+  let amends: QuoteRow | null = null;
+  if (o.amends !== undefined && o.amends !== null) {
+    amends = appliedQuotes(f.bundle).find((q) => q.id === o.amends) ?? null;
+    if (!amends || reading !== "none") return fail("This quote isn't applied any more. Reload the page.");
+    if (amends.scope !== parsed.value.scope || (amends.scope === "allowance" && amends.allowance_item !== parsed.value.allowance?.item)) return fail(AMEND_SCOPE);
+  }
   const p = planQuote(f.bundle, parsed.value, { userId: actor.userId, at: now.toISOString() });
   if (!p.ok) return fail(p.error);
-  return { ok: true, bundle: f.bundle, draft: parsed.value, plan: p.plan, reading: reading === "none" ? null : reading };
+  const fromReading = reading === "none" ? null : reading;
+  const q = fromReading?.money.quote;
+  const inclusions = typedList(o.inclusions) ?? (amends ? textList(amends.inclusions) : (q?.inclusions ?? [])).slice(0, 20);
+  const exclusions = typedList(o.exclusions) ?? (amends ? textList(amends.exclusions) : (q?.exclusions ?? [])).slice(0, 20);
+  const prevRecord = amends ? readApplied(amends.applied) : null;
+  const plan: QuotePlan = {
+    ...p.plan,
+    record: {
+      ...p.plan.record,
+      // An amend of a quote that came from a document no longer matches it exactly.
+      edited: !!amends && (!!amends.run_id || !!prevRecord?.edited),
+      changes: amends ? quoteChanges(amends, { draft: parsed.value, inclusions, exclusions, record: p.plan.record }) : p.plan.supersedes ? ["Replaced the earlier quote"] : [],
+    },
+  };
+  return { ok: true, bundle: f.bundle, draft: parsed.value, plan, reading: fromReading, amends, inclusions, exclusions };
 }
 
 /** After the quote: the site as it would be. */
@@ -115,17 +165,16 @@ export function previewQuote(db: SupabaseClient, actor: Actor, siteId: string, t
   return runSave(async () => {
     const r = await quoteReady(db, actor, siteId, token, raw, now);
     if (!r.ok) return r;
-    return { ok: true as const, before: moneyFigures(r.bundle, now), after: moneyFigures(quoteAfter(r.bundle, r.plan), now), notes: r.plan.notes };
+    const notes = r.amends ? [...(r.plan.record.changes ?? []), ...r.plan.notes] : r.plan.notes;
+    return { ok: true as const, before: moneyFigures(r.bundle, now), after: moneyFigures(quoteAfter(r.bundle, r.plan), now), notes };
   });
 }
-
-const texts = (xs: readonly string[] | undefined) => (xs ?? []).slice(0, 20);
 
 export function applyQuote(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
     const r = await quoteReady(db, actor, siteId, token, raw, now);
     if (!r.ok) return r;
-    const { bundle, draft, plan, reading } = r;
+    const { bundle, draft, plan, reading, amends } = r;
     const old = plan.supersedes;
     if (old && !(await guardedUpdate(db, "quotes", old.id, old.updated_at, { status: "superseded" }))) return fail(CONFLICT);
     const q = reading?.money.quote;
@@ -133,21 +182,22 @@ export function applyQuote(db: SupabaseClient, actor: Actor, siteId: string, tok
       org_id: actor.orgId,
       site_id: siteId,
       created_by: actor.userId,
-      document_id: reading?.documentId ?? null,
-      run_id: reading?.runId ?? null,
+      // An amend keeps the document it came from (and is marked edited).
+      document_id: reading?.documentId ?? amends?.document_id ?? null,
+      run_id: reading?.runId ?? amends?.run_id ?? null,
       scope: draft.scope,
       amount_stated: draft.amount,
       gst_basis: draft.gst,
       amount_ex_gst: plan.amountExGst,
       floor_area_m2: draft.floorArea,
-      lines: q?.lines.map((l) => ({ label: l.label, amount: l.value })) ?? [],
-      inclusions: texts(q?.inclusions),
-      exclusions: texts(q?.exclusions),
+      lines: q ? q.lines.map((l) => ({ label: l.label, amount: l.value })) : (amends?.lines ?? []),
+      inclusions: r.inclusions,
+      exclusions: r.exclusions,
       issued_on: draft.issued,
       expires_on: draft.expires,
       allowance_item: draft.allowance?.item ?? null,
       status: "applied",
-      applied: plan.record,
+      applied: recordJson(plan.record),
     };
     const ins = await db.from("quotes").insert(row).select("id, updated_at").single();
     const restoreOld = async () => {
@@ -176,6 +226,7 @@ export function applyQuote(db: SupabaseClient, actor: Actor, siteId: string, tok
   });
 }
 
+/** Undo steps back one change: to the version this replaced, else to the estimate. */
 export function undoQuote(db: SupabaseClient, actor: Actor, siteId: string, token: string, quoteId: string, now = new Date()): Promise<SaveResult & { kept?: string[] }> {
   return runSave(async () => {
     const f = await fresh(db, actor, siteId, token);
@@ -183,10 +234,19 @@ export function undoQuote(db: SupabaseClient, actor: Actor, siteId: string, toke
     const quote = (f.bundle.quotes ?? []).find((q) => q.id === quoteId);
     const u = quote ? planUndoQuote(f.bundle, quote) : null;
     if (!quote || !u) return fail("This quote isn't applied any more. Reload the page.");
+    // Withdraw first: only one quote of a kind may be applied at a time.
     if (!(await guardedUpdate(db, "quotes", quote.id, quote.updated_at, { status: "withdrawn" }))) return fail(CONFLICT);
+    const putBack = async () => {
+      if (u.restores) await db.from("quotes").update({ status: "superseded" }).eq("id", u.restores.id);
+      await db.from("quotes").update({ status: "applied" }).eq("id", quote.id);
+    };
+    if (u.restores && !(await guardedUpdate(db, "quotes", u.restores.id, u.restores.updated_at, { status: "applied" }))) {
+      await db.from("quotes").update({ status: "applied" }).eq("id", quote.id);
+      return fail(CONFLICT);
+    }
     const sc = f.bundle.scenario!;
     if (u.inputs && !(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, { inputs: u.inputs }))) {
-      await db.from("quotes").update({ status: "applied" }).eq("id", quote.id);
+      await putBack();
       return fail(CONFLICT);
     }
     if (u.checks && !(await guardedUpdate(db, "sites", siteId, f.bundle.site.updated_at, { checks: u.checks }))) {
@@ -201,30 +261,43 @@ export function undoQuote(db: SupabaseClient, actor: Actor, siteId: string, toke
 /* Lender terms                                                         */
 /* ------------------------------------------------------------------ */
 
-type TermsReady = { ok: true; bundle: SiteBundle; draft: TermsDraft; solved: Solved; reading: Reading | null };
+type TermsReady = { ok: true; bundle: SiteBundle; draft: TermsDraft; solved: Solved; reading: Reading | null; amends: TermsRow | null };
 
 async function termsReady(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown): Promise<TermsReady | Fail> {
   const f = await fresh(db, actor, siteId, token);
   if (!f.ok) return f;
-  const o = (raw ?? {}) as { draft?: unknown; runId?: unknown };
+  const o = (raw ?? {}) as { draft?: unknown; runId?: unknown; amends?: unknown };
   const reading = readingOf(f.bundle, o.runId);
   if (reading === null || (reading !== "none" && reading.money.kind !== "term_sheet")) return fail(GONE);
+  let amends: TermsRow | null = null;
+  if (o.amends !== undefined && o.amends !== null) {
+    amends = appliedTerms(f.bundle);
+    if (!amends || amends.id !== o.amends || reading !== "none") return fail("These terms aren't applied any more. Reload the page.");
+  }
   const parsed = parseTerms(o.draft);
   if (!parsed.ok) return fail("Check the terms.", parsed.errors);
   const s = solveTerms(f.bundle, parsed.value);
   if (!s.ok) return fail(s.error);
-  return { ok: true, bundle: f.bundle, draft: parsed.value, solved: s.solved, reading: reading === "none" ? null : reading };
+  return { ok: true, bundle: f.bundle, draft: parsed.value, solved: s.solved, reading: reading === "none" ? null : reading, amends };
 }
 
 export type TermsPreview = MoneyPreview & { solved: Solved };
+
+function termsPlan(r: TermsReady, actor: Actor, now: Date) {
+  const p = planTerms(r.bundle, r.solved, { userId: actor.userId, at: now.toISOString() });
+  const prev = r.amends ?? appliedTerms(r.bundle);
+  const changes = r.amends ? termsChanges(draftOf(r.amends), r.draft) : prev ? ["Replaced the earlier terms"] : [];
+  const edited = !!r.amends && (!!r.amends.run_id || !!readApplied(r.amends.applied)?.edited);
+  return { ...p, record: { ...p.record, changes, edited } };
+}
 
 export function previewTerms(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<TermsPreview | Fail> {
   return runSave(async () => {
     const r = await termsReady(db, actor, siteId, token, raw);
     if (!r.ok) return r;
-    const p = planTerms(r.bundle, r.solved, { userId: actor.userId, at: now.toISOString() });
+    const p = termsPlan(r, actor, now);
     const after = { ...r.bundle, scenario: { ...r.bundle.scenario!, inputs: p.inputs as Json } };
-    return { ok: true as const, before: moneyFigures(r.bundle, now), after: moneyFigures(after, now), notes: [], solved: r.solved };
+    return { ok: true as const, before: moneyFigures(r.bundle, now), after: moneyFigures(after, now), notes: r.amends ? (p.record.changes ?? []) : [], solved: r.solved };
   });
 }
 
@@ -232,10 +305,11 @@ export function applyTerms(db: SupabaseClient, actor: Actor, siteId: string, tok
   return runSave(async () => {
     const r = await termsReady(db, actor, siteId, token, raw);
     if (!r.ok) return r;
-    const p = planTerms(r.bundle, r.solved, { userId: actor.userId, at: now.toISOString() });
+    const p = termsPlan(r, actor, now);
+    const source = { document_id: r.reading?.documentId ?? r.amends?.document_id ?? null, run_id: r.reading?.runId ?? r.amends?.run_id ?? null };
     const ins = await db
       .from("lender_terms")
-      .insert({ org_id: actor.orgId, site_id: siteId, document_id: r.reading?.documentId ?? null, run_id: r.reading?.runId ?? null, ...termsColumns(r.draft), applied: p.record })
+      .insert({ org_id: actor.orgId, site_id: siteId, ...source, ...termsColumns(r.draft), applied: recordJson(p.record) })
       .select("id")
       .single();
     if (ins.error) {
@@ -253,6 +327,7 @@ export function applyTerms(db: SupabaseClient, actor: Actor, siteId: string, tok
   });
 }
 
+/** Undo steps back one change: to the terms these replaced, else to the finance defaults. */
 export function undoTerms(db: SupabaseClient, actor: Actor, siteId: string, token: string, now = new Date()): Promise<SaveResult & { kept?: string[] }> {
   return runSave(async () => {
     const f = await fresh(db, actor, siteId, token);
@@ -261,7 +336,7 @@ export function undoTerms(db: SupabaseClient, actor: Actor, siteId: string, toke
     const u = terms ? planUndoTerms(f.bundle, terms) : null;
     if (!u) return fail("No lender terms are applied. Reload the page.");
     const sc = f.bundle.scenario!;
-    if (!(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, { inputs: u.inputs, lender_terms_id: null }))) return fail(CONFLICT);
+    if (!(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, { inputs: u.inputs, lender_terms_id: u.restores?.id ?? null }))) return fail(CONFLICT);
     await refreshResults(db, siteId, now);
     return { ok: true, kept: u.kept };
   });

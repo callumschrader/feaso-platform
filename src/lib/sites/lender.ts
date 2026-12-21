@@ -222,13 +222,18 @@ export function planTerms(bundle: SiteBundle, solved: Solved, ctx: { userId: str
     const untouched = old && k in old.wrote.inputs && raw[k] === old.wrote.inputs[k];
     before[k] = untouched ? (old.before.inputs[k] ?? null) : ((raw[k] as Json | undefined) ?? null);
   }
-  return { inputs: { ...raw, ...wrote }, record: { before: { inputs: before, checks: {} }, wrote: { inputs: wrote, checks: {} }, by: ctx.userId, at: ctx.at } };
+  return { inputs: { ...raw, ...wrote }, record: { before: { inputs: before, checks: {} }, wrote: { inputs: wrote, checks: {} }, by: ctx.userId, at: ctx.at, previous: current && old ? current.id : null } };
 }
 
-/** Undo: the finance inputs go back, except any changed since. */
-export function planUndoTerms(bundle: SiteBundle, terms: TermsRow): { inputs: Record<string, unknown>; kept: string[] } | null {
+/**
+ * Undo steps back one change: to the terms these replaced, if still on file,
+ * else to the finance defaults. Inputs changed since stay (`kept`).
+ */
+export function planUndoTerms(bundle: SiteBundle, terms: TermsRow): { inputs: Record<string, unknown>; kept: string[]; restores: TermsRow | null } | null {
   const rec = readApplied(terms.applied);
   if (!rec || bundle.scenario?.lender_terms_id !== terms.id) return null;
+  const restores = (rec.previous && (bundle.lenderTerms ?? []).find((t) => t.id === rec.previous && readApplied(t.applied))) || null;
+  const prev = restores ? readApplied(restores.applied) : null;
   const raw = { ...rawInputs(bundle) };
   const kept: string[] = [];
   for (const [k, w] of Object.entries(rec.wrote.inputs)) {
@@ -236,11 +241,32 @@ export function planUndoTerms(bundle: SiteBundle, terms: TermsRow): { inputs: Re
       kept.push(k);
       continue;
     }
-    const b = rec.before.inputs[k];
+    const b = prev && k in prev.wrote.inputs ? prev.wrote.inputs[k] : rec.before.inputs[k];
     if (b === null || b === undefined) delete raw[k];
     else raw[k] = b;
   }
-  return { inputs: raw, kept };
+  return { inputs: raw, kept, restores };
+}
+
+const pctText = (v: number | null) => (v === null ? "none" : `${v}%`);
+const moneyText = (v: number | null) => (v === null ? "none" : dollars(v));
+
+/** What an amend changed, against the terms it replaces. */
+export function termsChanges(prev: TermsDraft, next: TermsDraft): string[] {
+  const out: string[] = [];
+  const row = (label: string, a: string, b: string) => a !== b && out.push(`${label} ${a} → ${b}`);
+  row("Lender", prev.lender ?? "none", next.lender ?? "none");
+  row("Limit", moneyText(prev.limit), moneyText(next.limit));
+  row("Loan to cost", `${pctText(prev.lcr)}${prev.lcrBasis ? ` (${LCR_LABELS[prev.lcrBasis]})` : ""}`, `${pctText(next.lcr)}${next.lcrBasis ? ` (${LCR_LABELS[next.lcrBasis]})` : ""}`);
+  row("Loan to value", `${pctText(prev.lvr)}${prev.lvrBasis ? ` (${LVR_LABELS[prev.lvrBasis]})` : ""}`, `${pctText(next.lvr)}${next.lvrBasis ? ` (${LVR_LABELS[next.lvrBasis]})` : ""}`);
+  row("Rate", pctText(prev.rate), pctText(next.rate));
+  row("Establishment fee", pctText(prev.estabPct), pctText(next.estabPct));
+  row("Line fee", pctText(prev.linePct), pctText(next.linePct));
+  row("Term", prev.term === null ? "none" : `${prev.term} months`, next.term === null ? "none" : `${next.term} months`);
+  if (JSON.stringify(prev.fees) !== JSON.stringify(next.fees)) out.push("Other fees changed");
+  row("Valid until", prev.expires ?? "none", next.expires ?? "none");
+  row("Dated", prev.issued ?? "none", next.issued ?? "none");
+  return out.length ? out : ["No change to the figures"];
 }
 
 export const appliedTerms = (bundle: SiteBundle): TermsRow | null => (bundle.lenderTerms ?? []).find((t) => t.id === bundle.scenario?.lender_terms_id && readApplied(t.applied)) ?? null;

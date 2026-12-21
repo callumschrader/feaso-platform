@@ -40,7 +40,11 @@ export type ContributionItem = {
   /** YYYY-MM-DD. */
   checked: string;
 };
-export type Contributions = { items: ContributionItem[]; by: string | null; at: string | null };
+export type Contributions = { items: ContributionItem[]; by: string | null; at: string | null; changes?: string[]; history?: ContributionVersion[] };
+/** An earlier version, newest first: its list (null = before any list, the single figure) and `inputs.contrib` then. */
+export type ContributionVersion = { items: ContributionItem[] | null; contrib: number | null; by: string | null; at: string | null; changes: string[] };
+/** How many earlier versions are kept (Undo steps back through them). */
+export const HISTORY_MAX = 10;
 
 /** A choice offered beside an item (the HPC's other class). */
 export type Alternative = { label: string; amount: number; note: string };
@@ -67,14 +71,34 @@ export function isDay(v: unknown): v is string {
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-export function readContributions(json: Json | undefined): Contributions | null {
-  if (!isObj(json) || !Array.isArray(json.items)) return null;
-  const items = json.items.flatMap((v): ContributionItem[] => {
+const readItems = (raw: unknown[]): ContributionItem[] =>
+  raw.flatMap((v): ContributionItem[] => {
     if (!isObj(v) || typeof v.amount !== "number" || !Number.isFinite(v.amount)) return [];
     const basis = BASES.find((b) => b === v.basis) ?? "fixed";
     return [{ id: str(v.id) || "item", label: str(v.label), amount: v.amount, basis, source: str(v.source), sourceUrl: httpsUrl(v.sourceUrl), checked: str(v.checked) }];
   });
-  return { items, by: str(json.by) || null, at: str(json.at) || null };
+const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((c): c is string => typeof c === "string") : []);
+
+export function readContributions(json: Json | undefined): Contributions | null {
+  if (!isObj(json) || !Array.isArray(json.items)) return null;
+  const history = (Array.isArray(json.history) ? json.history : []).flatMap((h): ContributionVersion[] =>
+    isObj(h) ? [{ items: Array.isArray(h.items) ? readItems(h.items) : null, contrib: typeof h.contrib === "number" ? h.contrib : null, by: str(h.by) || null, at: str(h.at) || null, changes: texts(h.changes) }] : [],
+  );
+  return { items: readItems(json.items), by: str(json.by) || null, at: str(json.at) || null, changes: texts(json.changes), history };
+}
+
+/** What a save changed, item by item. */
+export function contributionChanges(was: readonly ContributionItem[] | null, now: readonly ContributionItem[], wasTotal: number | null): string[] {
+  if (!was) return [`Itemised: ${dollars(totalOf(now))}${wasTotal !== null ? ` (was ${dollars(wasTotal)})` : ""}`];
+  const out: string[] = [];
+  for (const i of now) {
+    const w = was.find((x) => x.id === i.id);
+    if (!w) out.push(`Added ${i.label} ${dollars(i.amount)}`);
+    else if (w.amount !== i.amount) out.push(`${i.label} ${dollars(w.amount)} → ${dollars(i.amount)}`);
+    else if (w.label !== i.label || w.basis !== i.basis || w.source !== i.source || w.sourceUrl !== i.sourceUrl || w.checked !== i.checked) out.push(`${i.label}: details changed`);
+  }
+  for (const w of was) if (!now.some((i) => i.id === w.id)) out.push(`Removed ${w.label} ${dollars(w.amount)}`);
+  return out.length ? out : ["No change"];
 }
 
 /** What counts towards the feasibility: everything but bonds. */
@@ -211,7 +235,36 @@ export function parseItems(raw: unknown, today: string = sydneyDay(new Date())):
 /** What saving the list writes: the scenario's contributions and `inputs.contrib`. */
 export function planContributions(bundle: SiteBundle, items: readonly ContributionItem[], ctx: { userId: string; at: string }): { inputs: Record<string, unknown>; contributions: Contributions; total: number } {
   const total = totalOf(items);
-  return { inputs: { ...rawInputs(bundle), contrib: total }, contributions: { items: [...items], by: ctx.userId, at: ctx.at }, total };
+  const saved = readContributions(bundle.scenario?.contributions);
+  const raw = rawInputs(bundle);
+  const contrib = typeof raw.contrib === "number" ? raw.contrib : null;
+  // The version being replaced goes to the front of the history.
+  const was: ContributionVersion = { items: saved?.items ?? null, contrib, by: saved?.by ?? null, at: saved?.at ?? null, changes: saved?.changes ?? [] };
+  const history = [was, ...(saved?.history ?? [])].slice(0, HISTORY_MAX);
+  const changes = contributionChanges(saved?.items ?? null, items, saved ? null : (currentContrib(bundle) ?? null));
+  return { inputs: { ...raw, contrib: total }, contributions: { items: [...items], by: ctx.userId, at: ctx.at, changes, history }, total };
+}
+
+/**
+ * Undo steps back one save: the previous list and figure, or, from the first
+ * list, the single figure as it was. The figure stays if it was changed since.
+ */
+export function planUndoContributions(bundle: SiteBundle): { inputs: Record<string, unknown>; contributions: Contributions | null; kept: string[] } | null {
+  const saved = readContributions(bundle.scenario?.contributions);
+  const [prev, ...rest] = saved?.history ?? [];
+  if (!saved || !prev) return null;
+  const raw = { ...rawInputs(bundle) };
+  const kept: string[] = [];
+  if (raw.contrib !== totalOf(saved.items)) kept.push("contrib");
+  else if (prev.contrib === null) delete raw.contrib;
+  else raw.contrib = prev.contrib;
+  const contributions = prev.items ? { items: prev.items, by: prev.by, at: prev.at, changes: prev.changes, history: rest } : null;
+  return { inputs: raw, contributions, kept };
+}
+
+/** The stored form: optional keys only when they hold something. */
+export function contributionsJson(c: Contributions): Record<string, unknown> {
+  return { items: c.items, by: c.by, at: c.at, ...(c.changes?.length ? { changes: c.changes } : {}), ...(c.history?.length ? { history: c.history } : {}) };
 }
 
 export type ContributionFlag = { kind: "mismatch" | "levy"; text: string; short: string };

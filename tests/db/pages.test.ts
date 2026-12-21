@@ -22,6 +22,7 @@ import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { seedReadDocument } from "./document-fixtures";
+import { applyQuote } from "@/lib/sites/money-run";
 import { QUOTE_ANSWER } from "@/lib/documents/test-documents";
 import { totp } from "./totp";
 
@@ -793,6 +794,19 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(review)).toContain("From: Made-Up Demolitions Pty Ltd");
       const viewerReview = (await get(`${prior}/${runId}`, await cookieFor(w.users.aViewer))).body;
       expect(viewerReview).not.toContain('data-testid="money-review"');
+
+      // An applied quote: Amend, Undo and its history for the owner; history only for another Analyst.
+      const tok = versionToken((await loadSiteBundle(me.client, id, { includeResearch: true }))!);
+      const demo = { scope: "demolition", amount: 22000, gst: "ex", floorArea: null, issued: null, expires: null, includes: [], hazmat: { mode: "included" }, allowance: null };
+      const applied = await applyQuote(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, id, tok, { draft: demo });
+      expect(applied).toEqual({ ok: true });
+      const withQuote = (await get(prior, await cookieFor(me))).body;
+      expect(withQuote).toContain('data-testid="amend-quote-');
+      expect(withQuote).toContain('data-testid="quote-history-');
+      expect(withQuote).toContain('data-testid="undo-quote"');
+      const readerQuote = (await get(prior, await cookieFor(w.users.aAnalyst2))).body;
+      expect(readerQuote).toContain('data-testid="quote-history-');
+      expect(readerQuote).not.toContain('data-testid="amend-quote-');
     });
 
     it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {

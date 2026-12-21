@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.server";
 import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, previewApply, startRead, startUpload, type Preview, type UploadStart } from "@/lib/sites/document-run";
-import { applyQuote, applyTerms, previewQuote, previewTerms, saveContributions, setAsideReading, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
+import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import type { SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -71,6 +71,16 @@ export async function applyReviewAction(siteId: string, token: string, runId: st
 export async function saveContributionsAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return saveContributions(db, actor, str(siteId), str(token), request);
+}
+
+export async function previewContributionsAction(siteId: string, token: string, request: unknown): Promise<MoneyPreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewContributions(db, actor, str(siteId), str(token), request);
+}
+
+export async function undoContributionsAction(siteId: string, token: string): Promise<SaveResult & { kept?: string[] }> {
+  const { actor, db } = await context();
+  return undoContributions(db, actor, str(siteId), str(token));
 }
 
 export async function previewQuoteAction(siteId: string, token: string, request: unknown): Promise<MoneyPreview | Extract<SaveResult, { ok: false }>> {
