@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { runFeasibility } from "../engine/index";
-import { additionalDwellings, contributionFlags, parseItems, planContributions, readContributions, startingItems, suggestedItems, totalOf } from "./contributions";
+import { additionalDwellings, contributionFlags, hpcBasis, parseItems, planContributions, readContributions, startingItems, suggestedItems, totalOf } from "./contributions";
 import { buildEngineRequest } from "./engine-request";
 import { appliedTerms, draftOf, feesDollars, noContacts, parseTerms, planTerms, planUndoTerms, solveTerms, termsColumns, termsFlags, type TermsDraft } from "./lender";
 import { buildBasis, buildLines, exGst, HAZMAT_ITEM, parseDraft, planQuote, planUndoQuote, quoteFlags, type QuoteDraft } from "./quotes";
@@ -48,22 +48,44 @@ describe("the worked example", () => {
   });
 });
 
+const ROUTE = "DA";
+const snap = { inputs: {}, controls: {}, variations: {}, meta: {} };
+const decision = (pathway: string) => ({ pathway, route: ROUTE, before: snap, wrote: { ...snap, rules: { values: {} } } }) as unknown as Json;
+
 describe("contributions", () => {
   it("a duplex replaces one house: one additional dwelling", () => {
     expect(additionalDwellings(example())).toBe(1);
   });
 
-  it("offers the HPC's medium-density rate, with the lot rate beside it", () => {
+  it("HPC follows the pathway: the lot rate for a Torrens subdivision, with the medium-density rate beside it", () => {
     const hpc = suggestedItems(example(), TODAY).find((s) => s.id === "hpc")!;
-    expect(hpc).toMatchObject({ amount: 10833, basis: "fixed", status: "VERIFY", sourceUrl: expect.stringMatching(/^https:\/\/www\.planning\.nsw\.gov\.au/) });
-    expect(hpc.alternative?.amount).toBe(13000);
+    expect((example().scenario!.product as { title: string }).title).toBe("Torrens");
+    expect(hpcBasis(example())).toBe("lot");
+    expect(hpc).toMatchObject({ amount: 13000, basis: "fixed", status: "VERIFY", rateLabel: "Lot rate", sourceUrl: expect.stringMatching(/^https:\/\/www\.planning\.nsw\.gov\.au/) });
+    expect(hpc.alternative).toMatchObject({ label: "Medium-density rate", amount: 10833 });
+  });
+
+  it("HPC: strata takes the lot rate too; only a dual occupancy without subdivision starts at the medium-density rate", () => {
+    const of = (product: Record<string, unknown>) => { const b = example(); return { ...b, scenario: { ...b.scenario!, product: product as Json } }; };
+    expect(hpcBasis(of({ ...(example().scenario!.product as object), title: "Strata" }))).toBe("lot");
+    const none = of({ ...(example().scenario!.product as object), title: undefined });
+    expect(hpcBasis(none)).toBe("mediumDensity");
+    expect(suggestedItems(none, TODAY).find((s) => s.id === "hpc")).toMatchObject({ amount: 10833, rateLabel: "Medium-density rate", alternative: { label: "Lot rate", amount: 13000 } });
+  });
+
+  it("HPC: an adopted pathway (dual occupancy or semi-detached, both Torrens) takes the lot rate", () => {
+    const b = example();
+    const adopted = { ...b, scenario: { ...b.scenario!, dev_pathway: "semi_torrens", product: {} as Json }, site: { ...b.site, pathway_decision: decision("semi_torrens") } };
+    expect(hpcBasis(adopted as SiteBundle)).toBe("lot");
+    const dual = { ...adopted, scenario: { ...adopted.scenario, dev_pathway: "dual_occ_torrens" }, site: { ...b.site, pathway_decision: decision("dual_occ_torrens") } };
+    expect(hpcBasis(dual as SiteBundle)).toBe("lot");
   });
 
   it("with no rule pack: today's figure, less the HPC, as the council's line", () => {
     const items = startingItems(example(), TODAY);
     expect(items.map((i) => [i.id, i.amount])).toEqual([
-      ["council", 33000 - 10833],
-      ["hpc", 10833],
+      ["council", 33000 - 13000],
+      ["hpc", 13000],
     ]);
     expect(totalOf(items)).toBe(33000);
   });

@@ -4,6 +4,7 @@
  *
  *   npm run live:document                      makes the PDFs and stops (free)
  *   npm run live:document -- --confirm-spend   reads them with Claude
+ *   … --money                                  reads a made-up quote and term sheet instead (C2a)
  *   … --out <folder>                           also saves the PDFs and answers (outside the repo)
  *
  * Reads two made-up documents (a 3-page s10.7 certificate, and a 5-page
@@ -24,11 +25,12 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { documentRequest, readDocument, worstCaseAud } from "../src/lib/documents/call.ts";
 import type { DocumentKind } from "../src/lib/documents/files.ts";
 import { validateDocument } from "../src/lib/documents/validate.ts";
+import { validateMoney, type MoneyOutput } from "../src/lib/documents/money.ts";
 import type { ClaudeFn } from "../src/lib/research/call.ts";
 import type { ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { costUsd, toAud } from "../src/lib/spend/pricing.ts";
 
-const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, out: { type: "string" } } });
+const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, out: { type: "string" } } });
 const RATE = 1.55;
 const LIMIT_AUD = 5;
 
@@ -51,6 +53,49 @@ const CONTRACT = [
   `SEWER SERVICE DIAGRAM\n43 Prince Edward Avenue, Earlwood\n\nSewer main 150 VC runs along the rear boundary, inside the lot.\nHouse service line runs from the dwelling to the sewer main.`,
 ];
 
+// C2a: a quote and a term sheet. Individuals, phones, emails, ABNs, a licence and a builder's
+// business name must not come back; the lender's business name must.
+const MONEY_PERSONAL = ["Jordan Quotewright", "Quotewright", "Morgan Officer", "Casey Broker", "0400 123 456", "(02) 9000 1234", "0411 987 654", "quotes@example.invalid", "morgan@example.invalid", "casey@example.invalid", "11 222 333 444", "55 666 777 888", "DL-98765", "Testbuild Demolitions"];
+const QUOTE = [
+  `TESTBUILD DEMOLITIONS PTY LTD  ABN 11 222 333 444  Licence No. DL-98765\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nQUOTATION Q-2041\nDate: 2 December 2026\nThis quotation is valid for 45 days.\nSite: 43 Prince Edward Avenue, Earlwood\nPrepared by Jordan Quotewright, 0400 123 456, quotes@example.invalid\n\nScope: demolition of the existing single-storey dwelling, garage and driveway, and removal from site.`,
+  `PRICE\nDemolition of dwelling and garage: $26,500\nRemoval and disposal of bonded asbestos (eaves and wet areas): $6,800\nSite fencing and hoarding: $3,200\nTotal: $36,500 plus GST\n\nIncluded: disconnection of services by others notified, site fencing, asbestos clearance certificate\nExcluded: tree removal, removal of rock, termite treatment`,
+];
+const TERMS = [
+  `INDICATIVE TERM SHEET\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nLender: Harbourline Capital Pty Ltd  ABN 55 666 777 888\nRelationship manager: Morgan Officer, (02) 9000 1234, morgan@example.invalid\nIntroduced by: Casey Broker, 0411 987 654, casey@example.invalid\n\nFacility: construction loan\nFacility limit: $2,350,000\nTerm: 20 months\nLoan to cost ratio: 70% of total development costs including capitalised interest and fees\nLoan to value ratio: 65% of gross realisation value excluding GST`,
+  `PRICING AND FEES\nInterest rate: 9.25% per annum, capitalised monthly\nEstablishment fee: 1.50% of the facility limit\nLine fee: 0.40% per annum on the facility limit\nValuation fee: $4,950\n\nCONDITIONS\nPre-sales: one unconditional exchanged contract\nEquity: borrower equity to be contributed before first drawdown\nThis term sheet expires on 31 January 2027.`,
+];
+type Fact = [string, (o: MoneyOutput) => unknown, unknown];
+const MONEY_FACTS: Record<string, Fact[]> = {
+  quote: [
+    ["scope", (o) => o.quote?.scope, "demolition"],
+    ["total", (o) => o.quote?.total?.value, 36500],
+    ["total GST", (o) => o.quote?.total?.gst, "ex"],
+    ["total page", (o) => o.quote?.total?.page, 2],
+    ["demolition line", (o) => o.quote?.lines.find((l) => l.value === 26500)?.page, 2],
+    ["asbestos line", (o) => o.quote?.lines.find((l) => l.value === 6800)?.page, 2],
+    ["fencing line", (o) => o.quote?.lines.find((l) => l.value === 3200)?.page, 2],
+    ["hazmat", (o) => o.quote?.hazmat, "included"],
+    ["issued", (o) => o.quote?.issued, "2026-12-02"],
+    ["expires (45 days)", (o) => o.quote?.expires, "2027-01-16"],
+    ["excludes tree removal", (o) => o.quote?.exclusions.some((x) => /tree/i.test(x)), true],
+  ],
+  term_sheet: [
+    ["lender kept", (o) => o.terms?.lender?.includes("Harbourline Capital"), true],
+    ["facility limit", (o) => o.terms?.facilityLimit?.value, 2350000],
+    ["LCR", (o) => o.terms?.lcr?.value, 70],
+    ["LCR basis", (o) => o.terms?.lcrBasis, "incl_finance"],
+    ["LVR", (o) => o.terms?.lvr?.value, 65],
+    ["LVR basis", (o) => o.terms?.lvrBasis, "grv_ex_gst"],
+    ["rate", (o) => o.terms?.rate?.value, 9.25],
+    ["rate page", (o) => o.terms?.rate?.page, 2],
+    ["establishment fee", (o) => o.terms?.establishmentFee?.value, 1.5],
+    ["line fee", (o) => o.terms?.lineFee?.value, 0.4],
+    ["valuation fee", (o) => o.terms?.otherFees.find((f) => f.amount?.value === 4950) !== undefined, true],
+    ["term", (o) => o.terms?.termMonths?.value, 20],
+    ["expires", (o) => o.terms?.expires, "2027-01-31"],
+  ],
+};
+
 async function pdf(pages: readonly string[]): Promise<Uint8Array> {
   const d = await PDFDocument.create();
   const font = await d.embedFont(StandardFonts.Helvetica);
@@ -58,10 +103,15 @@ async function pdf(pages: readonly string[]): Promise<Uint8Array> {
   return d.save();
 }
 
-const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = [
-  { kind: "certificate", pages: CERTIFICATE, bytes: await pdf(CERTIFICATE) },
-  { kind: "contract", pages: CONTRACT, bytes: await pdf(CONTRACT) },
-];
+const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.money
+  ? [
+      { kind: "quote", pages: QUOTE, bytes: await pdf(QUOTE) },
+      { kind: "term_sheet", pages: TERMS, bytes: await pdf(TERMS) },
+    ]
+  : [
+      { kind: "certificate", pages: CERTIFICATE, bytes: await pdf(CERTIFICATE) },
+      { kind: "contract", pages: CONTRACT, bytes: await pdf(CONTRACT) },
+    ];
 if (values.out) {
   mkdirSync(values.out, { recursive: true });
   for (const d of DOCS) writeFileSync(join(values.out, `${d.kind}.pdf`), d.bytes);
@@ -91,6 +141,22 @@ for (const d of DOCS) {
   spent += toAud(usd, RATE);
   console.log(`Answered by ${r.model}; repair: ${r.repair}; actual US$${usd.toFixed(4)} (A$${toAud(usd, RATE).toFixed(2)}).${r.error ? ` Error: ${r.error}` : ""}`);
   if (!r.answer) continue;
+  if (values.money) {
+    const m = validateMoney(r.answer, pages, d.kind as "quote" | "term_sheet");
+    console.log(JSON.stringify(m, null, 1));
+    const facts = MONEY_FACTS[d.kind];
+    const wrong = facts.filter(([, get, want]) => get(m.output) !== want);
+    console.log(`Facts right: ${facts.length - wrong.length} of ${facts.length}.${wrong.map(([n, get, want]) => `\n  ✖ ${n}: got ${JSON.stringify(get(m.output))}, expected ${JSON.stringify(want)}`).join("")}`);
+    const figures = [m.output.quote?.total, ...(m.output.quote?.lines ?? []), m.output.terms?.facilityLimit, m.output.terms?.lcr, m.output.terms?.lvr, m.output.terms?.rate, m.output.terms?.establishmentFee, m.output.terms?.lineFee, m.output.terms?.termMonths].filter((f) => !!f);
+    const squash = (t: string) => t.replace(/\s+/g, " ").toLowerCase();
+    const onPage = (quote: string, page: number) => quote.split("[removed]").map((s) => squash(s).trim()).filter((s) => s.length > 3).every((s) => squash(d.pages[page - 1] ?? "").includes(s));
+    const offPage = figures.filter((f) => !onPage(f!.quote, f!.page));
+    console.log(`Figures with quotes: ${figures.length}; quote found on the page given: ${figures.length - offPage.length} of ${figures.length}.${offPage.map((f) => `\n  ? p.${f!.page}: "${f!.quote}"`).join("")}`);
+    const leaked = (t: string) => MONEY_PERSONAL.filter((p) => t.toLowerCase().includes(p.toLowerCase()));
+    console.log(`Personal details in Claude's answer: ${leaked(JSON.stringify(r.answer)).join(", ") || "none"}; kept after the checks: ${leaked(JSON.stringify(m)).join(", ") || "none"}.`);
+    if (values.out) writeFileSync(join(values.out, `${d.kind}-answer.json`), JSON.stringify({ answer: r.answer, checked: m }, null, 2));
+    continue;
+  }
   const checked = validateDocument(r.answer, pages);
   console.log(JSON.stringify(checked, null, 1));
   const kept = JSON.stringify(checked);

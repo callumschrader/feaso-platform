@@ -123,7 +123,7 @@ To keep a failed save safe, the quote or term sheet is marked applied first, the
 
 ## 7. Owner's decisions (21 Dec 2026)
 1. **Hazmat** is a checklist allowance (no contingency), firmed up by a hazmat survey or removal quote.
-2. **HPC:** the itemised contributions list offers the lower medium-density rate now. The packs change separately, once the figure is confirmed against the department's document. That check also covers whether a CDC with a later Torrens subdivision (two consents) pays the per-lot subdivision rate instead, so the HPC may differ by pathway.
+2. **HPC (revised 21 Dec 2026):** the list's default follows the pathway: the lot rate ($13,000) for any Torrens subdivision, the medium-density rate ($10,833) only for a dual occupancy without subdivision; the other rate is one click away, VERIFY. (First decision: the lower medium-density rate for every site.) Originally: the itemised contributions list offers the lower medium-density rate now. The packs change separately, once the figure is confirmed against the department's document. That check also covers whether a CDC with a later Torrens subdivision (two consents) pays the per-lot subdivision rate instead, so the HPC may differ by pathway.
 3. **The lender's name is kept** on term sheets. Individuals' names, emails and phone numbers (broker, bank officer) are still stripped.
 4. **An expired quote stays in the figures with a flag.** C3: the offer pack lists expired quotes to refresh.
 

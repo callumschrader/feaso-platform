@@ -20,6 +20,7 @@ import { levyCost } from "../pathways/evaluate.ts";
 import { levyOn } from "../rules/value.ts";
 import { sydneyDay } from "../rules/label.ts";
 import type { RulePack } from "../rules/types.ts";
+import { adoptedOf } from "./adopted.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { buildEngineRequest } from "./engine-request.ts";
 import { coveringPackOf } from "./pathways.ts";
@@ -43,7 +44,7 @@ export type Contributions = { items: ContributionItem[]; by: string | null; at: 
 
 /** A choice offered beside an item (the HPC's other class). */
 export type Alternative = { label: string; amount: number; note: string };
-export type Suggestion = ContributionItem & { status: "Confirmed" | "VERIFY"; note: string; alternative?: Alternative };
+export type Suggestion = ContributionItem & { status: "Confirmed" | "VERIFY"; note: string; rateLabel?: string; alternative?: Alternative };
 
 export const MAX_ITEMS = 12;
 export const MAX_AMOUNT = 5_000_000;
@@ -106,10 +107,20 @@ export function siteLevyCost(bundle: SiteBundle): number | null {
 const packSource = (pack: RulePack, label: string, checked: string) => `From rule pack ${pack.id}: ${label}, checked ${checked}`;
 
 /**
- * What the council's plan and the HPC give for this site. The HPC offers the
- * medium-density rate (one dwelling replaced by two under one consent) with
- * the lot rate as the alternative (owner's decision 2, 21 Dec 2026).
+ * Which HPC rate the list starts from (owner, 21 Dec 2026): the lot rate for
+ * any Torrens subdivision (an adopted pathway, or a Torrens product), since the
+ * 59 Neville St precedent paid it; the medium-density rate only for a dual
+ * occupancy without subdivision. Strata and community title aren't named in
+ * that decision: they take the lot rate too, the higher of the two, until
+ * the owner says otherwise. Either way it's VERIFY, with the other rate a click away.
  */
+export function hpcBasis(bundle: SiteBundle): "lot" | "mediumDensity" {
+  if (adoptedOf(bundle)) return "lot";
+  const title = (bundle.scenario?.product as { title?: unknown } | null)?.title ?? (bundle.site as { title?: unknown }).title;
+  return typeof title === "string" && title !== "" ? "lot" : "mediumDensity";
+}
+
+/** What the council's plan and the HPC give for this site. */
 export function suggestedItems(bundle: SiteBundle, today: string = sydneyDay(new Date())): Suggestion[] {
   const pack = coveringPackOf(bundle);
   const extra = additionalDwellings(bundle);
@@ -127,17 +138,24 @@ export function suggestedItems(bundle: SiteBundle, today: string = sydneyDay(new
   }
   const md = HPC.rates.mediumDensityDwelling;
   const lot = HPC.rates.dwellingLot;
+  const mdItem = { rateLabel: "Medium-density rate", amount: md.amount * extra, source: `HPC Order 2024 ${md.clause.split(";")[0]}: ${dollars(md.amount)} per new medium-density dwelling, rate as at ${HPC.asAt}` };
+  const lotItem = { rateLabel: "Lot rate", amount: lot.amount * extra, source: `HPC Order 2024 ${lot.clause.split(";")[0]}: ${dollars(lot.amount)} per new dwelling lot, rate as at ${HPC.asAt}` };
+  const [first, other] = hpcBasis(bundle) === "lot" ? [lotItem, mdItem] : [mdItem, lotItem];
   out.push({
     id: "hpc",
     label: "Housing and Productivity Contribution",
-    amount: md.amount * extra,
+    amount: first.amount,
     basis: "fixed",
-    source: `HPC Order 2024 ${md.clause.split(";")[0]}: ${dollars(md.amount)} per new medium-density dwelling, rate as at ${HPC.asAt}`,
+    source: first.source,
     sourceUrl: HPC.sourceUrl,
     checked: today,
     status: "VERIFY",
-    note: "One consent for the dwellings and the subdivision, or a later subdivision of the dwellings once built: the medium-density rate. A precedent (Inner West, Nov 2025) paid the lot rate, so check the council's condition. Indexed quarterly.",
-    alternative: { label: "Lot rate", amount: lot.amount * extra, note: `${dollars(lot.amount)} per new dwelling lot: subdivision into vacant lots first` },
+    rateLabel: first.rateLabel,
+    note:
+      hpcBasis(bundle) === "lot"
+        ? "The lot rate, as the 59 Neville St precedent paid for a Torrens subdivision. The Order may allow the medium-density rate where one consent covers the dwellings and the subdivision: check the council's condition. Indexed quarterly."
+        : "A dual occupancy without subdivision: the medium-density rate. Check the council's condition. Indexed quarterly.",
+    alternative: { label: other.rateLabel, amount: other.amount, note: other.source },
   });
   return out;
 }

@@ -144,7 +144,7 @@ export function ContributionsEditor({ siteId, token, start, suggestions, editabl
                   <div className="flex flex-wrap gap-2">
                     {r.id === "hpc" && hpc?.alternative && (
                       <button type="button" className={buttonClass.quiet} onClick={() => set(n, { amount: text(numberFromField(r.amount) === hpc.amount ? hpc.alternative!.amount : hpc.amount) })}>
-                        {numberFromField(r.amount) === hpc.amount ? `Use the ${hpc.alternative.label.toLowerCase()} (${money(hpc.alternative.amount)})` : `Use the medium-density rate (${money(hpc.amount)})`}
+                        {numberFromField(r.amount) === hpc.amount ? `Use the ${hpc.alternative.label.toLowerCase()} (${money(hpc.alternative.amount)})` : `Use the ${(hpc.rateLabel ?? "suggested rate").toLowerCase()} (${money(hpc.amount)})`}
                       </button>
                     )}
                     <button type="button" className={buttonClass.quiet} onClick={() => (setSaved(false), setRows((rs) => rs.filter((_, i) => i !== n)))}>
