@@ -4,19 +4,22 @@
  *
  * Authority, weakest first (pathway-engine spec §1):
  *   map, cadastre  <  user  <  plan (deposited plan or survey)  <  s10.7
+ * and, for flood facts only, a council flood certificate above the s10.7
+ * (owner, 22 Dec 2026).
  * A value from a weaker source never replaces a stronger one. It still shows
  * as a difference ("Differs") unless the site's value comes from a deposited
  * plan, a survey or the s10.7 certificate, which settle it ("outranked").
  */
 import type { Json, SiteRow } from "./types.ts";
 
-export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title"] as const;
+export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title", "streetLots", "proposedLots", "flood"] as const;
 export type FactKey = (typeof FACT_KEYS)[number];
 
-export const AUTHORITIES = ["map", "cadastre", "user", "plan", "s10.7"] as const;
+export const AUTHORITIES = ["map", "cadastre", "user", "plan", "s10.7", "flood_certificate"] as const;
 export type Authority = (typeof AUTHORITIES)[number];
 
-export const AUTHORITY_RANK: Record<Authority, number> = { map: 1, cadastre: 1, user: 2, plan: 3, "s10.7": 4 };
+/** A council flood certificate is written only to the flood fact, where it outranks the s10.7. */
+export const AUTHORITY_RANK: Record<Authority, number> = { map: 1, cadastre: 1, user: 2, plan: 3, "s10.7": 4, flood_certificate: 5 };
 /** From this rank up, a weaker source's difference is settled, not shown for a decision. */
 export const SETTLES_AT_RANK = 3;
 
@@ -26,6 +29,7 @@ export const AUTHORITY_TEXT: Record<Authority, string> = {
   user: "Entered by hand",
   plan: "Deposited plan or survey",
   "s10.7": "s10.7 certificate",
+  flood_certificate: "Council flood certificate",
 };
 
 /** What the user can say a site area or frontage came from (the s10.7 certificate arrives with Package C). */

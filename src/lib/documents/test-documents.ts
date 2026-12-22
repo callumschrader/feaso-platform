@@ -93,3 +93,18 @@ export const REPORT_ANSWER = {
   report: { topic: "Hazardous materials survey", finding: "Bonded asbestos in eaves and wet areas, prepared by Dr Alex Surveyor", cost: { value: 8800, gst: "inc", page: 3, quote: "Estimated removal cost $8,800 inc GST" }, months: null, issued: "2026-12-05" },
   unreadable: [],
 };
+
+/** A made-up council flood certificate (C2b): overland flow, high hazard on part, with levels. No real council or person. */
+export const FLOOD_CERTIFICATE_ANSWER = {
+  parts: [{ type: "flood_certificate", from: 1, to: 3, date: "2026-11-20" }],
+  property: [{ lotDp: "Lot 12 DP 34567", address: "43 Prince Edward Avenue, Earlwood", page: 1 }],
+  values: [
+    { key: "floodPlanningLevel", text: null, measures: [{ value: 12.85, unit: "m" }], page: 2, quote: "Flood Planning Level: 12.85 m AHD" },
+    { key: "aep1Level", text: null, measures: [{ value: 12.35, unit: "m" }], page: 2, quote: "1% AEP flood level: 12.35 m AHD" },
+  ],
+  findings: [
+    { topic: "flood", status: "not affected", class: null, detail: "", page: 2, quote: "The property is not affected by mainstream flooding from the Cooks River" },
+    { topic: "overlandFlow", status: "affected", class: "High hazard (H5)", detail: "Overland flow path across the rear of the lot", page: 2, quote: "Part of the property is affected by overland flow, hazard category H5" },
+  ],
+  unreadable: [],
+};

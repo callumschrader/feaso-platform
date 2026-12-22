@@ -1,15 +1,14 @@
 /**
  * Prior to offer: what due diligence still has to cover. The s10.7 certificate
  * and the vendor's contract are live rows (documents-view.ts, C1); contributions,
- * quotes and lender terms have their own sections (C2a).
+ * quotes and lender terms have their own sections (C2a); precedents, the street
+ * lot survey and flood have theirs (C2b).
  * Pure, tested: the due-diligence items from docs/decisions/ux-principles-and-stages.md,
  * and the checks the best pathway option leaves for before an offer.
  */
 import type { PathwayEvaluation } from "../pathways/types.ts";
 
 export const PRIOR_ITEMS: readonly string[] = [
-  "Street lot survey",
-  "Precedents in the street",
   "Pre-DA meeting notes",
   "Reports the DA is likely to need",
 ];
@@ -18,7 +17,7 @@ export const PRIOR_ITEMS: readonly string[] = [
 export const DOCUMENT_CHECKS: readonly { item: string; answeredBy: string }[] = [
   { item: "Easements, covenants and restrictions on title", answeredBy: "Title search, deposited plan and 88B instrument (in the vendor's contract), and the Sydney Water sewer diagram" },
   { item: "Street trees, and trees on or next to the site", answeredBy: "Site visit, the council's tree register and the survey" },
-  { item: "Council flood and overland flow mapping (not on the Planning Portal)", answeredBy: "The s10.7 certificate or a council flood certificate" },
+  { item: "Council flood and overland flow mapping (not on the Planning Portal)", answeredBy: "The s10.7 certificate or a council flood certificate (Flood and overland flow, on Prior to offer)" },
   { item: "Bushland next to the site (a planting buffer may be needed)", answeredBy: "Site visit, the council's vegetation mapping and the DCP's landscape chapter" },
 ];
 

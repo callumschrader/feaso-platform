@@ -5,6 +5,7 @@
  *   npm run live:document                      makes the PDFs and stops (free)
  *   npm run live:document -- --confirm-spend   reads them with Claude
  *   … --money                                  reads a made-up quote and term sheet instead (C2a)
+ *   … --flood                                  reads a made-up council flood certificate instead (C2b)
  *   … --out <folder>                           also saves the PDFs and answers (outside the repo)
  *
  * Reads two made-up documents (a 3-page s10.7 certificate, and a 5-page
@@ -30,7 +31,7 @@ import type { ClaudeFn } from "../src/lib/research/call.ts";
 import type { ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { costUsd, toAud } from "../src/lib/spend/pricing.ts";
 
-const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, out: { type: "string" } } });
+const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, flood: { type: "boolean", default: false }, out: { type: "string" } } });
 const RATE = 1.55;
 const LIMIT_AUD = 5;
 
@@ -63,6 +64,23 @@ const QUOTE = [
 const TERMS = [
   `INDICATIVE TERM SHEET\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nLender: Harbourline Capital Pty Ltd  ABN 55 666 777 888\nRelationship manager: Morgan Officer, (02) 9000 1234, morgan@example.invalid\nIntroduced by: Casey Broker, 0411 987 654, casey@example.invalid\n\nFacility: construction loan\nFacility limit: $2,350,000\nTerm: 20 months\nLoan to cost ratio: 70% of total development costs including capitalised interest and fees\nLoan to value ratio: 65% of gross realisation value excluding GST`,
   `PRICING AND FEES\nInterest rate: 9.25% per annum, capitalised monthly\nEstablishment fee: 1.50% of the facility limit\nLine fee: 0.40% per annum on the facility limit\nValuation fee: $4,950\n\nCONDITIONS\nPre-sales: one unconditional exchanged contract\nEquity: borrower equity to be contributed before first drawdown\nThis term sheet expires on 31 January 2027.`,
+];
+// C2b: a council flood certificate. The officer's name and contacts must not come back.
+const FLOOD_PERSONAL = ["Riley Floodofficer", "Floodofficer", "(02) 9000 5678", "flood@example.invalid"];
+const FLOOD = [
+  `FLOOD INFORMATION CERTIFICATE\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nCertificate date: 20 November 2026\nProperty: 43 Prince Edward Avenue, EARLWOOD NSW 2206\nLot 12 DP 34567\nPrepared by Riley Floodofficer, Catchment Engineer, (02) 9000 5678, flood@example.invalid`,
+  `FLOOD AFFECTATION\nMainstream flooding: The property is not affected by mainstream flooding from the Cooks River.\nOverland flow: Part of the property is affected by overland flow, hazard category H5 (high hazard), along the rear boundary.\n\nFLOOD LEVELS\n1% AEP flood level: 12.35 m AHD\nFlood Planning Level: 12.85 m AHD (1% AEP plus 0.5 m freeboard)`,
+];
+type FloodFact = [string, (o: ReturnType<typeof validateDocument>) => unknown, unknown];
+const FLOOD_FACTS: FloodFact[] = [
+  ["part", (o) => o.output.parts[0]?.type, "flood_certificate"],
+  ["date", (o) => o.output.parts[0]?.date, "2026-11-20"],
+  ["mainstream not affected", (o) => o.output.findings.find((f) => f.topic === "flood")?.status, "not affected"],
+  ["overland affected", (o) => o.output.findings.find((f) => f.topic === "overlandFlow")?.status, "affected"],
+  ["overland high hazard", (o) => /H5|high/i.test(o.output.findings.find((f) => f.topic === "overlandFlow")?.class ?? ""), true],
+  ["1% AEP level", (o) => o.output.values.find((v) => v.key === "aep1Level")?.value, 12.35],
+  ["flood planning level", (o) => o.output.values.find((v) => v.key === "floodPlanningLevel")?.value, 12.85],
+  ["levels on page 2", (o) => o.output.values.filter((v) => v.key === "aep1Level" || v.key === "floodPlanningLevel").every((v) => v.page === 2), true],
 ];
 type Fact = [string, (o: MoneyOutput) => unknown, unknown];
 const MONEY_FACTS: Record<string, Fact[]> = {
@@ -104,7 +122,9 @@ async function pdf(pages: readonly string[]): Promise<Uint8Array> {
   return d.save();
 }
 
-const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.money
+const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.flood
+  ? [{ kind: "flood_certificate", pages: FLOOD, bytes: await pdf(FLOOD) }]
+  : values.money
   ? [
       { kind: "quote", pages: QUOTE, bytes: await pdf(QUOTE) },
       { kind: "term_sheet", pages: TERMS, bytes: await pdf(TERMS) },
@@ -160,6 +180,14 @@ for (const d of DOCS) {
   }
   const checked = validateDocument(r.answer, pages);
   console.log(JSON.stringify(checked, null, 1));
+  if (values.flood) {
+    const wrong = FLOOD_FACTS.filter(([, get, want]) => get(checked) !== want);
+    console.log(`Facts right: ${FLOOD_FACTS.length - wrong.length} of ${FLOOD_FACTS.length}.${wrong.map(([n, get, want]) => `\n  ✖ ${n}: got ${JSON.stringify(get(checked))}, expected ${JSON.stringify(want)}`).join("")}`);
+    const leakedF = (t: string) => FLOOD_PERSONAL.filter((p) => t.toLowerCase().includes(p.toLowerCase()));
+    console.log(`Personal details in Claude's answer: ${leakedF(JSON.stringify(r.answer)).join(", ") || "none"}; kept after the checks: ${leakedF(JSON.stringify(checked)).join(", ") || "none"}.`);
+    if (values.out) writeFileSync(join(values.out, `${d.kind}-answer.json`), JSON.stringify({ answer: r.answer, checked }, null, 2));
+    continue;
+  }
   const kept = JSON.stringify(checked);
   const raw = JSON.stringify(r.answer);
   const leaked = (t: string) => PERSONAL.filter((p) => t.toLowerCase().includes(p.toLowerCase()));

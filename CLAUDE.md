@@ -64,8 +64,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  ├─ login/              password + sign-in link (public)
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
-│  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (placeholder),
-│  │                          sites/[id] (overview; quick/, full/[step]/, prior/ (documents; [runId]/ reviews one), research/; site-data.ts loads every
+│  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (the log, C2b),
+│  │                          sites/[id] (overview; quick/, full/[step]/, prior/ (documents, money, site evidence; [runId]/ reviews one), research/; site-data.ts loads every
 │  │                          site page, site-chrome.tsx the header: Overview/Research links and the stage tracker), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
 │  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
@@ -99,7 +99,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ rules/              Rule packs (P2), pure + tested: packs/*.json (the data), types, validate, packs (registry),
 │     │                      resolve (which pack and map areas), value (bands, linear), label (source text, recheck-by)
-│     ├─ pathways/           Pathway evaluator (P3), pure + tested: types, judge (one test), price (scaling), evaluate, rank
+│     ├─ pathways/           Pathway evaluator (P3), pure + tested: types, judge (one test), price (scaling), evaluate, rank, street-pattern (C2b)
+│     ├─ precedents/         Precedents (C2b). Pure + tested: precedents (street key, checks), seed, pack-check; store.ts (RLS client, tested against staging)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
 │     ├─ sites/              site screens' data. Pure + tested: routes (site page links, old ?tab= links),
@@ -274,7 +275,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Dates a user enters** ("checked on") compare with `sydneyDay`, never the UTC date.
 - **Rows (A2b):** every Full feasibility step shows one `ValueRow` per value (`value-row.tsx`): label, value, status word, chevron; opening it (native `<details>`, starts closed) shows source, reasoning, controls and Confirmed. The word comes only from `rowStatus(rowItems(liveItems, fields, ids))` (`src/lib/sites/rows.ts`; a sale's row matches its item ids, `saleItemIds`): never compute it any other way. Keep the existing ids on rows and inputs.
 - **Possible duplicates (A2b):** flagged pairs come only from `duplicatePairs` (`dedupe.ts`). "Same sale – merge" goes through `mergeSales` (`save.ts`, plan in `merge-sales.ts`): the row used in the price is kept and its values stand unless the person accepts the other's price and date. "Not a duplicate – keep both" goes through `keepBothSales`: both rows list each other in `sales_evidence.distinct_from`, which nothing else may write (research and lookups patch only their own fields). A merge carries the duplicate's decisions to the kept row.
-- **Prior to offer** (`/sites/[id]/prior`): the s10.7 certificate and contract (C1), contributions, quotes and lender terms (C2a) are live; the street lot survey and precedents come in C2b and the gate into Offer made in C3.
+- **Prior to offer** (`/sites/[id]/prior`): the s10.7 certificate and contract (C1), contributions, quotes and lender terms (C2a), precedents in the street, the street lot survey with proposed lots, and flood (C2b) are live; the gate into Offer made comes in C3.
 
 ## Sites pipeline (Package A3)
 
@@ -306,6 +307,14 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Readings** of quotes, term sheets and reports use `MONEY_PROMPT` (bump `MONEY_PROMPT_VERSION` when it changes) and store `step_document.money`; they never change the site. A person applies the prefilled form or sets the reading aside.
 - **Layout** (preview feedback): Prior to offer has one section each for Lender terms, Build quote, Demolition quote, and Quotes and reports for allowances (ids `lender-terms`, `quotes-build`, `quotes-demolition`, `quotes-allowance`, inside `#quotes`). Each shows what's applied (or "None yet") with Amend and Undo, then "Upload document" and "Enter manually". The Documents section keeps only the certificate and contract (`documentGroups`); money uploads come from `moneyGroups`. A quote not yet read shows under each kind of quote (the documents table has only `quote`), then under the one its reading names.
 - **Flags** (expired, drift, term, limit, contributions mismatch) go into To resolve under fields `contributions`, `quotes` and `lenderTerms` (no Full feasibility step) and block no gate. An expired quote stays in the figures. The list basis includes quotes and terms (with expiry) only when a site has them.
+
+## Site evidence (Package C2b)
+
+- **Precedents** (`precedents` table, `src/lib/precedents/`): organisation-wide, never per site; linked to sites by `street_key` (`streetKeyOf`), worked out on read. Read and write only with the user's RLS client (`store.ts`): every member reads, Admins and Analysts add, Admins and the creator change, Admins delete. **Never store a person** (applicant, owner, objector, officer) or contact detail. The log **never changes a rule pack**: `packDisagreement` only prompts Admins (reads the IW pack's `min`).
+- **Street lot survey** (`src/lib/planning/street-survey.ts`, free NSW cadastre): same street only, both sides, `ALONG_M` 250, `MAX_PROPERTIES` 80. Strata and community parent lots, common property, unrated land, battle-axe lots and corner lots addressed on another street are kept but don't count. Tests use recorded fixtures (`neville-street.json`, `marrickville-street.json`; refresh with `live:planning -- --record --survey-only --only <slug>`).
+- **Lot pattern rule** (owner, 22 Dec 2026): the limit is the smallest counted lot; a pass that only 1–2 counted lots are as small as is Unconfirmed (`reliesOnOutliers`, `RELIANCE_MAX`). Each lot-pattern test carries `pattern` (basis, count, min, lower quartile, median); show it with `patternText`. Without a survey the basis is `precedents` (the pack's figure).
+- **Facts:** `streetLots` (counted rows only reach the evaluator, `evidenceExtras`), `proposedLots` (replace the equal halves; unticked → Unconfirmed), `flood`. Save them only through `evidence-run.ts` (preview first, version token, `refreshResults`).
+- **Flood:** a council flood certificate has authority `flood_certificate` (rank 5, flood only) and outranks the s10.7; a person's record of the council's map is `user` and can't replace a certificate. `floodSeverity`: floodway or high hazard → deal-breaker, else allow for it ("Needs review" without figures). A person's existing Issue keeps its choice; the finding is added to its note. The Prior to offer row is done only when the council's mapping is answered (`floodLines`); it isn't a To resolve item. The floodway / high-hazard CDC exclusion waits for the Codes SEPP clause (deferred).
 
 ## Editing sites (Phase 4b-2)
 
@@ -341,7 +350,8 @@ npm run dev                    # http://localhost:3000
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
-| `npm run live:document -- --confirm-spend [--money]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet) with Claude, using the staging key; only with the owner's go-ahead |
+| `npm run live:document -- --confirm-spend [--money \| --flood]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate) with Claude, using the staging key; only with the owner's go-ahead |
+| `npm run seed:precedents -- --env <file> --project <ref> [--apply]` | adds the reviewed precedents in `docs/research/precedents/seed.json` to the JAC Projects org, skipping DA numbers on file; dry run unless `--apply`. Apply only with the owner's approval |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
 | `npm run recalc:results -- --env <file> --project <ref> [--org <uuid>] [--list-only] [--apply]` | `--list-only` writes only the Sites list's saved count and recommendation, and shows every site before and after. Otherwise recalculates stored results (`scenarios.results`) that are missing or out of date; dry run unless `--apply`. Production only with the owner's approval |
@@ -364,6 +374,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package C2b (branch `package-c2b`):** migration `20261222105404_c2b_site_evidence` is applied to **staging only** (22 Dec 2026, with the owner's approval); production waits for approval. The precedents seed ran as a dry run on staging (9 rows shown to the owner); apply it (staging, then production) only with the owner's approval. The paid flood-certificate check (`live:document -- --confirm-spend --flood`, about A$0.10) needs the owner's go-ahead. No recalculation or backfill. Before and after on staging: identical.
 - **Package C2a (branch `package-c2a`):** migration `20261221090000_prior_to_offer_money` is applied to staging (21 Dec 2026); `20261221130000_money_versions` (Amend history: relaxes three shape checks) is applied to staging (21 Dec 2026, with the owner's approval). Both are applied to production (21 Dec 2026, with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document -- --money`) ran on 21 Dec 2026 with the owner's go-ahead: A$0.11, 24 of 24 facts right, no personal details back. It ran again on prompt c2a.2 (contractor kept) on 21 Dec 2026 with the owner's go-ahead: A$0.12, 25 of 25 facts right, every cited figure found on its page, the contractor's and lender's business names kept, no personal details. Running it again needs the owner's go-ahead. **C3:** the offer pack lists expired quotes and term sheets to refresh. **HPC:** change the packs to the medium-density rate only with the owner's approval, after deciding how a CDC with a later Torrens subdivision is charged (`docs/research/hpc-order-2024.md`).
 - **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tested a real s10.7 on the preview (20 Dec 2026).
 - **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:

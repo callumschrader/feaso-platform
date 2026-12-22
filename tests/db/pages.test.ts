@@ -400,9 +400,11 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect((await get("/", await cookieFor(w.users.aAdmin, { mfa: true }))).body).toContain('href="/admin/users"');
     });
 
-    it("Precedents is a placeholder for signed-in members; signed out goes to sign in", async () => {
+    it("Precedents: the log for signed-in members (Viewers read, can't add); signed out goes to sign in", async () => {
       const page = await get("/precedents", await cookieFor(w.users.aViewer));
-      expect(page.body).toContain('data-testid="precedents-placeholder"');
+      expect(page.body).toContain('data-testid="precedents"');
+      expect(page.body).not.toContain("Add a precedent");
+      expect((await get("/precedents", await cookieFor(w.users.aAnalyst1))).body).toContain("Add a precedent");
       const out = await get("/precedents");
       expect(out.status).toBe(307);
       expect(new URL(out.location!, BASE).pathname).toBe("/login");
@@ -451,7 +453,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(owner.body).toContain(EDITOR);
       expect(owner.body).toContain(STAGE_MOVES);
       expect(owner.body).toContain("Change stage");
-      expect(owner.body).toContain('id="cost-purchase"');
+      expect(owner.body).toMatch(/<input[^>]*\bid="cost-purchase"/);
 
       const admin = await get(site(w.a.sharedSite, "costs"), await cookieFor(w.users.aAdmin, { mfa: true }));
       expect(admin.body).toContain(EDITOR);
@@ -463,7 +465,9 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
         expect(page.body).toContain('data-testid="stage-tracker"');
         expect(page.body).not.toContain(STAGE_MOVES);
         expect(page.body).not.toContain("Change stage");
-        expect(page.body).not.toContain('id="cost-purchase"');
+        // The read-only row keeps the anchor (so "Go to it" lands), but there's no input.
+        expect(page.body).toContain('id="cost-purchase"');
+        expect(page.body).not.toMatch(/<input[^>]*\bid="cost-purchase"/);
       }
     });
 
@@ -827,11 +831,12 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(readerQuote).not.toContain('data-testid="firm-up-');
     });
 
-    it("Prior to offer: says plainly what's coming, with the placeholder checklist, for every role", async () => {
+    it("Prior to offer: site evidence (C2b), what's coming, and the checklist, for every role", async () => {
       for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
         const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
         expect(text(page.body)).toContain("Coming next");
-        expect(text(page.body)).toContain("Street lot survey, precedents, and the offer pack");
+        expect(text(page.body)).toContain("The offer pack (max offer");
+        for (const id of ['id="precedents"', 'id="street-lots"', 'id="proposed-lots"', 'id="flood"', 'data-testid="flood-lines"']) expect(page.body).toContain(id);
         expect(page.body).toContain('data-testid="prior-items"');
         expect(text(page.body)).toContain("Sites›A shared›Prior to offer");
       }

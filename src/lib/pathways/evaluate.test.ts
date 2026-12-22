@@ -147,11 +147,44 @@ describe("lots", () => {
   });
 
   it("a survey of the street replaces the precedents", () => {
-    const streetLots = [{ area: 90, frontage: 4.5 }, { area: 250, frontage: 7 }];
-    const o = opt(run(inputs.neville, { area: { value: 192, confirmed: true }, streetLots }), "semi_torrens:DA");
-    expect(o.tests.find((t) => t.id === "lot_pattern_area")).toMatchObject({ result: "pass", label: expect.stringContaining("smallest in the street") });
+    const streetLots = [90, 92, 95, 250, 260, 300].map((area) => ({ area, frontage: 7 }));
+    const o = opt(run(inputs.neville, { area: { value: 192, confirmed: true }, streetLots, streetSurvey: { street: "NEVILLE ST", checkedAt: "2026-12-22" } }), "semi_torrens:DA");
+    expect(o.tests.find((t) => t.id === "lot_pattern_area")).toMatchObject({
+      result: "pass",
+      label: "Street lot pattern: lot area (smallest of 6 lots in Neville St)",
+      pattern: { basis: "street", count: 6, min: 90, median: 172.5, lowerQuartile: 92.75, atOrBelow: 3, reliesOnOutliers: false, street: "NEVILLE ST" },
+    });
     const small = opt(run(inputs.neville, { streetLots: [{ area: 400, frontage: 12 }] }), "semi_torrens:DA");
     expect(small.state).toBe("no-go");
+  });
+
+  it("without a survey, the precedents' figure stands and says so", () => {
+    const t = opt(run(inputs.neville, { area: { value: 2 * 193, confirmed: true } }), "semi_torrens:DA").tests.find((x) => x.id === "lot_pattern_area")!;
+    expect(t).toMatchObject({ label: expect.stringContaining("approved in precedents"), pattern: { basis: "precedents", count: null, reliesOnOutliers: false } });
+  });
+
+  it("a lot that meets the smallest by leaning on one or two surveyed lots is Marginal (owner, 22 Dec 2026)", () => {
+    const streetLots = [90, 95, 250, 260, 300, 320].map((area) => ({ area, frontage: 7 }));
+    const at = (area: number) => opt(run(inputs.neville, { area: { value: area, confirmed: true }, streetLots }), "semi_torrens:DA").tests.find((t) => t.id === "lot_pattern_area")!;
+    // 96 m² lots: only the 90 and 95 m² lots are as small.
+    expect(at(192)).toMatchObject({ result: "unconfirmed", pattern: { atOrBelow: 2, reliesOnOutliers: true }, note: expect.stringContaining("relies on outliers") });
+    // 92 m²: only one.
+    expect(at(184).pattern).toMatchObject({ atOrBelow: 1, reliesOnOutliers: true });
+    // 125 m²: still two. 255 m²: three, so it no longer leans on outliers.
+    expect(at(510)).toMatchObject({ result: "pass", pattern: { atOrBelow: 3, reliesOnOutliers: false } });
+  });
+
+  it("proposed lots replace the equal halves: the tighter lot is tested", () => {
+    const base = { area: { value: 551.3, confirmed: true }, frontage: { value: 11.53, confirmed: true } };
+    const halves = opt(run(inputs.neville, base), "semi_torrens:DA");
+    const proposed = opt(run(inputs.neville, { ...base, lots: [278.6, 272.7], lotFrontages: [5.801, 5.731], lotsConfirmed: true }), "semi_torrens:DA");
+    const front = (o: typeof halves) => o.tests.find((t) => t.id === "lot_pattern_frontage")!;
+    expect(front(halves).detail).toMatch(/^5\.77 \/ 5\.73 m/);
+    expect(front(proposed).detail).toMatch(/^5\.73 \/ 5\.73 m/);
+    expect(proposed.tests.find((t) => t.id === "lot_pattern_area")!.detail).toMatch(/^272\.7 \/ 193 m/);
+    // Unticked proposed lots hold the tests at Unconfirmed.
+    const unticked = opt(run(inputs.neville, { ...base, lots: [278.6, 272.7], lotFrontages: [5.801, 5.731], lotsConfirmed: false }), "semi_torrens:DA");
+    expect(front(unticked).result).toBe("unconfirmed");
   });
 });
 

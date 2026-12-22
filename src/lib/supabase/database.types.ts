@@ -329,6 +329,99 @@ export type Database = {
         }
         Relationships: []
       }
+      precedents: {
+        Row: {
+          address: string
+          approx: boolean
+          council: string | null
+          created_at: string
+          created_by: string | null
+          da_number: string | null
+          decided: string | null
+          frontage_m: number | null
+          fsr: number | null
+          id: string
+          lodged: string | null
+          lot_dp: string | null
+          lots: NonNullable<Json>
+          months_to_decide: number | null
+          notes: string | null
+          org_id: string
+          outcome: string
+          pathway: string | null
+          route: string
+          site_area_m2: number | null
+          source: string | null
+          source_url: string | null
+          street_key: string
+          suburb: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          approx?: boolean
+          council?: string | null
+          created_at?: string
+          created_by?: string | null
+          da_number?: string | null
+          decided?: string | null
+          frontage_m?: number | null
+          fsr?: number | null
+          id?: string
+          lodged?: string | null
+          lot_dp?: string | null
+          lots?: NonNullable<Json>
+          months_to_decide?: number | null
+          notes?: string | null
+          org_id: string
+          outcome?: string
+          pathway?: string | null
+          route: string
+          site_area_m2?: number | null
+          source?: string | null
+          source_url?: string | null
+          street_key: string
+          suburb?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          approx?: boolean
+          council?: string | null
+          created_at?: string
+          created_by?: string | null
+          da_number?: string | null
+          decided?: string | null
+          frontage_m?: number | null
+          fsr?: number | null
+          id?: string
+          lodged?: string | null
+          lot_dp?: string | null
+          lots?: NonNullable<Json>
+          months_to_decide?: number | null
+          notes?: string | null
+          org_id?: string
+          outcome?: string
+          pathway?: string | null
+          route?: string
+          site_area_m2?: number | null
+          source?: string | null
+          source_url?: string | null
+          street_key?: string
+          suburb?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precedents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quotes: {
         Row: {
           allowance_item: string | null

@@ -6,6 +6,7 @@
  *   npm run live:planning                 check only
  *   npm run live:planning -- --record     also re-record the test fixtures
  *                                         (src/lib/planning/fixtures/*.json)
+ *   … --only <slug> [--survey-only]       one address; only its street survey fixture
  *
  * Free: the services are public. Nothing is written to any database.
  * Re-record only when a service changes shape, then re-run npm test and
@@ -16,8 +17,12 @@ import { parseArgs } from "node:util";
 import type { FetchFn } from "../src/lib/planning/arcgis.ts";
 import { interpret } from "../src/lib/planning/interpret.ts";
 import { lookUpPlanning } from "../src/lib/planning/lookup.ts";
+import { fetchStreetSurvey } from "../src/lib/planning/street-survey.ts";
 
-const { values } = parseArgs({ options: { record: { type: "boolean", default: false } } });
+// --only <slug>: one address. --survey-only: record only the street survey fixtures, not the lookup's.
+const { values } = parseArgs({ options: { record: { type: "boolean", default: false }, only: { type: "string" }, "survey-only": { type: "boolean", default: false } } });
+/** Street lot surveys (C2b) run for these, recorded as <slug>-street.json. */
+const SURVEYS = ["neville", "marrickville"];
 
 type Expect = {
   zone?: string;
@@ -59,8 +64,8 @@ const check = (ok: boolean, what: string) => {
   if (!ok) failures++;
 };
 
-for (const { slug, address, expect } of ADDRESSES) {
-  const recorded: Record<string, unknown> = {};
+for (const { slug, address, expect } of ADDRESSES.filter((a) => !values.only || a.slug === values.only)) {
+  let recorded: Record<string, unknown> = {};
   const fetchFn: FetchFn = async (url, init) => {
     const res = await fetch(url, { signal: init?.signal, cache: "no-store" });
     const text = await res.text();
@@ -107,7 +112,7 @@ for (const { slug, address, expect } of ADDRESSES) {
   for (const g of i.gaps) console.log(`    gap: ${g.field}: ${g.note}`);
   console.log(`    LMR: ${r.lmr?.screen?.note ?? "not run"}`);
 
-  if (values.record) {
+  if (values.record && !values["survey-only"]) {
     const failed = r.layers.filter((l) => l.status === "failed").map((l) => l.label);
     if (failed.length || r.address.status === "failed" || r.lot?.status === "failed" || r.property?.status === "failed" || r.site?.status === "failed" || r.lmr?.status === "failed") {
       console.log(`    not recorded: some requests failed (${failed.join(", ") || "address/cadastre"}). Run again.`);
@@ -116,6 +121,19 @@ for (const { slug, address, expect } of ADDRESSES) {
       mkdirSync("src/lib/planning/fixtures", { recursive: true });
       writeFileSync(`src/lib/planning/fixtures/${slug}.json`, JSON.stringify({ address, recordedAt: r.checkedAt, responses: recorded }, null, 1) + "\n");
       console.log(`    recorded src/lib/planning/fixtures/${slug}.json`);
+    }
+  }
+
+  const front = a?.frontages.find((f) => f.role === "primary");
+  if (SURVEYS.includes(slug) && front && r.property?.rings) {
+    recorded = {};
+    const s = await fetchStreetSurvey(fetchFn, { street: front.road, site: { rings: r.property.rings, front } });
+    check(s.status === "found", `street survey of ${front.road}: ${s.status}${s.error ? ` (${s.error})` : ""}`);
+    for (const l of s.survey?.lots ?? []) console.log(`    ${String(l.distanceM).padStart(4)} m  ${(l.address ?? "?").padEnd(34)} ${String(l.area).padStart(7)} m²  ${String(l.frontage).padStart(6)} m  ${l.counts ? "" : "✗ "}${l.why ?? ""}`);
+    for (const n of s.survey?.notes ?? []) console.log(`    note: ${n}`);
+    if (values.record && s.status === "found") {
+      writeFileSync(`src/lib/planning/fixtures/${slug}-street.json`, JSON.stringify({ address, street: front.road, recordedAt: new Date().toISOString(), responses: recorded }, null, 1) + "\n");
+      console.log(`    recorded src/lib/planning/fixtures/${slug}-street.json`);
     }
   }
 }

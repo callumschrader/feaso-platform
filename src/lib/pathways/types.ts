@@ -8,7 +8,14 @@ import type { Measure, PathwayId, RouteId, RuleKind } from "../rules/types.ts";
 export type Fact = { value: number | null; confirmed: boolean };
 
 /** A hazard or planning map at the site: what's on it, or that it couldn't be read. */
-export type MapLand = { status: "found" | "not found" | "failed"; classes: string[]; /** The answer is an applied s10.7 certificate's (C1). */ certificate?: true };
+export type MapLand = {
+  status: "found" | "not found" | "failed";
+  classes: string[];
+  /** The answer is a certificate's: an applied s10.7 (C1) or a council flood certificate (C2b). */
+  certificate?: true;
+  /** Where the answer came from when it isn't the s10.7 or the Planning Portal's map, e.g. "the council flood certificate". */
+  by?: string;
+};
 
 /** "check": near a station or centre, but the walk isn't known. "unread": the screen hasn't run. */
 export type LmrAnswer = "inside" | "outside" | "check" | "unread";
@@ -20,6 +27,10 @@ export type PathwaySite = {
   area: Fact;
   /** The two Torrens lots (m²). Two equal lots when not given. */
   lots?: readonly [number, number];
+  /** Their street frontages (m), as proposed (C2b). Half the frontage each when not given. */
+  lotFrontages?: readonly [number, number];
+  /** Whether someone has confirmed the proposed lots; the site area's and frontage's ticks apply when absent. */
+  lotsConfirmed?: boolean;
   frontage: Fact;
   /** Width at distances back from the street. */
   widths: readonly { setbackM: number; widthM: number | null }[];
@@ -41,8 +52,26 @@ export type PathwaySite = {
   cars: number;
   /** Streets the site adjoins, for the council's major road list. */
   roads?: SiteRoads | null;
-  /** Lots in the street, if a survey of them exists (Inner West lot pattern). */
-  streetLots?: readonly { area: number; frontage: number }[];
+  /** Lots in the street, if a survey of them exists (Inner West lot pattern): the counted ones only. */
+  streetLots?: readonly { area: number | null; frontage: number | null }[];
+  /** Which street was surveyed, and when (C2b). */
+  streetSurvey?: { street: string; checkedAt: string } | null;
+};
+
+/** The street's lot pattern beside a lot-pattern test (C2b). */
+export type PatternBasis = {
+  basis: "street" | "precedents";
+  /** Surveyed lots with a figure for this measure; null for precedents. */
+  count: number | null;
+  min: number | null;
+  lowerQuartile: number | null;
+  median: number | null;
+  /** How many surveyed lots are no bigger than the site's. */
+  atOrBelow: number | null;
+  /** The site's lot leans on 1 or 2 surveyed lots: held at Unconfirmed. */
+  reliesOnOutliers: boolean;
+  street: string | null;
+  checkedAt: string | null;
 };
 
 export type PathwayMoney = {
@@ -78,6 +107,8 @@ export type PathwayTest = {
   ruleConfirmed?: boolean;
   /** Where the rule came from, as a control's source. */
   source?: string;
+  /** For a street lot pattern test: what the limit came from (C2b). */
+  pattern?: PatternBasis;
 };
 
 /** What adopting an option writes to the site's planning controls (P4). */

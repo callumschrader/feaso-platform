@@ -60,6 +60,27 @@ export function envelopeQueryUrl(layerUrl: string, box: Envelope, outFields: str
   return u.toString();
 }
 
+/**
+ * Everything on a layer within `distanceM` of a line in MGA metres, with
+ * geometry in MGA (the street lot survey, C2b). Coordinates are rounded to the
+ * centimetre so the same street always gives the same URL (recorded fixtures).
+ */
+export function lineQueryUrl(layerUrl: string, paths: readonly (readonly (readonly number[])[])[], distanceM: number, outFields: string): string {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const u = new URL(`${layerUrl}/query`);
+  u.searchParams.set("geometry", JSON.stringify({ paths: paths.map((p) => p.map((q) => [r(q[0]), r(q[1])])), spatialReference: { wkid: MGA56 } }));
+  u.searchParams.set("geometryType", "esriGeometryPolyline");
+  u.searchParams.set("spatialRel", "esriSpatialRelIntersects");
+  u.searchParams.set("distance", String(distanceM));
+  u.searchParams.set("units", "esriSRUnit_Meter");
+  u.searchParams.set("inSR", String(MGA56));
+  u.searchParams.set("outSR", String(MGA56));
+  u.searchParams.set("outFields", outFields);
+  u.searchParams.set("returnGeometry", "true");
+  u.searchParams.set("f", "json");
+  return u.toString();
+}
+
 /** An attribute query (e.g. address LIKE '…%'). */
 export function whereQueryUrl(layerUrl: string, where: string, outFields: string, opts: { returnGeometry?: boolean; limit?: number; orderBy?: string } = {}): string {
   const u = new URL(`${layerUrl}/query`);

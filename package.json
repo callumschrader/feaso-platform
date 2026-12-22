@@ -19,7 +19,8 @@
     "test:e2e": "node scripts/e2e.mts",
     "live:planning": "node scripts/live-planning.mts",
     "live:claude": "node scripts/live-claude.mts",
-    "live:document": "node scripts/live-document.mts"
+    "live:document": "node scripts/live-document.mts",
+    "seed:precedents": "node scripts/seed-precedents.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

@@ -7,12 +7,14 @@ import bayview from "./fixtures/bayview.json" with { type: "json" };
 import earlwood from "./fixtures/earlwood.json" with { type: "json" };
 import gerringong from "./fixtures/gerringong.json" with { type: "json" };
 import marrickville from "./fixtures/marrickville.json" with { type: "json" };
+import marrickvilleStreet from "./fixtures/marrickville-street.json" with { type: "json" };
 import maroubra from "./fixtures/maroubra.json" with { type: "json" };
 import minnamorra from "./fixtures/minnamorra.json" with { type: "json" };
 import neville from "./fixtures/neville.json" with { type: "json" };
+import nevilleStreet from "./fixtures/neville-street.json" with { type: "json" };
 import type { FetchFn } from "./arcgis.ts";
 
-export const FIXTURES = { earlwood, marrickville, gerringong, minnamorra, bayview, neville, maroubra } as const;
+export const FIXTURES = { earlwood, marrickville, gerringong, minnamorra, bayview, neville, maroubra, "neville-street": nevilleStreet, "marrickville-street": marrickvilleStreet } as const;
 export type FixtureName = keyof typeof FIXTURES;
 
 /** Replays one or more recorded lookups; `override` replaces answers for URLs containing a key. */

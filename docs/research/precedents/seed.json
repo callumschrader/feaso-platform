@@ -1,0 +1,180 @@
+{
+  "note": "Precedents seeded into the precedents table (Package C2b) by npm run seed:precedents. Figures exactly as the notes beside this file (and docs/precedents/earlwood-cb-area2.md) give them; approx = the notes give them with '~'. No names of any person.",
+  "precedents": [
+    {
+      "address": "19 Holmesdale St, Marrickville",
+      "suburb": "Marrickville",
+      "council": "Inner West LEP 2022",
+      "da_number": "DA/2024/0853",
+      "route": "DA",
+      "pathway": "semi_torrens",
+      "outcome": "approved",
+      "lodged": "2024-10",
+      "decided": "2025-02",
+      "months_to_decide": 4,
+      "site_area_m2": 388,
+      "frontage_m": 12.2,
+      "lots": [
+        { "label": "Lot A", "area_m2": 194, "frontage_m": 6.1 },
+        { "label": "Lot B", "area_m2": 194, "frontage_m": 6.1 }
+      ],
+      "approx": true,
+      "notes": "Former Marrickville LEP area. Semi-detached on own Torrens lots: no cl 4.1 minimum, no cl 4.6, delegated. Lots compared with the street's lot pattern (MDCP 2011 Pt 3); a precedent in the same street weighed heavily. Approved floor areas ~153–172 m² per dwelling (0.78–0.88:1); Council applied 0.9:1 to ~193 m² lots (VERIFY). Lot B got no parking: Council refused the street tree's removal. 2 RFIs (streetscape, privacy, trees, engineering, waste). Adjoins heritage-listed Henson Park. ANEF 20–25.",
+      "source": "docs/research/precedents/holmesdale-st-marrickville.md"
+    },
+    {
+      "address": "21 Holmesdale St, Marrickville",
+      "suburb": "Marrickville",
+      "council": "Inner West LEP 2022",
+      "da_number": "DA201900267.01",
+      "route": "review",
+      "pathway": "semi_torrens",
+      "outcome": "approved",
+      "decided": "2020",
+      "months_to_decide": 7,
+      "site_area_m2": 388,
+      "frontage_m": 12.2,
+      "lots": [
+        { "label": "Lot A", "area_m2": 194, "frontage_m": 6.1 },
+        { "label": "Lot B", "area_m2": 194, "frontage_m": 6.1 }
+      ],
+      "approx": true,
+      "notes": "Former Marrickville LEP area. Refused, then approved on s8.2 review (~7 months). Decision year from the contributions paid in 2020: VERIFY. Both lots got garages (new crossover 1 m from the street tree); a garage wall 40 mm off the boundary accepted. s7.11 $20,000.",
+      "source": "docs/research/precedents/holmesdale-st-marrickville.md"
+    },
+    {
+      "address": "59 Neville St, Marrickville",
+      "suburb": "Marrickville",
+      "council": "Inner West LEP 2022",
+      "lot_dp": "Lot 3 DP 83531",
+      "da_number": "DA/2025/0378",
+      "route": "DA",
+      "pathway": "semi_torrens",
+      "outcome": "approved",
+      "lodged": "2025-05-21",
+      "decided": "2025-11-21",
+      "months_to_decide": 6,
+      "site_area_m2": 551.3,
+      "frontage_m": 11.53,
+      "lots": [
+        { "label": "59A", "area_m2": 278.6, "frontage_m": 5.801, "gfa_m2": 220.1 },
+        { "label": "59", "area_m2": 272.7, "frontage_m": 5.731, "gfa_m2": 217.4 }
+      ],
+      "fsr": 0.8,
+      "approx": false,
+      "notes": "Former Marrickville LEP area, delegated. Council tabled 30 lots in Neville St (frontages 5.6–13 m, areas 253–561 m²); the new lots fit the pattern. Narrowest frontage approved so far (5.73 m). Rear lane access (Essex St): carport with studio above, conditioned to stay ancillary; secondary dwellings over garages removed after an RFI. Site coverage 62% and 67% on merit; POS 20% of site area. s7.11 $40,000 (outlier); HPC $12,974.61. 3 submissions.",
+      "source": "docs/research/precedents/neville-st-marrickville.md"
+    },
+    {
+      "address": "58 Livingstone Rd, Petersham",
+      "suburb": "Petersham",
+      "council": "Inner West LEP 2022",
+      "lot_dp": "Lot A DP 917424",
+      "da_number": "DA/2022/0399",
+      "route": "DA",
+      "pathway": "semi_torrens",
+      "outcome": "approved",
+      "lodged": "2022-05-25",
+      "decided": "2022-10-12",
+      "months_to_decide": 4.5,
+      "site_area_m2": 545,
+      "frontage_m": 16,
+      "lots": [
+        { "label": "Lot 1", "area_m2": 272.6, "frontage_m": 8, "gfa_m2": 183 },
+        { "label": "Lot 2", "area_m2": 272.6, "frontage_m": 8, "gfa_m2": 198 }
+      ],
+      "fsr": 0.73,
+      "approx": false,
+      "notes": "Former Marrickville LEP area (Henson Park precinct, MDCP Pt 9.13), assessed under MLEP 2011, delegated. Classified (State) road frontage: one crossover kept, Lot 2 has no parking (accepted). Pre-DA meeting first; one RFI. Street lot table: 202–8,561 m², frontages 6.1–81 m. s7.11 $19,818.21. 2 submissions.",
+      "source": "docs/research/precedents/livingstone-rd-petersham.md"
+    },
+    {
+      "address": "22 Wellington Rd, Earlwood",
+      "suburb": "Earlwood",
+      "council": "Canterbury-Bankstown LEP 2023",
+      "da_number": "DA-508/2013",
+      "route": "DA",
+      "pathway": "dual_occ_torrens",
+      "outcome": "approved",
+      "decided": "2014-04-03",
+      "months_to_decide": 4.5,
+      "site_area_m2": 877,
+      "frontage_m": 15.6,
+      "lots": [
+        { "area_m2": 432, "frontage_m": 7.8 },
+        { "area_m2": 445, "frontage_m": 7.8 }
+      ],
+      "fsr": 0.5,
+      "approx": false,
+      "notes": "Former Canterbury LEP (Area 2). Attached dual occupancy and Torrens subdivision, approved by IHAP with a cl 4.6 to the 460 m² Lot Size Map (before the dual occupancy subdivision clause existed). Steep site (14–15 m fall). s94 $18,247.",
+      "source": "docs/precedents/earlwood-cb-area2.md"
+    },
+    {
+      "address": "36 Undercliffe Rd, Earlwood",
+      "suburb": "Earlwood",
+      "council": "Canterbury-Bankstown LEP 2023",
+      "da_number": "DA-395/2018",
+      "route": "DA",
+      "pathway": "dual_occ_torrens",
+      "outcome": "approved",
+      "decided": "2018-09",
+      "site_area_m2": 1138,
+      "frontage_m": 15.38,
+      "lots": [
+        { "area_m2": 568.7, "frontage_m": 7.66 },
+        { "area_m2": 574, "frontage_m": 7.72 }
+      ],
+      "fsr": 0.5,
+      "approx": false,
+      "notes": "Former Canterbury LEP (Area 2). Torrens subdivision of an existing dual occupancy. Tests applied: dual occupancy 600 m², subdivision 300 m², FSR 0.5:1; DCP 15 m frontage and 7.5 m per dwelling. Unapproved mezzanines pushed FSR over 0.5:1 and Council wouldn't support it without a cl 4.6. Steep site. s94 $18,895 (from the earlier consent).",
+      "source": "docs/precedents/earlwood-cb-area2.md"
+    },
+    {
+      "address": "68 Bayview Ave, Earlwood",
+      "suburb": "Earlwood",
+      "council": "Canterbury-Bankstown LEP 2023",
+      "da_number": "DA-913/2021",
+      "route": "DA",
+      "pathway": "dual_occ_torrens",
+      "outcome": "approved",
+      "decided": "2022-08-18",
+      "lots": [],
+      "approx": false,
+      "notes": "Dual occupancy with pools and Torrens subdivision. s7.11 $20,000 (the cap). TfNSW conditions (Bayview Ave). Condition that first-floor voids may never become floor space.",
+      "source": "docs/precedents/earlwood-cb-area2.md"
+    },
+    {
+      "address": "76 Minnamorra Ave, Earlwood",
+      "suburb": "Earlwood",
+      "council": "Canterbury-Bankstown LEP 2023",
+      "da_number": "CD-1106/2024",
+      "route": "CDC",
+      "pathway": "dual_occ",
+      "outcome": "approved",
+      "site_area_m2": 677,
+      "frontage_m": 17.4,
+      "lots": [],
+      "approx": true,
+      "notes": "Complying development (private certifier) under the Low Rise Housing Diversity Code: dual occupancy with pools, no subdivision in this certificate. 45.7 m deep. Areas from cadastre geometry, not survey. CDC floor area ~469 m² against ~339 m² by DA.",
+      "source": "docs/precedents/earlwood-cb-area2.md"
+    },
+    {
+      "address": "44 Bayview Ave, Earlwood",
+      "suburb": "Earlwood",
+      "council": "Canterbury-Bankstown LEP 2023",
+      "da_number": "CD-730/2025",
+      "route": "CDC",
+      "pathway": "dual_occ_torrens",
+      "outcome": "approved",
+      "decided": "2025-06-05",
+      "site_area_m2": 848,
+      "lots": [
+        { "area_m2": 397 },
+        { "area_m2": 451 }
+      ],
+      "approx": true,
+      "notes": "Complying development (private certifier): 2-lot Torrens subdivision of an attached dual occupancy. Both lots under the 460 m² Lot Size Map and over 300 m² (Codes SEPP cl 6.4's dual occupancy minimum). Frontage ~15.4–19.2 m (irregular). Areas from cadastre geometry, not survey.",
+      "source": "docs/precedents/earlwood-cb-area2.md"
+    }
+  ]
+}

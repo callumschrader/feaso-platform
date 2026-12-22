@@ -25,6 +25,7 @@ import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readCertificate, readFacts, writeFacts, type Authority } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { checkText } from "./format.ts";
+import { FLOOD_ITEM, floodNote, floodSeverity, hazardOf, readFlood, type Flood } from "./site-evidence.ts";
 import type { ControlKey, Json, SiteBundle } from "./types.ts";
 
 export const DOCUMENT_SCHEMA = 1;
@@ -52,14 +53,15 @@ export function readStepDocument(json: unknown): StepDocument | null {
 }
 
 const PART_TEXT: Record<PartType, string> = {
-  "s10.7": "s10.7 certificate", title: "Title search", deposited_plan: "Deposited plan", survey: "Survey", "88B": "88B instrument", sewer_diagram: "Sewer diagram", contract: "Contract", other: "Document",
+  "s10.7": "s10.7 certificate", title: "Title search", deposited_plan: "Deposited plan", survey: "Survey", "88B": "88B instrument", sewer_diagram: "Sewer diagram", contract: "Contract", flood_certificate: "Council flood certificate", other: "Document",
 };
-/** The part, not the upload, sets the authority. */
-export const authorityOf = (part: PartType): Authority => (part === "s10.7" ? "s10.7" : "plan");
+/** The part, not the upload, sets the authority. A council flood certificate gives only flood findings, where it outranks the s10.7 (C2b). */
+export const authorityOf = (part: PartType): Authority => (part === "s10.7" ? "s10.7" : part === "flood_certificate" ? "flood_certificate" : "plan");
 
 const TOPICS: Record<Topic, { label: string; item: string | null }> = {
   heritage: { label: "Heritage", item: "Heritage item or conservation area" },
   flood: { label: "Flood", item: "Flood planning area" },
+  overlandFlow: { label: "Overland flow", item: "Flood planning area" },
   bushfire: { label: "Bushfire", item: "Bushfire prone land" },
   aircraftNoise: { label: "Aircraft noise", item: "Aircraft noise (ANEF 20+) – acoustic report" },
   acidSulfate: { label: "Acid sulfate soils", item: "Acid sulfate soils" },
@@ -92,7 +94,7 @@ export type ReviewItem = {
 
 type Target = { kind: "meta"; key: Extract<FieldMetaKey, "zone" | "council" | "permissibility" | "lotDp">; column: "zone" | "council" | "permissibility" | "lot_dp" } | { kind: "control"; key: ControlKey } | { kind: "size"; key: "siteArea" | "frontage" };
 type Write = { id: string; target: Target; value: string | number; part: PartType; page: number };
-type CheckWrite = { id: string; item: string; findings: DocFinding[] };
+type CheckWrite = { id: string; item: string; findings: DocFinding[]; /** From a council flood certificate (C2b): the flood fact Apply writes. */ flood?: Flood };
 
 const SAME_AREA = 0.01;
 const SAME_FRONTAGE_M = 0.1;
@@ -112,6 +114,7 @@ function targetOf(bundle: SiteBundle, key: ValueKey): Target | string {
     return { kind: "meta", key: "permissibility", column: "permissibility" };
   }
   if (key === "siteArea" || key === "frontage") return { kind: "size", key };
+  if (key === "floodPlanningLevel" || key === "aep1Level") return "Recorded with the flood findings";
   const control = CONTROL_OF[key];
   if (!controlKeysFor(bundle).includes(control)) return "Not a control this pathway uses";
   if (adopted && control in adopted.decision.wrote.rules.values) return "Set by the adopted pathway";
@@ -147,6 +150,18 @@ function agrees(t: Target, mine: string | number, theirs: string | number): bool
 }
 
 const LABEL: Partial<Record<ValueKey, string>> = { dualOccupancy: "Dual occupancy permitted", multiDwelling: "Multi dwelling housing permitted" };
+
+/** The flood fact a council flood certificate gives: its two findings, hazard and levels. "Not stated" where it says nothing. */
+export function floodFrom(findings: readonly DocFinding[], output: DocumentOutput, date: string | null): Flood {
+  const answer = (topic: Topic) => findings.find((f) => f.topic === topic)?.status ?? "not stated";
+  const level = (key: ValueKey) => {
+    const v = output.values.find((x) => x.key === key && x.part === "flood_certificate");
+    return typeof v?.value === "number" ? v.value : null;
+  };
+  const hazards = findings.filter((f) => f.status === "affected").map((f) => hazardOf(`${f.class ?? ""} ${f.detail}`));
+  const hazard = hazards.includes("floodway") ? "floodway" : hazards.includes("high") ? "high" : hazards.includes("low") ? "low" : null;
+  return { mapping: answer("flood"), overland: answer("overlandFlow"), hazard, fplM: level("floodPlanningLevel"), aep1M: level("aep1Level"), from: "flood_certificate", date };
+}
 
 /** What the document says, against the site as it is now. */
 export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
@@ -188,10 +203,23 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
     else items.push({ id: `topic:${f.topic}`, group: "info", label: TOPICS[f.topic].label, display: f.detail || f.status, current: "", why: "Recorded with the certificate; check the pathway's approval route", evidence: [evidence(f)] });
   }
   for (const item of CHECKLIST_ITEMS) {
-    const found = byItem.get(item);
+    let found = byItem.get(item);
     if (!found) continue;
     const id = `check:${item}`;
     const was = checks[item];
+    let flood: Flood | undefined;
+    if (item === FLOOD_ITEM) {
+      // A council flood certificate outranks the s10.7 for flood (owner, 22 Dec 2026): in this reading, or already on file.
+      const council = found.filter((f) => f.part === "flood_certificate");
+      const onFile = readFlood(bundle)?.entry.authority === "flood_certificate";
+      const outranked = council.length ? found.filter((f) => f.part !== "flood_certificate") : onFile ? found : [];
+      for (const f of outranked) items.push({ id: `topic:${f.topic}:${f.part}`, group: "info", label: TOPICS[f.topic].label, display: f.status, current: "", why: "A council flood certificate outranks the s10.7 for flood", evidence: [evidence(f)] });
+      if (!council.length && onFile) continue;
+      if (council.length) {
+        found = council;
+        flood = floodFrom(council, output, dates.flood_certificate ?? null);
+      }
+    }
     const hit = found.filter((f) => f.status === "affected");
     const current = [checkText(was), was?.n].filter(Boolean).join(": ");
     if (!hit.length && was?.s !== "Issue" && found.some((f) => NEVER_CLEARS.includes(f.topic) || PARTLY.includes(f.topic))) {
@@ -205,8 +233,10 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
       return `${text}${f.class && !text.includes(f.class) ? ` (${f.class})` : ""}, per the ${sourceOf(f.part, f.page, dates[f.part] ?? null)}.`;
     }))].join(" ").slice(0, 1000);
     const action = was?.s === "Issue" ? "note" : hit.length ? "issue" : "clear";
-    items.push({ id, group: "checklist", label: item, display: hit.length ? "Affected" : "Not affected", current, evidence: found.map(evidence), check: { item, action, note, severity: defaultSeverity(item), phase: defaultPhase(item) } });
-    checkWrites.push({ id, item, findings: found });
+    // A flood certificate's note and severity come from the whole certificate: floodway or high hazard → deal-breaker.
+    const levels = flood ? output.values.filter((v) => v.part === "flood_certificate") : [];
+    items.push({ id, group: "checklist", label: item, display: hit.length ? "Affected" : "Not affected", current, evidence: [...found.map(evidence), ...levels.map((v) => ({ page: v.page, quote: v.quote, part: PART_TEXT[v.part], status: `${valueName(v.key)}: ${v.display}` }))], check: { item, action, note: flood ? floodNote(flood) : note, severity: flood ? floodSeverity(flood) : defaultSeverity(item), phase: defaultPhase(item) } });
+    checkWrites.push({ id, item, findings: found, ...(flood ? { flood } : {}) });
   }
   return { match: propertyMatch(output.property, bundle.site), items, writes, checks: checkWrites, dates };
 }
@@ -338,6 +368,15 @@ export function planApply(bundle: SiteBundle, review: Review, decisions: Decisio
       certified = true;
     }
     set("checks", checks);
+  }
+  // A council flood certificate's findings (C2b): the flood fact, unless a newer certificate is on file.
+  for (const c of review.checks) {
+    if (!accepted(c.id) || !c.flood) continue;
+    const had = readFlood({ site })?.value;
+    if (had?.from === "flood_certificate" && had.date && c.flood.date && c.flood.date < had.date) continue;
+    const page = c.findings[0].page;
+    facts.flood = { value: c.flood as unknown as Json, source: sourceOf("flood_certificate", page, c.flood.date), ...stamp, authority: "flood_certificate", by: ctx.userId };
+    factsChanged = true;
   }
   if (certified) {
     const page = review.checks.flatMap((c) => c.findings).find((f) => f.part === "s10.7")!.page;

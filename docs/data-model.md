@@ -46,7 +46,7 @@ Unique (org_id, user_id).
 | controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}`. Duplex sites use the first five; townhouse sites (4c) also use `sitePerDwelling` (min site area per dwelling, m²) and need `minSub` only for Torrens title. A value from a rule pack (P2) has a source starting "From rule pack <id>:"; past the pack's `recheckBy` it reads as unconfirmed whatever `accepted` says |
 | checks | jsonb | `{"<item>": {"s": status, "n": note}}`, using the checklist items from the current tool. An Issue (20 Dec 2026) also has `sev`: `"stop"` (deal-breaker) or `"allow"` with `cost` (AUD ex GST), `months`, `phase` (`approval`/`construction`) and `firm: true` once a quote or report is in. No `sev` = marked before the choice existed, read as a deal-breaker. No database check on the shape: the app validates it, and the engine reads anything invalid as a deal-breaker |
 | field_meta | jsonb not null default '{}' | Phase 5a (migration `20261207094850_research_provenance`). Source and Confirmed flag of researched values that have no column of their own: `{"zone": {"source", "sourceUrl", "accepted", "runId", "at"}, …, "checks": {"<item>": {…}}}`. Keys limited to `zone, permissibility, council, lotDp, location, pathway, checks` (`sites_field_meta_shape`). **No entry means confirmed** (or never researched), so existing sites and request hashes don't change. A value changed by hand gets source "Entered by hand" and is unticked; the user ticks Confirmed on Site & planning. Controls, site area and frontage keep their own source/accepted |
-| facts | jsonb not null default '{}' | Pathway engine P1 (migration `20261212110901_sites_facts`, staging and production 12 Dec 2026). Site facts for the pathway evaluator, each `{value, source, sourceUrl, authority, accepted, runId, at, by}`. Keys limited to `localProvisions, lotSizeMap, frontages, siteType, widthAtBuildingLine, lmr, siteArea, frontage` (`sites_facts_shape`). `authority` ranks where a value came from: `map` / `cadastre` (1) < `user` (2) < `plan` (deposited plan or survey, 3) < `s10.7` (4). A lookup never replaces a value of rank 3 or more, or a confirmed user answer of higher rank (proposal outcome `outranked`). `siteArea` / `frontage` mirror the columns' authority; when the column no longer matches, the column's own source decides (cadastre, else by hand). `lmr`: `outside` (screen, arrives confirmed), `check` (needs the department's viewer), or the user's `outside` / `inside` with the date checked. Confirmable: `localProvisions`, `lotSizeMap`, `siteType` (confirming the site type confirms `frontages` and `widthAtBuildingLine`). Request hashes don't read it |
+| facts | jsonb not null default '{}' | Pathway engine P1 (migration `20261212110901_sites_facts`, staging and production 12 Dec 2026). Site facts for the pathway evaluator, each `{value, source, sourceUrl, authority, accepted, runId, at, by}`. Keys limited to `localProvisions, lotSizeMap, frontages, siteType, widthAtBuildingLine, lmr, siteArea, frontage`, C1's `certificate, title` and C2b's `streetLots, proposedLots, flood` (`sites_facts_shape`). `authority` ranks where a value came from: `map` / `cadastre` (1) < `user` (2) < `plan` (deposited plan or survey, 3) < `s10.7` (4) < `flood_certificate` (5, flood only: a council flood certificate outranks the s10.7 for flood; owner, 22 Dec 2026). A lookup never replaces a value of rank 3 or more, or a confirmed user answer of higher rank (proposal outcome `outranked`). `siteArea` / `frontage` mirror the columns' authority; when the column no longer matches, the column's own source decides (cadastre, else by hand). `lmr`: `outside` (screen, arrives confirmed), `check` (needs the department's viewer), or the user's `outside` / `inside` with the date checked. Confirmable: `localProvisions`, `lotSizeMap`, `siteType` (confirming the site type confirms `frontages` and `widthAtBuildingLine`). Request hashes don't read it |
 | variations | jsonb not null default '{}' | Phase 4b-2. Variations sought on failed standards, keyed by test id (`siteArea`, `sitePerDwelling` (townhouses, migration `20261206061708_sites_variations_site_per_dwelling`, 4c-2), `frontage`, `fsr`, `height`, `subdivision`; never `permissibility`): `{"frontage": {"clause": "cl 4.6", "note": "…", "setBy": "<user uuid>", "setAt": "<timestamptz>"}}`. The database checks the shape and keys (`sites_variations_shape`); the app requires a note and sets `setBy`/`setAt` on the server |
 | status | text check in ('screening','full','prior_to_offer','offer','acquired','not_proceeding') | Stage (Package A2, migration `20261215104308_site_stages` added `prior_to_offer`): Quick screen, Full feasibility, Prior to offer, Offer made, Acquired, Not proceeding. Forward moves pass the stage gates in the app (`moveStage`); moving back is always allowed. The scenario's `mode` follows the stage (Quick screen → quick, later stages → full) |
 | not_proceeding | jsonb | Package A3 (migration `20261220090000_site_not_proceeding`). Why the site is Not proceeding: `{"reason", "from", "by", "at"}`; null otherwise. `from` is the stage it's restored to, null when not known (sites archived before A3). The database enforces the keys, a 3–300 character reason, a valid `from`, and that every `not_proceeding` site has a record. The app sets `from`, `by` and `at` and clears it on restore. Request hashes don't read it |
@@ -109,7 +109,7 @@ Migration `20261220100000_site_documents`: applied to staging and production (20
 | --- | --- | --- |
 | org_id, site_id | uuid | cascade on site delete (the app deletes the files first) |
 | uploaded_by | uuid | |
-| kind | text check in ('certificate','contract','plan','sewer_diagram','quote','term_sheet','report') | what it was uploaded as; a finding's authority follows the part it was read from |
+| kind | text check in ('certificate','contract','plan','sewer_diagram','quote','term_sheet','report','flood_certificate') | what it was uploaded as; a finding's authority follows the part it was read from |
 | mime_type, size_bytes | text, bigint | PDF to 20 MB; PNG or JPG to 7 MB |
 | page_count, sha256 | int, text null | set by the server once the file is checked |
 | storage_path | text unique | always `<org>/<site>/<id>.<ext>` (checked), so a row can't point at another site's file |
@@ -233,6 +233,30 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 
 ### api_spend (view)
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
+
+### precedents (Package C2b)
+Migration `20261222105404_c2b_site_evidence`: applied to staging (22 Dec 2026, with the owner's approval); production waits for approval. Approved, refused or withdrawn developments, organisation-wide (not per site). **No column for any person** (applicant, owner, objector, officer).
+| Column | Type | Notes |
+| --- | --- | --- |
+| id, org_id, created_at, created_by, updated_at | | `org_id`, `created_at`, `created_by` locked by trigger |
+| address | text not null | as approved, e.g. "59 Neville St, Marrickville" |
+| street_key | text not null | "NEVILLE STREET\|MARRICKVILLE" (`streetKeyOf`, set by the app): links precedents and sites in the same street; worked out, never stored on sites |
+| suburb, council, lot_dp | text | `council` is the LEP name |
+| da_number | text | unique per org, case ignored |
+| route | text check in ('DA','CDC','modification','review') | |
+| pathway | text null check in ('kdr','dual_occ','dual_occ_torrens','semi_torrens') | |
+| outcome | text check in ('approved','refused','withdrawn') default 'approved' | |
+| lodged, decided | text | partial ISO date: "2025", "2025-11" or "2025-11-21" |
+| months_to_decide | numeric 0–60 | |
+| site_area_m2, frontage_m, fsr | numeric | the parent site; FSR as approved |
+| lots | jsonb array ≤ 20 | `[{label, area_m2, frontage_m, gfa_m2}]` |
+| approx | boolean | figures read off drawings or the cadastre ("~") |
+| notes | text ≤ 4000 | key issues; no names |
+| source, source_url | text | `source_url` https only |
+
+- **RLS:** every member reads (Viewers too); Admins and Analysts add (as themselves); Admins, and the row's creator, change it; Admins delete. Explicit grants; audited by the usual triggers.
+- **Seed:** `npm run seed:precedents -- --env <file> --project <ref> [--apply]` from `docs/research/precedents/seed.json` (9 rows; skips DA numbers on file). Dry run on staging 22 Dec 2026; not applied.
+- **`sites.facts` (same migration):** `streetLots` `{street, alongM, checkedAt, notes, lots: [{id, address, lotDp, area, frontage, counts, why, origin: cadastre|user|precedent, distanceM, edited?}]}` (authority `cadastre`, `user` once a row is added or changed); `proposedLots` `[{area, frontage}, {area, frontage}]` (authority `user` or `plan`, with Confirmed); `flood` `{mapping, overland, hazard: floodway|high|low|null, fplM, aep1M, from: flood_certificate|council_map, date}` (authority `flood_certificate` from a certificate, `user` for a record of the council's map). None holds a quote or a person; request hashes don't read them.
 
 ## Row-level security (summary)
 - **Read:** a member of `org_id` can read sites where `visibility = 'organisation'` OR `created_by = auth.uid()`. Admins read all sites in the org. The same rule applies to child tables through `site_id`.
