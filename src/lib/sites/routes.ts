@@ -77,10 +77,15 @@ export function fieldHref(id: string, mode: string | null | undefined, field: st
   if (field === "purchase" || field === "contrib") return fullHref(id, "costs", `cost-${field}`);
   if (field === "permissibility") return fullHref(id, "site", "site-permit");
   if (field.startsWith("check:")) return fullHref(id, "site", checkAnchor(field.slice(6)));
-  const META_INPUT: Record<string, string> = { zone: "site-zone", council: "site-council", lotDp: "site-lot_dp", pathway: "site-pathway", address: "site-address" };
-  if (META_INPUT[field]) return fullHref(id, "site", META_INPUT[field]);
-  if (field === "location") return fullHref(id, "site");
-  return fullHref(id, "site", `field-${field}`);
+  return fullHref(id, "site", fieldAnchor(field));
+}
+
+/** The editor's inputs for these site values. The read-only view puts the same ids on its rows. */
+const FIELD_ANCHOR: Record<string, string> = { zone: "site-zone", council: "site-council", lotDp: "site-lot_dp", pathway: "site-pathway", address: "site-address", permissibility: "site-permit" };
+
+/** The anchor of a site value's row or input on the Site and planning step. */
+export function fieldAnchor(field: string): string {
+  return FIELD_ANCHOR[field] ?? `field-${field}`;
 }
 
 /**

@@ -12,6 +12,7 @@
  *   mid-rise screen's "Outside", and a Confirmed rule-pack value whose
  *   sub-area was read from the LEP's map (pathway engine P2, pack-proposals.ts).
  */
+import { addressPointSource } from "./location.ts";
 import { SITE_TYPE_TEXT } from "../planning/boundaries.ts";
 import { WIDTH_SHOWN_AT_M } from "../planning/findings.ts";
 import type { Interpreted } from "../planning/interpret.ts";
@@ -78,7 +79,7 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
       label: "Location",
       value: { lat: a.point.lat, lng: a.point.lng },
       display: `${a.point.lat.toFixed(6)}, ${a.point.lng.toFixed(6)}`,
-      source: `NSW address point for ${a.matched}, ${on}`,
+      source: addressPointSource(a.matched ?? "", on),
       sourceUrl: a.url,
     });
   }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Fix: "Location – Unconfirmed" couldn't be resolved (22 Dec 2026, branch `fix-location-row`)
+
+No migration, no `ENGINE_VERSION` or `LIST_VERSION` bump; request hashes unchanged.
+- **The bug:** every planning lookup saves the NSW address point as the site's location, unconfirmed (`field_meta.location`). No page showed it and its "Go to it" had no anchor, so it couldn't be confirmed and held the "Values confirmed" gate shut. On production all 4 sites had it; two had waived the gate to get past it.
+- **Location row** on Site and planning (`#field-location`): coordinates, the address the point was matched to (flagged "Differs from the site's address" when the site's address has changed or never matched), Lot/DP, council, source and "Confirmed (I've checked the point is on this site)". To correct it, fix the address and look up planning again. The read-only view shows the same row. "View on map" opens Google Maps at the point in a new tab, only on click (owner, 22 Dec 2026: SIX Maps now redirects to the Spatial Digital Twin Explorer, which has no documented link to a point). No embedded map.
+- **Every "Go to it" lands:** a new test (`anchors.test.tsx`) renders each step, editor and read-only, and fails if any To resolve item's anchor is missing. It found more: the read-only Site panel had no ids for council, Lot/DP, zone, approval pathway, permissibility, address or the site facts (now shown there), nor Costs for purchase price; and four links had no anchor (not yet researched → `#research`, retained dwelling → `#exit-scenario`, can't calculate → `#results`, pathway → `#pathway-assessment`). All fixed.
+
 ## Package C2a: money on Prior to offer (21 Dec 2026, branch `package-c2a`)
 
 Plan approved 21 Dec 2026 (`docs/plans/package-c2a-money.md`, owner's decisions in §7). No `ENGINE_VERSION` or `LIST_VERSION` bump; request hashes, benchmarks and existing sites unchanged until someone applies something.

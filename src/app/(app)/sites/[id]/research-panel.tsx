@@ -143,7 +143,7 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, co
       title="Research"
       intro="Claude searches the web for the listing, planning controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
     >
-      <div data-testid="research-panel" className="space-y-4">
+      <div id="research" data-testid="research-panel" className="scroll-mt-4 space-y-4">
         {notice}
         {editable && (
           <div className="space-y-2">

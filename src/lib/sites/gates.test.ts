@@ -101,14 +101,14 @@ describe("To resolve: the pathway item", () => {
   it("a gap until a ranked option is adopted (P4)", async () => {
     const b = await earlwood();
     const i = toResolve(b, evaluateSite(b, NOW), { today: TODAY }).items.find((x) => x.id === "pathway:assessment");
-    expect(i).toMatchObject({ group: "gaps", short: "Pathway — none adopted yet", href: `/sites/${b.site.id}/full/pathway` });
+    expect(i).toMatchObject({ group: "gaps", short: "Pathway — none adopted yet", href: `/sites/${b.site.id}/full/pathway#pathway-assessment` });
   });
 
   it("a gap linking to the Pathway step when no rule pack applies", async () => {
     const b = await earlwood();
     b.site = { ...b.site, zone: "R4 High Density Residential" };
     const i = toResolve(b, evaluateSite(b, NOW), { today: TODAY }).items.find((x) => x.id === "pathway:assessment")!;
-    expect(i).toMatchObject({ group: "gaps", status: "Gap", field: "pathwayOptions", href: `/sites/${b.site.id}/full/pathway` });
+    expect(i).toMatchObject({ group: "gaps", status: "Gap", field: "pathwayOptions", href: `/sites/${b.site.id}/full/pathway#pathway-assessment` });
     expect(i.text).toMatch(/^Pathway not assessed, research needed/);
   });
 
@@ -172,7 +172,7 @@ describe("the quick gate", () => {
     b.planning = null;
     b.site = { ...b.site, permissibility: "Check" };
     const g = gatesOf(b);
-    expect(item(g, "quick", "quick.lookup")).toMatchObject({ state: "open", detail: "Planning lookup not run yet", href: `/sites/${b.site.id}/research` });
+    expect(item(g, "quick", "quick.lookup")).toMatchObject({ state: "open", detail: "Planning lookup not run yet", href: `/sites/${b.site.id}/research#research` });
     // The benchmark scenario is in full mode: fields link to Site and planning.
     expect(item(g, "quick", "quick.areaFrontage")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/full/site#field-siteArea` });
     expect(item(g, "quick", "quick.areaFrontage").detail).toMatch(/^Site area 624 m²: .* \(and 1 more\)$/);
@@ -248,7 +248,7 @@ describe("the full gate", () => {
   it("research not run: open, linking to Research", () => {
     const b = ready();
     b.site = { ...b.site, research_status: "none" };
-    expect(item(gatesOf(b), "full", "full.research")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/research` });
+    expect(item(gatesOf(b), "full", "full.research")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/research#research` });
   });
 
   it("fewer than 3 confirmed sales: open; waivable only with a price override", () => {

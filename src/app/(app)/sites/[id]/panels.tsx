@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { locationView, mapLink } from "@/lib/sites/location";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { allowanceOf } from "@/lib/engine/core/risk";
 import { Fields, Note, Section, UnconfirmedPill } from "@/components/feaso/bits";
@@ -14,7 +15,9 @@ import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
 import { RiskAllowanceRows } from "./risk-rows";
 import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
-import { checkAnchor } from "@/lib/sites/routes";
+import { checkAnchor, fieldAnchor } from "@/lib/sites/routes";
+import { LMR_TEXT, readFacts } from "@/lib/sites/facts";
+import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
 import { saleItemIds, testWord } from "@/lib/sites/rows";
 import { allowanceText, checkText, money, monthYear, pct, pctValue, quantity, sourceText } from "@/lib/sites/format";
 import { SourceLink, SourceLinks } from "@/components/source-link";
@@ -128,6 +131,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const cfg = configForSite(bundle);
   const controls = readControls(s.controls);
   const checks = readChecks(s.checks);
+  const facts = readFacts(s.facts);
   const variations = readVariations(s.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
   const dwellings = dwellingsOf(inputs, cfg);
   const fsr = controls.maxFSR?.value ?? null;
@@ -137,8 +141,9 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const notSet = (t = "—") => <span className="font-normal text-olive/60">{t}</span>;
 
   /** A site value with its source (when it has one); Confirmed or Unconfirmed when it came from research (5a). */
+  /** The same anchors as the editor's inputs, so "Go to it" lands here too (FIELD_ANCHOR in routes.ts). */
   const sourced = (label: string, value: string | null, field: string, e: MetaEntry | undefined) => (
-    <ValueRow key={field} fields={[field]} label={label} value={value || notSet()} confirmed={e ? e.accepted !== false : undefined}>
+    <ValueRow key={field} id={fieldAnchor(field)} fields={[field]} label={label} value={value || notSet()} confirmed={e ? e.accepted !== false : undefined}>
       {e?.source ? <RowSource source={e.source} url={e.sourceUrl} /> : undefined}
     </ValueRow>
   );
@@ -153,15 +158,48 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
     <div className="space-y-8">
       <RowGroup title="Site">
         <ValueRow label="Site name" value={s.name} />
-        <ValueRow fields={["address"]} label="Address" value={s.address ?? notSet()} />
+        <ValueRow id={fieldAnchor("address")} fields={["address"]} label="Address" value={s.address ?? notSet()} />
         {sourced("Council / LEP", s.council, "council", meta.fields.council)}
         {sourced("Lot / DP", s.lot_dp, "lotDp", meta.fields.lotDp)}
+        {(() => {
+          const loc = locationView(s);
+          const m = meta.fields.location;
+          return (
+            <ValueRow id="field-location" fields={["location"]} label="Location (map point)" value={loc.coordinates ?? notSet()} confirmed={m ? m.accepted !== false : undefined} data={{ "data-location": "" }}>
+              {loc.matched ? <RowNote>Matched to {loc.matched}{loc.matches === false ? ". Differs from the site's address." : ""}</RowNote> : undefined}
+              {m?.source ? <RowSource source={m.source} url={m.sourceUrl} /> : undefined}
+              {loc.point ? <SourceLink url={mapLink(loc.point)} label="View on map" /> : undefined}
+            </ValueRow>
+          );
+        })()}
         {sourced("Zoning", s.zone, "zone", meta.fields.zone)}
         {sourced("Approval pathway", s.pathway, "pathway", meta.fields.pathway)}
         {sourced(`${cfg.useName} in land use table`, s.permissibility, "permissibility", meta.fields.permissibility)}
         {measure("siteArea", "Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted)}
         {measure("frontage", "Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted)}
       </RowGroup>
+
+      {(facts.localProvisions || facts.lotSizeMap || facts.siteType || facts.lmr) && (
+        <RowGroup title="Site facts" intro="From the planning lookup. A deposited plan or survey outranks the cadastre.">
+          {(
+            [
+              ["localProvisions", "Clause Application area", ["localProvisions"]],
+              ["lotSizeMap", "Lot Size Map", ["lotSizeMap"]],
+              ["siteType", "Site type", ["siteType", "widthAtBuildingLine"]],
+              ["lmr", "Low and mid-rise housing area", ["lmr"]],
+            ] as const
+          ).map(([k, label, fields]) => {
+            const e = facts[k];
+            if (!e) return null;
+            const value = k === "lotSizeMap" && typeof e.value === "number" ? `${e.value.toLocaleString("en-AU")} m²` : k === "siteType" ? (SITE_TYPE_TEXT[e.value as SiteType] ?? String(e.value)) : k === "lmr" ? (LMR_TEXT[e.value as keyof typeof LMR_TEXT] ?? String(e.value)) : String(e.value);
+            return (
+              <ValueRow key={k} id={`field-${k}`} fields={fields} label={label} value={value} confirmed={k === "lmr" ? undefined : e.accepted}>
+                {e.source ? <RowSource source={e.source} url={e.sourceUrl} /> : undefined}
+              </ValueRow>
+            );
+          })}
+        </RowGroup>
+      )}
 
       <RowGroup title="Development standards">
         {controlRows(cfg).map(([key, label, unit]) => {
@@ -386,7 +424,7 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
 
       <div className="space-y-2">
         <RowGroup title="Exit">
-          <ValueRow label="Exit strategy" value={String(inputs.scenario ?? "—")} />
+          <ValueRow id="exit-scenario" label="Exit strategy" value={String(inputs.scenario ?? "—")} />
           {cfg.devType === "townhouses" && inputs.scenario === "Sell all but N, keep N" && <ValueRow label="Dwellings kept" value={String(n(inputs, "keep") ?? "—")} />}
           {cfg.devType === "townhouses" && <ValueRow label="Sales timing" value={salesTimingLabel(inputs.salesTiming)} />}
           <ValueRow id="exit-priceOverride" ids={[PRICE_EVIDENCE_ITEM]} label="Sale price per dwelling (override)" value={priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"} />
@@ -414,7 +452,7 @@ export function CostsPanel({ bundle, inputs, results }: PanelProps) {
   const row = (k: string, label: string, value: ReactNode, note?: ReactNode) => {
     const hint = note ?? cfg.inputHints[k];
     return (
-      <ValueRow key={k} fields={k === "purchase" ? ["purchase"] : []} label={cfg.inputLabels[k] ?? label} value={value}>
+      <ValueRow key={k} id={`cost-${k}`} fields={k === "purchase" ? ["purchase"] : []} label={cfg.inputLabels[k] ?? label} value={value}>
         {hint ? <RowNote>{hint}</RowNote> : undefined}
       </ValueRow>
     );
