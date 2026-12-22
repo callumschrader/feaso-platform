@@ -19,7 +19,7 @@ const FIELDS: [keyof Precedent, string, string?][] = [
   ["months_to_decide", "Months to decide", "decimal"],
   ["site_area_m2", "Site area (m²)", "decimal"],
   ["frontage_m", "Frontage (m)", "decimal"],
-  ["fsr", "FSR approved", "decimal"],
+  ["fsr", "FSR control applied", "decimal"],
   ["source", "Where it was found (no names)"],
   ["source_url", "Link (https)", "url"],
 ];

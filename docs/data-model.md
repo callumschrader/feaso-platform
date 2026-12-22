@@ -248,14 +248,14 @@ Migration `20261222105404_c2b_site_evidence`: applied to staging (22 Dec 2026, w
 | outcome | text check in ('approved','refused','withdrawn') default 'approved' | |
 | lodged, decided | text | partial ISO date: "2025", "2025-11" or "2025-11-21" |
 | months_to_decide | numeric 0–60 | |
-| site_area_m2, frontage_m, fsr | numeric | the parent site; FSR as approved |
+| site_area_m2, frontage_m, fsr | numeric | the parent site; `fsr` is the FSR control applied (achieved figures go in `notes`) |
 | lots | jsonb array ≤ 20 | `[{label, area_m2, frontage_m, gfa_m2}]` |
 | approx | boolean | figures read off drawings or the cadastre ("~") |
 | notes | text ≤ 4000 | key issues; no names |
 | source, source_url | text | `source_url` https only |
 
 - **RLS:** every member reads (Viewers too); Admins and Analysts add (as themselves); Admins, and the row's creator, change it; Admins delete. Explicit grants; audited by the usual triggers.
-- **Seed:** `npm run seed:precedents -- --env <file> --project <ref> [--apply]` from `docs/research/precedents/seed.json` (9 rows; skips DA numbers on file). Dry run on staging 22 Dec 2026; not applied.
+- **Seed:** `npm run seed:precedents -- --env <file> --project <ref> [--apply]` from `docs/research/precedents/seed.json` (9 rows; skips DA numbers on file). Applied to staging 22 Dec 2026 with the owner's approval; production waits.
 - **`sites.facts` (same migration):** `streetLots` `{street, alongM, checkedAt, notes, lots: [{id, address, lotDp, area, frontage, counts, why, origin: cadastre|user|precedent, distanceM, edited?}]}` (authority `cadastre`, `user` once a row is added or changed); `proposedLots` `[{area, frontage}, {area, frontage}]` (authority `user` or `plan`, with Confirmed); `flood` `{mapping, overland, hazard: floodway|high|low|null, fplM, aep1M, from: flood_certificate|council_map, date}` (authority `flood_certificate` from a certificate, `user` for a record of the council's map). None holds a quote or a person; request hashes don't read them.
 
 ## Row-level security (summary)

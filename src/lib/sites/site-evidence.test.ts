@@ -127,6 +127,8 @@ const council: Flood = { mapping: "not affected", overland: "affected", hazard: 
 describe("flood and overland flow", () => {
   it("reads hazard words", () => {
     expect([hazardOf("Floodway"), hazardOf("High hazard (H5)"), hazardOf("H6"), hazardOf("Low hazard"), hazardOf("Flood fringe"), hazardOf("affected")]).toEqual(["floodway", "high", "high", "low", "low", null]);
+    // The live check (22 Dec 2026) returned the bare category.
+    expect([hazardOf("H5"), hazardOf("H4")]).toEqual(["high", "low"]);
   });
 
   it("parses a record of the council's map: the day checked is needed, and an answer", () => {

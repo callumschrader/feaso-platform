@@ -1,5 +1,5 @@
 {
-  "note": "Precedents seeded into the precedents table (Package C2b) by npm run seed:precedents. Figures exactly as the notes beside this file (and docs/precedents/earlwood-cb-area2.md) give them; approx = the notes give them with '~'. No names of any person.",
+  "note": "Precedents seeded into the precedents table (Package C2b) by npm run seed:precedents. FSR is the control applied (achieved figures are in the notes). Figures exactly as the notes beside this file (and docs/precedents/earlwood-cb-area2.md) give them; approx = the notes give them with '~'. No names of any person.",
   "precedents": [
     {
       "address": "19 Holmesdale St, Marrickville",
@@ -18,6 +18,7 @@
         { "label": "Lot A", "area_m2": 194, "frontage_m": 6.1 },
         { "label": "Lot B", "area_m2": 194, "frontage_m": 6.1 }
       ],
+      "fsr": 0.9,
       "approx": true,
       "notes": "Former Marrickville LEP area. Semi-detached on own Torrens lots: no cl 4.1 minimum, no cl 4.6, delegated. Lots compared with the street's lot pattern (MDCP 2011 Pt 3); a precedent in the same street weighed heavily. Approved floor areas ~153–172 m² per dwelling (0.78–0.88:1); Council applied 0.9:1 to ~193 m² lots (VERIFY). Lot B got no parking: Council refused the street tree's removal. 2 RFIs (streetscape, privacy, trees, engineering, waste). Adjoins heritage-listed Henson Park. ANEF 20–25.",
       "source": "docs/research/precedents/holmesdale-st-marrickville.md"
@@ -62,7 +63,7 @@
       ],
       "fsr": 0.8,
       "approx": false,
-      "notes": "Former Marrickville LEP area, delegated. Council tabled 30 lots in Neville St (frontages 5.6–13 m, areas 253–561 m²); the new lots fit the pattern. Narrowest frontage approved so far (5.73 m). Rear lane access (Essex St): carport with studio above, conditioned to stay ancillary; secondary dwellings over garages removed after an RFI. Site coverage 62% and 67% on merit; POS 20% of site area. s7.11 $40,000 (outlier); HPC $12,974.61. 3 submissions.",
+      "notes": "Former Marrickville LEP area, delegated. Council tabled 30 lots in Neville St (frontages 5.6–13 m, areas 253–561 m²); the new lots fit the pattern. Narrowest frontage approved so far (5.73 m). Rear lane access (Essex St): carport with studio above, conditioned to stay ancillary; secondary dwellings over garages removed after an RFI. Site coverage 62% and 67% on merit; POS 20% of site area. s7.11 $40,000 (outlier); HPC $12,974.61. 3 submissions. FSR control 0.8:1 (250–300 m² band); achieved 0.79:1 (220.1 m²) and 0.80:1 (217.4 m²).",
       "source": "docs/research/precedents/neville-st-marrickville.md"
     },
     {
@@ -83,9 +84,9 @@
         { "label": "Lot 1", "area_m2": 272.6, "frontage_m": 8, "gfa_m2": 183 },
         { "label": "Lot 2", "area_m2": 272.6, "frontage_m": 8, "gfa_m2": 198 }
       ],
-      "fsr": 0.73,
+      "fsr": 0.8,
       "approx": false,
-      "notes": "Former Marrickville LEP area (Henson Park precinct, MDCP Pt 9.13), assessed under MLEP 2011, delegated. Classified (State) road frontage: one crossover kept, Lot 2 has no parking (accepted). Pre-DA meeting first; one RFI. Street lot table: 202–8,561 m², frontages 6.1–81 m. s7.11 $19,818.21. 2 submissions.",
+      "notes": "Former Marrickville LEP area (Henson Park precinct, MDCP Pt 9.13), assessed under MLEP 2011, delegated. Classified (State) road frontage: one crossover kept, Lot 2 has no parking (accepted). Pre-DA meeting first; one RFI. Street lot table: 202–8,561 m², frontages 6.1–81 m. s7.11 $19,818.21. 2 submissions. FSR control 0.8:1 (250–300 m² band); achieved 0.67:1 (183 m²) and 0.73:1 (198 m²).",
       "source": "docs/research/precedents/livingstone-rd-petersham.md"
     },
     {
@@ -106,7 +107,7 @@
       ],
       "fsr": 0.5,
       "approx": false,
-      "notes": "Former Canterbury LEP (Area 2). Attached dual occupancy and Torrens subdivision, approved by IHAP with a cl 4.6 to the 460 m² Lot Size Map (before the dual occupancy subdivision clause existed). Steep site (14–15 m fall). s94 $18,247.",
+      "notes": "Former Canterbury LEP (Area 2). Attached dual occupancy and Torrens subdivision, approved by IHAP with a cl 4.6 to the 460 m² Lot Size Map (before the dual occupancy subdivision clause existed). Steep site (14–15 m fall). s94 $18,247. FSR control 0.5:1.",
       "source": "docs/precedents/earlwood-cb-area2.md"
     },
     {
@@ -126,7 +127,7 @@
       ],
       "fsr": 0.5,
       "approx": false,
-      "notes": "Former Canterbury LEP (Area 2). Torrens subdivision of an existing dual occupancy. Tests applied: dual occupancy 600 m², subdivision 300 m², FSR 0.5:1; DCP 15 m frontage and 7.5 m per dwelling. Unapproved mezzanines pushed FSR over 0.5:1 and Council wouldn't support it without a cl 4.6. Steep site. s94 $18,895 (from the earlier consent).",
+      "notes": "Former Canterbury LEP (Area 2). Torrens subdivision of an existing dual occupancy (not a new build). Tests applied: dual occupancy 600 m², subdivision 300 m², FSR 0.5:1; DCP 15 m frontage and 7.5 m per dwelling. Unapproved mezzanines pushed FSR over 0.5:1 and Council wouldn't support it without a cl 4.6. Steep site. s94 $18,895 (from the earlier consent).",
       "source": "docs/precedents/earlwood-cb-area2.md"
     },
     {
@@ -139,8 +140,9 @@
       "outcome": "approved",
       "decided": "2022-08-18",
       "lots": [],
+      "fsr": 0.5,
       "approx": false,
-      "notes": "Dual occupancy with pools and Torrens subdivision. s7.11 $20,000 (the cap). TfNSW conditions (Bayview Ave). Condition that first-floor voids may never become floor space.",
+      "notes": "Dual occupancy with pools and Torrens subdivision. s7.11 $20,000 (the cap). TfNSW conditions (Bayview Ave). Condition that first-floor voids may never become floor space. FSR control 0.5:1 (Area 2 dual occupancy, DA route).",
       "source": "docs/precedents/earlwood-cb-area2.md"
     },
     {

@@ -159,3 +159,8 @@ Also: the migration went to staging only; the seed ran as a dry run on staging (
 - **Reading:** `flood_certificate` documents (prompt `c2b.1`), flood levels in m AHD, overland flow as its own topic; Apply writes `facts.flood`, refusing to replace a newer certificate with an older one.
 - **Pages:** `/precedents` (log, add, change, delete, linked sites, the Admin prompt); Prior to offer sections Precedents in the street (`#precedents`), Street lot survey (`#street-lots`) with Proposed lots (`#proposed-lots`), and Flood and overland flow (`#flood`); the street's median and lower quartile under each lot-pattern test on the Research and Pathway pages.
 - **Before and after on staging** (read-only, 22 Dec 2026, main against this branch, all 6 sites): every option's state, RLV, binding tests, ranking, and every site's verdict, margin, max offer and recommended pathway identical. The only difference is the new information-only `pattern` field on the lot-pattern tests of 59 Neville St and 74 Despointes St. Production wasn't read.
+
+## 11. Seed and live check (22 Dec 2026, owner's approval)
+
+- **Seed applied to staging** (9 inserted) with two changes: the FSR column is the **control applied** (achieved figures in the notes): 19 Holmesdale 0.9 (VERIFY, as noted), 59 Neville 0.8 (achieved 0.79 / 0.80), 58 Livingstone 0.8 (achieved 0.67 / 0.73), 22 Wellington, 36 Undercliffe and 68 Bayview 0.5 (Area 2 DA route). 21 Holmesdale and the two CDCs have no control in the notes, so none is entered. 36 Undercliffe's notes say "Torrens subdivision of an existing dual occupancy (not a new build)".
+- **Live check** of the flood certificate reading: A$0.05, 8 of 8 facts, no personal details. Overland flow came back as "H5", which reads as high hazard (deal-breaker).
