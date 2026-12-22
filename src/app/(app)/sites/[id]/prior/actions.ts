@@ -5,7 +5,10 @@ import { requireUser } from "@/lib/auth/session";
 import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.server";
 import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, previewApply, startRead, startUpload, type Preview, type UploadStart } from "@/lib/sites/document-run";
 import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
+import { serverFetch } from "@/lib/planning/server-fetch";
+import { previewFloodMap, previewProposedLots, previewStreetLots, removeEvidence, saveFloodMap, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
 import type { SaveResult } from "@/lib/sites/save";
+import type { StreetLots } from "@/lib/sites/site-evidence";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -116,4 +119,47 @@ export async function undoTermsAction(siteId: string, token: string): Promise<Sa
 export async function setAsideAction(siteId: string, token: string, runId: string): Promise<SaveResult> {
   const { actor, db } = await context();
   return setAsideReading(db, actor, str(siteId), str(token), str(runId));
+}
+
+/* ---------------- Site evidence (C2b) ---------------- */
+
+/** Surveys the street from the NSW cadastre (free). Writes nothing. */
+export async function surveyStreetAction(siteId: string, token: string): Promise<{ ok: true; survey: StreetLots } | Failed> {
+  const { actor, db } = await context();
+  return surveyStreetLots(db, actor, str(siteId), str(token), serverFetch);
+}
+
+export async function previewStreetLotsAction(siteId: string, token: string, request: unknown): Promise<EvidencePreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewStreetLots(db, actor, str(siteId), str(token), request);
+}
+
+export async function saveStreetLotsAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveStreetLots(db, actor, str(siteId), str(token), request);
+}
+
+export async function previewProposedLotsAction(siteId: string, token: string, request: unknown): Promise<EvidencePreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewProposedLots(db, actor, str(siteId), str(token), request);
+}
+
+export async function saveProposedLotsAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveProposedLots(db, actor, str(siteId), str(token), request);
+}
+
+export async function removeEvidenceAction(siteId: string, token: string, key: string): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return removeEvidence(db, actor, str(siteId), str(token), str(key));
+}
+
+export async function previewFloodMapAction(siteId: string, token: string, request: unknown): Promise<EvidencePreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewFloodMap(db, actor, str(siteId), str(token), request);
+}
+
+export async function saveFloodMapAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveFloodMap(db, actor, str(siteId), str(token), request);
 }

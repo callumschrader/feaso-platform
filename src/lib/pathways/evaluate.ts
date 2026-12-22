@@ -23,7 +23,8 @@ import { levyOn, levyText, ruleText, valueOf, type RuleContext } from "../rules/
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { priceAnchor, scaledPrice, type Anchor } from "./price.ts";
 import { rankOptions, unlocks } from "./rank.ts";
-import type { Fact, LmrAnswer, MapLand, OptionMoney, OptionControlKey, OptionRules, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
+import { atOrBelow, patternStats, reliesOnOutliers } from "./street-pattern.ts";
+import type { Fact, LmrAnswer, MapLand, OptionMoney, OptionControlKey, OptionRules, OptionState, PatternBasis, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
 
 export const PATHWAY_LABEL: Record<PathwayId, string> = {
   kdr: "Single house",
@@ -88,7 +89,16 @@ function landTest(rule: Rule, site: PathwaySite, confirmed: boolean): PathwayTes
   const layers = rule.excludes!.map((x) => site.land[x.layer]);
   const certified = layers.every((l) => l?.certificate);
   const onCertificate = hit.length > 0 && rule.excludes!.every((x, i) => read[i].on !== true || layers[i]?.certificate);
-  const detail = hit.length ? `${onCertificate ? "Per the s10.7 certificate" : "On the map"}: ${hit.join(", ")}` : unread.length ? `Couldn't check: ${unread.join(", ")}` : certified ? "Not affected per the s10.7 certificate" : "Not affected per map (confirm via s10.7)";
+  // A council flood certificate or map (C2b) is named where it gave every answer of its kind.
+  const hitBy = rule.excludes!.flatMap((_, i) => (read[i].on === true ? [layers[i]?.by ?? null] : []));
+  const allBy = layers.map((l) => l?.by ?? null);
+  const one = (xs: (string | null)[]) => (xs.length && xs.every((b) => b !== null && b === xs[0]) ? xs[0] : null);
+  const clearText = one(allBy) ? `Not affected per ${one(allBy)}` : certified ? (allBy.some(Boolean) ? "Not affected per the certificates" : "Not affected per the s10.7 certificate") : "Not affected per map (confirm via s10.7)";
+  const detail = hit.length
+    ? `${one(hitBy) ? `Per ${one(hitBy)}` : onCertificate ? "Per the s10.7 certificate" : "On the map"}: ${hit.join(", ")}`
+    : unread.length
+      ? `Couldn't check: ${unread.join(", ")}`
+      : clearText;
   return { id: rule.id, label: rule.label, measure: "land", kind: rule.kind, result, detail, margin: null, clause: `${rule.instrument} ${rule.clause}`, note: rule.note ?? null };
 }
 
@@ -131,7 +141,7 @@ function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: R
     ctx: {
       siteArea: a,
       frontage,
-      lotWidth: frontage !== null ? frontage / 2 : null,
+      lotWidth: site.lotFrontages ? Math.min(...site.lotFrontages) : frontage !== null ? frontage / 2 : null,
       depth: a !== null && width ? a / width : null,
       lotSizeMap: site.lotSizeMap,
       fsrMap: site.fsrMap,
@@ -239,11 +249,11 @@ function measured(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
     case "site_area":
       return area;
     case "lot":
-      return { value: p.lots ? Math.min(...p.lots) : null, confirmed: area.confirmed };
+      return { value: p.lots ? Math.min(...p.lots) : null, confirmed: site.lots ? (site.lotsConfirmed ?? area.confirmed) : area.confirmed };
     case "frontage":
       return frontage;
     case "frontage_each":
-      return half(frontage);
+      return site.lotFrontages ? { value: Math.min(...site.lotFrontages), confirmed: site.lotsConfirmed ?? frontage.confirmed } : half(frontage);
     case "width":
       return width();
     case "width_each":
@@ -260,6 +270,26 @@ function measured(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   }
 }
 
+/** "NEVILLE ST" → "Neville St". */
+const streetName = (s: string) => s.toLowerCase().replace(/(^|[\s-'])([a-z])/g, (_, q: string, c: string) => q + c.toUpperCase());
+
+/** What a lot-pattern limit came from: the surveyed street's figures, or the precedents. */
+function patternBasis(site: PathwaySite, surveyed: readonly number[], actual: number | null): PatternBasis {
+  const stats = patternStats(surveyed);
+  if (!stats) return { basis: "precedents", count: null, min: null, lowerQuartile: null, median: null, atOrBelow: null, reliesOnOutliers: false, street: null, checkedAt: null };
+  return {
+    basis: "street",
+    count: stats.count,
+    min: stats.min,
+    lowerQuartile: Math.round(stats.lowerQuartile * 100) / 100,
+    median: Math.round(stats.median * 100) / 100,
+    atOrBelow: actual === null ? null : atOrBelow(actual, surveyed),
+    reliesOnOutliers: reliesOnOutliers(actual, surveyed),
+    street: site.streetSurvey?.street ?? null,
+    checkedAt: site.streetSurvey?.checkedAt ?? null,
+  };
+}
+
 function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly number[], today: string): PathwayTest {
   const bound = rule.measure === "height" ? "max" : "min";
   const base = { id: rule.id, label: rule.label, measure: rule.measure!, kind: rule.kind, clause: `${rule.instrument} ${rule.clause}`, note: rule.note ?? null };
@@ -267,13 +297,18 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   let limit = valueOf(rule, p.ctx);
   let conf = ruleIsConfirmed(site, p.from, rule, limit, today);
   let pattern = false;
+  let surveyed: number[] = [];
   if (v.type === "text") {
     // No number in the instrument: the street's own lots where they've been surveyed, else the precedents'.
     const key = rule.measure === "lot" ? "area" : rule.measure === "frontage_each" ? "frontage" : null;
-    const street = key && v.min !== undefined && site.streetLots?.length ? Math.min(...site.streetLots.map((l) => l[key])) : null;
+    surveyed = key && v.min !== undefined ? (site.streetLots ?? []).flatMap((l) => (typeof l[key] === "number" && l[key]! > 0 ? [l[key]!] : [])) : [];
+    const street = surveyed.length ? Math.min(...surveyed) : null;
     limit = street ?? v.min ?? null;
     pattern = limit !== null;
-    if (pattern) base.label = `${rule.label} (smallest ${street !== null ? "in the street" : "approved in precedents"})`;
+    if (pattern) {
+      const where = site.streetSurvey?.street ? `in ${streetName(site.streetSurvey.street)}` : "in the street";
+      base.label = `${rule.label} (smallest ${street !== null ? `of ${surveyed.length} lots ${where}` : "approved in precedents"})`;
+    }
   }
   if (v.type === "from" && v.from === "lot_size_map" && limit === null) {
     if (site.lotSizeMapState === "none") return { ...base, result: conf.ok ? "pass" : "unconfirmed", detail: "Not on the Lot Size Map, so no LEP minimum", margin: null };
@@ -290,7 +325,16 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   // "from council" with nothing captured isn't confirmed, whatever the pack says.
   const ruleOk = packConfirms(site, p.from, rule, today) && !conf.note?.startsWith("No council minimum");
   const detail = actual.value === null ? `Not known / ${n2(limit)}${unitText(rule.unit)}` : `${n2(actual.value)} / ${n2(limit)}${unitText(rule.unit)} (${pctText(r.margin!)})`;
-  return { ...base, ...r, detail, note: conf.note ?? base.note, limit, ruleConfirmed: ruleOk && !pattern, source: packSource(p.from, rule) };
+  const basis = pattern ? patternBasis(site, surveyed, actual.value) : undefined;
+  let note = conf.note ?? base.note;
+  if (basis?.reliesOnOutliers && r.result === "pass") {
+    // Meets the smallest lot only by leaning on one or two of them (owner, 22 Dec 2026).
+    r.result = "unconfirmed";
+    note = `Only ${basis.atOrBelow} of ${basis.count} surveyed lots are this small or smaller, so the lot relies on outliers.`;
+  } else if (basis?.reliesOnOutliers && r.result === "unconfirmed") {
+    note = [note, `Only ${basis.atOrBelow} of ${basis.count} surveyed lots are this small or smaller.`].filter(Boolean).join(" ");
+  }
+  return { ...base, ...r, detail, note, limit, ruleConfirmed: ruleOk && !pattern, source: packSource(p.from, rule), ...(basis ? { pattern: basis } : {}) };
 }
 
 const SEPP_166 = "Housing SEPP s 166";

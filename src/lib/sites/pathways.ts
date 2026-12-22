@@ -21,6 +21,7 @@ import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
 import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
+import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
 import { formOf, jurisdictionOf, zoneCode } from "./pack-proposals.ts";
 import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
@@ -47,8 +48,8 @@ function coreOf(bundle: SiteBundle): CoreInputs | null {
   }
 }
 
-/** Lot areas the site's two Torrens lots would have, and a survey of the street's lots: no screen records these yet (P4). */
-export type PathwayExtras = Pick<PathwaySite, "lots" | "streetLots">;
+/** Overrides for the site's lots and street survey (tests and previews); otherwise they come from sites.facts (C2b). */
+export type PathwayExtras = Pick<PathwaySite, "lots" | "streetLots" | "streetSurvey" | "lotFrontages" | "lotsConfirmed">;
 
 const CERTIFICATE_LAYERS: Record<string, string> = { heritage: "heritage", flood: "flood", bushfire: "bushfire", landslip: "landslide", acidSulfate: "acidSulfate", aircraftNoise: "airportNoise" };
 /** Layers the rules judge by class. */
@@ -89,6 +90,10 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
     const c = certificate[topic];
     if (c) land[layer] = certified(c, land[layer], NEEDS_CLASS.includes(layer));
   }
+  // Council flood mapping and overland flow (C2b): a council flood certificate outranks the s10.7 for flood.
+  const flood = readFlood(bundle);
+  const floodMap = flood ? floodLand(flood.value) : null;
+  if (floodMap && (flood!.entry.authority === "flood_certificate" || !land.flood?.certificate)) land.flood = floodMap;
   const lotSize = layers.find((l) => l.key === "lotSize")?.status;
   const recorded = lmrOf(s);
   const lmr: LmrAnswer = recorded?.value ?? screen?.state ?? "unread";
@@ -114,6 +119,8 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       form: formOf(product.type),
       cars: Math.max(1, Number(product.cars) || 1),
       roads: siteRoads(storedAnalysis(isObj(lookup.site) ? lookup.site.analysis : null), text(address.matched) || s.address),
+      // The street lot survey and proposed lots (C2b), when saved.
+      ...evidenceExtras(bundle),
       ...extras,
     },
     money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults) },

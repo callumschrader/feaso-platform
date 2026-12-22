@@ -54,7 +54,7 @@ export function documentView(d: DocumentRow, run: DocumentRunRow | undefined, no
   return { id: d.id, kind: d.kind as DocumentKind, label: KIND_LABELS[d.kind as DocumentKind], pages: d.page_count ?? 1, image: d.mime_type !== "application/pdf", uploaded: d.created_at, file: d.status === "stored", state, runId: run?.id ?? null, open, text, scope: step?.money?.quote?.scope ?? null };
 }
 
-export type DocumentGroup = { key: "certificate" | "contract" | "terms" | "build" | "demolition" | "allowance"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
+export type DocumentGroup = { key: "certificate" | "contract" | "terms" | "build" | "demolition" | "allowance" | "flood"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
 
 function viewsOf(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentView[] {
   const latest = latestRuns(runs);
@@ -95,4 +95,9 @@ export function moneyGroups(docs: readonly DocumentRow[], runs: readonly Documen
     demolition: groupOf(views, "demolition", "Demolition quotes", "", ["quote"], quote("demolition")),
     allowance: groupOf(views, "allowance", "Quotes and reports for allowances", "", ["quote", "report"], quote("other")),
   };
+}
+
+/** Council flood certificates, inside the Flood and overland flow section (C2b). */
+export function floodGroup(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentGroup {
+  return groupOf(viewsOf(docs, runs, now), "flood", "Council flood certificates", "", ["flood_certificate"]);
 }

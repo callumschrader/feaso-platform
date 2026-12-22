@@ -53,10 +53,13 @@ export function quoted(value: number, quote: string): boolean {
 
 const VALUE_NAMES: Record<ValueKey, string> = {
   zone: "Zoning", lep: "Council / LEP", dualOccupancy: "Dual occupancy permitted", multiDwelling: "Multi dwelling housing permitted", maxFSR: "Max FSR", maxHeight: "Max height", minLotSize: "Min subdivision lot", siteArea: "Site area", frontage: "Frontage",
+  floodPlanningLevel: "Flood planning level", aep1Level: "1% AEP flood level",
 };
+/** Levels in metres AHD (C2b): a datum, so not a length to range-check as one. */
+const LEVELS: readonly ValueKey[] = ["floodPlanningLevel", "aep1Level"];
 export const valueName = (k: ValueKey): string => VALUE_NAMES[k];
 
-const RANGE: Partial<Record<ValueKey, [number, number]>> = { maxFSR: [0.1, 10], maxHeight: [3, 100], minLotSize: [50, 1_000_000], siteArea: [50, 1_000_000], frontage: [2, 1000] };
+const RANGE: Partial<Record<ValueKey, [number, number]>> = { maxFSR: [0.1, 10], maxHeight: [3, 100], minLotSize: [50, 1_000_000], siteArea: [50, 1_000_000], frontage: [2, 1000], floodPlanningLevel: [-10, 500], aep1Level: [-10, 500] };
 const num = (v: number) => v.toLocaleString("en-AU", { maximumFractionDigits: 2 });
 
 function readValue(key: ValueKey, v: Obj, quote: string): { value: number | string; display: string } | string {
@@ -71,6 +74,14 @@ function readValue(key: ValueKey, v: Obj, quote: string): { value: number | stri
     return t === "permitted" || t === "prohibited" ? { value: t === "permitted" ? "Permitted" : "Prohibited", display: t === "permitted" ? "Permitted" : "Prohibited" } : "neither permitted nor prohibited";
   }
   const raw = list(v.measures);
+  if (LEVELS.includes(key)) {
+    const m = raw.length === 1 ? raw[0] : null;
+    if (!m || typeof m.value !== "number" || !Number.isFinite(m.value) || m.unit !== "m") return "no level in metres";
+    if (!quoted(Math.abs(m.value), quote)) return "the figure isn't in the quoted text";
+    const [lo, hi] = RANGE[key]!;
+    if (m.value < lo || m.value > hi) return `${num(m.value)} is out of range`;
+    return { value: m.value, display: `${num(m.value)} m AHD` };
+  }
   const ms: Measure[] = raw.flatMap((m) => (typeof m.value === "number" && Number.isFinite(m.value) && m.value >= 0 && (UNITS as readonly unknown[]).includes(m.unit) ? [{ value: m.value, unit: m.unit as Unit }] : []));
   if (!ms.length || ms.length !== raw.length) return "no usable figure";
   if (!ms.every((m) => quoted(m.value, quote))) return "the figure isn't in the quoted text";

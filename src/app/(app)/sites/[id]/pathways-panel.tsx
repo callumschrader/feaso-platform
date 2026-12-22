@@ -1,3 +1,4 @@
+import { patternText } from "@/lib/sites/site-evidence";
 import { Note, Section } from "@/components/feaso/bits";
 import type { PathwayEvaluation, PathwayOption, TestResult } from "@/lib/pathways/types";
 import { money, moneyShort } from "@/lib/sites/format";
@@ -87,6 +88,11 @@ function Option({ o, rank }: { o: PathwayOption; rank: number }) {
                   <span className={`rounded border px-1.5 text-xs ${t.result === "pass" ? "border-olive/40" : ATTENTION.includes(t.result) ? "border-[#8f3a25] font-semibold text-[#8f3a25]" : "border-[#8f3a25] text-[#8f3a25]"}`}>{RESULT_TEXT[t.result]}</span>
                 </span>
                 {t.note && <span className="block text-olive/80">{t.note}</span>}
+                {t.pattern && (
+                  <span className="block text-olive/80" data-pattern={t.pattern.basis}>
+                    {patternText(t)}
+                  </span>
+                )}
                 {t.clause && <span className="block text-xs text-olive/70">{t.clause}</span>}
               </span>
             </li>
