@@ -142,7 +142,7 @@
       "lots": [],
       "fsr": 0.5,
       "approx": false,
-      "notes": "Dual occupancy with pools and Torrens subdivision. s7.11 $20,000 (the cap). TfNSW conditions (Bayview Ave). Condition that first-floor voids may never become floor space. FSR control 0.5:1 (Area 2 dual occupancy, DA route).",
+      "notes": "Dual occupancy with pools and Torrens subdivision. s7.11 $20,000 (the cap). TfNSW conditions (Bayview Ave). Condition that first-floor voids may never become floor space. FSR control 0.5:1: VERIFY, inferred from the Area 2 dual occupancy rule (DA route), not read from this consent.",
       "source": "docs/precedents/earlwood-cb-area2.md"
     },
     {

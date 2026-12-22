@@ -151,9 +151,20 @@ export function proposedWarnings(v: ProposedLots, siteArea: number | null, front
 
 export const FLOOD_ANSWERS = ["affected", "not affected", "not stated"] as const;
 export type FloodAnswer = (typeof FLOOD_ANSWERS)[number];
-export const HAZARDS = ["floodway", "high", "low"] as const;
+/**
+ * Flood hazard (owner, 22 Dec 2026, on the H1–H6 hazard categories): floodway and
+ * H5–H6 → deal-breaker; H3–H4 (unsafe for people and vehicles) → "Needs review"
+ * until a person gives a cost or chooses deal-breaker; H1–H2 → allow for it.
+ */
+export const HAZARDS = ["floodway", "high", "medium", "low"] as const;
 export type Hazard = (typeof HAZARDS)[number];
-export const HAZARD_TEXT: Readonly<Record<Hazard, string>> = { floodway: "Floodway", high: "High hazard", low: "Low hazard" };
+export const HAZARD_TEXT: Readonly<Record<Hazard, string>> = { floodway: "Floodway", high: "High hazard", medium: "Medium hazard", low: "Low hazard" };
+export const HAZARD_HINT: Readonly<Record<Hazard, string>> = {
+  floodway: "Floodway",
+  high: "High hazard (H5–H6)",
+  medium: "Medium hazard (H3–H4, unsafe for people and vehicles)",
+  low: "Low hazard (H1–H2)",
+};
 
 export type Flood = {
   /** Council flood mapping (mainstream flooding). */
@@ -168,12 +179,18 @@ export type Flood = {
   date: string | null;
 };
 
-/** A class or note from a certificate → a hazard: floodway and high hazard (H5, H6) are deal-breakers by default. */
+/** A class or note from a certificate → a hazard. An H category wins over words; the worse of two wins. */
 export function hazardOf(text: string | null | undefined): Hazard | null {
   const t = (text ?? "").toLowerCase();
   if (/floodway/.test(t)) return "floodway";
-  if (/\bhigh\b|\bh[56]\b|extreme/.test(t)) return "high";
-  if (/\blow\b|\bh[1-4]\b|\bmedium\b|flood fringe|flood storage/.test(t)) return "low";
+  const h = [...t.matchAll(/\bh([1-6])\b/g)].map((m) => Number(m[1]));
+  if (h.length) {
+    const worst = Math.max(...h);
+    return worst >= 5 ? "high" : worst >= 3 ? "medium" : "low";
+  }
+  if (/\bhigh\b|extreme/.test(t)) return "high";
+  if (/\bmedium\b|\bmoderate\b/.test(t)) return "medium";
+  if (/\blow\b|flood fringe|flood storage/.test(t)) return "low";
   return null;
 }
 
@@ -188,7 +205,7 @@ export function parseFlood(raw: unknown): { ok: true; value: Flood } | { ok: fal
   const mapping = answer(raw.mapping, "Council flood mapping");
   const overland = answer(raw.overland, "Overland flow");
   const hazard = raw.hazard === null || raw.hazard === undefined || raw.hazard === "" ? null : (HAZARDS.find((h) => h === raw.hazard) ?? null);
-  if (raw.hazard && !hazard) errors.push("Hazard: floodway, high or low");
+  if (raw.hazard && !hazard) errors.push("Hazard: floodway, high, medium or low");
   const level = (v: unknown, name: string) => {
     if (v === null || v === undefined || v === "") return null;
     const n = numIn(typeof v === "string" ? Number(v) : v, -10, 500);
@@ -217,6 +234,9 @@ const FROM_TEXT = { flood_certificate: "council flood certificate", council_map:
 
 /** The checklist severity a flood finding suggests: floodway or high hazard → deal-breaker (the item's hint). */
 export const floodSeverity = (f: Flood): Severity => (f.hazard === "floodway" || f.hazard === "high" ? "stop" : "allow");
+
+/** Medium hazard (H3–H4): allowing for it needs a cost; without one the item stays "Needs review". */
+export const floodNeedsCost = (f: Pick<Flood, "hazard">): boolean => f.hazard === "medium";
 
 /** "Overland flow affected (High hazard), flood planning level 12.4 m AHD, per the council flood certificate dated 2026-11-02." */
 export function floodNote(f: Flood): string {
@@ -268,6 +288,7 @@ export function floodEntry(f: Flood, d: FloodDecision, was: ChecklistEntry | und
   if (action === "clear") return { s: "Clear / complies", n: d.note };
   if (d.severity === "stop") return { s: "Issue", sev: "stop", n: d.note };
   const e: ChecklistEntry = { s: "Issue", sev: "allow", n: d.note, cost: d.cost, months: d.months, phase: d.phase };
+  if (floodNeedsCost(f) && !(d.cost !== null && d.cost > 0)) return { s: "Needs review", n: d.note };
   return allowanceOf(FLOOD_ITEM, e) ? e : { s: "Needs review", n: d.note };
 }
 

@@ -127,8 +127,10 @@ const council: Flood = { mapping: "not affected", overland: "affected", hazard: 
 describe("flood and overland flow", () => {
   it("reads hazard words", () => {
     expect([hazardOf("Floodway"), hazardOf("High hazard (H5)"), hazardOf("H6"), hazardOf("Low hazard"), hazardOf("Flood fringe"), hazardOf("affected")]).toEqual(["floodway", "high", "high", "low", "low", null]);
-    // The live check (22 Dec 2026) returned the bare category.
-    expect([hazardOf("H5"), hazardOf("H4")]).toEqual(["high", "low"]);
+    // H categories (owner, 22 Dec 2026): H1–H2 low, H3–H4 medium, H5–H6 high. The live check returned a bare "H5".
+    expect(["H1", "H2", "H3", "H4", "H5", "H6"].map(hazardOf)).toEqual(["low", "low", "medium", "medium", "high", "high"]);
+    // An H category beats the words beside it, and the worse of two wins.
+    expect([hazardOf("Low hazard (H4)"), hazardOf("H2 and H5"), hazardOf("Medium hazard"), hazardOf("moderate")]).toEqual(["medium", "high", "medium", "medium"]);
   });
 
   it("parses a record of the council's map: the day checked is needed, and an answer", () => {
@@ -146,6 +148,22 @@ describe("flood and overland flow", () => {
     expect(floodEntry(council, d.ok ? d.value : (null as never), undefined)).toEqual({ s: "Issue", sev: "allow", n: floodNote(council), cost: 15000, months: 1, phase: "approval" });
     // An existing Issue keeps its choice and figures; the finding is added to its note.
     expect(floodEntry(council, d.ok ? d.value : (null as never), { s: "Issue", sev: "stop", n: "Owner's note" })).toEqual({ s: "Issue", sev: "stop", n: `Owner's note ${floodNote(council)}` });
+    // H1–H2: allowing for it needs a cost or months, as any allowance.
+    const monthsOnly = parseFloodDecision({ months: 2 }, council);
+    expect(floodEntry(council, monthsOnly.ok ? monthsOnly.value : (null as never), undefined)).toMatchObject({ s: "Issue", sev: "allow", months: 2 });
+    // H3–H4 (unsafe for people and vehicles): Needs review until a cost is given or deal-breaker is chosen; never allow-for-it by default.
+    const medium = { ...council, hazard: "medium" as const };
+    const dec = (raw: object) => { const r = parseFloodDecision(raw, medium); if (!r.ok) throw new Error(r.errors.join()); return r.value; };
+    expect(dec({}).severity).toBe("allow");
+    expect(floodEntry(medium, dec({}), undefined)).toMatchObject({ s: "Needs review" });
+    expect(floodEntry(medium, dec({ months: 3 }), undefined)).toMatchObject({ s: "Needs review" });
+    expect(floodEntry(medium, dec({ cost: 0 }), undefined)).toMatchObject({ s: "Needs review" });
+    expect(floodEntry(medium, dec({ cost: 25000, months: 3 }), undefined)).toMatchObject({ s: "Issue", sev: "allow", cost: 25000, months: 3 });
+    expect(floodEntry(medium, dec({ severity: "stop" }), undefined)).toMatchObject({ s: "Issue", sev: "stop" });
+    // H5–H6: deal-breaker by default.
+    const high = { ...council, hazard: "high" as const };
+    const h = parseFloodDecision({}, high);
+    expect(h.ok && floodEntry(high, h.value, undefined)).toMatchObject({ s: "Issue", sev: "stop" });
     // Not affected at all clears it.
     const clear = { ...council, overland: "not affected" as const, hazard: null };
     expect(floodEntry(clear, { severity: "allow", cost: null, months: null, phase: "approval", note: floodNote(clear) }, undefined)?.s).toBe("Clear / complies");

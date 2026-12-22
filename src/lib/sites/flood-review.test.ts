@@ -44,6 +44,21 @@ describe("a council flood certificate (C2b)", () => {
     expect((p.patch.checks as Record<string, { s: string }>)["Flood planning area"].s).toBe("Needs review");
   });
 
+  it("medium hazard (H3–H4) is Needs review until a cost is given or deal-breaker is chosen", () => {
+    const medium = { ...FLOOD_CERTIFICATE_ANSWER, findings: [FLOOD_CERTIFICATE_ANSWER.findings[0], { ...FLOOD_CERTIFICATE_ANSWER.findings[1], class: "Hazard category H4" }] };
+    const b = benchmarkBundle(0);
+    const r = reviewOf(b, out(medium));
+    const item = r.items.find((x) => x.id === FLOOD)!;
+    expect(item.check).toMatchObject({ severity: "allow", needsCost: true });
+    expect(item.check!.note).toContain("Medium hazard");
+    const start = startingDecisions(r.items);
+    const check = (d: object) => (planApply(b, r, { ...start, [FLOOD]: { ...start[FLOOD], ...d } }, ctx).patch.checks as Record<string, { s: string; sev?: string }>)["Flood planning area"];
+    expect(check({}).s).toBe("Needs review");
+    expect(check({ severity: "allow", months: 3 }).s).toBe("Needs review");
+    expect(check({ severity: "allow", cost: 20000 })).toMatchObject({ s: "Issue", sev: "allow" });
+    expect(check({ severity: "stop" })).toMatchObject({ s: "Issue", sev: "stop" });
+  });
+
   it("Apply writes the flood fact with the certificate's authority", () => {
     const b = benchmarkBundle(0);
     const r = reviewOf(b, out(FLOOD_CERTIFICATE_ANSWER));

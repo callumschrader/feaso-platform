@@ -9,7 +9,7 @@ import { PHASE_LABELS, RISK_PHASES } from "@/lib/engine/core/risk";
 import { patternStats } from "@/lib/pathways/street-pattern";
 import type { EvidenceFigures, EvidencePreview } from "@/lib/sites/evidence-run";
 import { money, pct } from "@/lib/sites/format";
-import { FLOOD_ANSWERS, HAZARD_TEXT, HAZARDS, type FloodLine, type ProposedLots, type StreetLots, type StreetRow } from "@/lib/sites/site-evidence";
+import { FLOOD_ANSWERS, HAZARD_HINT, HAZARDS, type FloodLine, type ProposedLots, type StreetLots, type StreetRow } from "@/lib/sites/site-evidence";
 import {
   previewFloodMapAction,
   previewProposedLotsAction,
@@ -443,7 +443,7 @@ export function FloodMapForm({ siteId, token, today }: { siteId: string; token: 
       <div className="grid gap-2 sm:grid-cols-2">
         {select("Council flood mapping", f.mapping, (v) => set({ mapping: v }), FLOOD_ANSWERS.map((a) => [a, ANSWER_TEXT[a]]))}
         {select("Overland flow", f.overland, (v) => set({ overland: v }), FLOOD_ANSWERS.map((a) => [a, ANSWER_TEXT[a]]))}
-        {select("Hazard", f.hazard, (v) => set({ hazard: v }), [["", "Not shown"], ...HAZARDS.map((h): [string, string] => [h, HAZARD_TEXT[h]])])}
+        {select("Hazard", f.hazard, (v) => set({ hazard: v }), [["", "Not shown"], ...HAZARDS.map((h): [string, string] => [h, HAZARD_HINT[h]])])}
         <label className="block text-sm">
           Day checked
           <input type="date" className={inputClass} value={f.date} max={today} onChange={(e) => set({ date: e.target.value })} />
@@ -465,7 +465,7 @@ export function FloodMapForm({ siteId, token, today }: { siteId: string; token: 
         <fieldset className="space-y-2 rounded-lg border-2 border-olive/10 p-3">
           <legend className="px-1 text-sm font-medium">Checklist: Flood planning area</legend>
           {select("Choice", severity, (v) => setDec({ severity: v }), [["allow", "Allow for it"], ["stop", "Deal-breaker"]])}
-          <p className="text-sm text-olive/75">Floodway or high hazard → choose deal-breaker.</p>
+          <p className="text-sm text-olive/75">Floodway or high hazard (H5–H6) → deal-breaker. Medium hazard (H3–H4) stays &ldquo;Needs review&rdquo; until you give a cost or choose deal-breaker.</p>
           {severity === "allow" && (
             <div className="grid gap-2 sm:grid-cols-3">
               <label className="block text-sm">
@@ -479,7 +479,9 @@ export function FloodMapForm({ siteId, token, today }: { siteId: string; token: 
               {select("Phase", d.phase, (v) => setDec({ phase: v }), RISK_PHASES.map((p) => [p, PHASE_LABELS[p]]))}
             </div>
           )}
-          {severity === "allow" && !d.cost && !d.months && <p className="text-sm text-olive/75">With no cost or months yet, the item is saved as &ldquo;Needs review&rdquo;.</p>}
+          {severity === "allow" && (f.hazard === "medium" ? !(Number(d.cost) > 0) : !d.cost && !d.months) && (
+            <p className="text-sm text-olive/75">{f.hazard === "medium" ? "Without a cost, the item is saved as “Needs review”." : "With no cost or months yet, the item is saved as “Needs review”."}</p>
+          )}
         </fieldset>
       )}
       <Problems list={ps.problems} />

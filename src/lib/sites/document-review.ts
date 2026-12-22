@@ -25,7 +25,7 @@ import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readCertificate, readFacts, writeFacts, type Authority } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { checkText } from "./format.ts";
-import { FLOOD_ITEM, floodNote, floodSeverity, hazardOf, readFlood, type Flood } from "./site-evidence.ts";
+import { FLOOD_ITEM, floodNeedsCost, floodNote, floodSeverity, hazardOf, readFlood, type Flood } from "./site-evidence.ts";
 import type { ControlKey, Json, SiteBundle } from "./types.ts";
 
 export const DOCUMENT_SCHEMA = 1;
@@ -89,7 +89,7 @@ export type ReviewItem = {
   current: string;
   evidence: Evidence[];
   why?: string;
-  check?: { item: string; action: "issue" | "note" | "clear"; note: string; severity: Severity; phase: string };
+  check?: { item: string; action: "issue" | "note" | "clear"; note: string; severity: Severity; phase: string; needsCost?: true };
 };
 
 type Target = { kind: "meta"; key: Extract<FieldMetaKey, "zone" | "council" | "permissibility" | "lotDp">; column: "zone" | "council" | "permissibility" | "lot_dp" } | { kind: "control"; key: ControlKey } | { kind: "size"; key: "siteArea" | "frontage" };
@@ -159,7 +159,7 @@ export function floodFrom(findings: readonly DocFinding[], output: DocumentOutpu
     return typeof v?.value === "number" ? v.value : null;
   };
   const hazards = findings.filter((f) => f.status === "affected").map((f) => hazardOf(`${f.class ?? ""} ${f.detail}`));
-  const hazard = hazards.includes("floodway") ? "floodway" : hazards.includes("high") ? "high" : hazards.includes("low") ? "low" : null;
+  const hazard = (["floodway", "high", "medium", "low"] as const).find((h) => hazards.includes(h)) ?? null;
   return { mapping: answer("flood"), overland: answer("overlandFlow"), hazard, fplM: level("floodPlanningLevel"), aep1M: level("aep1Level"), from: "flood_certificate", date };
 }
 
@@ -235,7 +235,7 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
     const action = was?.s === "Issue" ? "note" : hit.length ? "issue" : "clear";
     // A flood certificate's note and severity come from the whole certificate: floodway or high hazard → deal-breaker.
     const levels = flood ? output.values.filter((v) => v.part === "flood_certificate") : [];
-    items.push({ id, group: "checklist", label: item, display: hit.length ? "Affected" : "Not affected", current, evidence: [...found.map(evidence), ...levels.map((v) => ({ page: v.page, quote: v.quote, part: PART_TEXT[v.part], status: `${valueName(v.key)}: ${v.display}` }))], check: { item, action, note: flood ? floodNote(flood) : note, severity: flood ? floodSeverity(flood) : defaultSeverity(item), phase: defaultPhase(item) } });
+    items.push({ id, group: "checklist", label: item, display: hit.length ? "Affected" : "Not affected", current, evidence: [...found.map(evidence), ...levels.map((v) => ({ page: v.page, quote: v.quote, part: PART_TEXT[v.part], status: `${valueName(v.key)}: ${v.display}` }))], check: { item, action, note: flood ? floodNote(flood) : note, severity: flood ? floodSeverity(flood) : defaultSeverity(item), phase: defaultPhase(item), ...(flood && floodNeedsCost(flood) ? { needsCost: true as const } : {}) } });
     checkWrites.push({ id, item, findings: found, ...(flood ? { flood } : {}) });
   }
   return { match: propertyMatch(output.property, bundle.site), items, writes, checks: checkWrites, dates };
@@ -310,6 +310,8 @@ export function entryFor(check: NonNullable<ReviewItem["check"]>, d: Decision, w
   if (check.action === "clear") return { s: "Clear / complies", n: note };
   if (d.severity === "stop") return { s: "Issue", sev: "stop", n: note };
   const e: ChecklistEntry = { s: "Issue", sev: "allow", n: note, cost: d.cost ?? null, months: d.months ?? null, phase: d.phase ?? check.phase };
+  // Medium flood hazard (H3–H4): allowing for it needs a cost (owner, 22 Dec 2026).
+  if (check.needsCost && !((d.cost ?? 0) > 0)) return { s: "Needs review", n: note };
   return allowanceOf(check.item, e) ? e : { s: "Needs review", n: note };
 }
 

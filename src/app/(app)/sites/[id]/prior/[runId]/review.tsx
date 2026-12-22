@@ -236,7 +236,7 @@ function Item({ i, d, editable, set }: { i: ReviewItem; d: Decision | undefined;
                 <RowNumber id={`${id}-months`} label="Time allowance" hint={`Whole months, up to ${MAX_RISK_MONTHS}`} unit="months" value={months} onChange={(v) => (setMonths(v), set(i.id, { months: numberFromField(v) }))} />
                 <RowSelect id={`${id}-phase`} label="Phase" value={d.phase ?? i.check.phase} options={RISK_PHASES.map((p) => [p, PHASE_LABELS[p]] as const)} onChange={(v) => set(i.id, { phase: v })} />
               </div>
-              <p>With no cost or time yet, it&apos;s saved as Needs review.</p>
+              <p>{i.check.needsCost ? "Medium hazard (H3–H4, unsafe for people and vehicles): without a cost it's saved as Needs review." : "With no cost or time yet, it's saved as Needs review."}</p>
             </>
           )}
           <RowText id={`${id}-note`} label="Note" hint="Saved on the site, where Viewers can read it. Leave out names." value={d.note ?? ""} onChange={(note) => set(i.id, { note })} />
