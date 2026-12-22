@@ -213,6 +213,15 @@ describe("To resolve: every Go to it lands on a row", () => {
     for (const k of kinds) expect(ids.some((i) => i.startsWith(k)), k).toBe(true);
   });
 
+  it("the Location row has the map link, opening in a new tab, in the editor and the read-only view", () => {
+    const b = SITES[0][1];
+    const link = 'href="https://www.google.com/maps/search/?api=1&amp;query=-33.920000,151.130000" target="_blank" rel="noopener noreferrer"';
+    for (const page of pageHtml(b, `/sites/${b.site.id}/full/site`)) {
+      const row = page.slice(page.indexOf('id="field-location"'));
+      expect(row.slice(0, row.indexOf("</details>"))).toContain(link);
+    }
+  });
+
   it("the step page puts the read-only results under #results", () => {
     expect(readFileSync(join(process.cwd(), "src/app/(app)/sites/[id]/full/[step]/page.tsx"), "utf8")).toContain('<section id="results"');
   });

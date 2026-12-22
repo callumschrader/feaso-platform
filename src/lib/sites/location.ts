@@ -39,6 +39,16 @@ export function addressMatches(siteAddress: string | null | undefined, matched: 
   return got === want || got.startsWith(`${want} `);
 }
 
+/**
+ * A Google Maps link to the point (Maps URLs, the documented
+ * "search/?api=1&query=lat,lng" form). Only a link: nothing is sent until
+ * someone clicks it, and it opens in a new tab (SourceLink).
+ */
+export function mapLink(point: { lat: number; lng: number } | null): string | null {
+  if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${point.lat.toFixed(6)},${point.lng.toFixed(6)}`;
+}
+
 export type LocationView = {
   point: { lat: number; lng: number } | null;
   /** "6 Brook Street Coogee": the matched address, readable. */

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { locationView } from "@/lib/sites/location";
+import { locationView, mapLink } from "@/lib/sites/location";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { allowanceOf } from "@/lib/engine/core/risk";
 import { Fields, Note, Section, UnconfirmedPill } from "@/components/feaso/bits";
@@ -168,6 +168,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
             <ValueRow id="field-location" fields={["location"]} label="Location (map point)" value={loc.coordinates ?? notSet()} confirmed={m ? m.accepted !== false : undefined} data={{ "data-location": "" }}>
               {loc.matched ? <RowNote>Matched to {loc.matched}{loc.matches === false ? ". Differs from the site's address." : ""}</RowNote> : undefined}
               {m?.source ? <RowSource source={m.source} url={m.sourceUrl} /> : undefined}
+              {loc.point ? <SourceLink url={mapLink(loc.point)} label="View on map" /> : undefined}
             </ValueRow>
           );
         })()}

@@ -14,7 +14,7 @@ import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
 import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
 import { checkText, money, monthYear, pct, sourceLabel } from "@/lib/sites/format";
-import { SourceLinks } from "@/components/source-link";
+import { SourceLink, SourceLinks } from "@/components/source-link";
 import { possibleDuplicates } from "@/lib/research/dedupe";
 import { LINK_MISMATCH, shownLinks } from "@/lib/research/link-match";
 import { bedDifference, distanceText, linkWasDropped, priceEnteredByHand, productSpec } from "@/lib/sites/near-misses";
@@ -28,7 +28,7 @@ import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
 import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor, researchHref } from "@/lib/sites/routes";
-import { locationView } from "@/lib/sites/location";
+import { locationView, mapLink } from "@/lib/sites/location";
 import Link from "next/link";
 import { draftValue, saleItemIds } from "@/lib/sites/rows";
 import { CONTROL_UNITS } from "./control-units";
@@ -868,6 +868,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
           <dt className="font-medium">Coordinates</dt>
           <dd className="tabular-nums">{loc.coordinates ?? <span className="text-olive/60">Not set</span>}</dd>
         </dl>
+        <SourceLink url={mapLink(loc.point)} label="View on map" />
         {loc.matches === false && (
           <RowNote>
             <strong>Differs from the site&apos;s address</strong> ({s.address}). If the address is right, the point may be on another property: don&apos;t confirm it.
