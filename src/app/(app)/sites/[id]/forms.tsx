@@ -27,7 +27,9 @@ import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
 import type { SiteBundle } from "@/lib/sites/types";
 import type { StoredResults } from "@/lib/sites/results";
-import { checkAnchor } from "@/lib/sites/routes";
+import { checkAnchor, researchHref } from "@/lib/sites/routes";
+import { locationView } from "@/lib/sites/location";
+import Link from "next/link";
 import { draftValue, saleItemIds } from "@/lib/sites/rows";
 import { CONTROL_UNITS } from "./control-units";
 import { IssueFields } from "./issue-fields";
@@ -738,6 +740,8 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       const valueChanged = sv[col] !== site.initial[col];
       if (valueChanged || tk[`f.${key}`] !== ticks.initial[`f.${key}`]) fieldTicks[key] = tk[`f.${key}`] === "yes";
     }
+    // The location has no value to edit here (it's corrected by looking up again): only its tick.
+    if (meta.fields.location && tk["f.location"] !== ticks.initial["f.location"]) fieldTicks.location = tk["f.location"] === "yes";
     const checkTicks: Record<string, boolean> = {};
     for (const item of Object.keys(meta.checks)) {
       const valueChanged = JSON.stringify(ch[item] ?? null) !== JSON.stringify(startChecks[item] ?? null);
@@ -840,6 +844,48 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     </ValueRow>
   );
 
+  /** The site's map point (the NSW address point): what it was matched to, Lot/DP and council, and Confirmed. */
+  const locationRow = () => {
+    const loc = locationView(s);
+    const m = meta.fields.location;
+    return (
+      <ValueRow
+        id="field-location"
+        fields={["location"]}
+        label="Location (map point)"
+        value={loc.coordinates ?? <span className="font-normal text-olive/60">Not set</span>}
+        changed={!!m && ticks.changed("f.location")}
+        confirmed={m ? ticks.values["f.location"] === "yes" : undefined}
+        data={{ "data-location": "" }}
+      >
+        <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]" data-testid="location-detail">
+          <dt className="font-medium">Matched to</dt>
+          <dd>{loc.matched ?? <span className="text-olive/60">Not recorded</span>}</dd>
+          <dt className="font-medium">Lot / DP</dt>
+          <dd>{site.values.lot_dp || <span className="text-olive/60">Not entered</span>}</dd>
+          <dt className="font-medium">Council / LEP</dt>
+          <dd>{site.values.council || <span className="text-olive/60">Not entered</span>}</dd>
+          <dt className="font-medium">Coordinates</dt>
+          <dd className="tabular-nums">{loc.coordinates ?? <span className="text-olive/60">Not set</span>}</dd>
+        </dl>
+        {loc.matches === false && (
+          <RowNote>
+            <strong>Differs from the site&apos;s address</strong> ({s.address}). If the address is right, the point may be on another property: don&apos;t confirm it.
+          </RowNote>
+        )}
+        {m && <RowSource source={m.source} url={m.sourceUrl} />}
+        <RowNote>
+          {loc.point ? "Wrong point? " : "Set by a planning lookup. "}Correct the address above and save, then{" "}
+          <Link href={researchHref(s.id)} className="font-medium underline underline-offset-4">
+            look up planning again
+          </Link>{" "}
+          on the Research page. A new point comes up as a difference to accept.
+        </RowNote>
+        {m && <RowConfirm id="site-location-ok" label="Confirmed (I've checked the point is on this site)" checked={ticks.values["f.location"] === "yes"} onChange={(on) => tick("f.location", on)} />}
+      </ValueRow>
+    );
+  };
+
   const lmrDraft = fx.values["lmr.value"] as "" | "outside" | "inside";
 
   return (
@@ -864,6 +910,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
             </ValueRow>
           );
         })}
+        {locationRow()}
         <ValueRow
           fields={["permissibility"]}
           label={`${cfg.useName} in land use table`}

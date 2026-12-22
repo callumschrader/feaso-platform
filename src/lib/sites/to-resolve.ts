@@ -300,12 +300,12 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   const inputs = (bundle.scenario?.inputs && typeof bundle.scenario.inputs === "object" && !Array.isArray(bundle.scenario.inputs) ? bundle.scenario.inputs : {}) as Record<string, unknown>;
   for (const f of stillToResolve(s.research_status, results, inputs)) {
     const where = f.startsWith("Address not yet researched")
-      ? { field: "research", href: researchHref(id) }
+      ? { field: "research", href: researchHref(id, "research") }
       : f.startsWith("No sales evidence")
         ? { field: "sales", href: fullHref(id, "sales", "sales") }
         : f.startsWith("Purchase price")
           ? { field: "purchase", href: fieldHref(id, mode, "purchase") }
-          : { field: "sales", href: fullHref(id, "sales") };
+          : { field: "sales", href: fullHref(id, "sales", "exit-scenario") };
     add({ id: `flags:${f.slice(0, 24)}`, group: "flags", ...where, text: f, status: "Flag" });
   }
 
@@ -363,7 +363,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   // The engine's reasons usually repeat the gaps above: list them only when nothing else explains them.
   if (results?.status === "incomplete" && !items.some((i) => i.group === "gaps")) {
     for (const issue of results.issues) {
-      add({ id: `gaps:engine:${issue}`, group: "gaps", field: "inputs", text: `Can't calculate: ${issue}`, status: "Gap", href: mode === "full" ? fullHref(id) : quickHref(id) });
+      add({ id: `gaps:engine:${issue}`, group: "gaps", field: "inputs", text: `Can't calculate: ${issue}`, status: "Gap", href: mode === "full" ? fullHref(id, "finance", "results") : quickHref(id, "results") });
     }
   }
 
@@ -380,7 +380,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         text: a.text,
         ...(a.state === "adopt" ? { short: "Pathway — none adopted yet" } : {}),
         status: a.state === "flag" ? "Flag" : a.state === "couldnt" ? "Couldn't check" : "Gap",
-        href: fullHref(id, "pathway"),
+        href: fullHref(id, "pathway", "pathway-assessment"),
       });
     }
   }

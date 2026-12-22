@@ -25,7 +25,7 @@ export function PathwayStep({ devType, stage, author, adopted }: { devType: stri
       ) : (
         author && (
           <Section title="Pathway options">
-            <p className="text-sm" data-testid="pathway-assessment">
+            <p id="pathway-assessment" className="scroll-mt-4 text-sm" data-testid="pathway-assessment">
               {stage.pathway.text}
             </p>
           </Section>

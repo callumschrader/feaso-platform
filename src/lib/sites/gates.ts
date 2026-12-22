@@ -166,7 +166,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
           label: "Address and planning lookup",
           done: address && looked,
           detail: !address ? "Address: not entered" : looked ? "Looked up" : "Planning lookup not run yet",
-          href: !address ? fieldHref(id, mode, "address") : researchHref(id),
+          href: !address ? fieldHref(id, mode, "address") : researchHref(id, "research"),
         },
         { id: "quick.areaFrontage", label: "Site area and frontage confirmed", done: !areaFrontage.length, ...summarise(areaFrontage, "Confirmed") },
         {
@@ -202,7 +202,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
         label: "Research done",
         done: s.research_status === "done",
         detail: s.research_status === "done" ? "Done" : "Claude research not run yet",
-        href: researchHref(id),
+        href: researchHref(id, "research"),
       },
       {
         id: "full.sales",
