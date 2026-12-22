@@ -6,7 +6,7 @@ Street lot survey, precedents, and flood and overland flow on Prior to offer. Fo
 
 ## 1. Data model
 
-Migration `20261222105404_c2b_site_evidence` (staging dry run clean, then applied to **staging only**, 22 Dec 2026, with the owner's approval; production waits):
+Migration `20261222105404_c2b_site_evidence` (staging dry run clean, then applied to staging, then production on 22 Dec 2026, each with the owner's approval; production types identical):
 
 ### `precedents` (new, organisation-wide)
 

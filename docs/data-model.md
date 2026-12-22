@@ -235,7 +235,7 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
 
 ### precedents (Package C2b)
-Migration `20261222105404_c2b_site_evidence`: applied to staging (22 Dec 2026, with the owner's approval); production waits for approval. Approved, refused or withdrawn developments, organisation-wide (not per site). **No column for any person** (applicant, owner, objector, officer).
+Migration `20261222105404_c2b_site_evidence`: applied to staging and production (22 Dec 2026, production with the owner's approval; types identical). Approved, refused or withdrawn developments, organisation-wide (not per site). **No column for any person** (applicant, owner, objector, officer).
 | Column | Type | Notes |
 | --- | --- | --- |
 | id, org_id, created_at, created_by, updated_at | | `org_id`, `created_at`, `created_by` locked by trigger |
