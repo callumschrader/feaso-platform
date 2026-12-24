@@ -37,7 +37,13 @@ export interface TownhouseSite {
   proposedHeight: number;
   unconfirmed?: TownhouseUnconfirmableKey[];
   variations?: TownhouseVariableTestId[];
+  /** Tests the council has no minimum for (their minimums aren't needed). Default none. */
+  omit?: TownhouseOmittableTestId[];
 }
+
+export const TOWNHOUSE_OMITTABLE_TESTS = ["siteArea", "frontage", "subdivision"] as const;
+export type TownhouseOmittableTestId = (typeof TOWNHOUSE_OMITTABLE_TESTS)[number];
+const OMIT_KEY: Readonly<Record<TownhouseOmittableTestId, "minLot" | "minFront" | "minSub">> = { siteArea: "minLot", frontage: "minFront", subdivision: "minSub" };
 
 export const TOWNHOUSE_VARIABLE_TESTS = ["siteArea", "sitePerDwelling", "frontage", "fsr", "height", "subdivision"] as const;
 export type TownhouseVariableTestId = (typeof TOWNHOUSE_VARIABLE_TESTS)[number];
@@ -72,20 +78,25 @@ export function validateTownhouseSite(x: unknown): TownhouseSite {
     if (typeof v !== "number" || !Number.isFinite(v)) issues.push(`site.${k}: must be a number`);
     else if (v < 0) issues.push(`site.${k}: must not be negative`);
   };
+  const omit = TOWNHOUSE_OMITTABLE_TESTS.filter((t) => Array.isArray(s.omit) && (s.omit as unknown[]).includes(t));
+  const notNeeded = new Set<string>(omit.map((t) => OMIT_KEY[t]));
   for (const k of REQUIRED_NUMBERS) {
+    if (notNeeded.has(k)) continue;
     if (s[k] === undefined) issues.push(`site.${k}: missing`);
     else checkNumber(k, s[k]);
   }
   for (const k of OPTIONAL_NUMBERS) if (s[k] !== undefined) checkNumber(k, s[k]);
   if (!(TOWNHOUSE_TITLES as readonly unknown[]).includes(s.title)) issues.push(`site.title: must be one of ${TOWNHOUSE_TITLES.join(", ")}`);
-  else if (s.title === "Torrens" && s.minSub === undefined) issues.push("site.minSub: missing (needed for Torrens title)");
+  else if (s.title === "Torrens" && s.minSub === undefined && !notNeeded.has("minSub")) issues.push("site.minSub: missing (needed for Torrens title)");
   if (!(PERMISSIBILITY as readonly unknown[]).includes(s.permit)) issues.push(`site.permit: must be one of ${PERMISSIBILITY.join(", ")}`);
   if (s.zone !== undefined && typeof s.zone !== "string") issues.push("site.zone: must be text");
   checkKeyList(s.unconfirmed, TOWNHOUSE_UNCONFIRMABLE_KEYS, "site.unconfirmed", (k) => `"${k}" can't be marked unconfirmed`, issues);
   checkKeyList(s.variations, TOWNHOUSE_VARIABLE_TESTS, "site.variations", (k) => `no variation can be sought for "${k}"`, issues);
+  checkKeyList(s.omit, TOWNHOUSE_OMITTABLE_TESTS, "site.omit", (k) => `"${k}" can't be left out`, issues);
   if (issues.length) throw new EngineInputError(issues);
 
-  const out = Object.fromEntries(REQUIRED_NUMBERS.map((k) => [k, s[k]])) as Pick<TownhouseSite, (typeof REQUIRED_NUMBERS)[number]>;
+  // A minimum that isn't needed reads as 0; its test is left out below.
+  const out = Object.fromEntries(REQUIRED_NUMBERS.map((k) => [k, notNeeded.has(k) ? 0 : s[k]])) as Pick<TownhouseSite, (typeof REQUIRED_NUMBERS)[number]>;
   const unconfirmed = s.unconfirmed as TownhouseUnconfirmableKey[] | undefined;
   const variations = s.variations as TownhouseVariableTestId[] | undefined;
   return {
@@ -97,6 +108,7 @@ export function validateTownhouseSite(x: unknown): TownhouseSite {
     ...(s.zone !== undefined ? { zone: s.zone as string } : {}),
     ...(unconfirmed?.length ? { unconfirmed: [...new Set(unconfirmed)] } : {}),
     ...(variations?.length ? { variations: [...new Set(variations)] } : {}),
+    ...(omit.length ? { omit } : {}),
   };
 }
 
@@ -138,5 +150,6 @@ export function townhouseStandards(site: TownhouseSite, dwellings: number, gfaEa
       detail: `${Math.round(perDwelling)} / ${s.minSub} m²`,
     });
   }
-  return markUnconfirmed(markVariations(tests, new Set(s.variations ?? [])), new Set<string>(s.unconfirmed ?? []), TOWNHOUSE_TEST_DEPENDS_ON);
+  const kept = s.omit?.length ? tests.filter((t) => !(s.omit as readonly string[]).includes(t.id)) : tests;
+  return markUnconfirmed(markVariations(kept, new Set(s.variations ?? [])), new Set<string>(s.unconfirmed ?? []), TOWNHOUSE_TEST_DEPENDS_ON);
 }

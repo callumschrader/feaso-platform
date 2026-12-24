@@ -128,11 +128,11 @@ export function StatGrid({ children }: { children: ReactNode }) {
 }
 
 /** Read-only field list: label on the left, value on the right; stacks on a phone. */
-export function Fields({ rows }: { rows: [ReactNode, ReactNode, ReactNode?][] }) {
+export function Fields({ rows }: { rows: [label: ReactNode, value: ReactNode, extra?: ReactNode, id?: string][] }) {
   return (
     <dl className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
-      {rows.map(([label, value, extra], i) => (
-        <div key={i} className="grid gap-x-4 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+      {rows.map(([label, value, extra, id], i) => (
+        <div key={i} id={id} className="grid scroll-mt-4 gap-x-4 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <dt className="text-sm text-olive/80">{label}</dt>
           <dd className="flex flex-wrap items-center gap-2 font-medium tabular-nums sm:justify-end">
             {value}

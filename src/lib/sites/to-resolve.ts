@@ -20,12 +20,12 @@ import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
 import { assumedGfa, configForSite, priceNeedsEvidence } from "./adopted.ts";
 import { devTypeOf } from "./dev-types.ts";
-import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
+import { blankControls, controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { allowanceText, money } from "./format.ts";
-import { levyDrift, openMeasures, pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
+import { levyDrift, openMeasures, packOffers, pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { readResearchRun } from "./research-run-view.ts";
@@ -37,7 +37,7 @@ import { contributionFlags, readContributions } from "./contributions.ts";
 import { termsFlags } from "./lender.ts";
 import { quoteFlags } from "./quotes.ts";
 import { sydneyDay } from "../rules/label.ts";
-import { documentHref, fieldHref, fullHref, priorHref, quickHref, researchHref } from "./routes.ts";
+import { documentHref, fieldHref, fullHref, planningHref, priorHref, quickHref, researchHref } from "./routes.ts";
 import type { SiteBundle } from "./types.ts";
 
 export type GroupKey = "differences" | "unconfirmed" | "flags" | "gaps" | "duplicates";
@@ -93,6 +93,9 @@ const gfaOf = (b: SiteBundle): number | null => {
   return typeof g === "number" ? g : null;
 };
 
+/** What the map didn't give but a person can enter, besides the site's own controls: "Go to it" opens the field itself. */
+const ENTERED_HERE = new Set<string>(["siteArea", "frontage", "zone", "council", "lotDp"]);
+
 const GROUP_ORDER: readonly GroupKey[] = ["differences", "unconfirmed", "flags", "gaps", "duplicates"];
 
 const META_LABELS: Record<FieldMetaKey, string> = {
@@ -139,7 +142,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       text: `${p.label}: the lookup found ${p.display}${p.current ? `, the site has ${p.current}` : ""}`,
       short: `${p.label} — differs from ${p.pack ? "the rule pack" : "the planning lookup"}`,
       status: "Differs",
-      href: researchHref(id, "planning-differences"),
+      href: planningHref(id, mode, "planning-differences"),
     });
   }
   const research = readResearchRun(bundle.researchRun ?? null);
@@ -164,6 +167,9 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   }
 
   // --- Site area, frontage and controls: unconfirmed, or a gap --------------
+  const blank = new Set<string>(blankControls(bundle));
+  // Packs fill values only during a lookup: say so when today's pack answers a blank.
+  const offers = new Map(blank.size ? packOffers(bundle, opts.today).filter((v) => blank.has(v.control)).map((v) => [v.control as string, v]) : []);
   const confirmable: { key: string; label: string; value: number | null; source: string | null; accepted: boolean }[] = [
     { key: "siteArea", label: "Site area", value: s.site_area_m2, source: s.site_area_source, accepted: s.site_area_accepted !== false },
     { key: "frontage", label: "Frontage", value: s.frontage_m, source: s.frontage_source, accepted: s.frontage_accepted !== false },
@@ -181,8 +187,15 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   }
   for (const c of confirmable) {
     if (c.value === null) {
-      // Controls a site doesn't have (e.g. no minimum lot size) can be confirmed empty: only unconfirmed blanks are gaps.
-      if (c.accepted && c.key !== "siteArea" && c.key !== "frontage") continue;
+      const offer = offers.get(c.key);
+      if (offer) {
+        const has = `the ${offer.pack.name} rule pack has ${showValue(c.key, offer.value)}: look up planning again`;
+        add({ id: `gaps:${c.key}`, group: "gaps", field: c.key, text: `${c.label}: not entered; ${has}`, short: `${c.label} — not entered; ${has}`, status: "Gap", href: planningHref(id, mode) });
+        continue;
+      }
+      // "No minimum (council has none)" is an answer. A blank the engine needs is always a gap; one it doesn't need, only while unconfirmed.
+      if (controls[c.key]?.none) continue;
+      if (c.accepted && !blank.has(c.key) && c.key !== "siteArea" && c.key !== "frontage") continue;
       add({ id: `gaps:${c.key}`, group: "gaps", field: c.key, text: `${c.label}: not entered`, short: `${c.label} — not entered`, status: "Gap", href: fieldHref(id, mode, c.key) });
     } else if (!c.accepted) {
       add({
@@ -333,6 +346,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   // A control with a confirmed value is settled: the map's "not on the map" or "couldn't check" no longer
   // needs action (the Research page's planning table still shows what the map said). Hazards always stay.
   const confirmedValue = (field: string): boolean => {
+    if (controls[field]?.none) return true;
     const c = confirmable.find((x) => x.key === field);
     if (c) return c.value !== null && c.accepted;
     if (field === "localProvisions") return facts.localProvisions?.accepted === true;
@@ -346,6 +360,8 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   };
   for (const f of planning?.findings ?? []) {
     if ((f.state === "unmapped" || f.state === "unread") && f.group === "controls" && confirmedValue(f.field)) continue;
+    // The rule pack answers this blank: its item is above.
+    if (offers.has(f.field)) continue;
     // An applied s10.7 certificate answers what the map didn't (C1).
     if (f.field.startsWith("check:") && meta.checks[f.field.slice(6)]?.authority === "s10.7") continue;
     // Most LEPs have no Clause Application map: nothing to do unless it couldn't be read.
@@ -355,9 +371,9 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       continue;
     }
     if (f.state === "unread") {
-      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, short: `${f.label} — couldn't check, the map didn't load`, status: "Couldn't check", href: researchHref(id, "planning-findings") });
+      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: couldn't check, the map didn't load`, short: `${f.label} — couldn't check, the map didn't load`, status: "Couldn't check", href: planningHref(id, mode, "planning-findings") });
     } else if (f.state === "unmapped") {
-      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: not on the map, check the LEP/DCP or council`, short: `${f.label} — not on the map`, status: "Gap", href: researchHref(id, "planning-findings") });
+      add({ id: `gaps:map:${f.field}`, group: "gaps", field: f.field, text: `${f.label}: not on the map, check the LEP/DCP or council`, short: `${f.label} — not on the map`, status: "Gap", href: ENTERED_HERE.has(f.field) || (controlKeysFor(bundle) as string[]).includes(f.field) ? fieldHref(id, mode, f.field) : planningHref(id, mode, "planning-findings") });
     }
   }
   // The engine's reasons usually repeat the gaps above: list them only when nothing else explains them.

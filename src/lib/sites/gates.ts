@@ -4,6 +4,12 @@
  * A gate lists what must be done, or waived with a reason, before a site
  * moves forward. The items are built from `toResolve` and the bundle, so the
  * overview's To resolve box, the gate and (A3) the Sites list always agree.
+ * An item may only block a gate if it can be resolved at the gate's own stage
+ * or an earlier one (owner, 24 Dec 2026; Research and the planning lookup open
+ * at any stage). So the Quick screen holds only what it has a field for, and
+ * lists the blank planning controls as information (`later`): the next gate
+ * holds them. Where no rule pack covers the site, the pathway is information.
+ *
  * "The result calculates" can never be waived (nor can the database store
  * such a waiver: `sites_gate_waivers_shape`).
  *
@@ -16,7 +22,8 @@ import { possibleDuplicates } from "../research/dedupe.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { pathwayAssessment, pathwayEvaluation, type PathwayAssessment } from "./pathways.ts";
 import type { StoredResults } from "./results.ts";
-import { fieldHref, fullHref, quickHref, researchHref } from "./routes.ts";
+import { blankControls } from "./engine-request.ts";
+import { fieldHref, fullHref, planningHref, quickHref, researchHref } from "./routes.ts";
 import { gatesCrossed, type GateKey, type SiteStatus } from "./stages.ts";
 import { adoptedOf, priceNeedsEvidence } from "./adopted.ts";
 import { DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
@@ -50,7 +57,8 @@ export type Waiver = { reason: string; by: string | null; at: string | null };
 export type GateItem = {
   id: GateItemId;
   label: string;
-  state: "done" | "open" | "waived";
+  /** "info": nothing anyone can do here, so it never blocks. */
+  state: "done" | "open" | "waived" | "info";
   /** One line: what's left, or what was found. */
   detail: string;
   /** Where to fix it; null when it's done. */
@@ -63,7 +71,14 @@ export type GateItem = {
   items: ResolveItem[];
 };
 
-export type Gate = { key: GateKey; title: string; items: GateItem[]; open: number };
+export type Gate = {
+  key: GateKey;
+  title: string;
+  items: GateItem[];
+  open: number;
+  /** Information only: what the next gate will hold and this stage has no field for. */
+  later: ResolveItem[];
+};
 
 export const GATE_TITLES: Record<GateKey, string> = {
   quick: "Quick screen → Full feasibility",
@@ -114,7 +129,21 @@ export function confirmedSalesInPrice(bundle: SiteBundle): number {
   return bundle.sales.filter((s) => s.included && s.accepted !== false).length;
 }
 
-type Draft = { id: GateItemId; label: string; done: boolean; detail: string; href: string | null; waiveBlocked?: string | null; items?: ResolveItem[] };
+/** Where the quick screen fixes what stops the money figures, by the engine's name for it. */
+const QUICK_FIX: readonly [starts: string, anchor: string][] = [
+  ["Purchase price", "q-purchase"],
+  ["mApprove", "q-total"],
+  ["mBuild", "q-total"],
+  ["mSell", "q-total"],
+  // The finish level sets the build rate and floor area.
+  ["Build rate", "q-quality"],
+  ["GFA per dwelling", "q-quality"],
+];
+
+/** Other gaps that stop the full result ("inputs" is the engine's own reasons). */
+const NEEDED = new Set<string>(["siteArea", "frontage", "purchase", "inputs"]);
+
+type Draft = { id: GateItemId; label: string; done: boolean; detail: string; href: string | null; waiveBlocked?: string | null; items?: ResolveItem[]; info?: boolean };
 
 function summarise(items: readonly ResolveItem[], fallback: string): { detail: string; href: string | null; items: ResolveItem[] } {
   if (!items.length) return { detail: fallback, href: null, items: [] };
@@ -122,14 +151,14 @@ function summarise(items: readonly ResolveItem[], fallback: string): { detail: s
   return { detail: `${items[0].text}${more}`, href: items[0].href, items: [...items] };
 }
 
-function finish(key: GateKey, drafts: Draft[], waivers: Partial<Record<WaivableItem, Waiver>>): Gate {
+function finish(key: GateKey, drafts: Draft[], waivers: Partial<Record<WaivableItem, Waiver>>, later: ResolveItem[] = []): Gate {
   const items = drafts.map((d): GateItem => {
     const waivable = isWaivable(d.id);
     const waiver = waivable ? (waivers[d.id as WaivableItem] ?? null) : null;
-    const state = d.done ? "done" : waiver ? "waived" : "open";
+    const state = d.done ? "done" : d.info ? "info" : waiver ? "waived" : "open";
     return { id: d.id, label: d.label, state, detail: d.detail, href: d.done ? null : d.href, waivable, waiveBlocked: d.waiveBlocked ?? null, waiver, items: state === "open" ? (d.items ?? []) : [] };
   });
-  return { key, title: GATE_TITLES[key], items, open: items.filter((i) => i.state === "open").length };
+  return { key, title: GATE_TITLES[key], items, open: items.filter((i) => i.state === "open").length, later };
 }
 
 /**
@@ -143,19 +172,17 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
   const mode = bundle.scenario?.mode ?? "quick";
   const waivers = readWaivers(s.gate_waivers);
   const by = (pred: (i: ResolveItem) => boolean) => resolve.items.filter(pred);
-  const resultItem = (label: string): Draft => ({
-    id: key === "quick" ? "quick.result" : "full.result",
-    label,
-    done: results?.status === "ok",
-    detail: results?.status === "ok" ? "Calculates" : results?.issues.length ? `Can't calculate: ${results.issues.join("; ")}` : "Can't calculate yet",
-    href: key === "quick" ? quickHref(id) : fullHref(id, "finance"),
-  });
+  const blank = new Set<string>(blankControls(bundle));
+  const cant = results?.issues.length ? `Can't calculate: ${results.issues.join("; ")}` : "Can't calculate yet";
 
   if (key === "quick") {
     const address = !!s.address?.trim();
     const looked = !!bundle.planning;
     const areaFrontage = by((i) => i.field === "siteArea" || i.field === "frontage");
-    const zoneItems = by((i) => i.field === "zone" || i.field === "permissibility");
+    // An unconfirmed zone or a difference is held by the next gate: only what this item needs is listed.
+    const zoneItems = by((i) => (i.field === "zone" || i.field === "permissibility") && (i.group === "gaps" || i.group === "flags"));
+    const calculates = results?.status === "ok" || !!results?.analysis;
+    const fix = QUICK_FIX.find(([k]) => results?.issues.some((i) => i.startsWith(k)))?.[1] ?? "results";
     const zoneDone = !!s.zone?.trim() && s.permissibility === "Permitted";
     const price = positive(inputsOf(bundle).purchase);
     return finish(
@@ -166,7 +193,7 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
           label: "Address and planning lookup",
           done: address && looked,
           detail: !address ? "Address: not entered" : looked ? "Looked up" : "Planning lookup not run yet",
-          href: !address ? fieldHref(id, mode, "address") : researchHref(id, "research"),
+          href: !address ? fieldHref(id, mode, "address") : planningHref(id, mode),
         },
         { id: "quick.areaFrontage", label: "Site area and frontage confirmed", done: !areaFrontage.length, ...summarise(areaFrontage, "Confirmed") },
         {
@@ -177,9 +204,16 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
           ...(!zoneDone && !zoneItems.length ? { href: fieldHref(id, mode, "permissibility") } : {}),
         },
         { id: "quick.price", label: "Purchase price", done: price, detail: price ? "Entered" : "Purchase price: not entered", href: fieldHref(id, mode, "purchase"), items: by((i) => i.field === "purchase" && i.group === "gaps") },
-        resultItem("The quick result calculates"),
+        {
+          id: "quick.result",
+          label: "The quick result calculates",
+          done: calculates,
+          detail: results?.status === "ok" ? "Calculates" : calculates ? "The figures calculate. No verdict until the missing values are filled in" : cant,
+          href: quickHref(id, fix),
+        },
       ],
       waivers,
+      by((i) => i.group === "gaps" && blank.has(i.field)),
     );
   }
 
@@ -228,10 +262,18 @@ export function gateFor(key: GateKey, bundle: SiteBundle, results: StoredResults
         label: pathway.state === "adopt" || adoptedOf(bundle) ? "Pathway adopted" : "Pathway assessed",
         done: pathway.state === "done",
         detail: pathwayItem?.text ?? pathway.text,
-        href: fullHref(id, "pathway"),
+        href: fullHref(id, "pathway", "pathway-assessment"),
         items: pathwayItem ? [pathwayItem] : [],
+        info: pathway.noPack === true,
       },
-      resultItem("The full result calculates"),
+      {
+        id: "full.result",
+        label: "The full result calculates",
+        done: results?.status === "ok",
+        detail: results?.status === "ok" ? "Calculates" : cant,
+        href: fullHref(id, "finance", "results"),
+        items: by((i) => i.group === "gaps" && (blank.has(i.field) || NEEDED.has(i.field))),
+      },
     ],
     waivers,
   );

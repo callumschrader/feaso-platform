@@ -24,6 +24,17 @@ describe("townhouseStandards", () => {
     expect(run(site).map((t) => t.detail)).toEqual(["R3 Medium Density", "1000 / 700 m²", "250 / 200 m²", "20 / 15 m", "600 / 600 m²", "8.5 / 9.5 m"]);
   });
 
+  it("omit leaves out tests the council has no minimum for, and their minimums aren't needed", () => {
+    const { minLot, minFront, ...rest } = site;
+    void minLot;
+    void minFront;
+    const s = validateTownhouseSite({ ...rest, title: "Torrens", omit: ["siteArea", "frontage", "subdivision"] });
+    expect(run(s).map((t) => t.id)).toEqual(["permissibility", "sitePerDwelling", "fsr", "height"]);
+    expect(() => validateTownhouseSite(rest)).toThrow(EngineInputError);
+    expect(() => validateTownhouseSite({ ...site, omit: ["fsr"] } as never)).toThrow(EngineInputError);
+    expect(validateTownhouseSite(site)).not.toHaveProperty("omit");
+  });
+
   it("labels permissibility for multi dwelling housing", () => {
     expect(run(site)[0].label).toBe("Multi dwelling housing permitted in zone");
     expect(status({ ...site, permit: "Prohibited" }).permissibility).toBe("fail");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildEngineRequest, orgSettingsFrom, readChecks, readControls, readVariations, targetMarginPct, unconfirmedKeys } from "./engine-request";
+import { blankControls, buildEngineRequest, orgSettingsFrom, readChecks, readControls, readVariations, targetMarginPct, unconfirmedKeys } from "./engine-request";
 import { evaluateSite, isCurrent } from "./results";
-import { benchmarkBundle, CONTROLS, ORG_DEFAULTS } from "./test-bundle";
+import { benchmarkBundle, CONTROLS, ORG_DEFAULTS, townhouseBundle, TOWNHOUSE_CONTROLS } from "./test-bundle";
 
 describe("orgSettingsFrom", () => {
   it("reads the seeded defaults", () => {
@@ -125,5 +125,44 @@ describe("site area and frontage flags (4b-3)", () => {
     const r = evaluateSite(benchmarkBundle(1, { site: { frontage_accepted: false } }));
     expect(r.standards!.find((t) => t.id === "frontage")).toMatchObject({ status: "unresolved", unconfirmed: ["frontage"] });
     expect(r.summary!.verdictFull).not.toBe("go");
+  });
+});
+
+describe("no minimum (council has none)", () => {
+  const none = (source = "LEP cl 4.1A") => ({ value: null, source, accepted: true, none: true });
+
+  it("is read only on the lot and frontage minimums, without a value", () => {
+    expect(readControls({ minLot: none() }).minLot).toEqual(none());
+    expect(readControls({ minLot: { ...none(), value: 450 }, maxFSR: none() })).toEqual({ minLot: { value: 450, source: "LEP cl 4.1A", accepted: true }, maxFSR: { value: null, source: "LEP cl 4.1A", accepted: true } });
+  });
+
+  it("leaves the test out instead of testing against 0; the rest and the figures are the same", () => {
+    const entered = benchmarkBundle(1);
+    const b = benchmarkBundle(1, { site: { controls: { ...CONTROLS, minLot: none(), minFront: none(), minSub: none() } as never } });
+    expect(blankControls(b)).toEqual([]);
+    const r = buildEngineRequest(b);
+    expect(r.site).toMatchObject({ omit: ["siteArea", "frontage", "subdivision"] });
+    expect(r.site.minLot).toBeUndefined();
+    expect(unconfirmedKeys(b)).toEqual([]);
+    const [a, z] = [evaluateSite(b), evaluateSite(entered)];
+    expect(a.status).toBe("ok");
+    expect(a.standards!.map((t) => t.id)).toEqual(z.standards!.map((t) => t.id).filter((id) => !["siteArea", "frontage", "subdivision"].includes(id)));
+    expect(a.analysis).toEqual(z.analysis);
+    expect(buildEngineRequest(entered).site).not.toHaveProperty("omit");
+  });
+
+  it("a blank stays blank, even one marked confirmed: the figures calculate, the verdict doesn't", () => {
+    const b = benchmarkBundle(1, { site: { controls: { ...CONTROLS, minLot: { value: null, source: "Not yet entered", accepted: true } } } });
+    expect(blankControls(b)).toEqual(["minLot"]);
+    const r = evaluateSite(b);
+    expect(r.status).toBe("incomplete");
+    expect(r.analysis).not.toBeNull();
+  });
+
+  it("townhouses: the same, and a site area per dwelling is never a gap", () => {
+    const b = townhouseBundle({ site: { controls: { ...TOWNHOUSE_CONTROLS, minLot: none(), sitePerDwelling: none() } as never } });
+    expect(blankControls(b)).toEqual([]);
+    expect(evaluateSite(b).standards!.map((t) => t.id)).toEqual(["permissibility", "frontage", "fsr", "height"]);
+    expect(blankControls(townhouseBundle({ product: { title: "Torrens" } }))).toEqual(["minSub"]);
   });
 });

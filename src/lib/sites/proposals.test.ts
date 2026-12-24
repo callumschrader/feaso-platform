@@ -170,3 +170,33 @@ describe("readProposals", () => {
     expect(readProposals(null)).toEqual([]);
   });
 });
+
+describe("false differences (24 Dec 2026)", () => {
+  /** The site after a lookup, as the database returns it: jsonb keys in another order. */
+  const reorder = (v: unknown): unknown => (Array.isArray(v) ? v.map(reorder) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reorder(x)])) : v);
+
+  it("looking up again on another day, with nothing changed, offers no differences", async () => {
+    const site = blankSite();
+    const filled = { ...site, ...planFill(site, await earlwoodProposals(), "run-1", AT).patch } as SiteRow;
+    const stored = { ...filled, facts: reorder(filled.facts), checks: reorder(filled.checks), field_meta: reorder(filled.field_meta) } as SiteRow;
+    const later = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date("2026-12-22T10:00:00.000Z"), backoffMs: 0, attempts: 1 });
+    const again = planFill(stored, planningProposals(later, interpret(later.layers, "2026-12-22", later.lmr?.screen ?? null), { ...benchmarkBundle(0), site: stored }), "run-2", "2026-12-22T10:00:00.000Z");
+    expect(again.proposals.filter((p) => p.outcome === "pending").map((p) => p.field)).toEqual([]);
+  });
+
+  it("a hazard finding that says something else is still a difference", async () => {
+    const site = blankSite();
+    const filled = { ...site, ...planFill(site, await earlwoodProposals(), "run-1", AT).patch } as SiteRow;
+    const checks = filled.checks as Record<string, { s: string; n: string }>;
+    const other = { ...filled, checks: { ...checks, "Acid sulfate soils": { s: "Needs review", n: "Class 2 (checked 2026-12-07)" } } } as SiteRow;
+    const p = planFill(other, await earlwoodProposals(), "run-2", AT).proposals.find((x) => x.field === "check:Acid sulfate soils");
+    expect(p?.outcome).toBe("pending");
+  });
+
+  it("no minimum is an answer: a value found later waits as a difference", async () => {
+    const site = { ...blankSite(), controls: { minLot: { value: null, source: "Council, 1 Dec 2026", accepted: true, none: true } } } as SiteRow;
+    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
+    expect(proposals.find((p) => p.field === "minLot")).toMatchObject({ outcome: "pending", current: "No minimum" });
+    expect((patch!.controls as Record<string, unknown>).minLot).toMatchObject({ none: true, value: null });
+  });
+});

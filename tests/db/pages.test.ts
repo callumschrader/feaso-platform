@@ -477,7 +477,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain('data-view="quick"');
       expect(page.body).toContain("Move to Full feasibility…");
       expect(page.body).toMatch(/\d+ to unlock Full feasibility/);
-      expect(page.body).toContain('id="q-purchase"');
+      for (const id of ["q-address", "q-zone", "q-purchase", "planning"]) expect(page.body).toContain(`id="${id}"`);
     });
 
     it("New site: Analysts get the form and the button; Viewers don't", async () => {

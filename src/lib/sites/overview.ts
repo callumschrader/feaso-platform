@@ -33,6 +33,7 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
   const c = readControls(s.controls);
   const ctl = (k: string, show: (v: number) => string) => {
     const e = c[k];
+    if (e?.none) return k === "minLot" ? "no min lot" : null;
     if (typeof e?.value !== "number") return null;
     return `${show(e.value)}${e.accepted === false ? " (unconfirmed)" : ""}`;
   };

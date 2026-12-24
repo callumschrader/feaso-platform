@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { InputList, NumberInput, SelectInput } from "@/components/feaso/inputs";
+import { InputList, NumberInput, SelectInput, TextInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
 import { CHECKLIST, type ChecklistEntry } from "@/lib/engine/core/checklist";
@@ -25,7 +25,7 @@ import { useAdoption } from "./pathway-adopt";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
-import type { SiteBundle } from "@/lib/sites/types";
+import { NO_MINIMUM, NO_MINIMUM_KEYS, type SiteBundle } from "@/lib/sites/types";
 import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor, researchHref } from "@/lib/sites/routes";
 import { locationView, mapLink } from "@/lib/sites/location";
@@ -680,6 +680,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       CONTROL_KEYS.flatMap((k) => [
         [`${k}.value`, str(startControls[k]?.value)],
         [`${k}.source`, startControls[k]?.source ?? ""],
+        [`${k}.none`, startControls[k]?.none ? "yes" : "no"],
         [`${k}.accepted`, startControls[k]?.accepted === false ? "no" : startControls[k] ? "yes" : "no"],
       ]),
     ),
@@ -687,6 +688,20 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const ctrl = useFields(ctrlInitial);
   // Q2 (4b-3): the tick applies to the value that was checked, so changing the value unticks it.
   const setValue = (k: string, v: string) => build(undefined, ctrl.setMany({ [`${k}.value`]: v, [`${k}.accepted`]: "no" }));
+  // "No minimum" is an answer of its own: it clears the value (never 0) and needs its own source; unticking goes back to what was there, unconfirmed.
+  const setNone = (k: string, on: boolean) => {
+    const was = ctrlInitial[`${k}.none`] === "yes";
+    const back = on === was;
+    build(
+      undefined,
+      ctrl.setMany({
+        [`${k}.none`]: on ? "yes" : "no",
+        [`${k}.value`]: on || was ? "" : ctrlInitial[`${k}.value`],
+        [`${k}.source`]: back ? ctrlInitial[`${k}.source`] : "",
+        [`${k}.accepted`]: back ? ctrlInitial[`${k}.accepted`] : on ? "yes" : "no",
+      }),
+    );
+  };
   const scen = useFields({ proposedHeight: str(inputs.proposedHeight ?? (bundle.scenario?.inputs as Record<string, unknown> | null)?.proposedHeight ?? 8.5), gfaEach: str(inputs.gfaEach) });
   const startChecks = readChecks(s.checks);
   const [checks, setChecks] = useState(startChecks);
@@ -729,7 +744,9 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     if (sv.permissibility !== site.initial.permissibility) sitePatch.permissibility = sv.permissibility || null;
     const controls: NonNullable<SiteEdit["controls"]> = {};
     for (const k of CONTROL_KEYS) {
-      if ([".value", ".source", ".accepted"].some((x) => cv[k + x] !== ctrlInitial[k + x])) {
+      if (cv[`${k}.none`] === "yes") {
+        if ([".none", ".source"].some((x) => cv[k + x] !== ctrlInitial[k + x])) controls[k] = { value: null, source: cv[`${k}.source`].trim() || null, accepted: true, none: true };
+      } else if ([".none", ".value", ".source", ".accepted"].some((x) => cv[k + x] !== ctrlInitial[k + x])) {
         controls[k] = { value: numberFromField(cv[`${k}.value`]), source: cv[`${k}.source`].trim() || null, accepted: cv[`${k}.accepted`] === "yes" };
       }
     }
@@ -776,34 +793,39 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
 
   /** To resolve fields for the site text rows. */
   const FIELDS_OF: Record<string, string[]> = { name: [], address: ["address"], council: ["council"], lot_dp: ["lotDp"], zone: ["zone"], pathway: ["pathway"] };
-  const ctrlChanged = (k: string) => [".value", ".source", ".accepted"].some((x) => ctrl.changed(k + x));
+  const ctrlChanged = (k: string) => [".none", ".value", ".source", ".accepted"].some((x) => ctrl.changed(k + x));
 
   /** Site area, frontage or a planning control: value, source and Confirmed. */
-  const confirmableRow = (k: string, label: string, unit: string, opts: { reason?: ReactNode; extra?: ReactNode; confirmLabel?: string } = {}) => (
+  const confirmableRow = (k: string, label: string, unit: string, opts: { reason?: ReactNode; extra?: ReactNode; confirmLabel?: string } = {}) => {
+    const mayBeNone = (NO_MINIMUM_KEYS as readonly string[]).includes(k);
+    const none = ctrl.values[`${k}.none`] === "yes";
+    return (
     <ValueRow
       key={k}
       id={`field-${k}`}
       fields={[k]}
       label={label}
-      value={draftValue(ctrl.values[`${k}.value`], unit)}
+      value={none ? NO_MINIMUM : draftValue(ctrl.values[`${k}.value`], unit)}
       confirmed={ctrl.values[`${k}.accepted`] === "yes"}
       changed={ctrlChanged(k)}
       data={{ "data-confirmable": k }}
     >
       {opts.reason}
+      {mayBeNone && <RowConfirm id={`site-${k}-none`} label={NO_MINIMUM} checked={none} onChange={(on) => setNone(k, on)} />}
       <div className="grid gap-3 sm:grid-cols-2">
-        <RowNumber id={`site-${k}-value`} label={`Value (${unit})`} value={ctrl.values[`${k}.value`]} onChange={(v) => setValue(k, v)} />
-        <RowText id={`site-${k}-source`} label="Source" value={ctrl.values[`${k}.source`]} onChange={(v) => build(undefined, ctrl.set(`${k}.source`, v))} />
+        {!none && <RowNumber id={`site-${k}-value`} label={`Value (${unit})`} value={ctrl.values[`${k}.value`]} onChange={(v) => setValue(k, v)} />}
+        <RowText id={`site-${k}-source`} label={none ? "Where it says so (required)" : "Source"} hint={none ? "The LEP or DCP clause, or who at the council and when" : undefined} value={ctrl.values[`${k}.source`]} onChange={(v) => build(undefined, ctrl.set(`${k}.source`, v))} />
       </div>
       {opts.extra}
-      <RowConfirm
+      {!none && <RowConfirm
         id={`site-${k}-ok`}
         label={opts.confirmLabel ?? "Confirmed"}
         checked={ctrl.values[`${k}.accepted`] === "yes"}
         onChange={(on) => build(undefined, ctrl.set(`${k}.accepted`, on ? "yes" : "no"))}
-      />
+      />}
     </ValueRow>
-  );
+    );
+  };
 
   /** Where site area or frontage was measured from (P1). */
   const measuredFrom = (k: "siteArea" | "frontage") => (
@@ -1082,7 +1104,13 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
   const bedOptions = cfg.productFields.find((x) => x.key === "beds")?.options ?? ["3", "4", "5"];
   const dwellingOptions = cfg.productFields.find((x) => x.key === "dwellings")?.options ?? [];
   const startTotal = String(totalMonths({ approve: Number(inputs.mApprove) || 0, build: Number(inputs.mBuild) || 0, sell: Number(inputs.mSell) || 0 }));
+  const meta = readFieldMeta(bundle.site.field_meta).fields;
+  const tickOf = (k: "zone" | "permissibility") => (meta[k]?.accepted === false ? "no" : "yes");
   const f = useFields({
+    address: bundle.site.address ?? "",
+    zone: bundle.site.zone ?? "",
+    zone_ok: tickOf("zone"),
+    permissibility_ok: tickOf("permissibility"),
     purchase: str(inputs.purchase),
     priceOverride: str(inputs.priceOverride),
     site_area_m2: str(bundle.site.site_area_m2),
@@ -1098,7 +1126,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
   const change = (k: string, v: string) => {
     // Q2 (4b-3): changing site area or frontage unticks its Confirmed box.
     const n =
-      k === "site_area_m2" ? f.setMany({ [k]: v, site_area_accepted: "no" }) : k === "frontage_m" ? f.setMany({ [k]: v, frontage_accepted: "no" }) : f.set(k, v);
+      k === "site_area_m2" ? f.setMany({ [k]: v, site_area_accepted: "no" }) : k === "frontage_m" ? f.setMany({ [k]: v, frontage_accepted: "no" }) : (k === "zone" || k === "permissibility") && meta[k] ? f.setMany({ [k]: v, [`${k}_ok`]: "no" }) : f.set(k, v);
     const inputsEdit = changedInputs(n, f.initial, ["purchase", "priceOverride"]) ?? {};
     if (n.total !== f.initial.total) {
       const t = numberFromField(n.total);
@@ -1111,10 +1139,14 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     for (const key of ["site_area_m2", "frontage_m"] as const) if (n[key] !== f.initial[key]) site[key] = numberFromField(n[key]);
     for (const key of ["site_area_accepted", "frontage_accepted"] as const) if (n[key] !== f.initial[key]) site[key] = n[key] === "yes";
     if (n.permissibility !== f.initial.permissibility) site.permissibility = n.permissibility || null;
+    for (const key of ["address", "zone"] as const) if (n[key] !== f.initial[key]) site[key] = n[key].trim() || null;
+    const ticks: Partial<Record<FieldMetaKey, boolean>> = {};
+    for (const key of ["zone", "permissibility"] as const) if (meta[key] && (n[key] !== f.initial[key] || n[`${key}_ok`] !== f.initial[`${key}_ok`])) ticks[key] = n[`${key}_ok`] === "yes";
     const productChanged = n.quality !== product.quality || n.beds !== product.beds || (devType === "townhouses" && n.dwellings !== product.dwellings);
     const edit: SiteEdit = {
       inputs: Object.keys(inputsEdit).length ? inputsEdit : undefined,
       site: Object.keys(site).length ? site : undefined,
+      fieldMeta: Object.keys(ticks).length ? { fields: ticks } : undefined,
       product: productChanged ? { ...product, quality: n.quality, beds: n.beds, ...(devType === "townhouses" ? { dwellings: n.dwellings } : {}) } : undefined,
     };
     onDraft(isEmpty(edit) ? null : edit);
@@ -1122,6 +1154,9 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
   return (
     <Section title="Quick screen" intro="A handful of inputs and a first answer. Everything else uses standard assumptions, listed under the result.">
       <InputList>
+        <TextInput id="q-address" label="Address" hint="The planning lookup reads the maps here. Look up again after changing it" value={f.values.address} changed={f.changed("address")} onChange={(v) => change("address", v)} />
+        <TextInput id="q-zone" label="Zone" hint="e.g. R2 Low Density Residential. It decides which rule pack applies" value={f.values.zone} changed={f.changed("zone")} onChange={(v) => change("zone", v)} />
+        {meta.zone && <ConfirmedBox id="q-zone-ok" label="Zone confirmed" checked={f.values.zone_ok === "yes"} onChange={(on) => change("zone_ok", on ? "yes" : "no")} />}
         <NumberInput id="q-purchase" label="Purchase / asking price" unit="$" value={f.values.purchase} changed={f.changed("purchase")} onChange={(v) => change("purchase", v)} />
         <NumberInput
           id="q-price"
@@ -1145,6 +1180,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
           options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
           onChange={(v) => change("permissibility", v)}
         />
+        {meta.permissibility && <ConfirmedBox id="q-permit-ok" label="Permissibility confirmed" checked={f.values.permissibility_ok === "yes"} onChange={(on) => change("permissibility_ok", on ? "yes" : "no")} />}
         {devType === "townhouses" && (
           <SelectInput id="q-dwellings" label="Dwellings" value={f.values.dwellings} changed={f.changed("dwellings")} options={dwellingOptions} onChange={(v) => change("dwellings", v)} />
         )}

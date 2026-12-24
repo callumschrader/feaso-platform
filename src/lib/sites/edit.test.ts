@@ -104,6 +104,30 @@ describe("parseEdit: what each tab may change", () => {
     expect(errs(parseEdit("site", { controls: { maxWidth: { value: 1, accepted: true } } }))).toEqual(['Unknown development standard "maxWidth"']);
   });
 
+  it("no minimum: stored as such (never 0), confirmed, and only with where it says so", () => {
+    const none = { value: null, source: " DCP Ch 5, no minimum frontage ", accepted: true, none: true };
+    const v = ok(parseEdit("site", { controls: { minFront: none } }));
+    expect(v.controls).toEqual({ minFront: { value: null, source: "DCP Ch 5, no minimum frontage", accepted: true, none: true } });
+    const a = applyEdit(benchmarkBundle(1), v);
+    expect((a.bundle.site.controls as Record<string, unknown>).minFront).toEqual(v.controls!.minFront);
+    expect(evaluateSite(a.bundle)).toMatchObject({ status: "ok" });
+    // A number entered later replaces it.
+    const back = applyEdit(a.bundle, ok(parseEdit("site", { controls: { minFront: { value: 12, source: "DCP", accepted: false } } })));
+    expect((back.bundle.site.controls as Record<string, unknown>).minFront).toEqual({ value: 12, source: "DCP", accepted: false });
+    for (const source of [null, " ", "Not yet entered"]) expect(errs(parseEdit("site", { controls: { minFront: { ...none, source } } }))[0]).toMatch(/say where it says there's no minimum/);
+    expect(errs(parseEdit("site", { controls: { maxFSR: none } }))[0]).toMatch(/isn't available for this standard/);
+    expect(errs(parseEdit("site", { controls: { minFront: { ...none, value: 0 } } }))[0]).toMatch(/clear the value/);
+  });
+
+  it("the quick screen edits address and zone, with their Confirmed ticks and no others", () => {
+    const v = ok(parseEdit("quick", { site: { address: " 1 New St ", zone: "R2" }, fieldMeta: { fields: { zone: true } } }));
+    expect(v.site).toEqual({ address: "1 New St", zone: "R2" });
+    expect(errs(parseEdit("quick", { fieldMeta: { fields: { council: true } } }))).toEqual(["This tab can't change those Confirmed ticks"]);
+    const looked = benchmarkBundle(1, { site: { field_meta: { zone: { source: "NSW Planning Portal", sourceUrl: null, accepted: true, runId: "r", at: "2026-12-07T00:00:00Z" } } as never } });
+    const meta = (applyEdit(looked, ok(parseEdit("quick", { site: { zone: "R3" } }))).bundle.site.field_meta as Record<string, unknown>).zone;
+    expect(meta).toMatchObject({ source: "Entered by hand", accepted: false });
+  });
+
   it("checklist: known items and statuses only; empty entries dropped", () => {
     const v = ok(parseEdit("site", { checks: { "Flood planning area": { s: "Issue", n: "1% AEP" }, "Heritage item or conservation area": { s: "", n: "" } } }));
     expect(v.checks).toEqual({ "Flood planning area": { s: "Issue", n: "1% AEP" } });
