@@ -516,8 +516,8 @@ describe("stages and gates (A2)", () => {
     expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.pathway", "Pathway settled at pre-DA")).toEqual({ ok: true });
     expect(await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer")).toEqual({ ok: true });
     expect((await siteRow(w.a.privateSite)).status).toBe("prior_to_offer");
-    // No gate into Offer made yet (Package C).
-    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "offer")).toEqual({ ok: true });
+    // The gate into Offer made (C3) is in offer.test.ts.
+    expect(await moveStage(db(), me(), w.a.privateSite, await t(), "offer")).toMatchObject({ ok: false, error: GATE_OPEN });
   });
 
   it("the sales waiver needs a price override; a waiver can be withdrawn", async () => {

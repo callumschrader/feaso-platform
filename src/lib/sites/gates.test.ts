@@ -130,9 +130,10 @@ describe("To resolve: the pathway item", () => {
 
 describe("waivers", () => {
   it("only waivable items, with a reason", () => {
-    expect(WAIVABLE_ITEMS).toHaveLength(11);
+    expect(WAIVABLE_ITEMS).toHaveLength(23);
     expect(isWaivable("full.sales")).toBe(true);
     expect(isWaivable("full.result")).toBe(false);
+    expect(isWaivable("offer.result")).toBe(false);
     expect(isWaivable("quick.result")).toBe(false);
     expect(
       readWaivers({

@@ -534,6 +534,8 @@ function Item({
       ) : (
         <p className="break-words text-olive/80">{i.detail}</p>
       )}
+      {/* A No-go says why a ticked condition isn't enough (C3). */}
+      {i.id === "offer.verdict" && i.items.length > 0 && <p className="break-words text-olive/80">{i.detail}</p>}
       {i.waiver && (
         <p className="rounded-md bg-tan/10 px-2 py-1">
           Waived: {i.waiver.reason}

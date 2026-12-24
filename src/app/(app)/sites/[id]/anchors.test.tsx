@@ -158,7 +158,7 @@ describe("To resolve: every Go to it lands on a row", () => {
 
       const lands = landing(b);
       for (const item of items as ResolveItem[]) it(`${item.id} → ${item.href.replace(id, ":id")}`, () => expect(lands(item.href)).toBeNull());
-      for (const gate of ["quick", "full"] as const) {
+      for (const gate of ["quick", "full", "offer"] as const) {
         for (const g of stageOf(b).gates[gate].items) if (g.href) it(`gate item ${g.id} → ${g.href.replace(id, ":id")}`, () => expect(lands(g.href!)).toBeNull());
       }
     });

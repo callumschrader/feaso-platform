@@ -50,7 +50,7 @@ Unique (org_id, user_id).
 | variations | jsonb not null default '{}' | Phase 4b-2. Variations sought on failed standards, keyed by test id (`siteArea`, `sitePerDwelling` (townhouses, migration `20261206061708_sites_variations_site_per_dwelling`, 4c-2), `frontage`, `fsr`, `height`, `subdivision`; never `permissibility`): `{"frontage": {"clause": "cl 4.6", "note": "…", "setBy": "<user uuid>", "setAt": "<timestamptz>"}}`. The database checks the shape and keys (`sites_variations_shape`); the app requires a note and sets `setBy`/`setAt` on the server |
 | status | text check in ('screening','full','prior_to_offer','offer','acquired','not_proceeding') | Stage (Package A2, migration `20261215104308_site_stages` added `prior_to_offer`): Quick screen, Full feasibility, Prior to offer, Offer made, Acquired, Not proceeding. Forward moves pass the stage gates in the app (`moveStage`); moving back is always allowed. The scenario's `mode` follows the stage (Quick screen → quick, later stages → full) |
 | not_proceeding | jsonb | Package A3 (migration `20261220090000_site_not_proceeding`). Why the site is Not proceeding: `{"reason", "from", "by", "at"}`; null otherwise. `from` is the stage it's restored to, null when not known (sites archived before A3). The database enforces the keys, a 3–300 character reason, a valid `from`, and that every `not_proceeding` site has a record. The app sets `from`, `by` and `at` and clears it on restore. Request hashes don't read it |
-| gate_waivers | jsonb not null default '{}' | Package A2. Gate items waived with a reason, keyed by item id: `{"full.sales": {"reason", "by", "at"}}`. Keys limited to the waivable items `quick.lookup, quick.areaFrontage, quick.zone, quick.price, full.differences, full.unconfirmed, full.research, full.sales, full.duplicates, full.couldntCheck, full.pathway` (`sites_gate_waivers_shape`); "the result calculates" (`quick.result`, `full.result`) can never be waived. `full.sales` is the price override's reason and needs an override set. The app requires a 3–300 character reason and sets `by`/`at` on the server. A waiver stays when the site moves back. Request hashes don't read it |
+| gate_waivers | jsonb not null default '{}' | Package A2. Gate items waived with a reason, keyed by item id: `{"full.sales": {"reason", "by", "at"}}`. Keys limited to the waivable items `quick.lookup, quick.areaFrontage, quick.zone, quick.price, full.differences, full.unconfirmed, full.research, full.sales, full.duplicates, full.couldntCheck, full.pathway` and (C3) `offer.verdict, offer.certificate, offer.contract, offer.readings, offer.contributions, offer.terms, offer.demolition, offer.build, offer.streetLots, offer.flood, offer.openItems, offer.pack` (`sites_gate_waivers_shape`); "the result calculates" (`quick.result`, `full.result`, `offer.result`) can never be waived. `offer.verdict` also has `covers`: the no-go reasons it was given for; a new one reopens the item. `full.sales` is the price override's reason and needs an override set. The app requires a 3–300 character reason and sets `by`/`at` on the server. A waiver stays when the site moves back. Request hashes don't read it |
 | pathway_decision | jsonb | Pathway engine P4 (migration `20261219083847_pathway_decision`, staging and production 19 Dec 2026). Null until a pathway is adopted. `{pathway, route, recommended, reason, lots, before, wrote, by, at}`: `recommended` is the option recommended at the time ("semi_torrens:DA"), `reason` is set when another was chosen, `before` holds the values replaced (for Undo, including the withdrawn price reason) and `wrote` the values written, the pathway's rules and `gfaAccepted`. Shape and keys are checked by the database, contents by `src/lib/sites/adopted.ts` |
 | research_status | text check in ('none','requested','running','done','failed') | |
 | visibility | text check in ('private','organisation') | default private |
@@ -187,7 +187,21 @@ Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026
 | applied | jsonb null | C2a: `{before, wrote, by, at}` for Undo, with optional `previous`, `edited`, `changes` as for quotes; `scenarios.lender_terms_id` says which is applied |
 | file_path | text | Storage path of the uploaded document |
 
+### site_offers (Package C3)
+Migration `20261224100000_c3_offer_pack`: applied to staging (24 Dec 2026); production awaits approval. At most one row per site, created on the first save. Admins and Analysts who can read the site read it; Admins and the owner write; Viewers get nothing (it holds the walk-away margin). No personal details. The engine request and list values don't read it.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| org_id, site_id | uuid | `site_id` unique |
+| target_margin_pct | numeric null | 5–50; null = the organisation's target |
+| min_margin_pct | numeric null | 0–50, at most the target; null = 15% |
+| conditions | jsonb | `[{"key", "text", "include", "custom"}]`; `text` null = the suggested wording |
+| risks | jsonb | `{"<risk key>": {"mitigation"}}`, edited ones only |
+| updated_by | uuid | |
+
 ### reports
+Package C3 stores each saved offer pack here (`kind = 'offer_pack'`): one row per version, `snapshot` = `{schema, basis, savedOn, content}`, PDF at `{org}/{site}/{id}.pdf` in the private bucket `site-reports` (PDF only, 5 MB, never replaced). A pack can't be published or shared by link, and its version, snapshot and path are locked. Its row follows the read rule for unpublished reports; the PDF opens for Admins (2FA) and the site's owner only.
+
 | Column | Type | Notes |
 | --- | --- | --- |
 | org_id, site_id, scenario_id | uuid | |
@@ -197,6 +211,8 @@ Migration `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026
 | published | boolean | |
 | public_token | text null unique | random, for share links |
 | public_expires_at | timestamptz null | |
+| kind | text not null default 'report' | C3: `report` or `offer_pack`; locked |
+| created_by | uuid null | C3: who saved it |
 
 ### audit_log
 | Column | Type | Notes |

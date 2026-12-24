@@ -831,11 +831,22 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(readerQuote).not.toContain('data-testid="firm-up-');
     });
 
-    it("Prior to offer: site evidence (C2b), what's coming, and the checklist, for every role", async () => {
+    it("Prior to offer: the offer pack (C3) for the owner to edit, Analysts to read, and never in a Viewer's page", async () => {
+      const at = `/sites/${w.a.sharedSite}/prior`;
+      const owner = (await get(at, await cookieFor(w.users.aAnalyst1))).body;
+      for (const id of ['id="offer-pack"', 'data-testid="offer-conditions"', 'data-testid="offer-risks"', 'data-testid="save-offer"', 'id="offer-target"']) expect(owner).toContain(id);
+      const reader = (await get(at, await cookieFor(w.users.aAnalyst2))).body;
+      expect(reader).toContain('id="offer-pack"');
+      for (const id of ['data-testid="save-offer"', 'id="offer-target"', 'data-testid="check-pack"']) expect(reader).not.toContain(id);
+      const viewer = (await get(at, await cookieFor(w.users.aViewer))).body;
+      expect(viewer).not.toContain('id="offer-pack"');
+      // Nothing of it in the page's data either.
+      expect(viewer).not.toMatch(/walk-away|Walk-away|offer\.verdict/);
+    });
+
+    it("Prior to offer: site evidence (C2b) and the checklist, for every role", async () => {
       for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
         const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
-        expect(text(page.body)).toContain("Coming next");
-        expect(text(page.body)).toContain("The offer pack (max offer");
         for (const id of ['id="precedents"', 'id="street-lots"', 'id="proposed-lots"', 'id="flood"', 'data-testid="flood-lines"']) expect(page.body).toContain(id);
         expect(page.body).toContain('data-testid="prior-items"');
         expect(text(page.body)).toContain("Sites›A shared›Prior to offer");

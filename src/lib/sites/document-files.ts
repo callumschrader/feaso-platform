@@ -1,10 +1,11 @@
 /**
  * Removing uploaded files (Package C1). Files live in storage, not in the
- * database, so deleting a site's rows would leave them behind: they go first.
+ * database, so deleting a site's rows would leave them behind: they go first,
+ * the offer packs' PDFs (C3) included.
  * Takes the user's RLS client. Tested against staging.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BUCKET } from "../documents/files.ts";
+import { BUCKET, REPORT_BUCKET } from "../documents/files.ts";
 import { readArchive } from "./archive.ts";
 import type { Json } from "./types.ts";
 
@@ -21,12 +22,15 @@ export async function fileGone(db: SupabaseClient, path: string): Promise<boolea
 /** Deletes every file of a site. False when any is, or may be, left. */
 export async function removeSiteFiles(db: SupabaseClient, orgId: string, siteId: string): Promise<boolean> {
   const folder = `${orgId}/${siteId}`;
-  const bucket = db.storage.from(BUCKET);
-  const files = await bucket.list(folder, { limit: 1000 });
-  if (files.error) return false;
-  if (files.data.length && (await bucket.remove(files.data.map((f) => `${folder}/${f.name}`))).error) return false;
-  const left = await bucket.list(folder, { limit: 1 });
-  return !left.error && left.data.length === 0;
+  for (const name of [BUCKET, REPORT_BUCKET]) {
+    const bucket = db.storage.from(name);
+    const files = await bucket.list(folder, { limit: 1000 });
+    if (files.error) return false;
+    if (files.data.length && (await bucket.remove(files.data.map((f) => `${folder}/${f.name}`))).error) return false;
+    const left = await bucket.list(folder, { limit: 1 });
+    if (left.error || left.data.length) return false;
+  }
+  return true;
 }
 
 export type OldFiles = { siteId: string; name: string; files: number; bytes: number; since: string };

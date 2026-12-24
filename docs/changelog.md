@@ -1,5 +1,16 @@
 # Changelog
 
+## Package C3: the offer pack (24 Dec 2026, branch `package-c3`)
+
+Plan approved 24 Dec 2026 with one change (`docs/plans/package-c3-offer-pack.md` §11). No `ENGINE_VERSION` or `LIST_VERSION` bump, no recalculation or backfill; request hashes, benchmarks, verdicts and To resolve counts unchanged. No paid calls.
+- **Offer pack** on Prior to offer: the max offer (land price at the target margin, by default the organisation's) and the walk-away price (at the minimum margin, 15% by default) beside the price entered, each with margin, profit, equity, total cost and equity IRR. Both margins are editable per site and affect the pack only. Where the loan would pass the lender's limit, the extra equity is shown.
+- **Recommended conditions** worked out from what's open (allowances not firmed up, reviews, expired quotes and terms, documents, unconfirmed measurements, title findings, flood, planning). Each can be edited and has an "Include in offer" tick; you can add your own. "Copy conditions" gives the ticked ones without any figures.
+- **Risk register:** ranked HIGH, MEDIUM, LOW, with the effect on the figures and an editable mitigation.
+- **PDF:** "Save offer pack" freezes a version (summary, conditions, risks, assumptions and sources) in the private bucket `site-reports`. Only Admins and the site's owner open it, through a 60-second link, audited. Every page says it's internal. No sale addresses or user names; contact details are stripped from typed text, which is shown for checking first.
+- **Gate Prior to offer → Offer made:** 13 items. A saved, ticked condition clears an ordinary open item, never a deal-breaker (owner, 24 Dec 2026): a No-go needs a waiver with a reason, and a new deal-breaker reopens it. The prices calculating can't be waived. Sites already at Offer made or Acquired stay there.
+- **Deleting a site** removes its packs' PDFs too.
+- **Migration** `20261224100000_c3_offer_pack` (`site_offers`; `reports.kind`, `created_by`; bucket `site-reports`; 12 waiver keys): applied to staging 24 Dec 2026. Production waits for the owner's approval.
+
 ## Fix: gate items that couldn't be resolved, and dead links (24 Dec 2026, branch `fix-gate-targets`)
 
 No migration, no `ENGINE_VERSION` bump, no recalculation; request hashes and benchmarks unchanged. `LIST_VERSION` 3: a site's list values show "—" until it's next opened or saved.

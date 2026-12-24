@@ -17,6 +17,8 @@ export const KIND_LABELS: Record<DocumentKind, string> = {
 };
 
 export const BUCKET = "site-documents";
+/** Offer pack PDFs (C3): private too, written by the server only. */
+export const REPORT_BUCKET = "site-reports";
 export const MIME_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
 export type DocumentMime = (typeof MIME_TYPES)[number];
 const EXT: Record<DocumentMime, string> = { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" };

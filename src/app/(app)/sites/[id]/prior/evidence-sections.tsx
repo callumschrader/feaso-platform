@@ -47,6 +47,7 @@ export async function EvidenceSections({ siteId, token, bundle, editable, author
 
       <Section
         title="Street lot survey"
+        id="street-survey"
         intro={
           usesPattern
             ? "The semi-detached lot pattern tests compare the proposed lots with the street's. The limit is the smallest lot counted; if only one or two lots are as small as yours, the test is Unconfirmed."

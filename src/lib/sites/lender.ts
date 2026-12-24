@@ -163,7 +163,7 @@ export function feesDollars(d: TermsDraft, debt: number, months: number): number
 type Run = { debt: number; loan: number; caps: Partial<Record<Binding, number>>; fees: number; estab: number; equity: number; months: number };
 
 /** The core inputs as the feasibility uses them, or null when they're incomplete. */
-function coreOf(bundle: SiteBundle) {
+export function coreOf(bundle: SiteBundle) {
   try {
     const req = buildEngineRequest(bundle);
     return withRisk(getModule(devTypeOf(bundle) ?? "duplex").toCoreInputs(req.inputs), req.checks);
@@ -270,6 +270,17 @@ export function termsChanges(prev: TermsDraft, next: TermsDraft): string[] {
 }
 
 export const appliedTerms = (bundle: SiteBundle): TermsRow | null => (bundle.lenderTerms ?? []).find((t) => t.id === bundle.scenario?.lender_terms_id && readApplied(t.applied)) ?? null;
+
+/** How far the loan at a purchase price is over the lender's tightest limit (0 when it fits, or no terms are applied): the extra equity needed there (C3). */
+export function overLimitAt(bundle: SiteBundle, core: NonNullable<ReturnType<typeof coreOf>>, purchase: number): number {
+  const t = appliedTerms(bundle);
+  if (!t) return 0;
+  const at = purchase === core.purchase ? core : { ...core, purchase, dutyOverride: 0 };
+  const r = calc(at);
+  const { caps } = runAt(at, { ...draftOf(t), rate: core.rate }, core.lvr);
+  const over = Math.max(0, ...Object.values(caps).map((c) => r.debt + r.interest + r.fees - c!));
+  return over >= OVER_LIMIT ? over : 0;
+}
 
 export type TermsFlag = { kind: "expired" | "term" | "limit"; text: string; short: string };
 /** A loan this far over a limit is flagged (A$). */

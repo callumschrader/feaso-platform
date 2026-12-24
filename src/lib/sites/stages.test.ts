@@ -22,8 +22,8 @@ describe("stages", () => {
   it("forward moves pass every gate on the way; back moves pass none", () => {
     expect(gatesCrossed("screening", "full")).toEqual(["quick"]);
     expect(gatesCrossed("full", "prior_to_offer")).toEqual(["full"]);
-    expect(gatesCrossed("screening", "offer")).toEqual(["quick", "full"]);
-    expect(gatesCrossed("prior_to_offer", "offer")).toEqual([]);
+    expect(gatesCrossed("screening", "offer")).toEqual(["quick", "full", "offer"]);
+    expect(gatesCrossed("prior_to_offer", "offer")).toEqual(["offer"]);
     expect(gatesCrossed("offer", "acquired")).toEqual([]);
     expect(gatesCrossed("offer", "screening")).toEqual([]);
     expect(gatesCrossed("full", "full")).toEqual([]);
