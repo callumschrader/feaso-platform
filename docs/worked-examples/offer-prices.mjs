@@ -1,6 +1,7 @@
 // Max offer and walk-away price, worked example: the Earlwood benchmark at a
 // 20% and a 15% margin on cost. An independent calculation from
 // docs/calc-spec.md (§2–§8). It does NOT use the engine, so it can check it.
+// Signed off by the owner 24 Dec 2026.
 //
 // Run:  node docs/worked-examples/offer-prices.mjs
 

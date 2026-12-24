@@ -88,7 +88,7 @@ One line each: severity, risk, what it does to the figures, mitigation (suggeste
 
 ## 6. Data model
 
-Migration `20261224100000_c3_offer_pack` (applied to staging 24 Dec 2026; production needs the owner's approval).
+Migration `20261224100000_c3_offer_pack` (applied to staging and production 24 Dec 2026, production with the owner's approval).
 
 | Change | Detail |
 | --- | --- |
@@ -140,5 +140,5 @@ Production's organisation target is already 20%; the owner sets staging to 20% i
 - Ticks count once saved, so the gate never reads an unsaved page.
 - Condition wording never states our allowances or the lender's figures, because it's copied to agents. Those show beside it as the source.
 - A Viewer's page gets nothing of the pack, including the gate's items.
-- Worked example: `docs/worked-examples/offer-prices.mjs` (awaiting the owner's sign-off; not a benchmark).
+- Worked example: `docs/worked-examples/offer-prices.mjs` (signed off by the owner 24 Dec 2026; `offer.test.ts` checks against it).
 - Before and after on staging (24 Dec 2026, read-only): the figures in §2 are unchanged; all verdicts and stored max offers identical.
