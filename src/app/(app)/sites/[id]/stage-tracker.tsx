@@ -11,7 +11,7 @@ import type { SinceArchived } from "@/lib/sites/list-block";
 import { stageHref } from "@/lib/sites/routes";
 import { GATE_INTO, nextStage, STAGE_LABELS, STAGE_LINE, stageIndex, type GateKey, type SiteStatus } from "@/lib/sites/stages";
 import { moveStageAction, setWaiverAction } from "./actions";
-import { useLiveStage, useOpenRow } from "./live-stage";
+import { LaterItems, useLiveStage, useOpenRow } from "./live-stage";
 import type { SitePageKey } from "./site-chrome";
 import type { ArchiveView } from "./site-data";
 
@@ -371,11 +371,12 @@ function OtherMoves({ status, from, pending, onMove }: { status: string; from: S
   );
 }
 
-const STATE_WORD: Record<GateItem["state"], string> = { done: "Done", open: "Blocking", waived: "Waived" };
+const STATE_WORD: Record<GateItem["state"], string> = { done: "Done", open: "Blocking", waived: "Waived", info: "Information" };
 const STATE_STYLE: Record<GateItem["state"], string> = {
   done: "border-olive/40 text-olive",
   open: "border-[#8f3a25] font-semibold text-[#8f3a25]",
   waived: "border-[#7a4a0e] text-[#7a4a0e]",
+  info: "border-olive/40 text-olive/75",
 };
 
 /**
@@ -417,7 +418,8 @@ function GatePanel({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const settled = gate.items.filter((i) => i.state !== "open");
+  const settled = gate.items.filter((i) => i.state === "done" || i.state === "waived");
+  const info = gate.items.filter((i) => i.state === "info");
   const save = (item: string, value: string | null) =>
     startTransition(async () => {
       onProblem(null);
@@ -451,6 +453,14 @@ function GatePanel({
           ))}
         </ul>
       )}
+      {info.length > 0 && (
+        <ul className="divide-y divide-olive/10" data-testid="gate-info">
+          {info.map((i) => (
+            <Item key={i.id} i={i} pending={pending} waiving={waiving} reason={reason} setReason={setReason} setWaiving={setWaiving} save={save} />
+          ))}
+        </ul>
+      )}
+      <LaterItems items={gate.later} />
       {settled.length > 0 && (
         <details>
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Done or waived ({settled.length})</summary>
@@ -509,6 +519,7 @@ function Item({
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded border px-1.5 text-xs ${STATE_STYLE[i.state]}`}>{STATE_WORD[i.state]}</span>
         <span className="font-medium">{i.label}</span>
+        {i.state === "info" && <span className="text-xs text-olive/70">(doesn&apos;t block the move)</span>}
         {!i.waivable && i.state === "open" && <span className="text-xs text-olive/70">(can&apos;t be waived)</span>}
       </div>
       {i.items.length > 0 ? (

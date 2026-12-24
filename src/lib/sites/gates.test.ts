@@ -172,12 +172,13 @@ describe("the quick gate", () => {
     b.planning = null;
     b.site = { ...b.site, permissibility: "Check" };
     const g = gatesOf(b);
-    expect(item(g, "quick", "quick.lookup")).toMatchObject({ state: "open", detail: "Planning lookup not run yet", href: `/sites/${b.site.id}/research#research` });
+    expect(item(g, "quick", "quick.lookup")).toMatchObject({ state: "open", detail: "Planning lookup not run yet", href: `/sites/${b.site.id}/research#planning` });
     // The benchmark scenario is in full mode: fields link to Site and planning.
     expect(item(g, "quick", "quick.areaFrontage")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/full/site#field-siteArea` });
     expect(item(g, "quick", "quick.areaFrontage").detail).toMatch(/^Site area 624 m²: .* \(and 1 more\)$/);
-    // The zone came from the lookup unconfirmed: that item comes first.
-    expect(item(g, "quick", "quick.zone")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/full/site#site-zone` });
+    // The zone came from the lookup unconfirmed: the next gate holds that, so only permissibility is listed.
+    expect(item(g, "quick", "quick.zone").items.map((i) => i.id)).toEqual(["gaps:permissibility"]);
+    expect(item(g, "full", "full.unconfirmed").items.map((i) => i.id)).toContain("unconfirmed:zone");
     b.site = { ...b.site, field_meta: {} };
     b.scenario = { ...b.scenario!, mode: "quick" };
     expect(item(gatesOf(b), "quick", "quick.zone").href).toBe(`/sites/${b.site.id}/quick#q-permit`);
@@ -191,6 +192,24 @@ describe("the quick gate", () => {
     // The very same items as the overview's To resolve list.
     for (const i of af.items) expect(g.resolve.items).toContainEqual(i);
     for (const k of ["quick", "full"] as const) for (const i of g.gates[k].items) if (i.state !== "open") expect(i.items).toEqual([]);
+  });
+
+  it("a blank planning control never holds it (information only); the full gate does, and it can't be waived", () => {
+    const b = ready();
+    b.site = { ...b.site, controls: { ...(b.site.controls as object), minLot: { value: null, source: "Not yet entered", accepted: false } } };
+    const g = gatesOf(b);
+    expect(g.gates.quick.open).toBe(0);
+    expect(item(g, "quick", "quick.result").detail).toMatch(/figures calculate\. No verdict/);
+    expect(g.gates.quick.later.map((i) => i.short)).toEqual(["Min lot size for dual occupancy — not entered"]);
+    const full = item(g, "full", "full.result");
+    expect(full).toMatchObject({ state: "open", waivable: false });
+    expect(full.items.map((i) => i.href)).toEqual([`/sites/${b.site.id}/full/site#field-minLot`]);
+  });
+
+  it("a site without a price still can't calculate, and says where", () => {
+    const b = ready();
+    b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), purchase: undefined } as never };
+    expect(item(gatesOf(b), "quick", "quick.result")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/quick#q-purchase` });
   });
 
   it("an address that's missing comes first", () => {

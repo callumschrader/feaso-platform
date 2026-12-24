@@ -115,6 +115,22 @@ describe("saving a tab", () => {
     expect((await audit("sites", w.a.sharedSite)).some((x) => x.detail.changed?.includes("controls"))).toBe(true);
   });
 
+  it("\"no minimum\" is stored as such (not 0) and leaves the test out of the stored results; then a value replaces it", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    const was = (await siteRow(w.a.sharedSite)).controls as Record<string, unknown>;
+    const save = async (minLot: unknown) => saveEdit(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), "site", { controls: { minLot } });
+    const tests = async () => ((must(await w.admin.from("scenarios").select("results").eq("id", w.a.scenarioShared).single(), "results").results as unknown as { standards: { id: string }[] }).standards).map((t) => t.id);
+    const none = { value: null, source: "LEP: no minimum lot size", accepted: true, none: true };
+    expect((await save({ ...none, source: null })).ok).toBe(false);
+    expect(await save(none)).toEqual({ ok: true });
+    expect(((await siteRow(w.a.sharedSite)).controls as Record<string, unknown>).minLot).toEqual(none);
+    expect(await tests()).not.toContain("siteArea");
+    expect(await save({ ...(was.minLot as object), accepted: true })).toEqual({ ok: true });
+    expect(((await siteRow(w.a.sharedSite)).controls as Record<string, unknown>).minLot).toMatchObject({ value: 450 });
+    expect(await tests()).toContain("siteArea");
+  });
+
   it("a checklist allowance is saved, costed in the stored results, and refused when incomplete", async () => {
     const db = w.users.aAnalyst1.client;
     const me = actor(w.users.aAnalyst1, "analyst");

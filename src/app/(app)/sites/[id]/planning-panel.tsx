@@ -175,6 +175,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
 
   return (
     <Section
+      id="planning"
       title="Planning lookup"
       intro="Reads the NSW Planning Portal and the NSW cadastre at the site's address (free). What it fills in is marked Unconfirmed until you tick Confirmed on Site & planning, except council rules already checked (marked From rule pack). It never changes a value already there: differences wait below for you to accept or reject."
     >
@@ -184,7 +185,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
             <button type="button" className={buttonClass.secondary} onClick={lookUp} disabled={pending || !hasAddress}>
               {pending && !busyField ? "Looking up… (about 20 seconds)" : view ? "Look up planning again" : "Look up planning"}
             </button>
-            {!hasAddress && <Note>Add the site&apos;s address on Site &amp; planning first.</Note>}
+            {!hasAddress && <Note>Add the site&apos;s address first.</Note>}
           </div>
         )}
         {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -200,7 +201,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
             {view.error && (
               <Notice tone="error">
                 <p>{view.error}</p>
-                {view.candidates.length > 0 && <p className="mt-1">Did you mean: {view.candidates.join("; ")}? Correct the address on Site &amp; planning and look up again.</p>}
+                {view.candidates.length > 0 && <p className="mt-1">Did you mean: {view.candidates.join("; ")}? Correct the address and look up again.</p>}
               </Notice>
             )}
 

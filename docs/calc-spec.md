@@ -279,7 +279,7 @@ Other input rules: all numeric inputs ≥ 0; months, `dwellings` and `sold` are 
 
 Optional site keys for the duplex module, sent only after a pathway is adopted. Without them, requests and results are unchanged, so `ENGINE_VERSION` stays 1.2.0.
 - `pathway: "semi_torrens"`: the tests are named for a semi-detached pair. The quick screen's gating tests include each lot's size.
-- `omit`: leaves out tests the pathway has no rule for (`siteArea`, `frontage`, `subdivision`). A semi-detached pair never has the dual occupancy's minimum site area.
+- `omit`: leaves out tests the pathway has no rule for (`siteArea`, `frontage`, `subdivision`). A semi-detached pair never has the dual occupancy's minimum site area. Also sent, by either module, for a minimum recorded as "No minimum (council has none)" (owner, 24 Dec 2026): the test is left out rather than compared with 0.
 - `frontageBasis`: `"each"` tests half the frontage against the minimum for each lot (equal lots). `"width"` means `frontage` is the width at the building line.
 - `maxGfa`: a floor area limit for both dwellings, in place of site area × FSR. For complying development: 25% of the lot + 300 m² (the rule pack's formula), less 18 m² per dwelling for a second car space.
 - `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal.

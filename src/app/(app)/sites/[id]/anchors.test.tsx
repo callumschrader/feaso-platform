@@ -1,43 +1,33 @@
 /**
- * Every To resolve item's "Go to it" must land on something: an anchor, and an
+ * Every To resolve item's and gate item's "Go to it" must land on something: an anchor, and an
  * element with that id on the page it names. Renders each Full feasibility
  * step (the editor and the read-only view) and the quick screen on the
  * server, as the page does, and looks for the id in the HTML. Items that
  * point to other pages (Research, Prior to offer, a document) are checked
  * against the ids those pages' source files set.
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { evaluateSite } from "@/lib/sites/results";
-import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { benchmarkBundle, CONTROLS } from "@/lib/sites/test-bundle";
-import type { ResolveItem } from "@/lib/sites/to-resolve";
-import { FULL_STEPS, type FullStep } from "@/lib/sites/routes";
-import type { SiteBundle } from "@/lib/sites/types";
+import { validateDocument } from "@/lib/documents/validate";
+import { CERTIFICATE_ANSWER } from "@/lib/documents/test-documents";
+import { planAdopt } from "@/lib/sites/adopt";
+import type { StepDocument } from "@/lib/sites/document-review";
+import { planTerms, solveTerms, termsColumns, type TermsDraft } from "@/lib/sites/lender";
+import { pathwayEvaluation } from "@/lib/sites/pathways";
+import { planQuote } from "@/lib/sites/quotes";
+import { ALLOWANCE_ITEM, PRICE_EVIDENCE_ITEM, type ResolveItem } from "@/lib/sites/to-resolve";
+import { FULL_STEPS } from "@/lib/sites/routes";
+import type { DocumentRunRow, Json, QuoteRow, SiteBundle, TermsRow } from "@/lib/sites/types";
 
-let pathname = "/";
-vi.mock("next/navigation", () => ({
-  usePathname: () => pathname,
-  useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {}, prefetch: () => {} }),
-  useSearchParams: () => new URLSearchParams(),
-  notFound: () => {
-    throw new Error("notFound");
-  },
-  redirect: () => {
-    throw new Error("redirect");
-  },
-}));
+vi.mock("next/navigation", () => import("./test-nav"));
 // Server actions: never called while rendering.
 vi.mock("./actions", () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({ ok: true })) }));
 
-const { SiteWorkspace } = await import("./workspace");
-const { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel } = await import("./panels");
-const { LiveStage } = await import("./live-stage");
-const { siteGates } = await import("@/lib/sites/gates");
+const { CASES, quickDone, siteFor } = await import("./test-gate-links");
+const { landing, pageHtml, sourceIds, stageOf } = await import("./test-pages");
 
-const NOW = new Date("2026-12-22T00:00:00Z");
 const AT = "2026-12-07T10:00:00.000Z";
 const SOURCE = (s: string) => ({ source: s, sourceUrl: "https://portal.spatial.nsw.gov.au/x", accepted: false, runId: "run-1", at: AT });
 const fact = (value: string | number) => ({ value, source: "NSW Planning Portal", sourceUrl: null, authority: "map", accepted: false, runId: "run-1", at: AT, by: null });
@@ -113,6 +103,37 @@ function engineSite(mode: "full" | "screening"): SiteBundle {
   return { ...b, scenario: { ...b.scenario!, mode: mode === "full" ? "full" : "quick" } };
 }
 
+/** A site with money and a document to look at: an expired quote and term sheet, a contributions list that no longer matches, a reading to review. */
+function moneySite(): SiteBundle {
+  const ctx = { userId: "u1", at: AT };
+  const b = benchmarkBundle(0, { inputs: { contrib: 40000 } });
+  const quote = planQuote(b, { scope: "build", amount: 1450000, gst: "ex", floorArea: null, issued: null, expires: "2026-12-01", includes: ["external", "prelims"], hazmat: null, allowance: null }, ctx);
+  if (!quote.ok) throw new Error(quote.error);
+  const draft: TermsDraft = { lender: "Example Bank", limit: 2500000, lcr: 75, lcrBasis: "incl_finance", lvr: 65, lvrBasis: "grv_inc_gst", rate: 9.25, estabPct: 1.5, linePct: 1, fees: [], term: 24, presales: null, equity: null, conditions: [], issued: "2026-10-10", expires: "2026-12-01" };
+  const solved = solveTerms(b, draft);
+  if (!solved.ok) throw new Error(solved.error);
+  const items = [{ id: "a", label: "A", amount: 30833, basis: "fixed", source: "x", sourceUrl: null, checked: "2026-12-01" }];
+  const step: StepDocument = { schema: 1, promptVersion: "t", model: "m", fallbackModel: null, kind: "certificate", pages: [1], output: validateDocument(CERTIFICATE_ANSWER, [1, 2, 3, 4, 5, 6, 7, 8]).output, issues: [], review: null };
+  return {
+    ...b,
+    scenario: { ...b.scenario!, contributions: { items, by: "u", at: AT } as unknown as Json, lender_terms_id: "t1" },
+    quotes: [{ id: "q1", scope: "build", status: "applied", expires_on: "2026-12-01", amount_ex_gst: 1450000, applied: quote.plan.record as unknown as Json } as unknown as QuoteRow],
+    lenderTerms: [{ id: "t1", applied: planTerms(b, solved.solved, ctx).record as unknown as Json, ...termsColumns(draft) } as unknown as TermsRow],
+    documentRuns: [{ id: "run-d", document_id: "d", status: "ok", error: null, started_at: AT, updated_at: AT, step_document: step as unknown as Json } as DocumentRunRow],
+  };
+}
+
+/** Randwick with a pathway adopted, then a dearer build: the levy moved, the price has no evidence, the front setback needs measuring. */
+async function adoptedSite(): Promise<SiteBundle> {
+  const looked = quickDone(await siteFor(CASES.find((c) => c.pack === "RANDWICK")!, "full", "looked up"));
+  const b: SiteBundle = { ...looked, site: { ...looked.site, site_area_m2: 700, frontage_m: 18 }, scenario: { ...looked.scenario!, inputs: { ...(looked.scenario!.inputs as object), priceOverride: 2_900_000 } as Json } };
+  const ev = pathwayEvaluation(b, "2026-12-22");
+  if (ev?.state !== "evaluated") throw new Error("not evaluated");
+  const adopted = planAdopt(b, ev, ev.ranking[0], null, { userId: "u1", at: AT })!.bundle;
+  const inputs = adopted.scenario!.inputs as Record<string, number>;
+  return { ...adopted, scenario: { ...adopted.scenario!, inputs: { ...inputs, buildRate: 6000 } as Json } };
+}
+
 const SITES: [string, SiteBundle][] = [
   ["unconfirmed, full", unconfirmedSite("full")],
   ["unconfirmed, quick screen", unconfirmedSite("screening")],
@@ -121,57 +142,12 @@ const SITES: [string, SiteBundle][] = [
   ["no sales", benchmarkBundle(1, { sales: [], inputs: { priceOverride: 0 } })],
   ["engine, full", engineSite("full")],
   ["engine, quick screen", engineSite("screening")],
+  ["money and documents", moneySite()],
+  ["adopted pathway", await adoptedSite()],
+  ["low and mid-rise area to check", await siteFor(CASES.find((c) => c.name === "Inner West, LMR")!, "full", "blank")],
 ];
 
-const resultsOf = (b: SiteBundle) => evaluateSite(b, NOW);
-const TODAY = "2026-12-22";
-const stageOf = (b: SiteBundle) => siteGates(b, resultsOf(b), TODAY);
 const itemsOf = (b: SiteBundle) => stageOf(b).resolve.items;
-
-function split(href: string): { path: string; anchor: string } {
-  const i = href.indexOf("#");
-  return i < 0 ? { path: href, anchor: "" } : { path: href.slice(0, i), anchor: href.slice(i + 1) };
-}
-
-function withLive(b: SiteBundle, node: React.ReactNode): string {
-  const stage = stageOf(b);
-  return renderToStaticMarkup(
-    <LiveStage resolve={stage.resolve} gates={stage.gates}>
-      {node}
-    </LiveStage>,
-  );
-}
-
-/** The HTML of one page, as an editor and as someone who can't edit (both get "Go to it"). */
-function pageHtml(b: SiteBundle, path: string): string[] {
-  pathname = path;
-  const id = b.site.id;
-  const results = resultsOf(b);
-  const inputs = buildEngineRequest(b).inputs as Record<string, unknown>;
-  const full = path.match(/\/full\/([a-z]+)$/);
-  if (full?.[1] === "pathway") return [readFileSync(join(process.cwd(), "src/app/(app)/sites/[id]/pathway-step.tsx"), "utf8")];
-  if (full) {
-    const step = full[1] as FullStep;
-    const editor = withLive(b, <SiteWorkspace bundle={b} token="t" view="full" step={step} results={results} source="saved" stale={false} planning={null} pathway={<div id="pathway-options" />} />);
-    const panel = { bundle: b, inputs, proposedHeight: 8.5, results };
-    const Panel = { site: SitePanel, product: ProductPanel, costs: CostsPanel, finance: FinancePanel, pathway: null, sales: null }[step];
-    // As full/[step]/page.tsx: the read-only Finance step has the results section after the panel.
-    const readOnly =
-      step === "sales" ? withLive(b, <SalesPanel {...panel} canSeeLicensed />) : step === "finance" ? withLive(b, <><FinancePanel {...panel} /><section id="results" /></>) : Panel ? withLive(b, <Panel {...panel} />) : "";
-    return readOnly ? [editor, readOnly] : [editor];
-  }
-  if (path === `/sites/${id}/quick`) return [withLive(b, <SiteWorkspace bundle={b} token="t" view="quick" step="site" results={results} source="saved" stale={false} planning={null} />)];
-  throw new Error(`no renderer for ${path}`);
-}
-
-/** ids set literally in a page's own source files (Research, Prior to offer, a document review). */
-function sourceIds(dir: string): Set<string> {
-  const root = join(process.cwd(), "src/app/(app)/sites/[id]");
-  const files = [...readdirSync(join(root, dir), { recursive: true }).map((f) => join(root, dir, String(f))), join(root, "planning-panel.tsx"), join(root, "research-panel.tsx"), join(root, "panels.tsx")].filter((f) => f.endsWith(".tsx"));
-  const ids = new Set<string>();
-  for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/\bid="([a-z0-9-]+)"/g)) ids.add(m[1]);
-  return ids;
-}
 
 describe("To resolve: every Go to it lands on a row", () => {
   for (const [name, b] of SITES) {
@@ -180,37 +156,23 @@ describe("To resolve: every Go to it lands on a row", () => {
       const id = b.site.id;
       it("has items to check", () => expect(items.length).toBeGreaterThan(0));
 
-      const cache = new Map<string, string[]>();
-      const html = (path: string) => cache.get(path) ?? (cache.set(path, pageHtml(b, path)), cache.get(path)!);
-      const otherPage = (path: string) => (path.startsWith(`/sites/${id}/research`) ? "research" : path.startsWith(`/sites/${id}/prior`) ? "prior" : null);
-
-      for (const item of items as ResolveItem[]) {
-        it(`${item.id} → ${item.href.replace(id, ":id")}`, () => {
-          const { path, anchor } = split(item.href);
-          expect(anchor, `${item.id} links to ${item.href} with no anchor`).not.toBe("");
-          const other = otherPage(path);
-          if (other) {
-            expect(sourceIds(other).has(anchor) || sourceIds(other === "prior" ? "prior" : "research").has(anchor), `no id="${anchor}" on the ${other} page`).toBe(true);
-            return;
-          }
-          const pages = html(path);
-          const kinds = pages.length > 1 ? ["editor", "read-only view"] : ["editor"];
-          const missing = kinds.filter((_, i) => !pages[i].includes(`id="${anchor}"`));
-          expect(missing, `no id="${anchor}" on ${path.replace(id, ":id")}`).toEqual([]);
-        });
+      const lands = landing(b);
+      for (const item of items as ResolveItem[]) it(`${item.id} → ${item.href.replace(id, ":id")}`, () => expect(lands(item.href)).toBeNull());
+      for (const gate of ["quick", "full"] as const) {
+        for (const g of stageOf(b).gates[gate].items) if (g.href) it(`gate item ${g.id} → ${g.href.replace(id, ":id")}`, () => expect(lands(g.href!)).toBeNull());
       }
     });
   }
 
-  it("lists every kind of item at least once across the sites", () => {
+  it("covers every kind of item To resolve can list: a new kind needs a site above", () => {
+    const source = readFileSync("src/lib/sites/to-resolve.ts", "utf8");
+    // Each `id:` in the source, up to its first variable, and the two named by constants.
+    const kinds = [...source.matchAll(/\bid: (?:"([^"]+)"|`([^`$]+))/g)].map((m) => m[1] ?? m[2]).concat(PRICE_EVIDENCE_ITEM, ALLOWANCE_ITEM);
+    expect(kinds.length).toBeGreaterThan(25);
     const ids = SITES.flatMap(([, b]) => itemsOf(b).map((i) => i.id));
-    const kinds = [
-      "unconfirmed:siteArea", "unconfirmed:maxFSR", "unconfirmed:zone", "unconfirmed:location", "unconfirmed:check:", "unconfirmed:fact:", "unconfirmed:sale:",
-      "gaps:address", "gaps:zone", "gaps:permissibility", "gaps:purchase", "gaps:engine:",
-      "flags:check:", "flags:fail:", "flags:variation:", "flags:allowance:", "flags:permissibility", "flags:Address not yet", "flags:No sales evidence", "flags:Retained dwelling",
-      "differences:planning:", "differences:research:", "duplicates:", "pathway:assessment",
-    ];
-    for (const k of kinds) expect(ids.some((i) => i.startsWith(k)), k).toBe(true);
+    expect([...new Set(kinds)].filter((k) => !ids.some((i) => i.startsWith(k)))).toEqual([]);
+    // Kinds that share a prefix with others.
+    for (const k of ["unconfirmed:siteArea", "unconfirmed:maxFSR", "unconfirmed:zone", "unconfirmed:location", "flags:Address not yet", "flags:No sales evidence", "flags:Retained dwelling"]) expect(ids.some((i) => i.startsWith(k)), k).toBe(true);
   });
 
   it("the Location row has the map link, opening in a new tab, in the editor and the read-only view", () => {

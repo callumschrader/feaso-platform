@@ -15,7 +15,7 @@ import { evaluateSite, type StoredResults } from "@/lib/sites/results";
 import { fullHref, stepNeighbours, STEP_LABELS, type FullStep } from "@/lib/sites/routes";
 import type { SiteBundle } from "@/lib/sites/types";
 import { saveTabAction, setVariationAction } from "./actions";
-import { QuickCloseOut, StepCloseOut, usePublishLive } from "./live-stage";
+import { QuickCloseOut, QuickLater, StepCloseOut, usePublishLive } from "./live-stage";
 import { StepRail } from "./step-rail";
 import { RowGroup, RowNote, ValueRow } from "./value-row";
 import { DuplicatePairs } from "./duplicates";
@@ -150,6 +150,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" data-view="quick">
           <div className="min-w-0 space-y-6">
             <QuickCloseOut />
+            <QuickLater />
             {planning}
             {form}
             {saveBar()}

@@ -23,7 +23,7 @@ import { riskAllowances, type RiskAllowance } from "../engine/core/risk.ts";
 import { sourceExpired } from "../rules/label.ts";
 import { adoptedRequest, controlKeysOf } from "./adopted.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
-import { ALL_CONTROL_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
+import { ALL_CONTROL_KEYS, NO_MINIMUM_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
 export const DEFAULT_TARGET_MARGIN_PCT = 20;
 
@@ -84,6 +84,7 @@ export function targetMarginPct(defaults: Json, devType: AppDevType | null = "du
 /**
  * controls jsonb → { key: entry } for every known control. A value from a rule
  * pack past its recheck-by date reads as unconfirmed, whatever is stored (P2).
+ * "No minimum" (`none`) is kept only on a minimum without a value.
  */
 export function readControls(controls: Json): Record<string, ControlEntry> {
   const out: Record<string, ControlEntry> = {};
@@ -95,6 +96,7 @@ export function readControls(controls: Json): Record<string, ControlEntry> {
         value: num(e.value) ?? null,
         source: typeof e.source === "string" ? e.source : null,
         accepted: e.accepted !== false && typeof e.source === "string" && sourceExpired(e.source) ? false : typeof e.accepted === "boolean" ? e.accepted : null,
+        ...(e.none === true && num(e.value) === undefined && NO_MINIMUM_KEYS.includes(k) ? { none: true as const } : {}),
       };
     }
   }
@@ -120,6 +122,22 @@ export function unconfirmedKeys(bundle: SiteBundle): string[] {
 export function controlKeysFor(bundle: SiteBundle): readonly ControlKey[] {
   return devTypeOf(bundle) === "townhouses" ? configFor("townhouses").controlKeys : controlKeysOf(bundle);
 }
+
+/**
+ * The controls the engine can't do without that have neither a value nor "no
+ * minimum" recorded: gaps to fill before Prior to offer. Townhouses don't need
+ * a site area per dwelling, nor a subdivision minimum unless Torrens.
+ */
+export function blankControls(bundle: SiteBundle): ControlKey[] {
+  const c = readControls(bundle.site.controls);
+  const townhouses = devTypeOf(bundle) === "townhouses";
+  const torrens = townhouses && productFromJson(bundle.scenario?.product, "townhouses").stored.title === "Torrens";
+  const optional = (k: ControlKey) => townhouses && (k === "sitePerDwelling" || (k === "minSub" && !torrens));
+  return controlKeysFor(bundle).filter((k) => typeof c[k]?.value !== "number" && !c[k]?.none && !optional(k));
+}
+
+/** The standards test each minimum feeds; left out where the council has no minimum (a site area per dwelling is simply not sent). */
+const NONE_TEST: Partial<Record<ControlKey, string>> = { minLot: "siteArea", minFront: "frontage", minSub: "subdivision" };
 
 /**
  * sites.variations → { testId: entry } for the tests the type can vary;
@@ -202,6 +220,9 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   const variations = configFor(devType).variableTests.filter((k) => sought[k]);
   if (variations.length) siteInput.variations = variations;
   Object.assign(siteInput, adoptedRequest(bundle)?.site);
+  // "No minimum": the test is left out, as for a pathway with no such rule. Absent otherwise, so no other request changes.
+  const none = controlKeysFor(bundle).flatMap((k) => (controls[k]?.none && NONE_TEST[k] ? [NONE_TEST[k]] : []));
+  if (none.length) siteInput.omit = [...new Set([...((siteInput.omit as string[] | undefined) ?? []), ...none])];
 
   return { inputs, site: siteInput, checks: readChecks(site.checks) };
 }

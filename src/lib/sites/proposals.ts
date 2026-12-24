@@ -24,6 +24,7 @@ import { AUTHORITY_RANK, AUTHORITY_TEXT, certificateSource, columnAuthority, rea
 import { checkText } from "./format.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
 import { packValues } from "./pack-proposals.ts";
+import { canonicalJson } from "./results.ts";
 import type { ControlKey, Json, SiteBundle, SiteRow } from "./types.ts";
 
 export type ProposalValue = number | string | { s: string; n: string } | { lat: number; lng: number } | Json;
@@ -193,7 +194,10 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
 
 type Current = { empty: boolean; same: boolean; display: string; settled?: boolean };
 
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Key order doesn't count: the database (jsonb) stores keys in its own order. */
+const sameJson = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
+/** A finding's note without the day it was checked: the same finding on another day is no difference. */
+const undated = (note: string) => note.replace(/ ?\(checked \d{4}-\d{2}-\d{2}\)/g, "");
 
 function currentOf(site: SiteRow, p: Proposal): Current {
   if (p.field.startsWith(FACT_FIELD)) {
@@ -237,11 +241,14 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     const s = c?.s ?? "";
     const n = c?.n ?? "";
     // An Issue stays an Issue: a finding only adds to its note, so one already there is nothing new.
-    const same = n === q.n ? s === q.s || s === "Issue" : s === "Issue" && !!q.n && n.includes(q.n);
+    const [mine, theirs] = [undated(n), undated(q.n)];
+    const same = mine === theirs ? s === q.s || s === "Issue" : s === "Issue" && !!theirs && mine.includes(theirs);
     return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": "), settled: settled(readFieldMeta(site.field_meta).checks[p.field.slice(6)]?.authority ?? null, p.authority ?? "map") };
   }
   const c = readControls(site.controls)[p.field as ControlKey];
   const v = c?.value ?? null;
+  // "No minimum" is an answer, not a blank: a value found later waits as a difference.
+  if (c?.none) return { empty: false, same: false, display: "No minimum" };
   return { empty: v === null, same: v !== null && v === p.value, display: v === null ? "" : String(v), settled: v !== null && certificateSource(c?.source) };
 }
 
@@ -283,7 +290,7 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     const was = checks[item];
     const found = p.value as { s: string; n: string };
     // A person's Issue keeps its choice, cost and months, and their note: the finding is added to it.
-    const note = [was?.n?.trim(), was?.n?.includes(found.n) ? "" : found.n].filter(Boolean).join(" ").slice(0, 1000);
+    const note = [was?.n?.trim(), undated(was?.n ?? "").includes(undated(found.n)) ? "" : found.n].filter(Boolean).join(" ").slice(0, 1000);
     set("checks", { ...checks, [item]: was?.s === "Issue" ? { ...was, n: note } : found });
     meta.checks[item] = m;
   } else {

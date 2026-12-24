@@ -22,7 +22,7 @@ import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_TEXT, CONFIRMABLE_FACTS, LMR_TEXT, readFacts, USER_AUTHORITIES, writeFacts } from "./facts.ts";
 import { FIELD_META_KEYS, META_COLUMN, readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { hash53 } from "./results.ts";
-import { type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
+import { NO_MINIMUM, NO_MINIMUM_KEYS, NOT_ENTERED, type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
 
 export { duplexRatesFrom, productFromJson };
 
@@ -51,7 +51,8 @@ type SiteFlagField = (typeof SITE_FLAG_FIELDS)[number];
 type SiteSourceField = (typeof SITE_SOURCE_FIELDS)[number];
 type SiteField = SiteTextField | SiteNumberField | SiteFlagField | SiteSourceField | "permissibility";
 
-export type ControlDraft = { value: number | null; source: string | null; accepted: boolean };
+/** `none`: "No minimum (council has none)"; the value is null, the source says where, and it counts as Confirmed. */
+export type ControlDraft = { value: number | null; source: string | null; accepted: boolean; none?: true };
 
 export type SaleDraft = {
   /** Present for a sale already saved; absent for a new one. */
@@ -177,7 +178,7 @@ const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
   sales: [],
   costs: [],
   finance: [],
-  quick: ["site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS, "permissibility"],
+  quick: ["address", "zone", "site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS, "permissibility"],
 };
 
 const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean; fieldMeta: boolean; facts: boolean }> = {
@@ -186,7 +187,7 @@ const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: 
   sales: { controls: false, checks: false, product: false, sales: true, fieldMeta: false, facts: false },
   costs: { controls: false, checks: false, product: false, sales: false, fieldMeta: false, facts: false },
   finance: { controls: false, checks: false, product: false, sales: false, fieldMeta: false, facts: false },
-  quick: { controls: false, checks: false, product: true, sales: false, fieldMeta: false, facts: false },
+  quick: { controls: false, checks: false, product: true, sales: false, fieldMeta: true, facts: false },
 };
 
 const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
@@ -309,6 +310,9 @@ function parseSale(x: unknown, i: number, errors: string[]): SaleDraft | null {
   return e.length ? null : sale;
 }
 
+/** The Confirmed ticks the quick screen shows: its own fields', and no checklist items. */
+const QUICK_TICKS: readonly string[] = ["zone", "permissibility"];
+
 /** The inputs `tab` may change for a development type. */
 export function tabInputs(tab: EditTab, devType: AppDevType = "duplex"): readonly string[] {
   return tab === "sales" ? [...TAB_INPUTS.sales, ...configFor(devType).extraSaleInputs] : TAB_INPUTS[tab];
@@ -399,6 +403,14 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
           continue;
         }
         const label = cfg.controlLabels[k] ?? k;
+        if (v.none !== undefined && v.none !== false) {
+          const source = text(v.source, `${label} source`, errors);
+          if (v.none !== true || !NO_MINIMUM_KEYS.includes(k as ControlKey)) errors.push(`${label}: "no minimum" isn't available for this standard`);
+          else if (v.value !== null && v.value !== undefined) errors.push(`${label}: clear the value, or untick "${NO_MINIMUM}"`);
+          else if (!source || source === NOT_ENTERED || isPackSource(source)) errors.push(`${label}: say where it says there's no minimum (the LEP or DCP clause, or who at the council)`);
+          controls[k as ControlKey] = { value: null, source, accepted: true, none: true };
+          continue;
+        }
         if (typeof v.accepted !== "boolean") errors.push(`${label}: confirmed must be yes or no`);
         controls[k as ControlKey] = {
           value: number(v.value, label, errors, { max: k === "maxFSR" ? 10 : 1e6 }),
@@ -428,7 +440,10 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
     }
   }
 
-  if (raw.fieldMeta !== undefined) out.fieldMeta = parseTicks(raw.fieldMeta, errors);
+  if (raw.fieldMeta !== undefined) {
+    out.fieldMeta = parseTicks(raw.fieldMeta, errors);
+    if (t === "quick" && (out.fieldMeta.checks || Object.keys(out.fieldMeta.fields ?? {}).some((k) => !QUICK_TICKS.includes(k)))) errors.push("This tab can't change those Confirmed ticks");
+  }
   if (raw.facts !== undefined && parts.facts) out.facts = parseFacts(raw.facts, errors);
   if (raw.adoptedGfa !== undefined) {
     if (typeof raw.adoptedGfa !== "boolean") errors.push("Floor area confirmed: must be yes or no");
@@ -609,6 +624,10 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
     const next: Record<string, Json> = { ...current };
     const before = readControls(site.controls);
     for (const [k, c] of Object.entries(edit.controls)) {
+      if (c.none) {
+        next[k] = { value: null, source: c.source, accepted: true, none: true };
+        continue;
+      }
       let source = c.source;
       // A pack value changed by hand no longer comes from the pack.
       if (isPackSource(source) && source === before[k]?.source && c.value !== before[k]?.value) source = BY_HAND;

@@ -15,7 +15,18 @@ export const TOWNHOUSE_CONTROL_KEYS: readonly ControlKey[] = ["minLot", "sitePer
 /** Every key sites.controls may hold. */
 export const ALL_CONTROL_KEYS: readonly ControlKey[] = ["minLot", "sitePerDwelling", "minFront", "maxFSR", "maxHt", "minSub"];
 
-export type ControlEntry = { value?: number | null; source?: string | null; accepted?: boolean | null };
+/**
+ * `none`: a person recorded that the council has no such minimum, with where it
+ * says so in `source`. Its value stays null (never 0) and it counts as Confirmed.
+ * A null value without it is a blank: not known yet.
+ */
+export type ControlEntry = { value?: number | null; source?: string | null; accepted?: boolean | null; none?: true };
+
+/** The lot and frontage minimums a council may not have. */
+export const NO_MINIMUM_KEYS: readonly ControlKey[] = ["minLot", "minFront", "minSub", "sitePerDwelling"];
+export const NO_MINIMUM = "No minimum (council has none)";
+/** New site's source for a control nobody has entered. */
+export const NOT_ENTERED = "Not yet entered";
 
 export type SiteRow = {
   id: string;

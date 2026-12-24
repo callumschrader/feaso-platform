@@ -26,7 +26,7 @@ import { shownLinks } from "@/lib/research/link-match";
 import { isStandardSplit, totalMonths } from "@/lib/sites/programme";
 import type { ResearchView } from "@/lib/sites/research";
 import type { StoredResults } from "@/lib/sites/results";
-import type { Json, SiteBundle } from "@/lib/sites/types";
+import { NO_MINIMUM, type Json, type SiteBundle } from "@/lib/sites/types";
 
 /**
  * Read-only tab panels for the full feasibility (Phase 4b-1). Values shown
@@ -212,7 +212,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
               id={`field-${key}`}
               fields={[key]}
               label={label}
-              value={unit === ":1" ? (value === null ? notSet() : `${quantity(value)}:1`) : quantity(value, unit)}
+              value={c?.none ? NO_MINIMUM : unit === ":1" ? (value === null ? notSet() : `${quantity(value)}:1`) : quantity(value, unit)}
               confirmed={c ? c.accepted !== false : false}
               data={{ "data-confirmable": key }}
             >
@@ -557,17 +557,18 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
     <Section title="Quick screen" intro="A handful of inputs and a first answer. Everything else uses standard assumptions, listed under the result.">
       <Fields
         rows={[
-          ["Address", bundle.site.address ?? "—"],
-          ["Purchase / asking price", money(n(inputs, "purchase"))],
+          ["Address", bundle.site.address ?? "—", undefined, "q-address"],
+          ["Zone", bundle.site.zone ?? "—", readFieldMeta(bundle.site.field_meta).fields.zone?.accepted === false ? <UnconfirmedPill key="z" /> : undefined, "q-zone"],
+          ["Purchase / asking price", money(n(inputs, "purchase")), undefined, "q-purchase"],
           [
             "Expected sale price per dwelling",
             override > 0 ? money(override) : stats?.n ? `${money(stats.med)} (median of ${stats.n} sales)` : "No price yet",
           ],
           ...siteMeasureRows(bundle.site),
-          ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`],
-          [`${cfg.useName} permitted in the zone?`, bundle.site.permissibility ?? "—"],
+          ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`, undefined, "q-total"],
+          [`${cfg.useName} permitted in the zone?`, bundle.site.permissibility ?? "—", undefined, "q-permit"],
           ...(cfg.devType === "townhouses" ? ([["Dwellings", p.dwellings || "—"]] as [ReactNode, ReactNode][]) : []),
-          ["Finish level", p.quality || "—"],
+          ["Finish level", p.quality || "—", undefined, "q-quality"],
           ["Bedrooms per dwelling", p.beds || "—"],
         ]}
       />
@@ -582,18 +583,19 @@ export function salesTimingLabel(v: unknown): string {
 }
 
 /** Site area and frontage, with their source and an Unconfirmed pill (4b-3). */
-function siteMeasureRows(s: SiteBundle["site"]): [ReactNode, ReactNode, ReactNode?][] {
+function siteMeasureRows(s: SiteBundle["site"]): [ReactNode, ReactNode, ReactNode, string][] {
   return (
     [
-      ["Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted],
-      ["Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted],
+      ["Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted, "q-area"],
+      ["Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted, "q-frontage"],
     ] as const
-  ).map(([label, value, unit, source, accepted]) => [
+  ).map(([label, value, unit, source, accepted, id]) => [
     <>
       {label}
       {source && <FieldSource source={source} />}
     </>,
     quantity(value, unit),
     accepted === false ? <UnconfirmedPill key="u" /> : undefined,
+    id,
   ]);
 }

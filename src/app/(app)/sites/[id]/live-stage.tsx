@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { buttonClass } from "@/components/ui";
 import type { Gate } from "@/lib/sites/gates";
 import { stepOfField, type FullStep } from "@/lib/sites/routes";
-import type { GateKey } from "@/lib/sites/stages";
+import { STAGE_LABELS, type GateKey } from "@/lib/sites/stages";
 import type { ResolveItem, ToResolve } from "@/lib/sites/to-resolve";
 
 /**
@@ -209,4 +209,39 @@ export function QuickCloseOut() {
       g.items.length ? g.items : [{ id: g.id, group: "gaps", field: g.id, text: g.detail, short: `${g.label} — ${g.detail.charAt(0).toLowerCase()}${g.detail.slice(1)}`, status: "Gap", href: g.href ?? "" }],
     );
   return <CloseOut items={items} empty="Nothing to close out before Full feasibility." />;
+}
+
+/** What the next gate will hold, for information (it can't be entered at this stage). */
+export function LaterItems({ items }: { items: readonly ResolveItem[] }) {
+  const open = useOpenRow();
+  if (!items.length) return null;
+  return (
+    <section aria-label="Needed before Prior to offer" className="rounded-lg bg-white/50 px-3 py-2 text-sm" data-testid="needed-later" data-count={items.length}>
+      <h3 className="font-semibold">Needed before {STAGE_LABELS.prior_to_offer}</h3>
+      <p className="text-olive/75">For information: these don&apos;t hold the move to {STAGE_LABELS.full}. There&apos;s no verdict until they&apos;re filled in.</p>
+      <ul>
+        {items.map((i) => (
+          <li key={i.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3" data-later={i.id}>
+            <span className="min-w-0 break-words">{i.short}</span>
+            <a
+              href={i.href}
+              className={`${buttonClass.quiet} shrink-0`}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                open(i.href);
+              }}
+            >
+              Go to it ›
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** On the quick screen: the blank planning controls the next gate will hold. */
+export function QuickLater() {
+  return <LaterItems items={useLiveStage()?.gates.quick.later ?? []} />;
 }

@@ -66,13 +66,23 @@ export function checkAnchor(item: string): string {
   return `field-check-${slug || "item"}`;
 }
 
-/** Where a site value is fixed. Site area and frontage are on the quick screen in quick mode; everything else on Site & planning. */
+/**
+ * The planning lookup's panel (`planning`), its differences or its findings:
+ * on the quick screen in quick mode, else on Research.
+ */
+export function planningHref(id: string, mode: string | null | undefined, anchor: "planning" | "planning-differences" | "planning-findings" = "planning"): string {
+  return mode === "full" ? researchHref(id, anchor) : quickHref(id, anchor);
+}
+
+/** Where a site value is fixed. Address, zone, site area, frontage, permissibility and price are on the quick screen in quick mode; everything else on Site & planning. */
 export function fieldHref(id: string, mode: string | null | undefined, field: string): string {
   if (mode !== "full") {
     if (field === "siteArea") return quickHref(id, "q-area");
     if (field === "frontage") return quickHref(id, "q-frontage");
     if (field === "permissibility") return quickHref(id, "q-permit");
     if (field === "purchase") return quickHref(id, "q-purchase");
+    if (field === "address") return quickHref(id, "q-address");
+    if (field === "zone") return quickHref(id, "q-zone");
   }
   if (field === "purchase" || field === "contrib") return fullHref(id, "costs", `cost-${field}`);
   if (field === "permissibility") return fullHref(id, "site", "site-permit");

@@ -85,14 +85,16 @@ describe("toResolve", () => {
     expect(hrefs).toEqual([`/sites/${ID}/quick#q-area`, `/sites/${ID}/full/site#field-maxHt`]);
   });
 
-  it("an unconfirmed empty control is a gap; a confirmed empty one (no such control) isn't", () => {
+  it("an unconfirmed empty control is a gap; so is a blank marked confirmed; \"no minimum\" isn't", () => {
     const b = benchmarkBundle(1, {
       site: { controls: { ...CONTROLS, minSub: { value: null, source: null, accepted: true }, minLot: { value: null, source: "Not yet entered", accepted: false } } },
     });
     const t = toResolve(b, evaluateSite(b, NOW));
     const gaps = t.items.filter((i) => i.group === "gaps").map((i) => i.id);
     expect(gaps).toContain("gaps:minLot");
-    expect(gaps).not.toContain("gaps:minSub");
+    expect(gaps).toContain("gaps:minSub");
+    const none = benchmarkBundle(1, { site: { controls: { ...CONTROLS, minSub: { value: null, source: "CB LEP cl 4.1", accepted: true, none: true } } } });
+    expect(toResolve(none, evaluateSite(none, NOW)).items.filter((i) => i.field === "minSub")).toEqual([]);
   });
 
   it("a new site: address, zone, permissibility, purchase price and empty controls are gaps", () => {
@@ -179,7 +181,7 @@ describe("toResolve", () => {
     expect(bare.items.filter((i) => i.id.startsWith("gaps:engine:")).map((i) => i.text)).toEqual(["Can't calculate: Something odd"]);
   });
 
-  it("sources show their name only; one item per field (the map's word beats 'not entered')", async () => {
+  it("sources show their name only; one item per field, and a blank the rule pack answers says so", async () => {
     expect(shortSource("NSW Planning Portal, Land Zoning (Canterbury-Bankstown LEP 2023), 12 Dec 2026")).toBe("NSW Planning Portal");
     expect(shortSource(null)).toBe("not yet checked");
     expect(shortSource("DCP")).toBe("DCP");
@@ -187,10 +189,11 @@ describe("toResolve", () => {
     const run = planningRow({ step_planning: JSON.parse(JSON.stringify({ lookup, found: interpret(lookup.layers, "2026-12-07") })) });
     const b: SiteBundle = { ...benchmarkBundle(1, { site: { controls: { ...CONTROLS, maxFSR: { value: null, source: "Not yet entered", accepted: false } } } }), planning: run };
     const fsr = toResolve(b, evaluateSite(b, NOW)).items.filter((i) => i.field === "maxFSR");
-    expect(fsr.map((i) => i.id)).toEqual(["gaps:map:maxFSR"]);
+    expect(fsr.map((i) => i.id)).toEqual(["gaps:maxFSR"]);
+    expect(fsr[0]).toMatchObject({ text: expect.stringMatching(/rule pack has 0\.5:1: look up planning again$/), href: `/sites/${b.site.id}/research#planning` });
   });
 
-  it("a control with a confirmed value drops its 'not on the map' item; unconfirmed or empty keeps it", async () => {
+  it("a control with a confirmed value drops its 'not on the map' item; unconfirmed keeps it, and a blank says what the rule pack has", async () => {
     const lookup = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date(AT), backoffMs: 0, attempts: 1 });
     const found = interpret(lookup.layers, "2026-12-07");
     const run = planningRow({ step_planning: JSON.parse(JSON.stringify({ lookup, found })) });
@@ -199,11 +202,11 @@ describe("toResolve", () => {
       return toResolve(b, evaluateSite(b, NOW)).items.filter((i) => i.field === "maxFSR").map((i) => i.id);
     };
     // The Earlwood map has no FSR value.
-    expect(fsrItems({ value: null, source: "Not yet entered", accepted: false })).toEqual(["gaps:map:maxFSR"]);
+    expect(fsrItems({ value: null, source: "Not yet entered", accepted: false })).toEqual(["gaps:maxFSR"]);
     expect(fsrItems({ value: 0.5, source: "Entered by hand", accepted: false })).toEqual(["unconfirmed:maxFSR", "gaps:map:maxFSR"]);
     expect(fsrItems({ value: 0.5, source: "Entered by hand", accepted: true })).toEqual([]);
-    // Confirmed empty ("this site has none") is not a value: the map item stays.
-    expect(fsrItems({ value: null, source: "Entered by hand", accepted: true })).toEqual(["gaps:map:maxFSR"]);
+    // A blank marked confirmed is still a blank.
+    expect(fsrItems({ value: null, source: "Entered by hand", accepted: true })).toEqual(["gaps:maxFSR"]);
   });
 
   it("a control with a confirmed value drops its 'couldn't check' item too; hazards that couldn't be read stay", async () => {

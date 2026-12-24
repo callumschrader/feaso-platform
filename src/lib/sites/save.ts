@@ -35,7 +35,7 @@ import type { FetchFn } from "../planning/arcgis.ts";
 import { distanceM } from "../research/comps.ts";
 import { propertyKey } from "../research/dedupe.ts";
 import { locateSale } from "../research/locate.ts";
-import { type Json, type SiteBundle, type SiteRow } from "./types.ts";
+import { NOT_ENTERED, type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
 export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
 
@@ -506,7 +506,7 @@ export async function createSite(
   const n = parsed.value;
 
   const cfg = configFor(n.devType);
-  const controls = Object.fromEntries(cfg.controlKeys.map((k) => [k, { value: null, source: "Not yet entered", accepted: false }]));
+  const controls = Object.fromEntries(cfg.controlKeys.map((k) => [k, { value: null, source: NOT_ENTERED, accepted: false }]));
   const site = await db
     .from("sites")
     .insert({

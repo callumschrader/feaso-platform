@@ -132,7 +132,10 @@ function currentValue(bundle: SiteBundle, t: Target): { value: string | number |
     const v = t.key === "siteArea" ? s.site_area_m2 : s.frontage_m;
     return { value: v, display: v === null ? "" : `${v.toLocaleString("en-AU")} ${t.key === "siteArea" ? "m²" : "m"}` };
   }
-  const v = readControls(s.controls)[t.key]?.value ?? null;
+  const c = readControls(s.controls)[t.key];
+  // An answer, not a blank: a certificate's figure is then a difference to decide.
+  if (c?.none) return { value: "No minimum", display: "No minimum" };
+  const v = c?.value ?? null;
   return { value: v, display: v === null ? "" : t.key === "maxFSR" ? `${v}:1` : `${v.toLocaleString("en-AU")} ${t.key === "maxHt" ? "m" : "m²"}` };
 }
 

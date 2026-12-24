@@ -43,7 +43,7 @@ export type PathwaySite = {
   heightMap: number | null;
   proposedHeight: number;
   /** The site's own planning controls: an unticked or different value holds a test at Unconfirmed. */
-  controls: Readonly<Record<string, { value?: number | null; accepted?: boolean | null } | undefined>>;
+  controls: Readonly<Record<string, { value?: number | null; accepted?: boolean | null; none?: true } | undefined>>;
   land: Readonly<Record<string, MapLand | undefined>>;
   lmr: LmrAnswer;
   lmrConfirmed: boolean;

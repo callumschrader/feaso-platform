@@ -173,6 +173,7 @@ function ruleIsConfirmed(site: PathwaySite, from: RulePack, rule: Rule, value: n
   const base = packConfirms(site, from, rule, today);
   const key = controlOf(rule, from);
   const c = key ? site.controls[key] : undefined;
+  if (c?.none && value !== null) return { ok: false, note: "The site says the council has no minimum. Look up again, and accept or reject the difference." };
   if (!c || typeof c.value !== "number" || value === null) return { ok: base, note: null };
   if (Math.abs(c.value - value) > 0.005) return { ok: false, note: `The site's own value is ${n2(c.value)}. Look up again, and accept or reject the difference.` };
   return { ok: base && c.accepted !== false, note: null };

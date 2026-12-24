@@ -16,6 +16,7 @@ import { DEFAULT_ELASTICITY } from "../pathways/price.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { siteRoads } from "../rules/major-roads.ts";
+import { PACKS } from "../rules/packs.ts";
 import type { RulePack } from "../rules/types.ts";
 import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
@@ -23,7 +24,7 @@ import { buildEngineRequest, readChecks, readControls } from "./engine-request.t
 import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
-import { formOf, jurisdictionOf, zoneCode } from "./pack-proposals.ts";
+import { formOf, jurisdictionOf, packValues, zoneCode, type PackValue } from "./pack-proposals.ts";
 import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
@@ -141,6 +142,32 @@ function coveringPack(x: ReturnType<typeof pathwayInputs>): RulePack | null {
 /** The council rule pack covering the site, or null. */
 export const coveringPackOf = (bundle: SiteBundle): RulePack | null => coveringPack(pathwayInputs(bundle));
 
+/** What the stored lookup read, or null (none, or not a duplex site). */
+function storedFound(bundle: SiteBundle) {
+  const step = isObj(bundle.planning?.step_planning) ? bundle.planning.step_planning : {};
+  const lookup = isObj(step.lookup) ? step.lookup : {};
+  if (devTypeOf(bundle) !== "duplex" || !isObj(lookup.address) || lookup.address.status !== "found") return null;
+  return { found: interpret(storedLayers(lookup.layers), text(lookup.checkedAt).slice(0, 10), null), cadastre: isObj(lookup.property) ? num(lookup.property.areaM2) : null };
+}
+
+/** False while looking up again could still find a pack: the LEP wasn't read, or it has a pack per clause area and the area wasn't. */
+function noPackIsFinal(bundle: SiteBundle): boolean {
+  const found = storedFound(bundle)?.found;
+  if (!found?.council) return false;
+  if (jurisdictionOf(found, bundle.site.address).pack) return true;
+  return !!found.localProvisions || !PACKS.some((p) => p.applies?.lep === found.council!.value);
+}
+
+/**
+ * What today's rule pack has for the site, from the stored lookup. Packs fill
+ * values only during a lookup, so a site looked up before its pack was added
+ * can have a blank the pack answers: looking up again fills it.
+ */
+export function packOffers(bundle: SiteBundle, today: string = sydneyDay(new Date())): PackValue[] {
+  const f = storedFound(bundle);
+  return f ? packValues(f.found, bundle, f.cadastre, today) : [];
+}
+
 const SETTLED = ["Clear / complies", "N/A"];
 
 /** What the council's rules need measured on site (Randwick: the neighbours' front setbacks), until the checklist item says it's settled. */
@@ -230,7 +257,7 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
  *
  * Townhouse sites have no pathway rules yet: done.
  */
-export type PathwayAssessment = { state: "done" | "adopt" | "gap" | "couldnt" | "flag"; text: string };
+export type PathwayAssessment = { state: "done" | "adopt" | "gap" | "couldnt" | "flag"; text: string; /** No rule pack covers the site: nobody can resolve it, so it never blocks a gate. */ noPack?: true };
 
 /** True when the option's rules aren't the ones it was adopted with. */
 export function rulesChanged(a: Adopted, o: PathwayOption): boolean {
@@ -258,7 +285,7 @@ export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): 
 export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | null): PathwayAssessment {
   if (devTypeOf(bundle) !== "duplex") return { state: "done", text: "No pathway rules for townhouses yet" };
   if (!ev) return { state: "gap", text: "Pathway not assessed: the planning lookup hasn't found the site yet" };
-  if (ev.state === "no-pack") return { state: "gap", text: `Pathway not assessed, research needed: ${ev.reason}` };
+  if (ev.state === "no-pack") return { state: "gap", text: `Pathway not assessed, research needed: ${ev.reason}`, ...(noPackIsFinal(bundle) ? { noPack: true as const } : {}) };
   const lines = pathwayLines(ev)!;
   if (ev.ranking.length) {
     const a = adoptedOf(bundle);
