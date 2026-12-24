@@ -88,7 +88,9 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
   // Before anything reads the version token: this save moves it.
   if (editable) bundle = await refreshListBlock(supabase, actor, bundle, results);
   const req = buildEngineRequest(bundle);
-  const stage = siteGates(bundle, results);
+  const all = siteGates(bundle, results);
+  // The offer pack isn't for Viewers (C3): its gate doesn't go to their browser either.
+  const stage: SiteGates = author ? all : { ...all, gates: { ...all.gates, offer: { ...all.gates.offer, items: [], open: 0 } } };
   // Who adopted or archived it: a name only when this person may read it.
   const orgId = bundle.site.org_id;
   const nameOf = async (id: string | null): Promise<string | null> => {

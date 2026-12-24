@@ -30,10 +30,10 @@ export const STAGE_LABELS: Record<SiteStatus, string> = {
   not_proceeding: "Not proceeding",
 };
 
-export type GateKey = "quick" | "full";
+export type GateKey = "quick" | "full" | "offer";
 
-/** The gate you pass to reach a stage: Quick screen → Full feasibility, Full feasibility → Prior to offer. Package C adds Prior to offer → Offer. */
-export const GATE_INTO: Partial<Record<SiteStatus, GateKey>> = { full: "quick", prior_to_offer: "full" };
+/** The gate you pass to reach a stage: Quick screen → Full feasibility, Full feasibility → Prior to offer, Prior to offer → Offer made (C3). */
+export const GATE_INTO: Partial<Record<SiteStatus, GateKey>> = { full: "quick", prior_to_offer: "full", offer: "offer" };
 
 export function isSiteStatus(v: string): v is SiteStatus {
   return (SITE_STATUSES as readonly string[]).includes(v);

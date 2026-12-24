@@ -58,7 +58,7 @@ export async function siteFor(c: Case, mode: "quick" | "full", values: Values): 
 export const quickDone = (b: SiteBundle): SiteBundle => ({ ...b, site: { ...b.site, site_area_m2: b.site.site_area_m2 ?? 600, frontage_m: b.site.frontage_m ?? 15, site_area_accepted: true, frontage_accepted: true, zone: b.site.zone ?? "R2", permissibility: "Permitted" } });
 
 /** Problems with a site's links and gates; [] when all is well. */
-function problems(b: SiteBundle, mode: "quick" | "full"): string[] {
+function problems(b: SiteBundle, mode: "quick" | "full", key: "quick" | "full" | "offer" = mode): string[] {
   const { resolve, gates } = stageOf(b);
   const lands = landing(b);
   const out: string[] = [];
@@ -67,12 +67,12 @@ function problems(b: SiteBundle, mode: "quick" | "full"): string[] {
     if (why) out.push(`${what}: ${why}`);
   };
   for (const i of resolve.items) check(i.id, i.href);
-  for (const key of ["quick", "full"] as const) for (const i of gates[key].items) check(i.id, i.href);
+  for (const k of ["quick", "full", "offer"] as const) for (const i of gates[k].items) check(i.id, i.href);
   // The gate out of the stage the site is at: everything holding it opens at this stage or an earlier one.
   const id = b.site.id;
-  const here = [`/sites/${id}/quick`, `/sites/${id}/research`, ...(mode === "full" ? [`/sites/${id}/full/`] : [])];
-  for (const i of gates[mode].items.filter((x) => x.state === "open")) {
-    for (const href of [i.href, ...i.items.map((x) => x.href)]) if (!href || !here.some((p) => split(href).path.startsWith(p))) out.push(`${i.id} holds the ${mode} gate but is fixed at ${href}`);
+  const here = [`/sites/${id}/quick`, `/sites/${id}/research`, ...(mode === "full" ? [`/sites/${id}/full/`] : []), ...(key === "offer" ? [`/sites/${id}/prior`] : [])];
+  for (const i of gates[key].items.filter((x) => x.state === "open")) {
+    for (const href of [i.href, ...i.items.map((x) => x.href)]) if (!href || !here.some((p) => split(href).path.startsWith(p))) out.push(`${i.id} holds the ${key} gate but is fixed at ${href}`);
   }
   return out;
 }
@@ -91,6 +91,8 @@ export function gateLinkSuite(cases: readonly Case[]) {
           if (c.pack) expect(readPlanningRun(b.planning, undefined, siteAreaOf(b.site), 4, ruleSiteOf(b))?.pack).toMatchObject({ id: c.pack });
         }
         expect(problems(b, mode)).toEqual([]);
+        // At Prior to offer, everything holding Offer made is fixed there or earlier (C3).
+        if (mode === "full") expect(problems(b, "full", "offer")).toEqual([]);
         // Everything the quick screen asks for is done: no planning control may hold it.
         const done = quickDone(b);
         if (mode === "quick") {
@@ -116,7 +118,10 @@ export function gateLinkSuite(cases: readonly Case[]) {
           const keys = ev.ranking.length ? ev.ranking : ev.options.map((o) => o.key);
           const plans = keys.map((k) => planAdopt(b, ev, k, "Test", { userId: "u1", at: AT })).filter((p) => p !== null);
           expect(plans.length).toBeGreaterThan(0);
-          for (const p of plans) for (const mode of ["full", "quick"] as const) expect(problems({ ...p.bundle, scenario: { ...p.bundle.scenario!, mode } }, mode)).toEqual([]);
+          for (const p of plans) {
+            for (const mode of ["full", "quick"] as const) expect(problems({ ...p.bundle, scenario: { ...p.bundle.scenario!, mode } }, mode)).toEqual([]);
+            expect(problems({ ...p.bundle, scenario: { ...p.bundle.scenario!, mode: "full" } }, "full", "offer")).toEqual([]);
+          }
         });
       }
     });

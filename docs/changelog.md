@@ -1,5 +1,17 @@
 # Changelog
 
+## Package C3: the offer pack (24 Dec 2026, branch `package-c3`)
+
+Plan approved 24 Dec 2026 with one change (`docs/plans/package-c3-offer-pack.md` §11). No `ENGINE_VERSION` or `LIST_VERSION` bump, no recalculation or backfill; request hashes, benchmarks, verdicts and To resolve counts unchanged. No paid calls.
+- **Offer pack** on Prior to offer: the max offer (land price at the target margin, by default the organisation's) and the walk-away price (at the minimum margin, 15% by default) beside the price entered, each with margin, profit, equity, total cost and equity IRR. Both margins are editable per site and affect the pack only. Where the loan would pass the lender's limit, the extra equity is shown.
+- **Recommended conditions** worked out from what's open (allowances not firmed up, reviews, expired quotes and terms, documents, unconfirmed measurements, title findings, flood, planning). Each can be edited and has an "Include in offer" tick; you can add your own. "Copy conditions" gives the ticked ones without any figures.
+- **Risk register:** ranked HIGH, MEDIUM, LOW, with the effect on the figures and an editable mitigation.
+- **PDF:** "Save offer pack" freezes a version (summary, conditions, risks, assumptions and sources) in the private bucket `site-reports`. Only Admins and the site's owner open it, through a 60-second link, audited. Every page says it's internal. No sale addresses or user names; contact details are stripped from typed text, which is shown for checking first.
+- **Gate Prior to offer → Offer made:** 13 items. A saved, ticked condition clears an ordinary open item, never a deal-breaker (owner, 24 Dec 2026): a No-go needs a waiver with a reason, and a new deal-breaker reopens it. The prices calculating can't be waived. Sites already at Offer made or Acquired stay there.
+- **Deleting a site** removes its packs' PDFs too.
+- **Migration** `20261224100000_c3_offer_pack` (`site_offers`; `reports.kind`, `created_by`; bucket `site-reports`; 12 waiver keys): applied to staging and production (24 Dec 2026, production with the owner's approval; production types identical to staging's).
+- **Worked example** (`docs/worked-examples/offer-prices.mjs`): signed off by the owner 24 Dec 2026. `offer.test.ts` holds the prices to it within $1.
+
 ## Fix: gate items that couldn't be resolved, and dead links (24 Dec 2026, branch `fix-gate-targets`)
 
 No migration, no `ENGINE_VERSION` bump, no recalculation; request hashes and benchmarks unchanged. `LIST_VERSION` 3: a site's list values show "—" until it's next opened or saved.
@@ -42,7 +54,7 @@ Plan approved 21 Dec 2026 (`docs/plans/package-c2a-money.md`, owner's decisions 
 - **One section each** for Lender terms, Build quote, Demolition quote, and Quotes and reports for allowances: what's applied now (or "None yet") with Amend and Undo, then "Upload document" or "Enter manually" to add or replace it. An upload applied over a manual entry replaces it, and Undo steps back to the manual version. The separate upload and hand-entry areas are gone; the Documents section keeps the certificate and contract. A quote not yet read shows under each kind of quote until its reading says which it is.
 - **Reading quotes, term sheets and reports** (Opus 5.5, prompt `c2a.2`): figures must be quoted from the page. People's names, phones, emails, ABNs, licence and bank numbers are stripped. Business names are kept (owner, 21 Dec 2026): the lender's on a term sheet, and the contractor's on a quote, shown on the reading and beside the applied quote; a report's consultant isn't kept. The reading prefills a form a person checks and applies, or sets aside.
 - **To resolve:** an expired quote or term sheet, a quote the model no longer matches, a programme past the loan term, a loan over a limit, and a contributions total that differs from the feasibility. None blocks a gate.
-- **Migration** `20261221090000_prior_to_offer_money`: applied to staging (21 Dec 2026). Production waits for the owner's approval.
+- **Migration** `20261221090000_prior_to_offer_money`: applied to staging and production (21 Dec 2026, production with the owner's approval).
 - **Live check** (`npm run live:document -- --money`, 21 Dec 2026, with the owner's go-ahead, on prompt `c2a.1`, before the contractor's name was kept): a made-up 2-page demolition quote and 2-page term sheet. US$0.073 (A$0.11) in all, no repair. 24 of 24 facts right; all 11 figures quoted word for word from the page given. The made-up people, phones, emails, ABNs, licence number and builder's name didn't come back; the lender's business name was kept.
 
 ## Package C1: documents on Prior to offer (20 Dec 2026, branch `package-c1-documents`)

@@ -7,6 +7,7 @@ import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, p
 import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { previewFloodMap, previewProposedLots, previewStreetLots, removeEvidence, saveFloodMap, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
+import { openPack, saveOffer, savePack } from "@/lib/sites/offer-run";
 import type { SaveResult } from "@/lib/sites/save";
 import type { StreetLots } from "@/lib/sites/site-evidence";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -67,6 +68,24 @@ export async function previewReviewAction(siteId: string, token: string, runId: 
 export async function applyReviewAction(siteId: string, token: string, runId: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return applyReview(db, actor, str(siteId), str(token), str(runId), request);
+}
+
+/* ---------------- The offer pack (C3) ---------------- */
+
+export async function saveOfferAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveOffer(db, actor, str(siteId), str(token), request);
+}
+
+export async function savePackAction(siteId: string, token: string): Promise<{ ok: true; id: string; version: number } | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return savePack(db, actor, str(siteId), str(token));
+}
+
+/** A link to a pack's PDF that works for 60 seconds (audited). */
+export async function openPackAction(siteId: string, packId: string): Promise<{ ok: true; url: string } | Failed> {
+  const { actor, db } = await context();
+  return openPack(db, actor, str(siteId), str(packId));
 }
 
 /* ---------------- Contributions, quotes and lender terms (C2a) ---------------- */

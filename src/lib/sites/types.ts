@@ -263,6 +263,22 @@ export type TermsRow = {
 
 export const TERMS_COLUMNS = "id, site_id, document_id, run_id, lender, facility_limit, lcr_pct, lcr_basis, lvr_pct, lvr_basis, interest_rate_pct, establishment_fee_pct, line_fee_pct, fees, term_months, presales_required, equity_required, conditions, issued_on, expires_on, applied, created_at, updated_at";
 
+/** The site's offer pack settings (C3): only what a person changed. No personal details; hidden from Viewers. */
+export type OfferRow = {
+  id: string;
+  site_id: string;
+  target_margin_pct: number | null;
+  min_margin_pct: number | null;
+  conditions: Json;
+  risks: Json;
+  updated_at: string;
+};
+export const OFFER_COLUMNS = "id, site_id, target_margin_pct, min_margin_pct, conditions, risks, updated_at";
+
+/** A saved offer pack (C3): a frozen version, its PDF in the bucket site-reports. `basis` says what it was made from. */
+export type PackRow = { id: string; version: number; created_at: string; basis: string | null };
+export const PACK_COLUMNS = "id, version, created_at, basis:snapshot->>basis";
+
 /** Everything the site screens and the engine need for one site. */
 export type SiteBundle = {
   site: SiteRow;
@@ -280,6 +296,10 @@ export type SiteBundle = {
   quotes?: QuoteRow[];
   /** The site's term sheets (C2a), oldest first; missing or empty if none or not readable (Viewers). */
   lenderTerms?: TermsRow[];
+  /** Offer pack settings (C3); null or missing until edited, or not readable (Viewers). */
+  offer?: OfferRow | null;
+  /** Saved offer packs (C3), newest first; missing or empty if none or not readable (Viewers). */
+  packs?: PackRow[];
   /** organisations.defaults */
   orgDefaults: Json;
 };

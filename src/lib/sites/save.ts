@@ -22,7 +22,7 @@ import { adoptedOf } from "./adopted.ts";
 import { pathwayDrift, pathwayEvaluation } from "./pathways.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
-import { blockingItems, canWaiveSales, GATE_OPEN, isWaivable, parseWaiverReason, siteGates } from "./gates.ts";
+import { blockingItems, canWaiveSales, GATE_OPEN, isWaivable, noGoKeys, parseWaiverReason, siteGates } from "./gates.ts";
 import { movesFrom } from "./archive.ts";
 import { listBlock, listBlockCurrent, readListBlock, resultsToStore, sinceArchived, type SinceArchived } from "./list-block.ts";
 import { loadSiteBundle } from "./load.ts";
@@ -390,7 +390,8 @@ export function moveStage(db: SupabaseClient, actor: Actor, siteId: string, toke
 /**
  * Waives a gate item with a reason, or withdraws its waiver (reason null).
  * Only waivable items; the `full.sales` waiver (the price override's reason)
- * only when an override is set. Records who and when, on the server.
+ * only when an override is set. Records who and when, on the server, and for
+ * a No-go (`offer.verdict`, C3) what it was given for.
  */
 export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, token: string, item: string, reason: unknown | null, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
@@ -401,7 +402,8 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
       if (!r.ok) return { ok: false, error: r.error };
       parsed = r.reason;
     }
-    const loaded = await loadForEdit(db, actor, siteId, token);
+    const noGo = item === "offer.verdict" && parsed !== null;
+    const loaded = await (noGo ? loadForGate : loadForEdit)(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     if (parsed !== null && item === "full.sales" && !canWaiveSales(bundle)) {
@@ -410,7 +412,12 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
     const current = (bundle.site.gate_waivers && typeof bundle.site.gate_waivers === "object" && !Array.isArray(bundle.site.gate_waivers)
       ? { ...(bundle.site.gate_waivers as Record<string, Json>) }
       : {}) as Record<string, Json>;
-    if (parsed !== null) current[item] = { reason: parsed, by: actor.userId, at: now.toISOString() };
+    if (parsed !== null) {
+      const results = noGo ? evaluateSite(bundle, now) : null;
+      const waiver: Record<string, Json> = { reason: parsed, by: actor.userId, at: now.toISOString() };
+      if (noGo) waiver.covers = noGoKeys(results, siteGates(bundle, results, sydneyDay(now)).resolve);
+      current[item] = waiver;
+    }
     else delete current[item];
     if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { gate_waivers: current }))) return { ok: false, error: CONFLICT };
     return { ok: true };

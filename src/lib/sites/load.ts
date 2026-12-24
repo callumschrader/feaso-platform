@@ -13,6 +13,10 @@ import {
   SITE_COLUMNS,
   QUOTE_COLUMNS,
   TERMS_COLUMNS,
+  OFFER_COLUMNS,
+  PACK_COLUMNS,
+  type OfferRow,
+  type PackRow,
   type DocumentRunRow,
   type QuoteRow,
   type TermsRow,
@@ -50,7 +54,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms] = await Promise.all([
+  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -90,8 +94,11 @@ export async function loadSiteBundle(
     // Quotes and term sheets (C2a): RLS gives Viewers none.
     db.from("quotes").select(QUOTE_COLUMNS).eq("site_id", site.id).order("created_at").order("id"),
     db.from("lender_terms").select(TERMS_COLUMNS).eq("site_id", site.id).order("created_at").order("id"),
+    // The offer pack's settings and saved versions (C3): RLS gives Viewers none.
+    db.from("site_offers").select(OFFER_COLUMNS).eq("site_id", site.id).maybeSingle(),
+    db.from("reports").select(PACK_COLUMNS).eq("site_id", site.id).eq("kind", "offer_pack").order("version", { ascending: false }),
   ]);
-  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms]] as const) {
+  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
   }
 
@@ -105,6 +112,8 @@ export async function loadSiteBundle(
     documentRuns: (documentRuns.data as unknown as DocumentRunRow[] | null) ?? [],
     quotes: (quotes.data as unknown as QuoteRow[] | null) ?? [],
     lenderTerms: (terms.data as unknown as TermsRow[] | null) ?? [],
+    offer: (offer.data as unknown as OfferRow | null) ?? null,
+    packs: (packs.data as unknown as PackRow[] | null) ?? [],
     orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
   };
 }

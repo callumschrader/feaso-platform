@@ -13,6 +13,7 @@ import { loadSitePage } from "../site-data";
 import { DocumentRows } from "./documents";
 import { EvidenceSections } from "./evidence-sections";
 import { MoneySections } from "./money-sections";
+import { OfferSection } from "./offer-section";
 
 export const metadata: Metadata = { title: "Prior to offer · JACulator" };
 
@@ -21,7 +22,7 @@ export const maxDuration = 300;
 
 type Props = { params: Promise<{ id: string }> };
 
-/** Prior to offer: the s10.7 certificate and the vendor's contract (C1), and what else due diligence covers. */
+/** Prior to offer: documents (C1), money (C2a), site evidence (C2b), the offer pack (C3), and what else due diligence covers. */
 export default function PriorPage({ params }: Props) {
   return (
     <Suspense fallback={<Loading />}>
@@ -58,17 +59,13 @@ async function PriorContent({ params }: Props) {
     <SiteFrame data={d} current="prior">
       <div className="space-y-6" data-testid="prior-to-offer">
         {d.author && (
-          <Section title="Documents" intro="Upload the certificate and contract, have Claude read them, then review what they say. Nothing on the site changes until you apply it.">
+          <Section title="Documents" id="documents" intro="Upload the certificate and contract, have Claude read them, then review what they say. Nothing on the site changes until you apply it.">
             {groups ? <DocumentRows siteId={id} groups={groups} editable={d.editable} available={claudeConfigured()} /> : <Notice tone="error">Couldn&apos;t load the documents. Reload to try again.</Notice>}
           </Section>
         )}
         <MoneySections siteId={id} token={d.token} bundle={d.bundle} editable={d.editable} author={d.author} groups={money} available={claudeConfigured()} />
         <EvidenceSections siteId={id} token={d.token} bundle={d.bundle} editable={d.editable} author={d.author} flood={flood} available={claudeConfigured()} usesPattern={usesPattern} />
-        <section aria-label="Coming next" className="space-y-1 rounded-xl border-2 border-dashed border-olive/25 bg-white/50 p-4" data-testid="prior-coming">
-          <h2 className="font-semibold">Coming next</h2>
-          <p className="text-sm">The offer pack (max offer, walk-away price, recommended conditions and a risk register).</p>
-          <p className="text-sm text-olive/75">Until then, the lists below show what due diligence covers. They aren&apos;t tracked yet, and moving to Offer made has no gate.</p>
-        </section>
+        {d.author && <OfferSection data={d} />}
         {fromPathway && fromPathway.checks.length > 0 && (
           <Section title="To check before an offer" intro={`Left open by the best pathway option, ${fromPathway.option}: no map settles them.`}>
             <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="pathway-checks">
@@ -87,14 +84,14 @@ async function PriorContent({ params }: Props) {
             </ul>
           </Section>
         )}
-        <Section title="Constraints to check from documents" intro="Web research can't settle these.">
+        <Section title="Constraints to check from documents" intro="Web research can't settle these. Tick them as conditions in the offer pack to carry them into the offer.">
           <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="document-checks">
             {DOCUMENT_CHECKS.map((c) => (
               <Row key={c.item} text={`${c.item}. Answered by: ${c.answeredBy}.`} />
             ))}
           </ul>
         </Section>
-        <Section title="Due diligence">
+        <Section title="Due diligence" intro="Not tracked: tick them as conditions in the offer pack to carry them into the offer.">
           <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="prior-items">
             {PRIOR_ITEMS.map((c) => (
               <Row key={c} text={c} />

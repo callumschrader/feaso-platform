@@ -28,7 +28,7 @@ const hash = (anchor?: string) => (anchor ? `#${anchor}` : "");
 export const siteHref = (id: string) => base(id);
 export const quickHref = (id: string, anchor?: string) => `${base(id)}/quick${hash(anchor)}`;
 export const fullHref = (id: string, step: FullStep = "pathway", anchor?: string) => `${base(id)}/full/${step}${hash(anchor)}`;
-export const priorHref = (id: string) => `${base(id)}/prior`;
+export const priorHref = (id: string, anchor?: string) => `${base(id)}/prior${hash(anchor)}`;
 /** Reviewing what one document said (C1). */
 export const documentHref = (id: string, runId: string) => `${base(id)}/prior/${encodeURIComponent(runId)}`;
 export const researchHref = (id: string, anchor?: string) => `${base(id)}/research${hash(anchor)}`;

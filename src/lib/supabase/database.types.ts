@@ -520,8 +520,10 @@ export type Database = {
       reports: {
         Row: {
           created_at: string
+          created_by: string | null
           docx_path: string | null
           id: string
+          kind: string
           org_id: string
           pdf_path: string | null
           public_expires_at: string | null
@@ -537,8 +539,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          created_by?: string | null
           docx_path?: string | null
           id?: string
+          kind?: string
           org_id: string
           pdf_path?: string | null
           public_expires_at?: string | null
@@ -553,8 +557,10 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          created_by?: string | null
           docx_path?: string | null
           id?: string
+          kind?: string
           org_id?: string
           pdf_path?: string | null
           public_expires_at?: string | null
@@ -919,6 +925,54 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "site_documents_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      site_offers: {
+        Row: {
+          conditions: NonNullable<Json>
+          created_at: string
+          id: string
+          min_margin_pct: number | null
+          org_id: string
+          risks: NonNullable<Json>
+          site_id: string
+          target_margin_pct: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          conditions?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          min_margin_pct?: number | null
+          org_id: string
+          risks?: NonNullable<Json>
+          site_id: string
+          target_margin_pct?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          conditions?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          min_margin_pct?: number | null
+          org_id?: string
+          risks?: NonNullable<Json>
+          site_id?: string
+          target_margin_pct?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_offers_site_id_org_id_fkey"
             columns: ["site_id", "org_id"]
             isOneToOne: false
             referencedRelation: "sites"
