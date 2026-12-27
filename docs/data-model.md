@@ -66,6 +66,8 @@ Unique (org_id, user_id).
 | dev_type | text check in ('duplex','townhouses') | extendable. Chosen on New site and fixed from then on (4c, Q7); the app runs the engine module for it, and townhouse scenarios store the product as `{dwellings, layout, title, quality, beds, baths, cars}` (text) |
 | dev_pathway | text check in ('dual_occ_torrens','semi_torrens'), duplex only | Pathway engine P4. The pathway the feasibility models. Null = not adopted: the dual occupancy model, as before P4 |
 | pathway_eval | jsonb | Pathway engine P4. The evaluation as it stood at adoption (options, ranking, why, floor areas, price and RLV). A record only: nothing reads it back. Never holds individual sales, because Viewers can read scenarios |
+| sale_price | jsonb null | Package D2 (migration `20261227140000_d2_sale_price`, staging and production 27 Dec 2026). Where the price came from: `{choice: typed/median, price, gfa, reason, by, at, history}`; `gfa` is the floor area the price is for, `history` up to 10 earlier entries, newest first. Null = never recorded: `inputs.priceOverride`, else the plain median. A record that no longer matches `inputs.priceOverride` is ignored. A price taken from the pathway comparison has a reason starting "Assumed, from ". Viewers can read it: never a sale. Keys and sizes are checked by the database |
+| appraisal | jsonb null | Package D2 (same migration). The appraisal or valuation applied as sales evidence: `{kind: agent/valuer, value, low, high, gfa, productGfa, issued, runId, by, at}`, per dwelling. Never a name, a quote or a file name: Viewers can read it. Request hashes read it only through whether an adopted price has evidence |
 | mode | text check in ('quick','full') | |
 | product | jsonb | type-specific selectors (see calc-spec) |
 | inputs | jsonb | all engine inputs (see calc-spec, "Inputs"), plus `proposedHeight` (m, default 8.5) for the height test. `targetMarginPct` here is ignored: the target always comes from `organisations.defaults` |
@@ -111,7 +113,7 @@ Migration `20261220100000_site_documents`: applied to staging and production (20
 | --- | --- | --- |
 | org_id, site_id | uuid | cascade on site delete (the app deletes the files first) |
 | uploaded_by | uuid | |
-| kind | text check in ('certificate','contract','plan','sewer_diagram','quote','term_sheet','report','flood_certificate') | what it was uploaded as; a finding's authority follows the part it was read from |
+| kind | text check in ('certificate','contract','plan','sewer_diagram','quote','term_sheet','report','flood_certificate','appraisal') | what it was uploaded as; a finding's authority follows the part it was read from |
 | mime_type, size_bytes | text, bigint | PDF to 20 MB; PNG or JPG to 7 MB |
 | page_count, sha256 | int, text null | set by the server once the file is checked |
 | storage_path | text unique | always `<org>/<site>/<id>.<ext>` (checked), so a row can't point at another site's file |

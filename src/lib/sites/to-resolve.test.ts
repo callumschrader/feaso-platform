@@ -163,7 +163,7 @@ describe("toResolve", () => {
     const sales = [sale("1"), sale("2", { accepted: false, included: false, source: "claude", licensed: true }), sale("3", { address: "1 Test St, Earlwood", sold_date: "2026-06-20", price: 2_400_000 })];
     const b = benchmarkBundle(1, { sales });
     const t = toResolve(b, evaluateSite(b, NOW));
-    const unconfirmed = t.items.filter((i) => i.field === "sales" && i.group === "unconfirmed");
+    const unconfirmed = t.items.filter((i) => i.id.startsWith("unconfirmed:sale:"));
     expect(unconfirmed.map((i) => i.text)).toEqual(["Sale 2 Test St, Earlwood $2,000,000: from research, not yet confirmed"]);
     const dups = t.groups.find((g) => g.key === "duplicates")?.items ?? [];
     expect(dups.length).toBeGreaterThan(0);

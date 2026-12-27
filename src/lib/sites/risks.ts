@@ -14,7 +14,7 @@
 import { readPlanningRun } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
 import { researchHref, workHref } from "./routes.ts";
-import { ALLOWANCE_ITEM, type ToResolve, type ResolveItem } from "./to-resolve.ts";
+import { ALLOWANCE_ITEM, PRICE_EVIDENCE_ITEM, type ToResolve, type ResolveItem } from "./to-resolve.ts";
 import type { SiteBundle } from "./types.ts";
 import { money } from "./format.ts";
 
@@ -82,9 +82,11 @@ export function nextActions(bundle: SiteBundle, results: StoredResults | null, o
       if (duplicatesDone) continue;
       duplicatesDone = true;
       out.push({ label: "Check possible duplicate sales", href: i.href });
+    } else if (i.id === PRICE_EVIDENCE_ITEM) {
+      out.push({ label: "Support the sale price with evidence", href: i.href });
     } else if (i.field === "sales" && i.group === "unconfirmed") {
       if (unconfirmedSales++) continue;
-      const n = open.items.filter((x) => x.field === "sales" && x.group === "unconfirmed").length;
+      const n = open.items.filter((x) => x.id.startsWith("unconfirmed:sale:")).length;
       out.push({ label: `Confirm ${n} research ${n === 1 ? "sale" : "sales"}`, href: i.href });
     } else if (i.group === "unconfirmed") {
       out.push({ label: `Confirm ${shortLabel(i.text).replace(/ [\d.,:]+( m²| m|:1)?$/, "")}`, href: i.href });

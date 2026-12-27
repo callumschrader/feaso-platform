@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { priceInUse, priceOverrideOf } from "@/lib/sites/sale-price";
+import { AppraisalRow, PriceBreakdown, type People } from "./price-breakdown";
 import { locationView, mapLink } from "@/lib/sites/location";
 import { CHECKLIST } from "@/lib/engine/core/checklist";
 import { allowanceOf } from "@/lib/engine/core/risk";
@@ -355,13 +357,12 @@ export function ProductPanel({ bundle, inputs }: PanelProps) {
 
 /* ---------------- Sales ---------------- */
 
-export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelProps & { canSeeLicensed: boolean }) {
+export function SalesPanel({ bundle, inputs, results, canSeeLicensed, people = {} }: PanelProps & { canSeeLicensed: boolean; people?: People }) {
   const dups = possibleDuplicates(bundle.sales);
   const cfg = configFor(devTypeOf(bundle));
   const beds = Number(product(bundle).beds) || null;
   const stats = results?.analysis?.comps ?? null;
   const gfaEach = n(inputs, "gfaEach");
-  const priceOverride = n(inputs, "priceOverride") ?? 0;
   return (
     <div id="sales" className="scroll-mt-4 space-y-8">
       <p className="text-olive/80">{cfg.salesIntro}</p>
@@ -416,19 +417,19 @@ export function SalesPanel({ bundle, inputs, results, canSeeLicensed }: PanelPro
         {!canSeeLicensed && <Note>Licensed sales data isn&apos;t shown to Viewers.</Note>}
       </div>
 
-      <RowGroup title="What the sales give">
-        <ValueRow label="Sales used" value={String(stats?.n ?? 0)} />
-        <ValueRow label="Median adjusted price" value={money(stats?.med)} />
+      <RowGroup title="Sale price">
+        <ValueRow id="exit-priceOverride" ids={[PRICE_EVIDENCE_ITEM]} label="Sale price per dwelling" value={money(results?.analysis?.pricePerDwelling ?? priceInUse(bundle))} />
         <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
         <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
       </RowGroup>
+      <PriceBreakdown bundle={bundle} people={people} summary={canSeeLicensed ? undefined : { n: stats?.n ?? 0, median: stats?.med ?? null, price: results?.analysis?.pricePerDwelling ?? null }} />
+      {!canSeeLicensed && <AppraisalRow bundle={bundle} people={people} />}
 
       <div className="space-y-2">
         <RowGroup title="Exit">
           <ValueRow id="exit-scenario" label="Exit strategy" value={String(inputs.scenario ?? "—")} />
           {cfg.devType === "townhouses" && inputs.scenario === "Sell all but N, keep N" && <ValueRow label="Dwellings kept" value={String(n(inputs, "keep") ?? "—")} />}
           {cfg.devType === "townhouses" && <ValueRow label="Sales timing" value={salesTimingLabel(inputs.salesTiming)} />}
-          <ValueRow id="exit-priceOverride" ids={[PRICE_EVIDENCE_ITEM]} label="Sale price per dwelling (override)" value={priceOverride > 0 ? money(priceOverride) : "None: using the median of the sales"} />
           <ValueRow label="Agent commission" value={pctValue(n(inputs, "agentPct"))} />
           <ValueRow label="Marketing & styling" value={money(n(inputs, "marketing"))} />
           <ValueRow label="Sale legals per dwelling" value={money(n(inputs, "saleLegal"))} />
@@ -552,7 +553,8 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
   const devType = devTypeOf(bundle);
   const cfg = configFor(devType);
   const prog = { approve: n(inputs, "mApprove") ?? 0, build: n(inputs, "mBuild") ?? 0, sell: n(inputs, "mSell") ?? 0 };
-  const override = n(inputs, "priceOverride") ?? 0;
+  const override = priceOverrideOf(bundle.scenario) ?? 0;
+  const scaled = results?.analysis?.pricePerDwelling ?? null;
   const stats = results?.analysis?.comps;
   return (
     <Section title="Quick screen" intro="A handful of inputs and a first answer. Everything else uses standard assumptions, listed under the result.">
@@ -563,7 +565,7 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
           ["Purchase / asking price", money(n(inputs, "purchase")), undefined, "q-purchase"],
           [
             "Expected sale price per dwelling",
-            override > 0 ? money(override) : stats?.n ? `${money(stats.med)} (median of ${stats.n} sales)` : "No price yet",
+            override > 0 ? money(override) : stats?.n && stats.med ? (scaled && Math.abs(scaled - stats.med) >= 1 ? `${money(scaled)} (median-adjusted)` : `${money(stats.med)} (median of ${stats.n} sales)`) : "No price yet",
           ],
           ...siteMeasureRows(bundle.site),
           ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`, undefined, "q-total"],

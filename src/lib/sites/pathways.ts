@@ -12,7 +12,6 @@ import type { CoreInputs } from "../engine/core/types.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
 import { interpret } from "../planning/interpret.ts";
 import { contributionsOf, evaluatePathways, levyCost } from "../pathways/evaluate.ts";
-import { DEFAULT_ELASTICITY } from "../pathways/price.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { siteRoads } from "../rules/major-roads.ts";
@@ -24,19 +23,16 @@ import { buildEngineRequest, readChecks, readControls } from "./engine-request.t
 import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
+import { elasticityFrom, priceBase, priceOverrideOf } from "./sale-price.ts";
 import { formOf, jurisdictionOf, packValues, zoneCode, type PackValue } from "./pack-proposals.ts";
 import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
-import type { Json, SiteBundle } from "./types.ts";
+import type { SiteBundle } from "./types.ts";
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 
-/** organisations.defaults.pathways.priceElasticity, when it's a sensible number; else 0.75. */
-export function elasticityFrom(defaults: Json): number {
-  const e = isObj(defaults) && isObj(defaults.pathways) ? num(defaults.pathways.priceElasticity) : null;
-  return e !== null && e >= 0 && e <= 1.5 ? e : DEFAULT_ELASTICITY;
-}
+export { elasticityFrom };
 
 /** Costs, programme and checklist allowances for the options. The purchase price isn't needed: the residual land value replaces it. */
 function coreOf(bundle: SiteBundle): CoreInputs | null {
@@ -126,7 +122,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       ...evidenceExtras(bundle),
       ...extras,
     },
-    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults) },
+    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), own: priceOverrideOf(bundle.scenario) !== null },
   };
 }
 
@@ -211,8 +207,15 @@ export const RESULT_TEXT: Record<TestResult, string> = { pass: "Pass", unconfirm
 
 const value = (o: PathwayOption) => `~${moneyShort(o.money!.rlv)}`;
 
-/** Every RLV rests on an assumed price scale, so it never reads as settled. */
-export const rlvText = (o: PathwayOption): string => (o.money ? `RLV ${value(o)} (unconfirmed)` : "No RLV");
+/** The option at the site's own price, where that isn't the assumed one (D2). */
+export const currentMoney = (o: PathwayOption): { price: number; rlv: number } | null => (o.money?.current && Math.abs(o.money.current.price - o.money.price) >= 1 ? o.money.current : null);
+
+/** Every RLV rests on an assumed price scale, so it never reads as settled; the one at your own price goes beside it. */
+export function rlvText(o: PathwayOption): string {
+  if (!o.money) return "No RLV";
+  const own = currentMoney(o);
+  return own ? `RLV ${value(o)} at the assumed price, ~${moneyShort(own.rlv)} at your current price (unconfirmed)` : `RLV ${value(o)} (unconfirmed)`;
+}
 
 export function unlockText(u: Unlock): string {
   const area = Math.round(u.addsGfa);
@@ -240,7 +243,12 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   if (ev.state === "no-pack") return { best: `Pathway not assessed, research needed: ${ev.reason}`, unlocks: [], recommended: null };
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
-  if (!first) return { best: `Pathway not ranked: ${ev.unranked}`, unlocks: [], recommended: null };
+  if (!first) return { best: `Pathway not ranked – ${ev.unranked}`, unlocks: [], recommended: null };
+  if (ev.close.length) {
+    const near = ev.close.map((k) => by.get(k)!);
+    const names = near.map((o) => `${o.label} ${value(o)}`);
+    return { best: `Too close to call: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, within 2% (RLV at assumed prices, unconfirmed). First: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
+  }
   const next = second ? `. Next: ${second.label} ${value(second)}` : "";
   return { best: `Recommended: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
 }
@@ -271,7 +279,8 @@ export function rulesChanged(a: Adopted, o: PathwayOption): boolean {
 
 /**
  * Why the adopted pathway needs looking at again, or null: it no longer
- * passes, its rules have changed, or another option is now recommended.
+ * passes, its rules have changed, or another option is now recommended. Two
+ * options within 2% are too close to call, so neither beating the other is a change (D2).
  * Nothing switches by itself: the person adopts again, or undoes.
  */
 export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): string | null {
@@ -280,6 +289,7 @@ export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): 
   const mine = ev.options.find((o) => o.key === a.key);
   if (!mine || !ev.ranking.includes(a.key)) return `The adopted pathway, ${a.label}, no longer passes${mine?.binding.length ? `: ${bindingText(mine.binding)}` : ""}`;
   if (rulesChanged(a, mine)) return `The rules for the adopted pathway, ${a.label}, have changed. Adopt it again to use them`;
+  if (ev.close.includes(a.key) || (a.decision.recommended !== null && ev.close.includes(a.decision.recommended))) return null;
   if (a.decision.recommended !== ev.ranking[0]) return `The recommendation has changed since ${a.label} was adopted: now ${ev.options.find((o) => o.key === ev.ranking[0])!.label}`;
   return null;
 }
@@ -296,9 +306,15 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
     return drift ? { state: "flag", text: drift } : { state: "done", text: `Adopted: ${a.label}` };
   }
   const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
-  if (passes) return { state: "gap", text: lines.best };
+  if (passes) {
+    // Ranking needs a real floor area behind the price (D2); an adopted option that still passes doesn't.
+    const a = adoptedOf(bundle);
+    const mine = a && ev.options.find((o) => o.key === a.key);
+    if (a && mine && (mine.state === "go" || mine.state === "marginal")) return rulesChanged(a, mine) ? { state: "flag", text: `The rules for the adopted pathway, ${a.label}, have changed. ${lines.best}` } : { state: "done", text: `Adopted: ${a.label}` };
+    return { state: "gap", text: lines.best };
+  }
   if (ev.options.some((o) => o.rankable && o.state === "not-checked")) {
-    return { state: "couldnt", text: `Pathway not ranked: ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
+    return { state: "couldnt", text: `Pathway not ranked – ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
   }
   return { state: "flag", text: `No two-dwelling option passes the planning tests` };
 }

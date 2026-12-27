@@ -22,6 +22,8 @@ import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_TEXT, CONFIRMABLE_FACTS, LMR_TEXT, readFacts, USER_AUTHORITIES, writeFacts } from "./facts.ts";
 import { FIELD_META_KEYS, META_COLUMN, readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { hash53 } from "./results.ts";
+import { ASSUMED_PREFIX } from "../pathways/price.ts";
+import { choosePrice, productGfa, suggestPrice, type PriceEntry } from "./sale-price.ts";
 import { NO_MINIMUM, NO_MINIMUM_KEYS, NOT_ENTERED, type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
 
 export { duplexRatesFrom, productFromJson };
@@ -93,7 +95,11 @@ export type SiteEdit = {
   facts?: FactsEdit;
   /** The Confirmed tick on the floor area an adopted pathway set (P4). */
   adoptedGfa?: boolean;
+  /** The sale price's choice (D2). "assumed" takes the suggested price, worked out again here. */
+  price?: PriceEdit;
 };
+
+export type PriceEdit = { choice: "median" } | { choice: "assumed" } | { choice: "typed"; price: number; gfa: number | null; reason: string | null };
 
 export type ConfirmableFact = (typeof CONFIRMABLE_FACTS)[number];
 export type FactsEdit = {
@@ -163,13 +169,13 @@ export const INPUT_LABELS: Record<string, string> = {
 export const TAB_INPUTS: Record<EditTab, readonly string[]> = {
   site: ["proposedHeight", "gfaEach"],
   product: [],
-  sales: ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"],
+  sales: ["scenario", "agentPct", "marketing", "saleLegal"],
   costs: [
     "purchase", "dutyOverride", "purchLegal", "dd", "architect", "engineers", "surveyor", "reports", "approval", "contrib", "services",
     "subdiv", "demo", "buildRate", "external", "extras", "prelims", "hbcf", "lsl", "cont", "rates", "landTax", "insur",
   ],
   finance: ["mApprove", "mBuild", "mSell", "lvr", "rate", "estab"],
-  quick: ["purchase", "priceOverride", "mApprove", "mBuild", "mSell"],
+  quick: ["purchase", "mApprove", "mBuild", "mSell"],
 };
 
 const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
@@ -363,7 +369,8 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
       (k === "sales" && parts.sales) ||
       (k === "fieldMeta" && parts.fieldMeta) ||
       (k === "facts" && parts.facts) ||
-      (k === "adoptedGfa" && t === "site");
+      (k === "adoptedGfa" && t === "site") ||
+      (k === "price" && (t === "sales" || t === "quick"));
     if (!allowed) errors.push(`This tab can't change "${k}"`);
   }
 
@@ -450,6 +457,11 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
     else out.adoptedGfa = raw.adoptedGfa;
   }
 
+  if (raw.price !== undefined) {
+    const p = parsePrice(raw.price, t === "sales", errors);
+    if (p) out.price = p;
+  }
+
   if (raw.inputs !== undefined) {
     if (!isObj(raw.inputs)) errors.push("Inputs: not valid");
     else {
@@ -486,6 +498,31 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
+}
+
+const PRICE_LABEL = "Sale price per dwelling";
+export const PRICE_REASON_MAX = 200;
+
+/** The sale price's choice (D2). `strict`: the Sales step wants the floor area and the reason; the Quick screen only the price. */
+function parsePrice(raw: unknown, strict: boolean, errors: string[]): PriceEdit | null {
+  if (isObj(raw) && raw.choice === "median") return { choice: "median" };
+  if (isObj(raw) && raw.choice === "assumed" && strict) return { choice: "assumed" };
+  if (!isObj(raw) || raw.choice !== "typed") {
+    errors.push(`${PRICE_LABEL}: choose how it's set`);
+    return null;
+  }
+  const before = errors.length;
+  const price = number(raw.price, PRICE_LABEL, errors);
+  const gfa = number(raw.gfa, "Floor area the price is for", errors, { min: 10, max: 10000 });
+  const reason = text(raw.reason, "Reason for the price", errors, PRICE_REASON_MAX);
+  if (errors.length === before && !price) errors.push(`${PRICE_LABEL}: enter the price`);
+  if (strict && errors.length === before) {
+    if (gfa === null) errors.push("Floor area the price is for: enter it, so the price can be compared with other sizes");
+    if (!reason || reason.length < 3) errors.push("Reason for the price: say where it comes from");
+  }
+  // Those words mark a price the app worked out.
+  if (reason?.startsWith(ASSUMED_PREFIX)) errors.push(`Reason for the price: don't start with "${ASSUMED_PREFIX.trim()}"`);
+  return errors.length > before ? null : { choice: "typed", price: price!, gfa, reason };
 }
 
 /** Site facts (pathway engine P1). */
@@ -595,7 +632,7 @@ export type AppliedEdit = {
   /** The site as it would be after saving (for the preview). */
   bundle: SiteBundle;
   sitePatch: Record<string, unknown> | null;
-  scenarioPatch: { inputs?: Record<string, unknown>; product?: Record<string, string> } | null;
+  scenarioPatch: { inputs?: Record<string, unknown>; product?: Record<string, string>; sale_price?: Json } | null;
   sales: SalesChanges | null;
   /** Problems that block saving (e.g. a sale that no longer exists). */
   issues: string[];
@@ -607,6 +644,16 @@ const SALE_FIELDS = ["address", "sold_date", "price", "land_m2", "gfa_m2", "beds
 export function keepsAdoptedGfa(bundle: SiteBundle): boolean {
   const g = adoptedOf(bundle)?.decision.wrote.inputs.gfaEach;
   return typeof g === "number" && isObj(bundle.scenario?.inputs) && (bundle.scenario!.inputs as Record<string, unknown>).gfaEach === g;
+}
+
+function priceEntryFor(b: SiteBundle, e: PriceEdit, ctx: EditContext): PriceEntry | null {
+  const who = { by: ctx.userId, at: ctx.at };
+  if (e.choice === "median") return { choice: "median", price: null, gfa: productGfa(b.scenario), reason: null, ...who };
+  if (e.choice === "assumed") {
+    const s = suggestPrice(b);
+    return s && { choice: "typed", price: s.price, gfa: s.gfa, reason: s.text, ...who };
+  }
+  return { choice: "typed", price: e.price, gfa: e.gfa, reason: e.reason, ...who };
 }
 
 export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext = { userId: null, at: null }): AppliedEdit {
@@ -712,6 +759,19 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
     });
     changes.remove = bundle.sales.filter((s) => !wanted.has(s.id)).map((s) => s.id);
     sales = next;
+  }
+
+  // Last, so a price worked out from the sales or the product uses them as edited.
+  if (edit.price && !scenario) issues.push("This site has no scenario to change");
+  if (edit.price && scenario) {
+    const now = { ...bundle, site, scenario, sales };
+    const entry = priceEntryFor(now, edit.price, ctx);
+    if (!entry) issues.push(`${PRICE_LABEL}: there's no suggested price now. Reload the page`);
+    else {
+      const next = choosePrice(now, entry);
+      scenarioPatch = { ...(scenarioPatch ?? {}), inputs: next.inputs as Record<string, unknown>, sale_price: next.sale_price };
+      scenario = { ...scenario, ...next };
+    }
   }
 
   return { bundle: { ...bundle, site, scenario, sales }, sitePatch, scenarioPatch, sales: changes, issues };

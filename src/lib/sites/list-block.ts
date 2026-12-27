@@ -16,6 +16,7 @@ import { PACKS } from "../rules/packs.ts";
 import { packExpired, sydneyDay } from "../rules/label.ts";
 import { buildEngineRequest } from "./engine-request.ts";
 import { money, pct } from "./format.ts";
+import { appraisalStale, readAppraisal } from "./sale-price.ts";
 import { siteGates, type SiteGates } from "./gates.ts";
 import { coveringPackOf } from "./pathways.ts";
 import { canonicalJson, evaluateSite, hash53, readStoredResults, requestHash, verdictFor, type Num, type StoredResults } from "./results.ts";
@@ -28,7 +29,7 @@ import type { SiteBundle } from "./types.ts";
  * needed: the list shows "—" for older blocks, and each site saves a fresh one
  * when it's next opened or saved (`recalc:results -- --list-only` is optional).
  */
-export const LIST_VERSION = 4;
+export const LIST_VERSION = 5;
 
 export type ArchivedSnapshot = {
   at: string;
@@ -47,7 +48,7 @@ export type ListBlock = {
   /** The first full feasibility step with something open, else Finance and review. */
   step: FullStep;
   /** The recommended pathway, adopted or not. */
-  pathway: { key: string; label: string } | null;
+  pathway: { key: string; label: string; /** Others are within 2%: too close to call (D2). */ close?: true } | null;
   packId: string | null;
   pack: string | null;
   archived?: ArchivedSnapshot;
@@ -89,6 +90,11 @@ function packsKey(packId: string | null, today: string): string[] {
   return PACKS.filter((p) => p.kind === "state" || packId === null || p.id === packId).map((p) => `${p.id}:${p.version}:${packExpired(p, today)}`);
 }
 
+const staleAppraisal = (b: BasisBundle, today: string): boolean => {
+  const a = readAppraisal(b.scenario?.appraisal);
+  return !!a && appraisalStale(a, today);
+};
+
 export function listBasis(b: BasisBundle, packId: string | null, today: string): string {
   const site = Object.fromEntries(Object.entries(b.site).filter(([k]) => !IGNORED.includes(k)));
   const run = (r: RunRef | null | undefined) => (r ? [r.id, r.updated_at] : null);
@@ -96,7 +102,9 @@ export function listBasis(b: BasisBundle, packId: string | null, today: string):
     canonicalJson({
       request: requestHash(buildEngineRequest(b as unknown as SiteBundle)),
       site,
-      scenario: [b.scenario?.product ?? null, b.scenario?.dev_pathway ?? null],
+      scenario: [b.scenario?.product ?? null, b.scenario?.dev_pathway ?? null, b.scenario?.sale_price ?? null, b.scenario?.appraisal ?? null],
+      // Age alone changes To resolve (D2), so only once an appraisal has gone stale.
+      ...(staleAppraisal(b, today) ? { appraisal: "stale" } : {}),
       sales: b.sales.map((s) => `${s.id}:${s.updated_at}`).sort(),
       planning: run(b.planning),
       research: run(b.researchRun),
@@ -115,11 +123,11 @@ export function listBlockCurrent(block: ListBlock | null, b: BasisBundle, today:
 
 const itemKey = (i: ResolveItem) => hash53(`${i.id}|${i.status}`);
 
-function recommendedOf(stage: SiteGates): { key: string; label: string } | null {
+function recommendedOf(stage: SiteGates): ListBlock["pathway"] {
   const ev = stage.evaluation;
   if (ev?.state !== "evaluated" || !ev.ranking.length) return null;
   const o = ev.options.find((x) => x.key === ev.ranking[0]);
-  return o ? { key: o.key, label: o.label } : null;
+  return o ? { key: o.key, label: o.label, ...(ev.close.length ? { close: true as const } : {}) } : null;
 }
 
 const figuresOf = (r: StoredResults, mode: string | undefined) => ({
@@ -174,6 +182,7 @@ export function sinceArchived(bundle: SiteBundle, results: StoredResults, stage:
   if (differs(was.marginOnCost, now.marginOnCost, 0.0005)) changes.push(`Margin on cost: was ${pct(was.marginOnCost)}, now ${pct(now.marginOnCost)}`);
   if (differs(was.maxOffer, now.maxOffer, 1)) changes.push(`Max offer: was ${money(was.maxOffer)}, now ${money(now.maxOffer)}`);
   const rec = recommendedOf(stage);
-  if ((was.recommended?.key ?? null) !== (rec?.key ?? null)) changes.push(`Recommended pathway: was ${was.recommended?.label ?? "none"}, now ${rec?.label ?? "none"}`);
+  const close = stage.evaluation?.state === "evaluated" ? stage.evaluation.close : [];
+  if ((was.recommended?.key ?? null) !== (rec?.key ?? null) && !close.includes(was.recommended?.key ?? "")) changes.push(`Recommended pathway: was ${was.recommended?.label ?? "none"}, now ${rec?.label ?? "none"}`);
   return items.length || changes.length ? { items, changes } : null;
 }

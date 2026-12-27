@@ -5,6 +5,11 @@ import { Suspense } from "react";
 import { FullResults, SummaryBar } from "@/components/feaso/results";
 import { stillToResolve } from "@/lib/sites/flags";
 import { fullHref, isFullStep, STEP_LABELS, stepNeighbours } from "@/lib/sites/routes";
+import { claudeConfigured } from "@/lib/research/client.server";
+import { appraisalGroup } from "@/lib/sites/documents-view";
+import { DOCUMENT_COLUMNS, type DocumentRow } from "@/lib/sites/types";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AppraisalSection } from "../../appraisal-section";
 import { StepCloseOut } from "../../live-stage";
 import { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel, type PanelProps } from "../../panels";
 import { PathwayStep } from "../../pathway-step";
@@ -14,6 +19,9 @@ import { StepRail } from "../../step-rail";
 import { SiteWorkspace } from "../../workspace";
 
 export const metadata: Metadata = { title: "Full feasibility · JACulator" };
+
+// Reading an appraisal carries on after its server action returns (after()), for up to 5 minutes.
+export const maxDuration = 300;
 
 type Props = { params: Promise<{ id: string; step: string }> };
 
@@ -47,12 +55,17 @@ async function StepContent({ params }: Props) {
   const d = load.data;
   const pathway = <PathwayStep devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} adopted={d.adoption?.adopted?.label ?? null} />;
   const panel: PanelProps = { bundle: d.bundle, inputs: d.inputs, proposedHeight: d.proposedHeight, results: d.results };
+  // Viewers see neither files nor findings.
+  const docs = step === "sales" && d.author ? await (await createSupabaseServerClient()).from("site_documents").select(DOCUMENT_COLUMNS).eq("site_id", id).eq("kind", "appraisal").order("created_at") : null;
+  const appraisal = docs && (
+    <AppraisalSection siteId={id} token={d.token} bundle={d.bundle} people={d.people} group={docs.error ? null : appraisalGroup(docs.data as unknown as DocumentRow[], d.bundle.documentRuns ?? [], new Date())} editable={d.editable} available={claudeConfigured()} />
+  );
   const flags = stillToResolve(d.bundle.site.research_status, d.results, d.inputs);
   const { back, next } = stepNeighbours(step);
   return (
     <SiteFrame data={d} current="full" crumb={STEP_LABELS[step]}>
       {d.editable ? (
-        <SiteWorkspace bundle={d.bundle} token={d.token} view="full" step={step} results={d.results} source={d.source} stale={d.stale} planning={null} pathway={pathway} />
+        <SiteWorkspace bundle={d.bundle} token={d.token} view="full" step={step} results={d.results} source={d.source} stale={d.stale} planning={null} pathway={pathway} appraisal={appraisal} people={d.people} />
       ) : (
         <div className="space-y-4">
           <SummaryBar results={d.results} stale={d.stale} resultsHref={fullHref(id, "finance", "results")} />
@@ -66,7 +79,8 @@ async function StepContent({ params }: Props) {
               {step === "pathway" && pathway}
               {step === "site" && <SitePanel {...panel} />}
               {step === "product" && <ProductPanel {...panel} />}
-              {step === "sales" && <SalesPanel {...panel} canSeeLicensed={d.author} />}
+              {step === "sales" && <SalesPanel {...panel} canSeeLicensed={d.author} people={d.people} />}
+              {step === "sales" && appraisal}
               {step === "costs" && <CostsPanel {...panel} />}
               {step === "finance" && (
                 <>

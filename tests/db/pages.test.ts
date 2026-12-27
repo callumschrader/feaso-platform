@@ -1080,14 +1080,14 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(row)).toContain("Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)");
       expect(text(row)).not.toContain("higher yield");
       // No sale price yet, so nothing is ranked: never decided by the FSR alone.
-      expect(text(row)).toContain("Pathway not ranked: ");
+      expect(text(row)).toContain("Pathway not ranked – ");
       const overview = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
       expect(text(overview.body)).toContain("semi-detached (per lot) FSR 0.8:1, ~441 m² · ");
-      expect(text(overview.body)).toContain("Pathway not ranked: ");
+      expect(text(overview.body)).toContain("Pathway not ranked – ");
 
       // With a price and costs, the tests and the RLV decide.
       const scen = must(await w.admin.from("scenarios").select("id, inputs").eq("site_id", r.siteId).single(), "scenario");
-      ok(await w.admin.from("scenarios").update({ inputs: { ...(scen.inputs as object), priceOverride: 2900000, gfaEach: 156, buildRate: 4200 } }).eq("id", scen.id), "price");
+      ok(await w.admin.from("scenarios").update({ inputs: { ...(scen.inputs as object), priceOverride: 2900000, gfaEach: 156, buildRate: 4200 }, sale_price: { choice: "typed", price: 2900000, gfa: 156, reason: "Agent's advice", by: null, at: null } }).eq("id", scen.id), "price");
       const line = "Recommended: Semi-detached (DA), Marginal.";
       for (const page of [site(r.siteId, "site"), site(r.siteId), site(r.siteId, "research")]) expect(text((await get(page, await cookieFor(w.users.aAnalyst1))).body)).toContain(line);
       const tested = await get(site(r.siteId, "research"), await cookieFor(w.users.aAnalyst1));
@@ -1114,7 +1114,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       for (const page of [site(r.siteId, "site"), site(r.siteId, "pathway"), site(r.siteId)]) {
         const owner = await get(page, await cookieFor(w.users.aAnalyst1));
         expect(owner.body, page).toContain('data-testid="pathway-adopt"');
-        for (const t of ["At scaled price", "At today’s price", "$2,900,000"]) expect(text(owner.body).replace(/&#x27;|'/g, "’"), page).toContain(t);
+        for (const t of ["Keep my price", "At the assumed price", "Assumed, from $2,900,000 at 156 m²", "$2,900,000"]) expect(text(owner.body).replace(/&#x27;|'/g, "’"), page).toContain(t);
         const other = await get(page, await cookieFor(w.users.aAnalyst2));
         expect(text(other.body), page).toContain(line);
         expect(other.body, page).not.toContain('data-testid="pathway-adopt"');

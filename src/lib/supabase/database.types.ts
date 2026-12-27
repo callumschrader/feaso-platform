@@ -801,6 +801,7 @@ export type Database = {
       }
       scenarios: {
         Row: {
+          appraisal: Json | null
           contributions: Json | null
           created_at: string
           dev_pathway: string | null
@@ -814,11 +815,13 @@ export type Database = {
           pathway_eval: Json | null
           product: NonNullable<Json>
           results: Json | null
+          sale_price: Json | null
           site_id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          appraisal?: Json | null
           contributions?: Json | null
           created_at?: string
           dev_pathway?: string | null
@@ -832,10 +835,12 @@ export type Database = {
           pathway_eval?: Json | null
           product?: NonNullable<Json>
           results?: Json | null
+          sale_price?: Json | null
           site_id: string
           updated_at?: string
         }
         Update: {
+          appraisal?: Json | null
           contributions?: Json | null
           created_at?: string
           dev_pathway?: string | null
@@ -849,6 +854,7 @@ export type Database = {
           pathway_eval?: Json | null
           product?: NonNullable<Json>
           results?: Json | null
+          sale_price?: Json | null
           site_id?: string
           updated_at?: string
         }

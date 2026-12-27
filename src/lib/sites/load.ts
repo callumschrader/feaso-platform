@@ -108,6 +108,7 @@ export async function loadSiteBundle(
     sales: (sales.data as unknown as SaleRow[] | null) ?? [],
     research: (research.data as unknown as ResearchRow | null) ?? null,
     planning: (planning.data as unknown as PlanningRunRow | null) ?? null,
+    ...(opts.includeResearch ? {} : { limited: true as const }),
     researchRun: (researchRun.data as unknown as ResearchRunRow | null) ?? null,
     documentRuns: (documentRuns.data as unknown as DocumentRunRow[] | null) ?? [],
     quotes: (quotes.data as unknown as QuoteRow[] | null) ?? [],

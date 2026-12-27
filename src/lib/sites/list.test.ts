@@ -101,6 +101,7 @@ describe("pipelineRow", () => {
 
   it("townhouses, and nothing to recommend", () => {
     expect(pipelineRow(site(), scenario({ dev_type: "townhouses" }), current, true).pathway).toEqual({ mark: null, text: "Townhouses" });
+    expect(pipelineRow(site(), scenario({ list: { ...list, pathway: { ...list.pathway!, close: true } } }), current, false).pathway).toMatchObject({ mark: "Too close to call" });
     expect(pipelineRow(site(), scenario({ list: { ...list, pathway: null } }), current, false).pathway).toEqual({ mark: null, text: "None recommended" });
   });
 

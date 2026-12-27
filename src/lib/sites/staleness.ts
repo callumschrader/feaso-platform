@@ -69,7 +69,7 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
           db
             .from("scenarios")
             .select(
-              "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, updated_at, schema:results->schema, status:results->status, requestHash:results->requestHash, engineVersion:results->engineVersion, list:results->list",
+              "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, sale_price, appraisal, updated_at, schema:results->schema, status:results->status, requestHash:results->requestHash, engineVersion:results->engineVersion, list:results->list",
             )
             .in("site_id", ids)
             .order("created_at")

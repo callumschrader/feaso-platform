@@ -18,6 +18,7 @@ import { saveTabAction, setVariationAction } from "./actions";
 import { QuickCloseOut, QuickLater, StepCloseOut, usePublishLive } from "./live-stage";
 import { StepRail } from "./step-rail";
 import { RowGroup, RowNote, ValueRow } from "./value-row";
+import type { People } from "./price-breakdown";
 import { DuplicatePairs } from "./duplicates";
 import { NearMisses } from "./near-misses";
 import { testWord } from "@/lib/sites/rows";
@@ -48,6 +49,9 @@ type Props = {
   planning: ReactNode;
   /** The Pathway step's content (server-rendered). */
   pathway?: ReactNode;
+  /** The Sales step's appraisal or valuation (D2). */
+  appraisal?: ReactNode;
+  people?: People;
 };
 
 type Problem = { error: string; errors?: string[] };
@@ -60,7 +64,7 @@ const FORMS: Record<Exclude<FullStep, "pathway">, (p: FormProps) => ReactNode> =
   finance: FinanceForm,
 };
 
-export function SiteWorkspace({ bundle, token, view, step, results, source, stale, planning, pathway }: Props) {
+export function SiteWorkspace({ bundle, token, view, step, results, source, stale, planning, pathway, appraisal, people }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<SiteEdit | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -138,7 +142,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
   };
 
   const Form = editTab === "quick" ? QuickForm : editTab === "pathway" ? null : FORMS[editTab];
-  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} results={shown} />;
+  const form = Form && <Form key={`${token}-${formKey}`} bundle={bundle} inputs={inputs} onDraft={setDraft} results={shown} people={people} />;
   const saveBar = (nav?: StepNavProps) => (
     <SaveBar dirty={dirty} pending={pending} saved={saved} problem={problem} onSave={save} onDiscard={discard} hasForm={!!Form} nav={nav} guard={guard} />
   );
@@ -177,6 +181,7 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
           <StepCloseOut step={step} />
           {step === "sales" && <DuplicatePairs bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
           {step === "pathway" ? pathway : form}
+          {step === "sales" && appraisal}
           {step === "sales" && <NearMisses bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
           {step === "site" && (
             <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />

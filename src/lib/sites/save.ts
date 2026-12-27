@@ -430,7 +430,7 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     if (parsed !== null && item === "full.sales" && !canWaiveSales(bundle)) {
-      return { ok: false, error: "Set a sale price override on Sales first, or use 3 confirmed sales." };
+      return { ok: false, error: 'Use 3 confirmed sales, an appraisal or "Accept, check later" on Sales, or enter your own price there first.' };
     }
     const current = (bundle.site.gate_waivers && typeof bundle.site.gate_waivers === "object" && !Array.isArray(bundle.site.gate_waivers)
       ? { ...(bundle.site.gate_waivers as Record<string, Json>) }
@@ -513,10 +513,11 @@ async function writePlan(db: SupabaseClient, before: SiteBundle, plan: AdoptPlan
 
 /**
  * Adopts a pathway option (P4). The evaluation is run again here: the
- * recommended option needs no reason, another that passes needs one, and one
- * that doesn't pass can't be adopted.
+ * recommended option (and any too close to it to call, D2) needs no reason,
+ * another that passes needs one, and one that doesn't pass can't be adopted.
+ * The sale price stays unless `useAssumed` takes the suggested one.
  */
-export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, token: string, key: string, reason: unknown | null, now = new Date()): Promise<SaveResult> {
+export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, token: string, key: string, reason: unknown | null, now = new Date(), useAssumed = false): Promise<SaveResult> {
   return runSave(async () => {
     const loaded = await loadForGate(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
@@ -524,14 +525,15 @@ export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, t
     const ev = pathwayEvaluation(bundle, sydneyDay(now));
     if (ev?.state !== "evaluated" || !ev.ranking.includes(key)) return { ok: false, error: NOT_ADOPTABLE };
     let why: string | null = null;
-    if (key !== ev.ranking[0]) {
+    const close = ev.close.includes(key);
+    if (key !== ev.ranking[0] && !(close && (reason === null || reason === ""))) {
       if (reason === null) return { ok: false, error: RECOMMENDATION_CHANGED };
       const r = parseWaiverReason(reason, "Give a short reason for choosing this option.");
       if (!r.ok) return { ok: false, error: r.error };
       why = r.reason;
     }
     if (adoptedOf(bundle)?.key === key && !pathwayDrift(bundle, ev)) return { ok: false, error: ALREADY_ADOPTED };
-    const plan = planAdopt(bundle, ev, key, why, { userId: actor.userId, at: now.toISOString() });
+    const plan = planAdopt(bundle, ev, key, why, { userId: actor.userId, at: now.toISOString() }, useAssumed);
     return plan ? writePlan(db, bundle, plan, now) : { ok: false, error: NOT_ADOPTABLE };
   });
 }

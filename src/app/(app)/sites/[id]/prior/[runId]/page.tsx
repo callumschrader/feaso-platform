@@ -5,7 +5,7 @@ import { Section } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { KIND_LABELS, pagesText } from "@/lib/documents/files";
 import { readStepDocument, reviewOf, startingDecisions } from "@/lib/sites/document-review";
-import { priorHref } from "@/lib/sites/routes";
+import { fullHref, priorHref } from "@/lib/sites/routes";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../../site-chrome";
 import { loadSitePage } from "../../site-data";
 import { MoneyReview } from "./money-review";
@@ -46,7 +46,13 @@ async function Content({ params }: Props) {
     return (
       <SiteFrame data={d} current="prior">
         <div className="space-y-5">
-          {back}
+          {step.kind === "appraisal" ? (
+            <Link href={fullHref(id, "sales", "appraisal")} className={buttonClass.quiet}>
+              ‹ Sales
+            </Link>
+          ) : (
+            back
+          )}
           <Section title={`${KIND_LABELS[step.kind]}: what it says`} intro={`Claude read page${step.pages.length === 1 ? "" : "s"} ${pagesText(step.pages)}. Names, ABNs and contact details are left out. Check each figure against the document, correct the form, then apply.`}>
             {step.issues.length > 0 && (
               <Notice tone="info">

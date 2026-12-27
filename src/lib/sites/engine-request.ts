@@ -23,6 +23,7 @@ import { riskAllowances, type RiskAllowance } from "../engine/core/risk.ts";
 import { sourceExpired } from "../rules/label.ts";
 import { adoptedRequest, controlKeysOf } from "./adopted.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
+import { compsOf, requestPrice } from "./sale-price.ts";
 import { ALL_CONTROL_KEYS, NO_MINIMUM_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
 export const DEFAULT_TARGET_MARGIN_PCT = 20;
@@ -195,9 +196,10 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   delete raw.proposedHeight;
   delete raw.htProp; // the current tool's derived value; replaced by proposedHeight (D5)
 
-  const comps = sales
-    .filter((s) => s.included)
-    .map((s) => ({ p: s.price ?? 0, adj: s.adjustment_pct ?? 0, g: s.gfa_m2 ?? 0 }));
+  const comps = compsOf(sales);
+  // Only once someone has chosen the median-adjusted price (D2), so no other request changes.
+  const chosen = requestPrice(bundle);
+  if (chosen !== null) raw.priceOverride = chosen;
 
   const target = targetMarginPct(bundle.orgDefaults, devType);
   const inputs = townhouses

@@ -86,7 +86,7 @@ export function SiteOverview({ data }: { data: SitePageData }) {
               <SectionLink data={data} section={s.key} />
               {s.key === "planning" && <SitePanel {...panel} />}
               {s.key === "product" && <ProductPanel {...panel} />}
-              {s.key === "sales" && <SalesPanel {...panel} canSeeLicensed={data.author} />}
+              {s.key === "sales" && <SalesPanel {...panel} canSeeLicensed={data.author} people={data.people} />}
               {s.key === "costs" && <CostsPanel {...panel} />}
               {s.key === "finance" && <FinancePanel {...panel} />}
             </div>

@@ -283,7 +283,16 @@ Optional site keys for the duplex module, sent only after a pathway is adopted. 
 - `frontageBasis`: `"each"` tests half the frontage against the minimum for each lot (equal lots). `"width"` means `frontage` is the width at the building line.
 - `maxGfa`: a floor area limit for both dwellings, in place of site area × FSR. For complying development: 25% of the lot + 300 m² (the rule pack's formula), less 18 m² per dwelling for a second car space.
 - `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal.
-- **Price on adopting:** price per dwelling = reference price × (new floor area ÷ reference floor area)^0.75, as in the evaluator.
+- **Price on adopting:** adopting never changes the price (Package D2, 27 Dec 2026; before that it wrote a scaled one). See "Sale price" below.
+
+### Sale price (Package D2, owner's option A, 27 Dec 2026)
+
+`src/lib/pathways/price.ts` and `src/lib/sites/sale-price.ts`. The engine still reads `priceOverride`, else the plain median (§3).
+- **Similar size:** a floor area within 25% of the dwelling's.
+- **Median-adjusted price** (only once someone chooses it): with 3 or more similar-size sales in the price, their median adjusted price × (dwelling floor area ÷ their median floor area)^0.75, rounded to the dollar and sent as `priceOverride`. With fewer, the plain median, labelled as such and never scaled.
+- **Comparing pathways:** options have different floor areas, so each is priced at base price × (option floor area ÷ base floor area)^0.75, labelled "Assumed, for comparison only". The base is the typed price at the floor area recorded with it, else the median adjusted price of the sales in the price whose floor areas are within 25% of the product's, at their median floor area; **never the product's default size**. With neither, options aren't ranked. Where the site's own price differs, the RLV at that price is shown too.
+- **Close calls:** options whose RLV is within 2% of the best option's are "Too close to call".
+- 0.75 is `organisations.defaults.pathways.priceElasticity` when set.
 
 ## 13. Checklist issues and risk allowances (approved 20 Dec 2026)
 

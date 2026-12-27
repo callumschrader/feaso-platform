@@ -1,5 +1,22 @@
 # Changelog
 
+## Package D2: sale price (27 Dec 2026, branch `package-d2-sale-price`)
+
+Owner's option A (27 Dec 2026): scale for ranking only. No `ENGINE_VERSION` bump, no recalculation or backfill; request hashes and all benchmarks unchanged. `LIST_VERSION` 5: a site's list values show "—" until it's next opened or saved.
+- **Adopting never changes the price.** The scaled price is offered as "Assumed, from $X at Y m²" with Use or Keep my price (Keep is the default). Undo keeps the latest typed price. Sites adopted before D2 keep the price written then, and Undo still takes it off.
+- **A typed price records** the floor area it's for, the reason, who and when, with up to 10 earlier prices. On the Sales step the floor area and reason are required; the Quick screen asks only for the price.
+- **Median-adjusted price:** scaled only from 3 or more sales within 25% of the product's floor area; otherwise the plain median, and it says so. A site uses it only once someone chooses it.
+- **Price breakdown**, always shown on the Sales step: price in use, sales and adjustments, median, scaling, floor area, who changed it and earlier prices.
+- **Comparing pathways** scales from the typed price at its recorded floor area, else from sales within 25% of the product's floor area, never the default product size. With neither, it shows "Pathway not ranked – enter the floor area your price is for". The table shows the RLV at the assumed price and at the current price where they differ.
+- **Sales evidence** closes with 3 confirmed similar-size sales, an appraisal or valuation, or "Accept, check later".
+- **Appraisals:** upload on the Sales step, read by Claude under the spend cap (prompt `d2.1`), applied by a person as evidence only. Names, businesses and contacts aren't kept. A total for both dwellings is never divided. Over 3 months old it's flagged, blocking nothing. It must be for a similar size, and the price can't be above it.
+- **Too close to call:** options within 2% of the best say so, need no reason to adopt, and raise no "recommendation changed" flag.
+- **Before and after** (read-only, 27 Dec 2026; 6 staging and 4 production sites): every request, verdict, margin and RLV identical. What moves is the pathway comparison:
+  - Not ranked until the price has a floor area: Tuga (both projects), and 10 Cary Street and Neville on staging, and 43 Prince Edward Avenue (both; its two sales with a floor area, 255 and 235 m², are too far from its 154 m² product to scale from). Adopted pathways stay adopted.
+  - 10 Cary Street (production): "Too close to call", so its "recommendation has changed" flag goes.
+- **Migration** `20261227140000_d2_sale_price` (`scenarios.sale_price`, `scenarios.appraisal`, document kind `appraisal`): applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's).
+- **Live check:** `live:document -- --confirm-spend --appraisal` ran on 27 Dec 2026 with the owner's go-ahead: A$0.06 (US$0.041), Opus 5.5, no repair, 12 of 13 facts right, all 5 cited figures on their page, no personal details back. The miss was ours: Claude gave "valuer" with its page and quote, and the check dropped it. Fixed, and the saved answer now gives 13 of 13 (not run again). Running it again needs the owner's go-ahead.
+
 ## Package D1: flow and confirmations (27 Dec 2026, branch `package-d1-flow`)
 
 From the owner's end-to-end test (`docs/plans/feedback-round-1.md`; plan approved 27 Dec 2026, D1 then D2). No `ENGINE_VERSION` bump, no recalculation or backfill; request hashes and benchmarks unchanged. No paid calls. `LIST_VERSION` 4: a site's list values show "—" until it's next opened or saved.

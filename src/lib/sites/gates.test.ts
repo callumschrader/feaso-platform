@@ -1,3 +1,7 @@
+import { withCheckLater } from "./check-later";
+import { buildEngineRequest } from "./engine-request";
+import { requestHash } from "./results";
+import { PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM } from "./to-resolve";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -8,7 +12,7 @@ import { blockingItems, confirmedSalesInPrice, gateFor, isWaivable, parseWaiverR
 import { pathwayAssessment, pathwayEvaluation } from "./pathways";
 import { planFill, planningProposals } from "./proposals";
 import { evaluateSite } from "./results";
-import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "./test-bundle";
 import { toResolve } from "./to-resolve";
 import type { PlanningRunRow, SiteBundle, SiteRow } from "./types";
 
@@ -19,7 +23,7 @@ const NOW = new Date(AT);
 /** Earlwood after a planning lookup: values filled unconfirmed, the lookup stored. */
 async function earlwood(): Promise<SiteBundle> {
   const l = await lookUpPlanning(replayFetch(["earlwood"]), FIXTURES.earlwood.address, { now: NOW, backoffMs: 0, attempts: 1 });
-  const b = benchmarkBundle(0);
+  const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
   b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
@@ -42,6 +46,7 @@ const evaluated = (options: PathwayOption[], ranking: string[] = [], unranked: s
   state: "evaluated",
   options,
   ranking,
+  close: [],
   unlocks: [],
   unranked,
   priceBasis: "",
@@ -67,13 +72,13 @@ describe("pathwayAssessment", () => {
   });
 
   it("gap when an option passes but can't be ranked (an input is missing)", () => {
-    expect(pathwayAssessment(benchmarkBundle(0), evaluated([opt({ state: "marginal" })], [], "add a sale price"))).toEqual({ state: "gap", text: "Pathway not ranked: add a sale price" });
+    expect(pathwayAssessment(benchmarkBundle(0), evaluated([opt({ state: "marginal" })], [], "add a sale price"))).toEqual({ state: "gap", text: "Pathway not ranked – add a sale price" });
   });
 
   it("couldn't check when the only hope can't be checked; flag when everything fails", () => {
     const lmr = { id: "lmr", label: "LMR", measure: "lmr", kind: null, result: "unconfirmed", detail: "walking distance needed", margin: null, clause: "", note: null } as const;
     const b = benchmarkBundle(0);
-    expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ key: "l", state: "not-checked", binding: [lmr] })]))).toEqual({ state: "couldnt", text: "Pathway not ranked: walking distance needed" });
+    expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ key: "l", state: "not-checked", binding: [lmr] })]))).toEqual({ state: "couldnt", text: "Pathway not ranked – walking distance needed" });
     expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ state: "not-available", rankable: false })]))).toEqual({ state: "flag", text: "No two-dwelling option passes the planning tests" });
   });
 });
@@ -277,13 +282,39 @@ describe("the full gate", () => {
     b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 0 } as never };
     expect(confirmedSalesInPrice(b)).toBe(2);
     let s = item(gatesOf(b), "full", "full.sales");
-    expect(s).toMatchObject({ state: "open", detail: "2 confirmed sales in the price", waiveBlocked: expect.stringMatching(/price override/) });
+    expect(s).toMatchObject({ state: "open", waiveBlocked: expect.stringMatching(/enter your own price/) });
     b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 1_900_000 } as never };
     s = item(gatesOf(b), "full", "full.sales");
     expect(s).toMatchObject({ state: "open", waiveBlocked: null });
     expect(s.detail).toMatch(/a price override is set/);
     b.site = { ...b.site, gate_waivers: { "full.sales": { reason: "Agent's appraisal", by: "u", at: AT } } };
     expect(item(gatesOf(b), "full", "full.sales").state).toBe("waived");
+  });
+
+  it("sales evidence closes three ways (D2): 3 confirmed sales, an appraisal, or check later", () => {
+    const b = ready();
+    expect(item(gatesOf(b), "full", "full.sales").state).toBe("done");
+    b.sales = b.sales.slice(0, 1);
+    b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 1_900_000 } as never };
+    const open = gatesOf(b);
+    expect(item(open, "full", "full.sales").state).toBe("open");
+    const evidence = open.resolve.items.find((i) => i.id === PRICE_EVIDENCE_ITEM)!;
+    expect(evidence.text).toBe("Sale price needs evidence: 1 of 3 confirmed sales, and no appraisal that supports it");
+
+    const gfa = (b.scenario!.inputs as Record<string, number>).gfaEach;
+    const appraised = { ...b, scenario: { ...b.scenario!, appraisal: { kind: "agent", value: 1_950_000, low: null, high: null, gfa, productGfa: gfa, issued: "2020-01-01", runId: null, by: "u", at: AT } } } as typeof b;
+    const g = gatesOf(appraised);
+    expect(item(g, "full", "full.sales")).toMatchObject({ state: "done", detail: "An appraisal supports the price" });
+    // Old: flagged, holding nothing.
+    expect(g.resolve.items.find((i) => i.id === STALE_APPRAISAL_ITEM)).toMatchObject({ group: "flags" });
+    for (const k of ["quick", "full", "offer"] as const) expect(g.gates[k].items.flatMap((i) => i.items.map((x) => x.id))).not.toContain(STALE_APPRAISAL_ITEM);
+
+    const parked = { ...b, site: { ...b.site, check_later: withCheckLater(b, [], evidence, { by: "u", at: AT }) as never } };
+    expect(item(gatesOf(parked), "full", "full.sales")).toMatchObject({ state: "done", detail: "Accepted, to check later" });
+    expect(requestHash(buildEngineRequest(parked))).toBe(requestHash(buildEngineRequest(b)));
+    // Another price opens it again.
+    const moved = { ...parked, scenario: { ...parked.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 2_000_000 } as never } };
+    expect(item(gatesOf(moved), "full", "full.sales").state).toBe("open");
   });
 
   it("a possible duplicate among sales in the price is open", () => {

@@ -90,7 +90,7 @@ describe("editing a townhouse site", () => {
     ).toEqual({ ok: true });
     expect(await saveEdit(db, me, site, await token(db, site), "costs", { inputs: { purchase: 1500000 } })).toEqual({ ok: true });
     expect(await saveEdit(db, me, site, await token(db, site), "product", { product: { dwellings: "4", layout: "Terraces facing street", title: "Strata", quality: "Premium", beds: "4", baths: "3", cars: "2" } })).toEqual({ ok: true });
-    expect(await saveEdit(db, me, site, await token(db, site), "sales", { inputs: { priceOverride: 1750000 } })).toEqual({ ok: true });
+    expect(await saveEdit(db, me, site, await token(db, site), "sales", { price: { choice: "typed", price: 1750000, gfa: 140, reason: "Agent's advice" } })).toEqual({ ok: true });
 
     const b = await bundle(site);
     const res = await stored(site);

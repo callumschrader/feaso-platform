@@ -6,6 +6,7 @@
  *   npm run live:document -- --confirm-spend   reads them with Claude
  *   … --money                                  reads a made-up quote and term sheet instead (C2a)
  *   … --flood                                  reads a made-up council flood certificate instead (C2b)
+ *   … --appraisal                              reads a made-up agent's appraisal and a valuation instead (D2)
  *   … --out <folder>                           also saves the PDFs and answers (outside the repo)
  *
  * Reads two made-up documents (a 3-page s10.7 certificate, and a 5-page
@@ -31,7 +32,7 @@ import type { ClaudeFn } from "../src/lib/research/call.ts";
 import type { ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { costUsd, toAud } from "../src/lib/spend/pricing.ts";
 
-const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, flood: { type: "boolean", default: false }, out: { type: "string" } } });
+const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, flood: { type: "boolean", default: false }, appraisal: { type: "boolean", default: false }, out: { type: "string" } } });
 const RATE = 1.55;
 const LIMIT_AUD = 5;
 
@@ -82,7 +83,35 @@ const FLOOD_FACTS: FloodFact[] = [
   ["flood planning level", (o) => o.output.values.find((v) => v.key === "floodPlanningLevel")?.value, 12.85],
   ["levels on page 2", (o) => o.output.values.filter((v) => v.key === "aep1Level" || v.key === "floodPlanningLevel").every((v) => v.page === 2), true],
 ];
+// D2: an agent's appraisal (a range) and a valuer's valuation. No name or contact, a business's included, may come back.
+const APPRAISAL_PERSONAL = ["Jamie Agentson", "Agentson", "Brightlane Realty", "Pat Valuerson", "Valuerson", "Northpoint Valuations", "0400 222 333", "(02) 9000 7777", "jamie@example.invalid", "pat@example.invalid", "22 333 444 555", "VAL-4321"];
+const AGENT = [
+  `BRIGHTLANE REALTY PTY LTD  ABN 22 333 444 555\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nMARKET APPRAISAL\nDate: 4 December 2026\nPrepared by Jamie Agentson, 0400 222 333, jamie@example.invalid\n\nProposed: two new 4 bedroom duplex dwellings, about 185 square metres each\n\nIn the current market we would expect each completed dwelling to sell for between $2,450,000 and $2,650,000.`,
+];
+const VALUER = [
+  `NORTHPOINT VALUATIONS PTY LTD\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nVALUATION REPORT (AS IF COMPLETE)\nDate of valuation: 18 November 2026\nValuer: Pat Valuerson, Certified Practising Valuer, Registration VAL-4321\n(02) 9000 7777, pat@example.invalid`,
+  `ASSESSMENT\nProposed dwelling 1: 4 bedrooms, internal floor area 192 square metres\nMarket value as if complete, dwelling 1: $2,580,000\nDwelling 2 is a mirror image: $2,580,000\nTotal for both dwellings: $5,160,000`,
+];
 type Fact = [string, (o: MoneyOutput) => unknown, unknown];
+const APPRAISAL_FACTS: Fact[][] = [
+  [
+    ["basis", (o) => o.appraisal?.basis, "agent"],
+    ["low", (o) => o.appraisal?.low?.value, 2450000],
+    ["high", (o) => o.appraisal?.high?.value, 2650000],
+    ["no single value made up", (o) => o.appraisal?.value ?? null, null],
+    ["per dwelling", (o) => o.appraisal?.perDwelling, true],
+    ["floor area", (o) => o.appraisal?.floorArea?.value, 185],
+    ["issued", (o) => o.appraisal?.issued, "2026-12-04"],
+  ],
+  [
+    ["basis", (o) => o.appraisal?.basis, "valuer"],
+    ["value, not the total", (o) => o.appraisal?.value?.value, 2580000],
+    ["value page", (o) => o.appraisal?.value?.page, 2],
+    ["per dwelling", (o) => o.appraisal?.perDwelling, true],
+    ["floor area", (o) => o.appraisal?.floorArea?.value, 192],
+    ["issued", (o) => o.appraisal?.issued, "2026-11-18"],
+  ],
+];
 const MONEY_FACTS: Record<string, Fact[]> = {
   quote: [
     ["contractor kept", (o) => /^Testbuild Demolitions Pty Ltd/i.test(o.quote?.contractor ?? ""), true],
@@ -122,7 +151,12 @@ async function pdf(pages: readonly string[]): Promise<Uint8Array> {
   return d.save();
 }
 
-const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.flood
+const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.appraisal
+  ? [
+      { kind: "appraisal", pages: AGENT, bytes: await pdf(AGENT) },
+      { kind: "appraisal", pages: VALUER, bytes: await pdf(VALUER) },
+    ]
+  : values.flood
   ? [{ kind: "flood_certificate", pages: FLOOD, bytes: await pdf(FLOOD) }]
   : values.money
   ? [
@@ -135,7 +169,7 @@ const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[
     ];
 if (values.out) {
   mkdirSync(values.out, { recursive: true });
-  for (const d of DOCS) writeFileSync(join(values.out, `${d.kind}.pdf`), d.bytes);
+  for (const [i, d] of DOCS.entries()) writeFileSync(join(values.out, `${d.kind}-${i + 1}.pdf`), d.bytes);
 }
 console.log(`Made-up PDFs: ${DOCS.map((d) => `${d.kind} (${d.pages.length} pages)`).join(", ")}. At most A$${LIMIT_AUD} in all.`);
 if (!values["confirm-spend"]) fail("Reading them spends money on the staging Anthropic workspace. Re-run with --confirm-spend once the owner has approved it.");
@@ -149,7 +183,7 @@ const client = new Anthropic({ apiKey, timeout: 10 * 60 * 1000, maxRetries: 2 })
 const send: ClaudeFn = async (req) => (await client.beta.messages.stream(req as unknown as Parameters<typeof client.beta.messages.stream>[0]).finalMessage()) as unknown as ClaudeMessage;
 
 let spent = 0;
-for (const d of DOCS) {
+for (const [index, d] of DOCS.entries()) {
   const pages = d.pages.map((_, i) => i + 1);
   const request = documentRequest(d.kind, "application/pdf", Buffer.from(d.bytes).toString("base64"), pages.length);
   const { model, system, messages } = request;
@@ -162,20 +196,20 @@ for (const d of DOCS) {
   spent += toAud(usd, RATE);
   console.log(`Answered by ${r.model}; repair: ${r.repair}; actual US$${usd.toFixed(4)} (A$${toAud(usd, RATE).toFixed(2)}).${r.error ? ` Error: ${r.error}` : ""}`);
   if (!r.answer) continue;
-  if (values.money) {
-    const m = validateMoney(r.answer, pages, d.kind as "quote" | "term_sheet");
+  if (values.money || values.appraisal) {
+    const m = validateMoney(r.answer, pages, d.kind as "quote" | "term_sheet" | "appraisal");
     console.log(JSON.stringify(m, null, 1));
-    const facts = MONEY_FACTS[d.kind];
+    const facts = values.appraisal ? APPRAISAL_FACTS[index] : MONEY_FACTS[d.kind];
     const wrong = facts.filter(([, get, want]) => get(m.output) !== want);
     console.log(`Facts right: ${facts.length - wrong.length} of ${facts.length}.${wrong.map(([n, get, want]) => `\n  ✖ ${n}: got ${JSON.stringify(get(m.output))}, expected ${JSON.stringify(want)}`).join("")}`);
-    const figures = [m.output.quote?.total, ...(m.output.quote?.lines ?? []), m.output.terms?.facilityLimit, m.output.terms?.lcr, m.output.terms?.lvr, m.output.terms?.rate, m.output.terms?.establishmentFee, m.output.terms?.lineFee, m.output.terms?.termMonths].filter((f) => !!f);
+    const figures = [m.output.quote?.total, ...(m.output.quote?.lines ?? []), m.output.terms?.facilityLimit, m.output.terms?.lcr, m.output.terms?.lvr, m.output.terms?.rate, m.output.terms?.establishmentFee, m.output.terms?.lineFee, m.output.terms?.termMonths, m.output.appraisal?.value, m.output.appraisal?.low, m.output.appraisal?.high, m.output.appraisal?.floorArea].filter((f) => !!f);
     const squash = (t: string) => t.replace(/\s+/g, " ").toLowerCase();
     const onPage = (quote: string, page: number) => quote.split("[removed]").map((s) => squash(s).trim()).filter((s) => s.length > 3).every((s) => squash(d.pages[page - 1] ?? "").includes(s));
     const offPage = figures.filter((f) => !onPage(f!.quote, f!.page));
     console.log(`Figures with quotes: ${figures.length}; quote found on the page given: ${figures.length - offPage.length} of ${figures.length}.${offPage.map((f) => `\n  ? p.${f!.page}: "${f!.quote}"`).join("")}`);
-    const leaked = (t: string) => MONEY_PERSONAL.filter((p) => t.toLowerCase().includes(p.toLowerCase()));
+    const leaked = (t: string) => (values.appraisal ? APPRAISAL_PERSONAL : MONEY_PERSONAL).filter((p) => t.toLowerCase().includes(p.toLowerCase()));
     console.log(`Personal details in Claude's answer: ${leaked(JSON.stringify(r.answer)).join(", ") || "none"}; kept after the checks: ${leaked(JSON.stringify(m)).join(", ") || "none"}.`);
-    if (values.out) writeFileSync(join(values.out, `${d.kind}-answer.json`), JSON.stringify({ answer: r.answer, checked: m }, null, 2));
+    if (values.out) writeFileSync(join(values.out, `${d.kind}-${index + 1}-answer.json`), JSON.stringify({ answer: r.answer, checked: m }, null, 2));
     continue;
   }
   const checked = validateDocument(r.answer, pages);

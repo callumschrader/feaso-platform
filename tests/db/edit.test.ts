@@ -568,7 +568,7 @@ describe("stages and gates (A2)", () => {
     const r = await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer");
     expect(r).toMatchObject({ ok: false, error: GATE_OPEN });
     const open = (r as { errors: string[] }).errors.map((e) => e.split(":")[0]);
-    expect(open).toEqual(["3 confirmed sales in the price, or a price override", "Pathway assessed"]);
+    expect(open).toEqual(["3 confirmed sales in the price, or an appraisal", "Pathway assessed"]);
     expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.sales", "Override from two agents' appraisals")).toEqual({ ok: true });
     expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.pathway", "Pathway settled at pre-DA")).toEqual({ ok: true });
     expect(await moveStage(db(), me(), w.a.privateSite, await t(), "prior_to_offer")).toEqual({ ok: true });
@@ -581,7 +581,7 @@ describe("stages and gates (A2)", () => {
     const t = async () => token(db(), w.a.privateSite);
     const before = (await inputsOf(w.a.scenarioPrivate)).inputs;
     must(await w.admin.from("scenarios").update({ inputs: { ...before, priceOverride: 0 } }).eq("id", w.a.scenarioPrivate).select("id"), "no override");
-    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.sales", "Because")).toEqual({ ok: false, error: "Set a sale price override on Sales first, or use 3 confirmed sales." });
+    expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.sales", "Because")).toEqual({ ok: false, error: 'Use 3 confirmed sales, an appraisal or "Accept, check later" on Sales, or enter your own price there first.' });
     must(await w.admin.from("scenarios").update({ inputs: before }).eq("id", w.a.scenarioPrivate).select("id"), "restore");
     expect(await setWaiver(db(), me(), w.a.privateSite, await t(), "full.pathway", null)).toEqual({ ok: true });
     expect(((await siteRow(w.a.privateSite)).gate_waivers as Record<string, unknown>)["full.pathway"]).toBeUndefined();

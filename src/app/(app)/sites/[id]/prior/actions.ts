@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.server";
 import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, startRead, startUpload, undoReview, type UploadStart } from "@/lib/sites/document-run";
-import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
+import { applyAppraisal, applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, removeAppraisal, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { previewFloodMap, previewProposedLots, previewStreetLots, removeEvidence, saveFloodMap, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
 import { openPack, saveOffer, savePack } from "@/lib/sites/offer-run";
@@ -138,6 +138,17 @@ export async function undoTermsAction(siteId: string, token: string): Promise<Sa
 export async function setAsideAction(siteId: string, token: string, runId: string): Promise<SaveResult> {
   const { actor, db } = await context();
   return setAsideReading(db, actor, str(siteId), str(token), str(runId));
+}
+
+/** An appraisal or valuation behind the sale price (D2). It never changes the price. */
+export async function applyAppraisalAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return applyAppraisal(db, actor, str(siteId), str(token), request);
+}
+
+export async function removeAppraisalAction(siteId: string, token: string): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return removeAppraisal(db, actor, str(siteId), str(token));
 }
 
 /* ---------------- Site evidence (C2b) ---------------- */

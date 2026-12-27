@@ -119,7 +119,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…");
 │     │                      document-review (findings against the site, what Apply writes), documents-view; document-run.ts,
 │     │                      document-files.ts (C1, tested against staging); pure + tested: contributions, quotes, lender (C2a);
-│     │                      money-run.ts (C2a saves, tested against staging); offer, offer-conditions, offer-risks, offer-pack, pack-pdf (C3, pure + tested), offer-run.ts;
+│     │                      money-run.ts (C2a and appraisal saves, tested against staging); sale-price (D2, pure + tested); offer, offer-conditions, offer-risks, offer-pack, pack-pdf (C3, pure + tested), offer-run.ts;
 │     │                      backfill-distances.ts (research sales' distances, tested against staging)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
@@ -242,7 +242,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Numbers stay in the packs:** `measure` says what a rule is compared with, `excludes` which mapped land fails it, `programme` the modelled months (DA 6, 7 with a variation; CDC 2 plus 3 to subdivide), `contributions` the $33k. The price elasticity is 0.75 unless `organisations.defaults.pathways.priceElasticity` is set (no screen yet).
 - **Misses** (`judge.ts`): LEP standard up to 10% → variation, more → No-go; DCP → variation; CDC or non-refusal → No-go, or "Could unlock" within 10% on an unconfirmed measurement. Inner West lot pattern: against the street's lots if surveyed, else the smallest approved precedent; within 10% Marginal, more No-go.
 - An LMR area not yet checked is "Couldn't check": it shows its RLV but is never ranked.
-- **Price:** the median of 3 or more comparables with a floor area, else the site's own price at its modelled floor area. Every RLV is labelled unconfirmed.
+- **Price:** "assumed, for comparison only" (`priceBase`): the typed price at its recorded floor area, else the sales within 25% of the product's floor area, never the default product size (owner, 27 Dec 2026). With neither, nothing is scaled or ranked, and it asks for the price's floor area. Every RLV is labelled unconfirmed; the RLV at the current price is shown beside it where they differ.
 - `docs/benchmarks-pathways.json` pins states, binding constraints, floor areas and ranking (the Randwick case: tests and contributions, no ranking), **never RLV dollars**. Change it only with the owner's approval.
 - Unequal lots (`lots`) and a street lot survey (`streetLots`) are evaluator inputs only. Storing them needs a schema change.
 
@@ -250,12 +250,21 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 - **Nothing changes until someone adopts.** `adoptedOf(bundle)` (`src/lib/sites/adopted.ts`) is the only test for it: `scenarios.dev_pathway` and `sites.pathway_decision` must agree. Unadopted sites must send a byte-identical engine request.
 - **Plan and write:** `planAdopt` / `planUndo` (`src/lib/sites/adopt.ts`, pure) work out every value; `adoptPathway` / `undoPathway` (`save.ts`) run the evaluation again, then write. Never write `dev_pathway`, `pathway_decision` or `pathway_eval` anywhere else (the Confirmed tick on the adopted floor area, in `applyEdit`, is the one exception).
-- **Undo** puts back `before`, except values edited since; floor area and price go together. Adopting over an adoption starts from `before`. If `planAdopt` writes something new, add it to `before`, `wrote` and `reverted`.
-- **Floor area and price are unconfirmed** after adopting (owner's decision). `priceNeedsEvidence` holds until 3 confirmed sales in the price are within 25% of the floor area; it feeds To resolve, the `full.sales` gate item and the engine's `assumed` key.
+- **Undo** puts back `before`, except values edited since; the price stays the latest one (D2). Adopting over an adoption starts from `before`. If `planAdopt` writes something new, add it to `before`, `wrote` and `reverted`.
+- **Floor area and price are unconfirmed** after adopting (owner's decision). `priceNeedsEvidence` holds until 3 confirmed sales in the price are within 25% of the floor area, or an appraisal supports it (D2); it feeds To resolve, the `full.sales` gate item and the engine's `assumed` key.
 - **Labels and controls** depend on the adopted pathway: use `configForSite(bundle)` and `controlKeysFor(bundle)` on site screens, not `configFor(devType)`. Lookups don't propose controls the adopted pathway set.
 - **The evaluator never sees the adoption** (`evaluationBasis`), so adopting can't change the recommendation. `pathwayDrift` flags a changed recommendation or rule; nothing switches by itself.
 - `pathway_eval` is a record for later; Viewers can read it, so never put a sale in it.
 - UI: `PathwayRecommendation` (`pathway-adopt.tsx`) reads the page's `AdoptionProvider`; don't evaluate again in the browser.
+
+## Sale price (Package D2)
+
+- **Nothing changes a typed price except a person.** `planAdopt` never writes `priceOverride`; the scaled price is a suggestion (`suggestPrice`), used only when chosen (`useAssumed`, or "Use" on Sales). Undo takes off an assumed price that the adoption set or that was for another floor area.
+- **Write the price only through `choosePrice`** (edit key `price`, not `inputs.priceOverride`): it keeps `scenarios.sale_price` (floor area, reason, who, when, 10 earlier) in step. The words "Assumed, from " mark an assumed price; a person's reason can't start with them.
+- **Median-adjusted** (`similarMedian`): 3 or more sales within 25% of the floor area, else the plain median. Sites with no record send the same request as before.
+- **Evidence** (`price-evidence.ts`): 3 confirmed similar-size sales, a supporting appraisal, or check later (`PRICE_EVIDENCE_ITEM`).
+- **Appraisals** are read with `APPRAISAL_PROMPT` (bump `APPRAISAL_PROMPT_VERSION`), applied by a person (`applyAppraisal`), and never set the price. Business names are stripped too, unlike quotes. `scenarios.appraisal` and `sale_price` are readable by Viewers: no sales, names or quotes. Over 3 months old: flagged (`STALE_APPRAISAL_ITEM`), never blocking.
+- **Close calls** (`closeCalls`, 2%): `evaluation.close`. Never flag a changed recommendation or ask for a reason between them.
 
 ## Site pages and deleting sites (Package A1)
 
@@ -366,7 +375,7 @@ npm run dev                    # http://localhost:3000
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
-| `npm run live:document -- --confirm-spend [--money \| --flood]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate) with Claude, using the staging key; only with the owner's go-ahead |
+| `npm run live:document -- --confirm-spend [--money \| --flood \| --appraisal]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate; with `--appraisal`, an appraisal and a valuation) with Claude, using the staging key; only with the owner's go-ahead |
 | `npm run seed:precedents -- --env <file> --project <ref> [--apply]` | adds the reviewed precedents in `docs/research/precedents/seed.json` to the JAC Projects org, skipping DA numbers on file; dry run unless `--apply`. Apply only with the owner's approval |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
@@ -390,7 +399,8 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
-- **Package D1 (branch `package-d1-flow`):** migration `20261227100000_d1_check_later` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview on desktop and phone. `LIST_VERSION` 4; no recalculation or backfill.
+- **Package D2 (branch `package-d2-sale-price`):** migration `20261227140000_d2_sale_price` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). `LIST_VERSION` 5; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --appraisal`) ran on 27 Dec 2026 with the owner's go-ahead: A$0.06, 12 of 13 facts right, the miss fixed in our check (13 of 13 on the saved answer). Running it again needs the owner's go-ahead.
+- **Package D1 (branch `package-d1-flow`):** migration `20261227100000_d1_check_later` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). Merged and live (PR #36). `LIST_VERSION` 4; no recalculation or backfill.
 - **Package C3 (branch `package-c3`):** migration `20261224100000_c3_offer_pack` is applied to staging and production (24 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The owner checked the preview and signed off `docs/worked-examples/offer-prices.mjs` (24 Dec 2026); `offer.test.ts` pins its figures within $1.
 - **Gate targets deploy (branch `fix-gate-targets`):** no migration and no recalculation. `LIST_VERSION` 3: sites show "—" on the Sites list until next opened or saved.
 - **Package C2b (branch `package-c2b`):** migration `20261222105404_c2b_site_evidence` is applied to staging and production (22 Dec 2026, production with the owner's approval; production types identical to staging's). The precedents seed (9 rows; FSR = the control applied, achieved figures in the notes) is applied to staging and production (22 Dec 2026, both with the owner's approval; 9 rows checked on production 24 Dec 2026). The paid live check (`live:document -- --confirm-spend --flood`) ran on 22 Dec 2026 with the owner's go-ahead: A$0.05 (US$0.034), Opus 5.5, no repair, 8 of 8 facts right (mainstream not affected, overland flow affected H5, both levels in m AHD on page 2), no personal details back. Running it again needs the owner's go-ahead. No recalculation or backfill. Before and after on staging: identical.

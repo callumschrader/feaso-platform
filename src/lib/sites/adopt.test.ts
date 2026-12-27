@@ -8,10 +8,11 @@ import { adoptedOf, assumedGfa, configForSite, priceNeedsEvidence, readDecision 
 import { applyEdit, parseEdit } from "./edit";
 import { buildEngineRequest, controlKeysFor, readControls, unconfirmedKeys } from "./engine-request";
 import { siteGates } from "./gates";
-import { pathwayDrift, pathwayEvaluation } from "./pathways";
+import { pathwayAssessment, pathwayDrift, pathwayEvaluation, pathwayLines } from "./pathways";
 import { planFill, planningProposals } from "./proposals";
 import { evaluateSite, requestHash } from "./results";
-import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "./test-bundle";
+import { readSalePrice } from "./sale-price";
 import { toResolve } from "./to-resolve";
 import type { Json, PlanningRunRow, SaleRow, SiteBundle, SiteRow } from "./types";
 
@@ -27,8 +28,11 @@ async function looked(name: "earlwood" | "neville", inputs: Record<string, unkno
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
   return b;
 }
-const earlwood = () => looked("earlwood");
-const neville = () => looked("neville", { priceOverride: 2_900_000, gfaEach: 156, buildRate: 4200 });
+const earlwood = async () => sized(await looked("earlwood"));
+const typed = (b: SiteBundle, price: number, gfa: number | null): SiteBundle => ({ ...b, scenario: { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: price } as Json, sale_price: { choice: "typed", price, gfa, reason: "Agent", by: "u0", at: "2026-12-18T00:00:00.000Z", history: [] } } });
+/** Sales of about the product's size, so a price with no floor area of its own can still be ranked. */
+const similar = (b: SiteBundle): SiteBundle => ({ ...b, sales: b.sales.map((s) => ({ ...s, gfa_m2: 180 })) });
+const neville = async () => typed(await looked("neville", { gfaEach: 156, buildRate: 4200 }), 2_900_000, 156);
 
 type Evaluated = Extract<PathwayEvaluation, { state: "evaluated" }>;
 const evalOf = (b: SiteBundle) => pathwayEvaluation(b, TODAY) as Evaluated;
@@ -58,11 +62,15 @@ describe("nothing changes until a pathway is adopted", () => {
 });
 
 describe("adopting the recommended option: Earlwood, dual occupancy by DA", () => {
-  it("writes the largest floor area, the scaled price, the months and the contributions", async () => {
+  it("writes the largest floor area, the months and the contributions", async () => {
     const b = await earlwood();
     const o = evalOf(b).options.find((x) => x.key === "dual_occ_torrens:DA")!;
     const p = adopt(b);
-    expect(inputs(p.bundle)).toMatchObject({ gfaEach: 156, priceOverride: Math.round(o.money!.price), mApprove: 7, contrib: o.contributions });
+    expect(inputs(p.bundle)).toMatchObject({ gfaEach: 156, mApprove: 7, contrib: o.contributions });
+    // Never the price (D2).
+    expect(inputs(p.bundle).priceOverride).toBe(inputs(b).priceOverride);
+    expect(readDecision(p.sitePatch.pathway_decision as Json)!.wrote.inputs).not.toHaveProperty("priceOverride");
+    expect(p.bundle.scenario!.sale_price).toBe(b.scenario!.sale_price);
     expect(p.scenarioPatch).toMatchObject({ dev_pathway: "dual_occ_torrens" });
     expect(p.sitePatch).toMatchObject({ pathway: "Development application (DA)" });
     expect(readDecision(p.sitePatch.pathway_decision as Json)).toMatchObject({ pathway: "dual_occ_torrens", route: "DA", recommended: "dual_occ_torrens:DA", reason: null, lots: [312, 312], by: "u1", at: AT });
@@ -182,35 +190,38 @@ describe("adopting semi-detached: 59 Neville St", () => {
 });
 
 describe("the figures beside Adopt", () => {
-  it("now, at the scaled price and at today's price; the same as what adopting gives", async () => {
+  it("now, with the price kept and at the assumed one; the same as what adopting gives", async () => {
     const b = await neville();
     const [top] = adoptPreviews(b, evalOf(b));
-    expect(top).toMatchObject({ key: "semi_torrens:DA", recommended: true, now: { gfa: 156, price: 2_900_000 }, today: { price: 2_900_000 } });
-    expect(top.scaled.gfa).toBe(top.today.gfa);
-    expect(top.scaled.gfa!).toBeGreaterThan(156);
-    expect(top.scaled.price!).toBeGreaterThan(2_900_000);
-    // A bigger build at today's price earns less than at the scaled one.
-    expect(top.today.margin!).toBeLessThan(top.scaled.margin!);
+    expect(top).toMatchObject({ key: "semi_torrens:DA", recommended: true, now: { gfa: 156, price: 2_900_000 }, keep: { price: 2_900_000 } });
+    expect(top.assumed!.gfa).toBe(top.keep.gfa);
+    expect(top.keep.gfa!).toBeGreaterThan(156);
+    expect(top.assumed!.price).toBe(top.suggestion!.price);
+    expect(top.suggestion!.text).toBe("Assumed, from $2,900,000 at 156 m²");
+    expect(top.assumed!.price!).toBeGreaterThan(2_900_000);
+    expect(top.keep.margin!).toBeLessThan(top.assumed!.margin!);
     const after = evaluateSite(adopt(b).bundle);
-    expect(after.summary!.marginOnCost).toBeCloseTo(top.scaled.margin!, 10);
-    expect(after.summary!.profit).toBeCloseTo(top.scaled.profit!, 4);
+    expect(after.summary!.marginOnCost).toBeCloseTo(top.keep.margin!, 10);
+    expect(after.summary!.profit).toBeCloseTo(top.keep.profit!, 4);
+    const used = evaluateSite(planAdopt(b, evalOf(b), top.key, null, CTX, true)!.bundle);
+    expect(used.summary!.profit).toBeCloseTo(top.assumed!.profit!, 4);
   });
 
-  it("without a purchase price, today's price still shows, never the scaled one", async () => {
+  it("without a purchase price, the kept price still shows, never the assumed one", async () => {
     const strip = (b: SiteBundle): SiteBundle => {
       const { purchase: _p, ...rest } = inputs(b);
       void _p;
       return { ...b, scenario: { ...b.scenario!, inputs: rest as Json } };
     };
     const set = strip(await neville());
-    expect(adoptPreviews(set, evalOf(set))[0]).toMatchObject({ now: { price: 2_900_000, profit: null }, today: { price: 2_900_000, profit: null } });
+    expect(adoptPreviews(set, evalOf(set))[0]).toMatchObject({ now: { price: 2_900_000, profit: null }, keep: { price: 2_900_000, profit: null } });
     // The same when the price comes from the sales.
     const n = await neville();
-    const sales = strip({ ...n, scenario: { ...n.scenario!, inputs: { ...inputs(n), priceOverride: 0 } as Json } });
+    const sales = strip({ ...similar(n), scenario: { ...n.scenario!, inputs: { ...inputs(n), priceOverride: 0 } as Json } });
     const [top] = adoptPreviews(sales, evalOf(sales));
     expect(top.now.price).toBeGreaterThan(0);
-    expect(top.today.price).toBe(top.now.price);
-    expect(top.scaled.price).not.toBe(top.now.price);
+    expect(top.keep.price).toBe(top.now.price);
+    expect(top.assumed!.price).not.toBe(top.now.price);
   });
 
   it("only editors get them; everyone else sees the line alone", async () => {
@@ -289,6 +300,16 @@ describe("the gate into Prior to offer", () => {
   });
 });
 
+/** As P4 left it: the adoption wrote a scaled price, with no record of it. */
+function legacy(b: SiteBundle, price: number, before: number | null): SiteBundle {
+  const d = adoptedOf(b)!.decision;
+  return {
+    ...b,
+    site: { ...b.site, pathway_decision: { ...d, wrote: { ...d.wrote, inputs: { ...d.wrote.inputs, priceOverride: price } }, before: { ...d.before, inputs: { ...d.before.inputs, priceOverride: before } } } as unknown as Json },
+    scenario: { ...b.scenario!, inputs: { ...inputs(b), priceOverride: price } as Json },
+  };
+}
+
 describe("Undo", () => {
   it.each([["earlwood", earlwood], ["neville", neville]] as const)("%s: puts every value back, and the same result", async (_n, load) => {
     const b = await load();
@@ -299,13 +320,36 @@ describe("Undo", () => {
     expect(requestHash(buildEngineRequest(u.bundle))).toBe(requestHash(buildEngineRequest(b)));
   });
 
-  it("keeps values edited since; the floor area and price go back together or not at all", async () => {
+  it("keeps values edited since; an adoption from before D2 takes its floor area and price back together or not at all", async () => {
     const b = await earlwood();
-    const a = adopt(b).bundle;
+    const a = legacy(adopt(b).bundle, 2_700_000, inputs(b).priceOverride ?? null);
+    expect(inputs(planUndo(a)!.bundle).priceOverride).toBe(inputs(b).priceOverride);
     const edited = { ...a, scenario: { ...a.scenario!, inputs: { ...inputs(a), mApprove: 9, priceOverride: 2_500_000 } as Json } };
     const u = inputs(planUndo(edited)!.bundle);
     expect(u).toMatchObject({ mApprove: 9, priceOverride: 2_500_000, gfaEach: 156 });
     expect(u.contrib).toBe(inputs(b).contrib);
+  });
+
+  it("the price: a typed one stays; an assumed one goes back to the latest price before it", async () => {
+    const b = await neville();
+    const key = evalOf(b).ranking[0];
+    const used = planAdopt(b, evalOf(b), key, null, CTX, true)!.bundle;
+    expect(readSalePrice(used.scenario)).toMatchObject({ choice: "typed", price: inputs(used).priceOverride, gfa: inputs(used).gfaEach, reason: "Assumed, from $2,900,000 at 156 m²", by: "u1", history: [{ price: 2_900_000, reason: "Agent", by: "u0" }] });
+    const back = planUndo(used)!.bundle;
+    expect(back.scenario).toEqual({ ...b.scenario, dev_pathway: null });
+    // Typed since adopting: it stays, and the floor area still goes back.
+    const mine = applyEdit(used, { price: { choice: "typed", price: 3_100_000, gfa: 200, reason: "New appraisal" } }, CTX).bundle;
+    const u = planUndo(mine)!.bundle;
+    expect(inputs(u)).toMatchObject({ priceOverride: 3_100_000, gfaEach: 156 });
+    expect(readSalePrice(u.scenario)).toMatchObject({ price: 3_100_000, reason: "New appraisal" });
+  });
+
+  it("adopting over an adoption from before D2 keeps the price, and Undo still finds the one it replaced", async () => {
+    const b = applyEdit(await earlwood(), { facts: { lmr: { value: "inside", checkedOn: "2026-12-18" } } }, CTX).bundle;
+    const old = legacy(similar(adopt(b, "dual_occ_torrens:DA", "Simpler").bundle), 2_700_000, inputs(b).priceOverride ?? null);
+    const next = adopt(old, "dual_occ_torrens:LMR").bundle;
+    expect(inputs(next).priceOverride).toBe(2_700_000);
+    expect(inputs(planUndo(next)!.bundle).priceOverride).toBe(inputs(b).priceOverride);
   });
 
   it("nothing to undo when nothing is adopted", async () => {
@@ -340,11 +384,30 @@ describe("after adopting", () => {
     expect(adoptedOf(inside)!.key).toBe("dual_occ_torrens:DA");
 
     // Keeping it, with a reason, records the choice and leaves later edits alone.
-    const mine = { ...inside, scenario: { ...inside.scenario!, inputs: { ...inputs(inside), priceOverride: 2_400_000 } as Json } };
+    const mine = typed(inside, 2_400_000, 154);
     const kept = adopt(mine, "dual_occ_torrens:DA", "Council prefers it").bundle;
     expect(inputs(kept).priceOverride).toBe(2_400_000);
     expect(adoptedOf(kept)!.decision).toMatchObject({ reason: "Council prefers it", recommended: "dual_occ_torrens:LMR" });
     expect(pathwayDrift(kept, evalOf(kept))).toBeNull();
+  });
+
+  it("options within 2% are too close to call: no reason needed, and no change flagged (D2)", async () => {
+    const a = adopt(await earlwood()).bundle;
+    const ev = evalOf(applyEdit(a, { facts: { lmr: { value: "inside", checkedOn: "2026-12-18" } } }, CTX).bundle);
+    expect(ev.ranking).toEqual(["dual_occ_torrens:LMR", "dual_occ_torrens:DA"]);
+    expect(pathwayDrift(a, ev)).toMatch(/^The recommendation has changed/);
+    const close = { ...ev, close: [...ev.ranking] };
+    expect(pathwayDrift(a, close)).toBeNull();
+    expect(pathwayLines(close)!.best).toMatch(/^Too close to call: Dual occupancy \+ Torrens \(.+\) ~\$.+ and Dual occupancy \+ Torrens \(DA\) ~\$.+, within 2%/);
+    expect(adoptionView(a, close, { editable: true })!.close).toEqual(close.ranking);
+  });
+
+  it("an adopted option that still passes stays adopted when nothing can be ranked", async () => {
+    const a = adopt(await earlwood()).bundle;
+    const bare = { ...typed(a, 2_650_000, null), sales: [] };
+    expect(evalOf(bare).ranking).toEqual([]);
+    expect(pathwayAssessment(bare, evalOf(bare))).toMatchObject({ state: "done" });
+    expect(pathwayAssessment({ ...bare, site: { ...bare.site, pathway_decision: null } }, evalOf(bare))).toMatchObject({ state: "gap", text: expect.stringContaining("Pathway not ranked – enter the floor area your price is for") });
   });
 
   it("adopting another option starts from the site's own values, so Undo goes all the way back", async () => {

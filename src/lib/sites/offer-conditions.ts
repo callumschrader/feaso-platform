@@ -19,7 +19,7 @@ import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
 import { riskAllowances } from "../engine/core/risk.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { adoptedOf } from "./adopted.ts";
-import { canCheckLater } from "./check-later.ts";
+import { canCheckLater, PRICE_EVIDENCE_ITEM } from "./check-later.ts";
 import { readStepDocument, reviewDone } from "./document-review.ts";
 import { latestRuns } from "./documents-view.ts";
 import { readChecks } from "./engine-request.ts";
@@ -171,6 +171,10 @@ function suggested(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation
   const taken = new Set(out.flatMap((d) => d.covers));
   for (const i of items) {
     if (taken.has(i.id) || !(carriable(i.id, i.field) || (later.has(i.id) && canCheckLater(i)))) continue;
+    if (i.id === PRICE_EVIDENCE_ITEM) {
+      add({ key: `open:${i.id}`, category: "Due diligence", from: i.short, text: "Subject to an independent valuation of the completed dwellings satisfactory to the purchaser", covers: [i.id] });
+      continue;
+    }
     add({ key: `open:${i.id}`, category: "Planning", from: i.short, text: `Subject to confirming: ${lower(i.short.split(" — ")[0])}`, covers: [i.id] });
   }
   for (const c of DOCUMENT_CHECKS.filter((x) => !x.item.startsWith("Council flood"))) add({ key: `docs:${hash53(c.item)}`, category: "Due diligence", from: "Constraints to check from documents", text: `Subject to satisfactory checks of ${lower(c.item)}`, covers: [], tick: false });

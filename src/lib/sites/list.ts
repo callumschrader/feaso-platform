@@ -56,7 +56,7 @@ export type ScenarioListRow = {
   list: unknown;
 };
 
-export type PathwayCell = { mark: "Adopted" | "Recommended" | null; text: string };
+export type PathwayCell = { mark: "Adopted" | "Recommended" | "Too close to call" | null; text: string };
 
 export type PipelineRow = ListSummary & {
   id: string;
@@ -98,7 +98,7 @@ export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null,
       : viewer || !block || old
         ? null
         : block.pathway
-          ? { mark: "Recommended", text: block.pathway.label }
+          ? { mark: block.pathway.close ? "Too close to call" : "Recommended", text: block.pathway.label }
           : { mark: null, text: "None recommended" };
   const saved = summary.verdict !== null || summary.incomplete || summary.marginOnCost !== null;
   return {

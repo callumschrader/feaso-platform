@@ -36,9 +36,10 @@ export function PathwayRecommendation() {
   const [problem, setProblem] = useState<string | null>(null);
   const [other, setOther] = useState("");
   const [reason, setReason] = useState("");
+  const [useAssumed, setUseAssumed] = useState(false);
   if (!ctx?.view) return null;
   const { siteId, token } = ctx;
-  const { best, unlocks, recommended, adopted, editable, previews } = ctx.view;
+  const { best, unlocks, recommended, close, adopted, editable, previews } = ctx.view;
 
   const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     if (document.querySelector("[data-unsaved='true']")) return setProblem(UNSAVED);
@@ -49,6 +50,7 @@ export function PathwayRecommendation() {
         if (!r.ok) return setProblem(r.error);
         setOther("");
         setReason("");
+        setUseAssumed(false);
         router.refresh();
       } catch {
         setProblem(UNREACHABLE);
@@ -61,6 +63,7 @@ export function PathwayRecommendation() {
   const canAdoptTop = top && (adopted?.key !== top.key || !!adopted.drift);
   const others = previews.filter((p) => p.key !== recommended && (p.key !== adopted?.key || !!adopted.drift));
   const chosen = others.find((p) => p.key === other) ?? null;
+  const noReason = !!chosen && close.includes(chosen.key);
 
   return (
     <div className="space-y-2 rounded-lg bg-tan/15 px-3 py-2 text-sm text-olive" data-testid="pathway-recommendation" data-adopted={adopted?.key}>
@@ -93,7 +96,8 @@ export function PathwayRecommendation() {
       {canAdoptTop && (
         <div className="space-y-2">
           <Figures p={top} />
-          <button type="button" className={buttonClass.primary} disabled={pending} onClick={() => run(() => adoptPathwayAction(siteId, token, top.key, null))} data-testid="pathway-adopt">
+          {!chosen && <PricePick p={top} on={useAssumed} set={setUseAssumed} />}
+          <button type="button" className={buttonClass.primary} disabled={pending} onClick={() => run(() => adoptPathwayAction(siteId, token, top.key, null, !chosen && useAssumed && !!top.assumed))} data-testid="pathway-adopt">
             {pending ? "Saving…" : `Adopt ${top.label}`}
           </button>
         </div>
@@ -104,7 +108,10 @@ export function PathwayRecommendation() {
           <div className="space-y-2 pb-1">
             <label className="block space-y-1">
               <span>Option</span>
-              <select className={inputClass} value={other} onChange={(e) => setOther(e.target.value)}>
+              <select className={inputClass} value={other} onChange={(e) => {
+                  setOther(e.target.value);
+                  setUseAssumed(false);
+                }}>
                 <option value="">Choose an option that passes</option>
                 {others.map((p) => (
                   <option key={p.key} value={p.key}>
@@ -114,15 +121,16 @@ export function PathwayRecommendation() {
               </select>
             </label>
             {chosen && <Figures p={chosen} />}
+            {chosen && <PricePick p={chosen} on={useAssumed} set={setUseAssumed} />}
             <label className="block space-y-1">
-              <span>Why this one, not the recommendation?</span>
+              <span>{noReason ? "Why this one? (optional: it's too close to call)" : "Why this one, not the recommendation?"}</span>
               <input className={inputClass} value={reason} maxLength={REASON_MAX} onChange={(e) => setReason(e.target.value)} />
             </label>
             <button
               type="button"
               className={buttonClass.secondary}
-              disabled={pending || !chosen || reason.trim().length < 3}
-              onClick={() => chosen && run(() => adoptPathwayAction(siteId, token, chosen.key, reason))}
+              disabled={pending || !chosen || (!noReason && reason.trim().length < 3) || (noReason && reason.trim().length > 0 && reason.trim().length < 3)}
+              onClick={() => chosen && run(() => adoptPathwayAction(siteId, token, chosen.key, reason.trim() || null, useAssumed && !!chosen.assumed))}
             >
               {chosen ? `Adopt ${chosen.label}` : "Adopt"}
             </button>
@@ -142,7 +150,28 @@ const ROWS: [string, (f: AdoptFigures) => string][] = [
   ["Verdict", (f) => f.verdict ?? "—"],
 ];
 
-/** Before and after: at the scaled price (what adopting writes) and at today's. */
+/** Use / Keep my price (D2): the scaled price is only ever a suggestion. */
+function PricePick({ p, on, set }: { p: AdoptPreview; on: boolean; set: (on: boolean) => void }) {
+  if (!p.suggestion || !p.assumed) return null;
+  return (
+    <fieldset data-testid="adopt-price">
+      <legend className="font-medium">Sale price</legend>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="radio" name={`price-${p.key}`} className="size-5 accent-olive" checked={!on} onChange={() => set(false)} />
+        Keep my price ({money(p.keep.price)})
+      </label>
+      <label className="flex min-h-11 items-center gap-2">
+        <input type="radio" name={`price-${p.key}`} className="size-5 accent-olive" checked={on} onChange={() => set(true)} />
+        <span>
+          Use {money(p.suggestion.price)}: {p.suggestion.text} (Unconfirmed)
+          {p.suggestion.far && ". The floor areas are more than 25% apart, so treat it as rough"}
+        </span>
+      </label>
+    </fieldset>
+  );
+}
+
+/** Before and after: with the price kept, and at the assumed one where it differs. */
 function Figures({ p }: { p: AdoptPreview }) {
   return (
     <div className="overflow-x-auto" data-testid="adopt-figures" data-option={p.key}>
@@ -156,11 +185,13 @@ function Figures({ p }: { p: AdoptPreview }) {
               Now
             </th>
             <th scope="col" className="py-1 pr-2 font-medium">
-              At scaled price
+              Keep my price
             </th>
-            <th scope="col" className="py-1 font-medium">
-              At today&apos;s price
-            </th>
+            {p.assumed && (
+              <th scope="col" className="py-1 font-medium">
+                At the assumed price
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -170,13 +201,13 @@ function Figures({ p }: { p: AdoptPreview }) {
                 {label}
               </th>
               <td className="py-1 pr-2">{show(p.now)}</td>
-              <td className="py-1 pr-2 font-semibold">{show(p.scaled)}</td>
-              <td className="py-1">{show(p.today)}</td>
+              <td className="py-1 pr-2 font-semibold">{show(p.keep)}</td>
+              {p.assumed && <td className="py-1">{show(p.assumed)}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="pt-1 text-xs text-olive/75">Adopting writes the floor area and the scaled price, both unconfirmed until checked.</p>
+      <p className="pt-1 text-xs text-olive/75">Adopting writes the floor area, unconfirmed until checked. Your sale price stays unless you choose the assumed one.</p>
     </div>
   );
 }

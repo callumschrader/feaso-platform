@@ -69,7 +69,7 @@ describe("the saved count and recommendation", () => {
     expect(await saveEdit(db(), me(), site, await token(db(), site), "costs", { inputs: { purchase: 1800000 } })).toEqual({ ok: true });
     await expectCurrent(site, "save");
     // A sale price, so the pathway options can be ranked.
-    expect(await saveEdit(db(), me(), site, await token(db(), site), "sales", { inputs: { priceOverride: 2600000 } })).toEqual({ ok: true });
+    expect(await saveEdit(db(), me(), site, await token(db(), site), "sales", { price: { choice: "typed", price: 2600000, gfa: 154, reason: "Agent's advice" } })).toEqual({ ok: true });
     await expectCurrent(site, "price");
     // The zone is changed by hand, so a second lookup fills nothing there: it waits as a difference, and the count follows.
     expect(await saveEdit(db(), me(), site, await token(db(), site), "site", { site: { zone: "R3 Medium Density Residential" } })).toEqual({ ok: true });

@@ -5,7 +5,7 @@ import { FIXTURES, replayFetch } from "../planning/test-fetch";
 import { buildEngineRequest } from "./engine-request";
 import { elasticityFrom, pathwayEvaluation, pathwayInputs, pathwayLines } from "./pathways";
 import { planFill, planningProposals } from "./proposals";
-import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "./test-bundle";
 import type { PlanningRunRow, SiteBundle, SiteRow } from "./types";
 
 const AT = "2026-12-14T02:00:00.000Z";
@@ -13,7 +13,7 @@ const TODAY = "2026-12-14";
 
 async function earlwood(): Promise<SiteBundle> {
   const l = await lookUpPlanning(replayFetch(["earlwood"]), FIXTURES.earlwood.address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
-  const b = benchmarkBundle(0);
+  const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
   b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
@@ -60,6 +60,37 @@ describe("pathwayInputs", () => {
   });
 });
 
+describe("the scaling base (owner, 27 Dec 2026)", () => {
+  // 43 Prince Edward Avenue: a 154 m² product, its own price with no floor area, and sales of 255 and 235 m².
+  const prince = async (gfas: (number | null)[], price: number): Promise<SiteBundle> => {
+    const b = await earlwood();
+    const sales = gfas.map((gfa_m2, i) => ({ ...benchmarkBundle(0).sales[0], id: `s${i}`, price: 2_600_000, gfa_m2, adjustment_pct: 0, included: true }));
+    return { ...b, sales, scenario: { ...b.scenario!, sale_price: null, inputs: { ...(b.scenario!.inputs as object), gfaEach: 154, priceOverride: price } as never } };
+  };
+  const evaluated = (b: SiteBundle) => {
+    const ev = pathwayEvaluation(b, TODAY);
+    if (ev?.state !== "evaluated") throw new Error("not evaluated");
+    return ev;
+  };
+
+  it("sales more than 25% from the product are never scaled from: not ranked, no RLV, and it says what to enter", async () => {
+    const ev = evaluated(await prince([255, 235, null], 2_650_000));
+    expect(ev.ranking).toEqual([]);
+    expect(ev.options.filter((o) => o.money)).toEqual([]);
+    expect(pathwayLines(ev)).toEqual({ best: "Pathway not ranked – enter the floor area your price is for", unlocks: [], recommended: null });
+    expect(ev.priceBasis).toBe("Prices aren't scaled: enter the floor area your price is for.");
+  });
+  it("entering that floor area ranks it, from the price itself", async () => {
+    const ev = evaluated(sized(await prince([255, 235, null], 2_650_000)));
+    expect(ev.ranking).toContain("dual_occ_torrens:DA");
+    expect(ev.priceBasis).toContain("your price, $2,650,000 at 154 m²");
+  });
+  it("a similar-size sale ranks it too; with no price of its own, that's what it asks for", async () => {
+    expect(evaluated(await prince([255, 235, 160], 2_650_000)).priceBasis).toContain("the 1 similar-size sale,");
+    expect(pathwayLines(evaluated(await prince([255, 235, null], 0)))!.best).toBe("Pathway not ranked – add a sale with a floor area within 25% of the product's");
+  });
+});
+
 describe("elasticityFrom", () => {
   it("the organisation's number when sensible, else 0.75", () => {
     const of = (priceElasticity: unknown) => elasticityFrom({ pathways: { priceElasticity } } as never);
@@ -70,7 +101,7 @@ describe("elasticityFrom", () => {
 describe("pathwayLines", () => {
   it("the best option with its verdict and RLV, and what could unlock a better one", async () => {
     const lines = pathwayLines(pathwayEvaluation(await earlwood(), TODAY))!;
-    expect(lines.best).toMatch(/^Recommended: Dual occupancy \+ Torrens \(DA\), Marginal\. Needs a variation: min frontage, 14\.02 \/ 15 m \(−6\.5%\) \(and \d+ more\)\. RLV ~\$\d\.\d\dm \(unconfirmed\)$/);
+    expect(lines.best).toMatch(/^Recommended: Dual occupancy \+ Torrens \(DA\), Marginal\. Needs a variation: min frontage, 14\.02 \/ 15 m \(−6\.5%\) \(and \d+ more\)\. RLV ~\$[\d.]+[km] at the assumed price, ~\$\d\.\d\dm at your current price \(unconfirmed\)$/);
     expect(lines.recommended).toBe("dual_occ_torrens:DA");
     expect(lines.unlocks).toEqual([expect.stringMatching(/^Could unlock: Dual occupancy \+ Torrens \(CDC\)\. Needs a survey: min width at the building line 14\.45 \/ 15 m \(−3\.7%\)\. RLV \+~\$.*\(unconfirmed\), floor area \+144 m²$/)]);
   });
@@ -79,7 +110,7 @@ describe("pathwayLines", () => {
     const b = await earlwood();
     b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 0 } as never };
     b.sales = [];
-    expect(pathwayLines(pathwayEvaluation(b, TODAY))!.best).toBe("Pathway not ranked: add a sale price");
+    expect(pathwayLines(pathwayEvaluation(b, TODAY))!.best).toBe("Pathway not ranked – add a sale price");
     b.site = { ...b.site, zone: "R4 High Density Residential" };
     expect(pathwayLines(pathwayEvaluation(b, TODAY))!.best).toMatch(/^Pathway not assessed, research needed: .*R2 only/);
   });

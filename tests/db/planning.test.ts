@@ -279,7 +279,7 @@ describe("site facts (pathway engine P1)", () => {
     const siteId = await newSite(u);
     await runPlanningLookup(u.client, a, siteId, replayFetch(["earlwood"]), fast);
     // Complete costs and a sale price, so the options can be ranked.
-    must(await w.admin.from("scenarios").update({ inputs: MARRICKVILLE }).eq("site_id", siteId).select("id"), "inputs");
+    must(await w.admin.from("scenarios").update({ inputs: MARRICKVILLE, sale_price: { choice: "typed", price: MARRICKVILLE.priceOverride, gfa: MARRICKVILLE.gfaEach, reason: "Agent's advice", by: null, at: null } }).eq("site_id", siteId).select("id"), "inputs");
     const ranking = async () => {
       const ev = pathwayEvaluation((await loadSiteBundle(u.client, siteId, { includeResearch: true }))!);
       return ev?.state === "evaluated" ? ev.ranking : ev?.state;

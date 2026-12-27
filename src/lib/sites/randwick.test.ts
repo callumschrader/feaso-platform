@@ -10,7 +10,7 @@ import { packForResearch, packValues } from "./pack-proposals";
 import { councilChecks, levyDrift, openMeasures, pathwayDrift, pathwayEvaluation, pathwayInputs } from "./pathways";
 import { fsrOptions, readPlanningRun, ruleSiteOf, siteAreaOf } from "./planning-view";
 import { planFill, planningProposals } from "./proposals";
-import { benchmarkBundle } from "./test-bundle";
+import { benchmarkBundle, sized } from "./test-bundle";
 import { toResolve } from "./to-resolve";
 import type { Json, PlanningRunRow, SiteBundle, SiteRow } from "./types";
 
@@ -25,7 +25,7 @@ beforeAll(async () => {
 function site(area: number, frontage: number, opts: { type?: string; lookup?: FixtureName; inputs?: Record<string, unknown> } = {}): SiteBundle {
   const name = opts.lookup ?? "maroubra";
   const l = looked[name]!;
-  const b = benchmarkBundle(0, { inputs: { priceOverride: 3_000_000, gfaEach: 170, ...opts.inputs } });
+  const b = sized(benchmarkBundle(0, { inputs: { priceOverride: 3_000_000, gfaEach: 170, ...opts.inputs } }));
   b.site = { ...b.site, address: FIXTURES[name].address, site_area_m2: area, frontage_m: frontage, zone: null, council: null, controls: {} };
   if (opts.type) b.scenario = { ...b.scenario!, product: { ...(b.scenario!.product as object), type: opts.type } as Json };
   const { patch, proposals } = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT);

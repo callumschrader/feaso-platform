@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankOptions, unlocks } from "./rank";
+import { closeCalls, rankOptions, unlocks } from "./rank";
 import type { PathwayOption, PathwayTest } from "./types";
 
 const opt = (key: string, rlv: number | null, x: Partial<PathwayOption> = {}): PathwayOption => ({
@@ -15,7 +15,7 @@ const opt = (key: string, rlv: number | null, x: Partial<PathwayOption> = {}): P
   gfa: [100, 100],
   months: { approve: 6, subdivision: 0 },
   contributions: 0,
-  money: rlv === null ? null : { price: 1, pricePerM2: 1, rlv, priceConfirmed: false },
+  money: rlv === null ? null : { price: 1, pricePerM2: 1, rlv, priceConfirmed: false, current: null },
   checks: [],
   rankable: true,
   ...x,
@@ -32,6 +32,20 @@ describe("rankOptions", () => {
   it("a variation goes below any option without one within 10%, but not below a distant one", () => {
     expect(rankOptions([opt("v", 100, { variation: true }), opt("close", 90), opt("closer", 95), opt("far", 80)])).toEqual(["closer", "close", "v", "far"]);
     expect(rankOptions([opt("v", 100, { variation: true }), opt("far", 89)])).toEqual(["v", "far"]);
+  });
+});
+
+describe("closeCalls", () => {
+  it("the best option and any within 2% of its RLV", () => {
+    const of = (...rlvs: number[]) => {
+      const os = rlvs.map((r, i) => opt(`o${i}`, r));
+      return closeCalls(os, rankOptions(os));
+    };
+    expect(of(100, 98, 97.9)).toEqual(["o0", "o1"]);
+    expect(of(100, 97.9)).toEqual([]);
+    expect(of(-100, -102, -103)).toEqual(["o0", "o1"]);
+    expect(of(100)).toEqual([]);
+    expect(of()).toEqual([]);
   });
 });
 

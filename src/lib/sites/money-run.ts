@@ -70,6 +70,13 @@ import {
   type Actor,
   type SaveResult,
 } from "./save.ts";
+import { sydneyDay } from "../rules/label.ts";
+import {
+  APPRAISAL_LABELS,
+  isDay,
+  productGfa,
+  readAppraisal,
+} from "./sale-price.ts";
 import type { Json, QuoteRow, SiteBundle, TermsRow } from "./types.ts";
 
 type Fail = Extract<SaveResult, { ok: false }>;
@@ -754,6 +761,159 @@ export function undoTerms(
       return fail(CONFLICT);
     await refreshResults(db, siteId, now);
     return { ok: true, kept: u.kept };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Appraisal or valuation (D2)                                          */
+/* ------------------------------------------------------------------ */
+
+export type AppraisalDraft = {
+  kind: "agent" | "valuer" | "";
+  value: number | null;
+  low: number | null;
+  high: number | null;
+  gfa: number | null;
+  issued: string | null;
+};
+
+/** For the review page: an appraisal's starting form. A range alone gives its middle. */
+export function appraisalDraftFrom(money: MoneyOutput): AppraisalDraft {
+  const a = money.appraisal;
+  const low = a?.low?.value ?? null;
+  const high = a?.high?.value ?? null;
+  return {
+    kind: a?.basis ?? "",
+    value:
+      a?.value?.value ??
+      (low !== null && high !== null ? Math.round((low + high) / 2) : null),
+    low,
+    high,
+    gfa: a?.floorArea?.value ?? null,
+    issued: a?.issued ?? null,
+  };
+}
+
+function parseAppraisal(
+  raw: unknown,
+  today: string,
+): { ok: true; value: AppraisalDraft } | { ok: false; errors: string[] } {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const errors: string[] = [];
+  const figure = (v: unknown, label: string, min: number, max: number) => {
+    if (v === null || v === undefined) return null;
+    if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) {
+      errors.push(`${label}: check the number`);
+      return null;
+    }
+    return v;
+  };
+  if (o.kind !== "agent" && o.kind !== "valuer")
+    errors.push("Say whether it's an agent's appraisal or a valuer's valuation");
+  const value = figure(o.value, "Value per dwelling", 50_000, 100_000_000);
+  const low = figure(o.low, "Bottom of the range", 50_000, 100_000_000);
+  const high = figure(o.high, "Top of the range", 50_000, 100_000_000);
+  const gfa = figure(o.gfa, "Floor area", 10, 10_000);
+  if (value === null && !errors.length)
+    errors.push("Value per dwelling: enter it");
+  if (
+    value !== null &&
+    ((low !== null && low > value) || (high !== null && high < value))
+  )
+    errors.push("The value must be inside the range");
+  if (!isDay(o.issued)) errors.push("Date: enter the date on it");
+  else if (o.issued > today) errors.push("Date: it can't be in the future");
+  return errors.length
+    ? { ok: false, errors }
+    : {
+        ok: true,
+        value: {
+          kind: o.kind as "agent" | "valuer",
+          value,
+          low,
+          high,
+          gfa,
+          issued: o.issued as string,
+        },
+      };
+}
+
+/**
+ * Applies a reading as the price's evidence. It never changes the price. Only
+ * its figures are kept on the scenario: Viewers can read them.
+ */
+export function applyAppraisal(
+  db: SupabaseClient,
+  actor: Actor,
+  siteId: string,
+  token: string,
+  raw: unknown,
+  now = new Date(),
+): Promise<SaveResult> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const reading = readingOf(
+      f.bundle,
+      (raw as { runId?: unknown } | null)?.runId,
+    );
+    if (!reading || reading === "none" || reading.money.kind !== "appraisal")
+      return fail(GONE);
+    const p = parseAppraisal(raw, sydneyDay(now));
+    if (!p.ok)
+      return { ok: false, error: "Some values need fixing.", errors: p.errors };
+    const sc = f.bundle.scenario!;
+    const appraisal = {
+      ...p.value,
+      productGfa: productGfa(sc),
+      runId: reading.runId,
+      by: actor.userId,
+      at: now.toISOString(),
+    };
+    if (
+      !(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, {
+        appraisal,
+      }))
+    )
+      return fail(CONFLICT);
+    const marked = await markReviewed(
+      db,
+      reading,
+      reviewed(
+        actor.userId,
+        now.toISOString(),
+        APPRAISAL_LABELS[p.value.kind as "agent" | "valuer"],
+        `$${Math.round(p.value.value!).toLocaleString("en-AU")} per dwelling`,
+        "applied",
+      ),
+    );
+    await refreshResults(db, siteId, now);
+    return marked ? { ok: true } : fail(CONFLICT);
+  });
+}
+
+/** Takes the applied appraisal off the price. The document and its reading stay. */
+export function removeAppraisal(
+  db: SupabaseClient,
+  actor: Actor,
+  siteId: string,
+  token: string,
+  now = new Date(),
+): Promise<SaveResult> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const sc = f.bundle.scenario!;
+    if (!readAppraisal(sc.appraisal))
+      return fail("No appraisal is applied. Reload the page.");
+    if (
+      !(await guardedUpdate(db, "scenarios", sc.id, sc.updated_at, {
+        appraisal: null,
+      }))
+    )
+      return fail(CONFLICT);
+    await refreshResults(db, siteId, now);
+    return { ok: true };
   });
 }
 
