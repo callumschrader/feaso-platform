@@ -6,6 +6,7 @@ import { verdictLabel } from "@/components/feaso/bits";
 import { SourceLink } from "@/components/source-link";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { PHASE_LABELS, RISK_PHASES } from "@/lib/engine/core/risk";
+import type { Prefill } from "@/lib/sites/default-allowances";
 import { patternStats } from "@/lib/pathways/street-pattern";
 import type { EvidenceFigures, EvidencePreview } from "@/lib/sites/evidence-run";
 import { money, pct } from "@/lib/sites/format";
@@ -26,7 +27,7 @@ const problemsOf = (r: Failed) => r.errors ?? [r.error];
 const n = (v: number | null | undefined, dp = 2) => (typeof v === "number" ? v.toLocaleString("en-AU", { maximumFractionDigits: dp }) : "—");
 const numOrNull = (s: string): number | null => (s.trim() === "" ? null : Number(s.replace(/,/g, "")));
 
-function Problems({ list }: { list: string[] }) {
+export function Problems({ list }: { list: string[] }) {
   return list.length ? (
     <Notice tone="error">
       <ul>
@@ -80,7 +81,7 @@ export function EvidenceChange({ before, after, notes = [] }: { before: Evidence
 }
 
 /** Preview, then save: the pattern every form here follows. */
-function usePreviewSave<T>(siteId: string, token: string, preview: (s: string, t: string, r: T) => Promise<EvidencePreview | Failed>, save: (s: string, t: string, r: T) => Promise<{ ok: true } | Failed>, done: () => void) {
+export function usePreviewSave<T>(siteId: string, token: string, preview: (s: string, t: string, r: T) => Promise<EvidencePreview | Failed>, save: (s: string, t: string, r: T) => Promise<{ ok: true } | Failed>, done: () => void) {
   const router = useRouter();
   const [result, setResult] = useState<EvidencePreview | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -405,19 +406,23 @@ export function FloodLines({ lines }: { lines: FloodLine[] }) {
   );
 }
 
-export function FloodMapForm({ siteId, token, today }: { siteId: string; token: string; today: string }) {
+export function FloodMapForm({ siteId, token, today, prefill }: { siteId: string; token: string; today: string; /** The organisation's default allowance (D4). */ prefill: Prefill | null }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ mapping: "not affected", overland: "not affected", hazard: "", fplM: "", aep1M: "", date: today, link: "" });
-  const [d, setD] = useState({ severity: "", cost: "", months: "", phase: "approval", note: "" });
+  const [d, setD] = useState({ severity: "", cost: null as string | null, months: null as string | null, phase: (prefill?.phase ?? "approval") as string, note: "" });
   const ps = usePreviewSave<unknown>(siteId, token, previewFloodMapAction, saveFloodMapAction, () => setOpen(false));
   const set = (patch: Partial<typeof f>) => (ps.setResult(null), setF({ ...f, ...patch }));
   const setDec = (patch: Partial<typeof d>) => (ps.setResult(null), setD({ ...d, ...patch }));
   const affected = f.mapping === "affected" || f.overland === "affected";
   const severity = d.severity || (f.hazard === "floodway" || f.hazard === "high" ? "stop" : "allow");
+  // The default fills only what nobody has typed, and never medium hazard, where the cost is the decision.
+  const usual = f.hazard === "medium" ? null : prefill;
+  const cost = d.cost ?? (usual?.cost ? String(usual.cost) : "");
+  const months = d.months ?? (usual?.months ? String(usual.months) : "");
   const request = {
     flood: { mapping: f.mapping, overland: f.overland, hazard: f.hazard || null, fplM: f.fplM, aep1M: f.aep1M, date: f.date },
     link: f.link,
-    decision: { severity, cost: d.cost, months: d.months, phase: d.phase, note: d.note || undefined },
+    decision: { severity, cost, months, phase: d.phase, note: d.note || undefined },
   };
   if (!open)
     return (
@@ -470,16 +475,16 @@ export function FloodMapForm({ siteId, token, today }: { siteId: string; token: 
             <div className="grid gap-2 sm:grid-cols-3">
               <label className="block text-sm">
                 Cost ex GST (optional)
-                <input className={inputClass} inputMode="decimal" value={d.cost} onChange={(e) => setDec({ cost: e.target.value })} />
+                <input className={inputClass} inputMode="decimal" value={cost} onChange={(e) => setDec({ cost: e.target.value })} />
               </label>
               <label className="block text-sm">
                 Months (optional)
-                <input className={inputClass} inputMode="numeric" value={d.months} onChange={(e) => setDec({ months: e.target.value })} />
+                <input className={inputClass} inputMode="numeric" value={months} onChange={(e) => setDec({ months: e.target.value })} />
               </label>
               {select("Phase", d.phase, (v) => setDec({ phase: v }), RISK_PHASES.map((p) => [p, PHASE_LABELS[p]]))}
             </div>
           )}
-          {severity === "allow" && (f.hazard === "medium" ? !(Number(d.cost) > 0) : !d.cost && !d.months) && (
+          {severity === "allow" && (f.hazard === "medium" ? !(Number(cost) > 0) : !cost && !months) && (
             <p className="text-sm text-olive/75">{f.hazard === "medium" ? "Without a cost, the item is saved as “Needs review”." : "With no cost or months yet, the item is saved as “Needs review”."}</p>
           )}
         </fieldset>

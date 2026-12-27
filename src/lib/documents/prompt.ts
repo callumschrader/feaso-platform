@@ -9,7 +9,8 @@ import { KIND_LABELS, type DocumentKind } from "./files.ts";
 export const DOCUMENT_PROMPT_VERSION = "c2b.1";
 
 export const PART_TYPES = ["s10.7", "title", "deposited_plan", "survey", "88B", "sewer_diagram", "contract", "flood_certificate", "other"] as const;
-export type PartType = (typeof PART_TYPES)[number];
+/** `byda` (D4) is never asked for here: a BYDA response has its own prompt (services.ts). */
+export type PartType = (typeof PART_TYPES)[number] | "byda";
 
 /** Values with a place on the site, and the parts each may be read from. */
 export const VALUE_PARTS = {
@@ -44,7 +45,8 @@ export const TOPIC_PARTS = {
   restriction: ["title", "88B", "deposited_plan"],
   sewer: ["sewer_diagram"],
 } as const satisfies Record<string, readonly PartType[]>;
-export type Topic = keyof typeof TOPIC_PARTS;
+type ReadTopic = keyof typeof TOPIC_PARTS;
+export type Topic = ReadTopic | "utility";
 
 export const UNITS = ["m2", "ha", "acre", "rood", "perch", "sqft", "m", "ft", "in", "link", "ratio"] as const;
 export type Unit = (typeof UNITS)[number];

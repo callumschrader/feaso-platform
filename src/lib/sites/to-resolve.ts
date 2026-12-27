@@ -18,6 +18,7 @@
  * Viewers can't read research runs or licensed sales (RLS), so their bundle
  * has none and they simply get fewer items.
  */
+import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
 import { allowanceOf } from "../engine/core/risk.ts";
 import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
@@ -98,6 +99,13 @@ export const TERMS_FIELD = "lenderTerms";
 
 /** Item ids of allowances waiting for a quote or report. */
 export const ALLOWANCE_ITEM = "flags:allowance:";
+
+/** A checklist item with no answer, as it reads on the Check later list; null once it has one. */
+export function blankCheckItem(bundle: SiteBundle, item: string): ResolveItem | null {
+  if (readChecks(bundle.site.checks)[item]?.s) return null;
+  const mode = bundle.scenario?.mode === "full" ? "full" : "quick";
+  return { id: `unconfirmed:check:${item}`, group: "unconfirmed", field: `check:${item}`, text: `${item}: not checked yet`, short: `${item} — not checked yet`, status: "Unconfirmed", href: fieldHref(bundle.site.id, mode, `check:${item}`) };
+}
 
 const gfaOf = (b: SiteBundle): number | null => {
   const g = (b.scenario?.inputs as Record<string, unknown> | null | undefined)?.gfaEach;
@@ -345,7 +353,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     const at = { group: "flags", field: `check:${item}`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) } as const;
     const a = allowanceOf(item, c);
     if (a) {
-      // Never blocks a gate (owner, 20 Dec 2026). The offer pack (Package C) lists these as due-diligence conditions.
+      // The allowance closes the item (owner, 27 Dec 2026): firming it up is on the Check later list and in the offer pack's conditions, and blocks no gate.
       if (!a.firm) add({ ...at, id: `${ALLOWANCE_ITEM}${item}`, text: `${item}: firm up the allowance (quote/report), ${allowanceText(a)}`, short: `${item} — firm up the allowance (quote/report)` });
     } else if (c.sev === "allow") {
       add({ ...at, id: `flags:check:${item}`, text: `${item}: the allowance isn't complete, so it counts as a deal-breaker`, short: `${item} — allowance not complete` });
@@ -479,8 +487,13 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   const mapped = new Set(items.filter((i) => i.id.startsWith("gaps:map:")).map((i) => i.field));
   for (let n = items.length - 1; n >= 0; n--) if (items[n].group === "gaps" && !items[n].id.startsWith("gaps:map:") && mapped.has(items[n].field)) items.splice(n, 1);
 
-  const checkLater = items.filter((i) => canCheckLater(i) && isCheckLater(bundle, i));
+  const checkLater = items.filter((i) => i.id.startsWith(ALLOWANCE_ITEM) || (canCheckLater(i) && isCheckLater(bundle, i)));
   for (const i of checkLater) items.splice(items.indexOf(i), 1);
+  // Checklist items nobody has answered, put on the list by a person (D4). Otherwise a blank one isn't an item at all.
+  for (const item of CHECKLIST_ITEMS) {
+    const i = blankCheckItem(bundle, item);
+    if (i && isCheckLater(bundle, i) && ![...items, ...checkLater].some((x) => x.id === i.id)) checkLater.push(i);
+  }
 
   const groups = GROUP_ORDER.map((key) => ({ key, label: GROUP_LABELS[key], items: items.filter((i) => i.group === key) })).filter((g) => g.items.length);
   const ordered = groups.flatMap((g) => g.items);

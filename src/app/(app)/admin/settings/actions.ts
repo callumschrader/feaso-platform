@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
-import { saveTargetMargin } from "@/lib/sites/settings";
+import { saveDefaultAllowances, saveTargetMargin } from "@/lib/sites/settings";
 import { saveSpendSettings } from "@/lib/spend/settings";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,6 +30,15 @@ export async function saveSettings(_prev: SettingsState, form: FormData): Promis
       ? `Saved. Recalculated ${sites}; ${result.outOfDate} changed meanwhile and will show "Results out of date" until saved again.`
       : `Saved. Recalculated ${sites}.`,
   };
+}
+
+/** Saves the default allowances (D4) with the Admin's own RLS client. Existing sites don't change. */
+export async function saveAllowances(rows: unknown, seen: string): Promise<{ ok: true } | { ok: false; errors: string[] }> {
+  const me = await requireAdmin();
+  const r = await saveDefaultAllowances(await createSupabaseServerClient(), { orgId: me.membership.orgId, role: me.membership.role }, rows, typeof seen === "string" ? seen : "");
+  if (!r.ok) return r;
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Saves the monthly research budget and the US$→A$ rate with the Admin's own RLS client. Nothing to recalculate. */

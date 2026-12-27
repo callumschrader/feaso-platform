@@ -13,6 +13,8 @@ import { addUsage, MODEL_PRICES_USD_PER_MTOK, NO_USAGE, toAud } from "../spend/p
 import type { DocumentKind, DocumentMime } from "./files.ts";
 import { APPRAISAL_PROMPT, isMoneyKind, MONEY_PROMPT, moneyPrompt, moneyShapeProblems, moneyUserText } from "./money.ts";
 import { DOCUMENT_PROMPT, userText } from "./prompt.ts";
+import type { PlanImage } from "./render.ts";
+import { SERVICES_MAX_TOKENS, SERVICES_PROMPT, servicesShapeProblems, servicesUserText } from "./services.ts";
 import { documentShapeProblems } from "./validate.ts";
 
 export const DOCUMENT_MODEL = "claude-opus-5-5";
@@ -22,24 +24,40 @@ export const DOCUMENT_MAX_TOKENS = 16_000;
 export type CountFn = (req: ClaudeRequest) => Promise<number>;
 export type DocumentClaude = { count: CountFn; send: ClaudeFn };
 
-export function documentRequest(kind: DocumentKind, mime: DocumentMime, base64: string, pages: number): ClaudeRequest {
+const maxTokensFor = (kind: DocumentKind): number => (kind === "byda" ? SERVICES_MAX_TOKENS : DOCUMENT_MAX_TOKENS);
+
+/** `plans`: a BYDA response's plan pages again, as sharper images (D4). */
+export function documentRequest(kind: DocumentKind, mime: DocumentMime, base64: string, pages: number, plans: readonly PlanImage[] = []): ClaudeRequest {
   const source = { type: "base64", media_type: mime, data: base64 };
   return {
     model: DOCUMENT_MODEL,
-    max_tokens: DOCUMENT_MAX_TOKENS,
+    max_tokens: maxTokensFor(kind),
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     // Quotes, term sheets and reports (C2a) have their own prompt; certificates and contracts keep C1's.
-    system: [{ type: "text", text: isMoneyKind(kind) ? moneyPrompt(kind) : DOCUMENT_PROMPT }],
+    system: [{ type: "text", text: kind === "byda" ? SERVICES_PROMPT : isMoneyKind(kind) ? moneyPrompt(kind) : DOCUMENT_PROMPT }],
     output_config: { effort: "medium" },
-    messages: [{ role: "user", content: [{ type: mime === "application/pdf" ? "document" : "image", source }, { type: "text", text: isMoneyKind(kind) ? moneyUserText(kind, pages) : userText(kind, pages) }] }],
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: mime === "application/pdf" ? "document" : "image", source },
+          ...plans.flatMap((p) => [
+            { type: "text", text: `Page ${p.page} of the file again, as a sharper image:` },
+            { type: "image", source: { type: "base64", media_type: "image/png", data: p.base64 } },
+          ]),
+          { type: "text", text: kind === "byda" ? servicesUserText(pages) : isMoneyKind(kind) ? moneyUserText(kind, pages) : userText(kind, pages) },
+        ],
+      },
+    ],
   };
 }
 
 /** The most a read can cost (A$, rounded up to 10 cents): the call, then one repair that sends everything again. */
-export function worstCaseAud(inputTokens: number, rate: number): number {
+export function worstCaseAud(inputTokens: number, rate: number, kind: DocumentKind = "certificate"): number {
+  const out = maxTokensFor(kind);
   const p = MODEL_PRICES_USD_PER_MTOK[DOCUMENT_MODEL];
-  const usd = (2 * inputTokens * p.input + DOCUMENT_MAX_TOKENS * p.input + 2 * DOCUMENT_MAX_TOKENS * p.output) / 1e6;
+  const usd = (2 * inputTokens * p.input + out * p.input + 2 * out * p.output) / 1e6;
   return Math.ceil(toAud(usd, rate) * 10) / 10;
 }
 
@@ -52,6 +70,7 @@ function problemsIn(msg: ClaudeMessage, shape: (a: unknown) => string[]): { answ
 /** The format the request asked for: told apart by its system prompt. */
 const shapeOf = (request: ClaudeRequest): ((a: unknown) => string[]) => {
   const system = JSON.stringify(request.system ?? null);
+  if (system.includes(JSON.stringify(SERVICES_PROMPT).slice(1, 80))) return servicesShapeProblems;
   return [MONEY_PROMPT, APPRAISAL_PROMPT].some((p) => system.includes(JSON.stringify(p).slice(1, 80))) ? moneyShapeProblems : documentShapeProblems;
 };
 

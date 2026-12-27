@@ -131,15 +131,17 @@ describe("saving a tab", () => {
     expect(await tests()).toContain("siteArea");
   });
 
-  it("a checklist allowance is saved, costed in the stored results, and refused when incomplete", async () => {
+  it("a checklist allowance is saved, costed in the stored results, and left as Needs review without figures", async () => {
     const db = w.users.aAnalyst1.client;
     const me = actor(w.users.aAnalyst1, "analyst");
     const was = (await siteRow(w.a.sharedSite)).checks;
     const save = async (checks: unknown) => saveEdit(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), "site", { checks });
     const stored = async () => must(await w.admin.from("scenarios").select("results").eq("id", w.a.scenarioShared).single(), "results").results as unknown as { analysis: { months: number; risk?: { cost: number } }; full: { reasons: string[] } };
     const acid = { s: "Issue", n: "Management plan", sev: "allow", cost: 40000, months: 2, phase: "construction" };
-    expect(await save({ "Acid sulfate soils": { ...acid, cost: null, months: null } })).toMatchObject({ ok: false, errors: ["Acid sulfate soils: enter a cost allowance, a time allowance or both"] });
-    expect((await siteRow(w.a.sharedSite)).checks).toEqual(was);
+    // No figures yet: it waits as Needs review (D4).
+    expect(await save({ "Acid sulfate soils": { ...acid, cost: null, months: null } })).toEqual({ ok: true });
+    expect((await siteRow(w.a.sharedSite)).checks).toEqual({ "Acid sulfate soils": { s: "Needs review", n: "Management plan" } });
+    expect(await save(was)).toEqual({ ok: true });
 
     const before = await stored();
     expect(await save({ "Acid sulfate soils": acid })).toEqual({ ok: true });

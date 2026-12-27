@@ -15,6 +15,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { applyRecalc, planRecalc } from "./recalc.ts";
+import { parseDefaultAllowances } from "./default-allowances.ts";
 import { TARGET_MAX, TARGET_MIN, TARGET_STEP } from "./settings-limits.ts";
 import type { AppDevType } from "./dev-types.ts";
 import type { Json } from "./types.ts";
@@ -97,5 +98,31 @@ export async function saveTargetMargin(
   } catch (e) {
     console.error("settings save failed:", e instanceof Error ? e.message : "unknown");
     return { ok: false, error: FAILED };
+  }
+}
+
+/**
+ * Saves the default allowances (D4), guarded like the target margin. Every
+ * other default is kept. They only pre-fill later choices, so no site changes
+ * and nothing is recalculated.
+ */
+export async function saveDefaultAllowances(db: SupabaseClient, actor: SettingsActor, raw: unknown, seenUpdatedAt: string): Promise<{ ok: true; count: number } | { ok: false; errors: string[] }> {
+  if (actor.role !== "admin") return { ok: false, errors: [SETTINGS_NOT_ALLOWED] };
+  const parsed = parseDefaultAllowances(raw);
+  if (!parsed.ok) return parsed;
+  try {
+    const org = await db.from("organisations").select("defaults, updated_at").eq("id", actor.orgId).maybeSingle();
+    if (org.error || !org.data) return { ok: false, errors: [SETTINGS_NOT_ALLOWED] };
+    if (org.data.updated_at !== seenUpdatedAt) return { ok: false, errors: [SETTINGS_CONFLICT] };
+    const had = org.data.defaults && typeof org.data.defaults === "object" && !Array.isArray(org.data.defaults) ? org.data.defaults : {};
+    const res = await db.from("organisations").update({ defaults: { ...had, allowances: parsed.value } }).eq("id", actor.orgId).eq("updated_at", seenUpdatedAt).select("id");
+    if (res.error) {
+      console.error("default allowances save failed:", res.error.code);
+      return { ok: false, errors: [FAILED] };
+    }
+    return res.data?.length ? { ok: true, count: parsed.value.length } : { ok: false, errors: [SETTINGS_CONFLICT] };
+  } catch (e) {
+    console.error("default allowances save failed:", e instanceof Error ? e.name : "unknown");
+    return { ok: false, errors: [FAILED] };
   }
 }

@@ -164,6 +164,7 @@ function suggested(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation
   for (const c of pathway?.checks ?? []) add({ key: `pathway:${hash53(c)}`, category: "Planning", from: `Pathway check: ${pathway!.option}`, text: `Subject to confirming: ${lower(c)}`, covers: [] });
   const council = councilChecks(bundle);
   for (const c of council?.checks ?? []) {
+    if (c.done) continue;
     const measure = items.find((i) => i.id.startsWith("unconfirmed:measure:") && i.short === c.item);
     add({ key: `council:${hash53(c.item)}`, category: "Planning", from: `${council!.council}: council check`, text: `Subject to confirming: ${lower(c.item)}`, covers: measure ? [measure.id] : [] });
   }
@@ -193,7 +194,8 @@ function carriable(id: string, field: string): boolean {
 export function offerConditions(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation | null, today: string): Condition[] {
   const saved = new Map<string, SavedCondition>(readOffer(bundle).conditions.map((c) => [c.key, c]));
   const later = new Set(resolve.checkLater.map((i) => i.id));
-  const drafts = suggested(bundle, resolve, ev, today).map((d) => (d.covers.some((c) => later.has(c)) ? { ...d, tick: true, from: `Check later: ${d.from}` } : d));
+  // An allowance already says it isn't firmed up; saying it twice would put every saved pack out of date.
+  const drafts = suggested(bundle, resolve, ev, today).map((d) => (d.covers.some((c) => later.has(c) && !c.startsWith(ALLOWANCE_ITEM)) ? { ...d, tick: true, from: `Check later: ${d.from}` } : d));
   const out = drafts.map((d): Condition => {
     const s = saved.get(d.key);
     return { key: d.key, category: d.category, text: s?.text ?? cleanText(d.text), from: cleanText(d.from), include: s?.include ?? d.tick !== false, edited: !!s?.text, custom: false, saved: !!s, resolved: false, dealBreaker: d.dealBreaker === true, covers: d.dealBreaker ? [] : d.covers };

@@ -14,6 +14,11 @@
  * the Sales step. The price itself can be (D2): the item opens again when the
  * price or the product's floor area changes.
  *
+ * A checklist item nobody has answered can be too (D4): it stays blank, so the
+ * verdict stays Marginal, and is listed only because someone put it there.
+ * Allowances not yet firmed up are on the same list by themselves
+ * (to-resolve.ts): they have no entry here and come off with the quote or report.
+ *
  * `sites.check_later`: {"<item id>": {basis, label, note, by, at}}. `basis`
  * hashes the value accepted: when the value changes, the item opens again.
  * Viewers can read it, so it never holds a sale or anything from a document.
@@ -63,7 +68,7 @@ function valueOf(bundle: SiteBundle, field: string): unknown {
   const s = bundle.site;
   if (field.startsWith("check:")) {
     const c = at(s.checks, field.slice(6));
-    return [at(c, "s"), at(c, "sev"), at(c, "cost"), at(c, "months")].map((v) => v ?? null);
+    return [at(c, "s") || null, at(c, "sev"), at(c, "cost"), at(c, "months")].map((v) => v ?? null);
   }
   const control = at(s.controls, field);
   if (isObj(control)) return [control.value ?? null, control.none === true];

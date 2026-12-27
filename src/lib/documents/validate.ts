@@ -8,6 +8,7 @@
  * - A figure must appear in its own quote.
  * - Emails, phone numbers, ABNs and titled names are taken out of all text.
  */
+import type { Asset } from "./services.ts";
 import { PART_TYPES, TOPIC_PARTS, UNITS, VALUE_PARTS, type PartType, type Topic, type Unit, type ValueKey } from "./prompt.ts";
 import { areaM2, converted, lengthM, type Measure } from "./units.ts";
 
@@ -17,9 +18,9 @@ const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
 
 export type DocPart = { type: PartType; from: number; to: number; date: string | null };
 export type DocValue = { key: ValueKey; value: number | string; display: string; part: PartType; page: number; quote: string };
-export type DocFinding = { topic: Topic; status: "affected" | "not affected"; class: string | null; detail: string; part: PartType; page: number; quote: string };
+export type DocFinding = { topic: Topic; status: "affected" | "not affected"; class: string | null; detail: string; part: PartType; page: number; quote: string; /** A service on a BYDA plan (D4). */ asset?: Asset };
 export type DocProperty = { lotDp: string | null; address: string | null; page: number };
-export type DocumentOutput = { parts: DocPart[]; property: DocProperty[]; values: DocValue[]; findings: DocFinding[]; unreadable: number[] };
+export type DocumentOutput = { parts: DocPart[]; property: DocProperty[]; values: DocValue[]; findings: DocFinding[]; unreadable: number[]; /** The asset owner whose BYDA response it is (D4). */ owner?: string | null };
 
 const QUOTE_MAX = 240;
 const DETAIL_MAX = 160;
@@ -139,7 +140,7 @@ export function validateDocument(answer: unknown, pages: readonly number[]): { o
 
   const findings: DocFinding[] = [];
   for (const f of list(a.findings)) {
-    const topic = (Object.keys(TOPIC_PARTS) as Topic[]).find((t) => t === f.topic);
+    const topic = (Object.keys(TOPIC_PARTS) as (keyof typeof TOPIC_PARTS)[]).find((t) => t === f.topic);
     if (!topic) continue;
     const page = seen(f.page);
     const quote = stripPersonal(f.quote, QUOTE_MAX);

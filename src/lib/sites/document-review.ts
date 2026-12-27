@@ -20,8 +20,10 @@ import { KIND_LABELS, type DocumentKind } from "../documents/files.ts";
 import type { MoneyOutput } from "../documents/money.ts";
 import type { PartType, Topic, ValueKey } from "../documents/prompt.ts";
 import { lotKeys, propertyMatch, valueName, type DocFinding, type DocumentOutput, type PropertyMatch } from "../documents/validate.ts";
+import { affectsSite, ASSET_LABELS, type Asset } from "../documents/services.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
 import { isPolicyTopic, notCleared } from "./certificate-policy.ts";
+import { prefillFor, prefillForAssets, readDefaultAllowances, SERVICES_ITEM, type Prefill } from "./default-allowances.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readCertificate, readFacts, writeFacts, type Authority } from "./facts.ts";
@@ -75,7 +77,7 @@ export function readStepDocument(json: unknown): StepDocument | null {
 export const reviewDone = (step: StepDocument | null | undefined): boolean => !!step?.review && !step.review.left;
 
 const PART_TEXT: Record<PartType, string> = {
-  "s10.7": "s10.7 certificate", title: "Title search", deposited_plan: "Deposited plan", survey: "Survey", "88B": "88B instrument", sewer_diagram: "Sewer diagram", contract: "Contract", flood_certificate: "Council flood certificate", other: "Document",
+  "s10.7": "s10.7 certificate", title: "Title search", deposited_plan: "Deposited plan", survey: "Survey", "88B": "88B instrument", sewer_diagram: "Sewer diagram", contract: "Contract", flood_certificate: "Council flood certificate", byda: "BYDA response", other: "Document",
 };
 /** The part, not the upload, sets the authority. A council flood certificate gives only flood findings, where it outranks the s10.7 (C2b). */
 export const authorityOf = (part: PartType): Authority => (part === "s10.7" ? "s10.7" : part === "flood_certificate" ? "flood_certificate" : "plan");
@@ -95,9 +97,13 @@ const TOPICS: Record<Topic, { label: string; item: string | null }> = {
   easement: { label: "Easement", item: "Easements / Sydney Water sewer or stormwater assets" },
   sewer: { label: "Sewer", item: "Easements / Sydney Water sewer or stormwater assets" },
   restriction: { label: "Restriction on title", item: "Title search and deposited plan" },
+  utility: { label: "Service", item: SERVICES_ITEM },
 };
 /** One document showing nothing doesn't clear these: another may. */
-const NEVER_CLEARS: readonly Topic[] = ["easement", "sewer", "restriction"];
+const NEVER_CLEARS: readonly Topic[] = ["easement", "sewer", "restriction", "utility"];
+/** A trunk or major main, transmission cable or high-pressure main inside the site: allowing for it needs a cost (D4). */
+const majorInSite = (a: Asset) => a.major && a.position === "in site";
+const PIPES = ["sewer", "water", "stormwater"];
 /** Each item covers more than the certificate's own question (a station nearby, trees next door), so "not affected" doesn't clear it. */
 const PARTLY: readonly Topic[] = ["trees", "landslip", "roadWidening", "contamination"];
 
@@ -111,7 +117,7 @@ export type ReviewItem = {
   current: string;
   evidence: Evidence[];
   why?: string;
-  check?: { item: string; action: "issue" | "note" | "clear"; note: string; severity: Severity; phase: string; needsCost?: true };
+  check?: { item: string; action: "issue" | "note" | "clear"; note: string; severity: Severity; phase: string; needsCost?: true; /** The organisation's default allowance (D4). */ prefill?: Prefill };
 };
 
 type Target = { kind: "meta"; key: Extract<FieldMetaKey, "zone" | "council" | "permissibility" | "lotDp">; column: "zone" | "council" | "permissibility" | "lot_dp" } | { kind: "control"; key: ControlKey } | { kind: "size"; key: "siteArea" | "frontage" };
@@ -213,7 +219,8 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
   }
   // Only the property's own single lot fills an empty Lot / DP.
   const lots = [...new Set(output.property.flatMap((p) => lotKeys(p.lotDp)))];
-  if (!bundle.site.lot_dp?.trim() && lots.length === 1) {
+  // A BYDA response only repeats the property the enquirer typed, so it fills nothing (D4).
+  if (!bundle.site.lot_dp?.trim() && lots.length === 1 && !output.parts.some((p) => p.type === "byda")) {
     const p = output.property.find((x) => lotKeys(x.lotDp).length)!;
     const part = output.parts.find((x) => p.page >= x.from && p.page <= x.to)?.type ?? "other";
     const text = `Lot ${lots[0].replace("/", " DP ")}`;
@@ -224,9 +231,16 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
   const checks = readChecks(bundle.site.checks);
   const byItem = new Map<string, DocFinding[]>();
   const checkWrites: CheckWrite[] = [];
-  const evidence = (f: DocFinding): Evidence => ({ page: f.page, quote: f.quote, part: PART_TEXT[f.part], status: `${TOPICS[f.topic].label}${f.class ? ` (${f.class})` : ""}: ${f.status}` });
+  const defaults = readDefaultAllowances(bundle.orgDefaults);
+  const evidence = (f: DocFinding): Evidence => ({ page: f.page, quote: f.quote, part: PART_TEXT[f.part], status: f.asset ? f.detail : `${TOPICS[f.topic].label}${f.class ? ` (${f.class})` : ""}: ${f.status}` });
   for (const f of output.findings) {
     const item = TOPICS[f.topic].item;
+    // Only what is in the site or on its boundary bears on the checklist item (D4).
+    if (f.topic === "utility" && !(f.asset && affectsSite(f.asset))) {
+      const why = !f.asset ? "One owner having nothing here doesn't clear the item" : f.asset.kind === "pole" ? "Poles are answered under Services and easements, where the council asks" : "In the street or nearby, so nothing to decide";
+      items.push({ id: `utility:${items.length}`, group: "info", label: f.asset ? ASSET_LABELS[f.asset.kind] : "Services", display: f.detail, current: "", why, evidence: [evidence(f)] });
+      continue;
+    }
     if (item) byItem.set(item, [...(byItem.get(item) ?? []), f]);
     else items.push({ id: `topic:${f.topic}`, group: "info", label: TOPICS[f.topic].label, display: f.detail || f.status, current: "", why: "Recorded with the certificate; check the pathway's approval route", evidence: [evidence(f)] });
   }
@@ -266,10 +280,17 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
       const text = hit.length ? f.detail || `${TOPICS[f.topic].label}: affected` : `${TOPICS[f.topic].label}: ${isPolicyTopic(f.topic) ? "no council policy restriction" : "not affected"}`;
       return `${text}${f.class && !text.includes(f.class) ? ` (${f.class})` : ""}, per the ${sourceOf(f.part, f.page, dates[f.part] ?? null)}.`;
     }))].join(" ").slice(0, 1000);
+    // One enquiry is several files: a later one adds to what an earlier one left under review.
+    const assets = hit.flatMap((f) => f.asset ?? []);
+    const earlier = assets.length && was?.s === "Needs review" ? (was.n?.trim() ?? "") : "";
+    const major = assets.some(majorInSite);
     const action = was?.s === "Issue" ? "note" : hit.length ? "issue" : "clear";
+    const needsCost = major || (!!flood && floodNeedsCost(flood));
+    // Never pre-filled where the cost itself is the decision, nor for a major asset on the boundary.
+    const prefill = action !== "issue" || needsCost || assets.some((a) => a.major) ? null : assets.length ? prefillForAssets(defaults, assets.map((a) => a.kind)) : prefillFor(defaults, item);
     // A flood certificate's note and severity come from the whole certificate: floodway or high hazard → deal-breaker.
     const levels = flood ? output.values.filter((v) => v.part === "flood_certificate") : [];
-    items.push({ id, group: "checklist", label: item, display: hit.length ? "Affected" : "Not affected", current, evidence: [...found.map(evidence), ...levels.map((v) => ({ page: v.page, quote: v.quote, part: PART_TEXT[v.part], status: `${valueName(v.key)}: ${v.display}` }))], check: { item, action, note: flood ? floodNote(flood) : note, severity: flood ? floodSeverity(flood) : defaultSeverity(item), phase: defaultPhase(item), ...(flood && floodNeedsCost(flood) ? { needsCost: true as const } : {}) } });
+    items.push({ id, group: "checklist", label: item, display: hit.length ? "Affected" : "Not affected", current, ...(action === "note" && major ? { why: "A trunk, major or high-pressure asset is in the site: check the choice and figures still cover it" } : {}), evidence: [...found.map(evidence), ...levels.map((v) => ({ page: v.page, quote: v.quote, part: PART_TEXT[v.part], status: `${valueName(v.key)}: ${v.display}` }))], check: { item, action, note: flood ? floodNote(flood) : earlier && !earlier.includes(note) ? `${earlier} ${note}`.slice(0, 1000) : note, severity: flood ? floodSeverity(flood) : defaultSeverity(item), phase: assets.length && !assets.some((a) => PIPES.includes(a.kind)) ? "construction" : defaultPhase(item), ...(needsCost ? { needsCost: true as const } : prefill ? { prefill } : {}) } });
     checkWrites.push({ id, item, findings: found, ...(flood ? { flood } : {}) });
   }
   return { match: propertyMatch(output.property, bundle.site), items, writes, checks: checkWrites, dates };
@@ -280,6 +301,8 @@ export function openFindings(step: StepDocument | null): number {
   if (!step) return 0;
   if (step.review) return step.review.left ?? 0;
   if (step.money) return 1;
+  // Services in the street or nearby are for information: only those on the site need a decision (D4).
+  if (step.kind === "byda") return step.output?.findings.some((f) => f.asset && affectsSite(f.asset)) ? 1 : 0;
   return step.output ? step.output.values.length + step.output.findings.length : 0;
 }
 
@@ -294,7 +317,7 @@ export function startingDecisions(items: readonly ReviewItem[]): Decisions {
   return Object.fromEntries(
     items.flatMap((i): [string, Decision][] => {
       if (i.group === "info" || i.group === "differs") return [];
-      return [[i.id, i.check ? { accept: true, note: i.check.note, ...(i.check.action === "issue" ? { severity: i.check.severity, cost: null, months: null, phase: i.check.phase } : {}) } : { accept: true }]];
+      return [[i.id, i.check ? { accept: true, note: i.check.note, ...(i.check.action === "issue" ? { severity: i.check.severity, cost: i.check.prefill?.cost ?? null, months: i.check.prefill?.months ?? null, phase: i.check.prefill?.phase ?? i.check.phase } : {}) } : { accept: true }]];
     }),
   );
 }
@@ -349,7 +372,7 @@ export function entryFor(check: NonNullable<ReviewItem["check"]>, d: Decision, w
   if (check.action === "clear") return { s: "Clear / complies", n: note };
   if (d.severity === "stop") return { s: "Issue", sev: "stop", n: note };
   const e: ChecklistEntry = { s: "Issue", sev: "allow", n: note, cost: d.cost ?? null, months: d.months ?? null, phase: d.phase ?? check.phase };
-  // Medium flood hazard (H3–H4): allowing for it needs a cost (owner, 22 Dec 2026).
+  // Medium flood hazard (H3–H4, owner, 22 Dec 2026) and a major asset in the site (D4): allowing for it needs a cost.
   if (check.needsCost && !((d.cost ?? 0) > 0)) return { s: "Needs review", n: note };
   return allowanceOf(check.item, e) ? e : { s: "Needs review", n: note };
 }

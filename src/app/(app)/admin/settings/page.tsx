@@ -7,6 +7,8 @@ import { orgSettingsFrom, targetMarginPct } from "@/lib/sites/engine-request";
 import type { Json } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
+import { readDefaultAllowances } from "@/lib/sites/default-allowances";
+import { AllowancesForm } from "./allowances-form";
 import { BudgetForm } from "./budget-form";
 import { SettingsForm } from "./settings-form";
 
@@ -58,6 +60,15 @@ async function Settings() {
       <div data-testid="settings-target-townhouses">
         <SettingsForm target={townhouseTarget} seen={org.updated_at} devType="townhouses" label="Townhouse target margin on cost (%)" />
       </div>
+    </section>
+    <section aria-labelledby="allowances" className="space-y-6" data-testid="settings-allowances">
+      <h2 id="allowances" className="text-xl font-semibold">
+        Default allowances
+      </h2>
+      <p className="max-w-prose text-olive/85">
+        Your usual figures for a checklist issue you allow for. They pre-fill the cost, months and phase when someone chooses &ldquo;Allow for it&rdquo;, who can change them before saving. Changing this list never changes a site.
+      </p>
+      <AllowancesForm list={readDefaultAllowances(defaults)} seen={org.updated_at} />
     </section>
     <section aria-labelledby="budget" className="space-y-6" data-testid="settings-budget">
       <h2 id="budget" className="text-xl font-semibold">

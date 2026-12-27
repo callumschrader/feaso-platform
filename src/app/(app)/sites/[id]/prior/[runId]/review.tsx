@@ -8,6 +8,7 @@ import { buttonClass, Notice } from "@/components/ui";
 import { ISSUE_HINTS, MAX_RISK_MONTHS, PHASE_LABELS, RISK_PHASES } from "@/lib/engine/core/risk";
 import type { PropertyMatch } from "@/lib/documents/validate";
 import { acceptAll, type Decision, type Decisions, type ReviewFigures, type ReviewItem } from "@/lib/sites/document-review";
+import { SERVICES_ITEM } from "@/lib/sites/default-allowances";
 import { numberFromField } from "@/lib/sites/edit";
 import { money, pct } from "@/lib/sites/format";
 import { priorHref } from "@/lib/sites/routes";
@@ -224,7 +225,8 @@ function Item({ i, d, editable, set, decide, disabled, ready, busy, problem }: I
                 <RowNumber id={`${id}-months`} label="Time allowance" hint={`Whole months, up to ${MAX_RISK_MONTHS}`} unit="months" value={months} onChange={(v) => (setMonths(v), set(i.id, { months: numberFromField(v) }))} />
                 <RowSelect id={`${id}-phase`} label="Phase" value={d.phase ?? i.check.phase} options={RISK_PHASES.map((p) => [p, PHASE_LABELS[p]] as const)} onChange={(v) => set(i.id, { phase: v })} />
               </div>
-              <p>{i.check.needsCost ? "Medium hazard (H3–H4, unsafe for people and vehicles): without a cost it's saved as Needs review." : "With no cost or time yet, it's saved as Needs review."}</p>
+              {i.check.prefill && <p>Pre-filled from the default allowance: {i.check.prefill.from}.</p>}
+              <p>{i.check.needsCost && i.check.item === SERVICES_ITEM ? "A trunk, major or high-pressure asset is in the site: without a cost it's saved as Needs review." : i.check.needsCost ? "Medium hazard (H3–H4, unsafe for people and vehicles): without a cost it's saved as Needs review." : "With no cost or time yet, it's saved as Needs review."}</p>
             </>
           )}
           <RowText id={`${id}-note`} label="Note" hint="Saved on the site, where Viewers can read it. Leave out names." value={d.note ?? ""} onChange={(note) => set(i.id, { note })} />

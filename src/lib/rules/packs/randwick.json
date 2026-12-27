@@ -969,7 +969,8 @@
   "priorChecks": [
     {
       "item": "Ausgrid pole on the same side of the street within 15 m (the applicant pays to put the overhead feed underground, C1 s8.6)",
-      "answeredBy": "Site visit and an Ausgrid connection enquiry"
+      "answeredBy": "Site visit and an Ausgrid connection enquiry",
+      "byda": { "asset": "pole", "withinM": 15 }
     },
     {
       "item": "One driveway per property, unless the front deep soil, street parking and street trees are all kept (C1 s6.1)",

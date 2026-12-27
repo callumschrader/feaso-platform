@@ -123,7 +123,10 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (b && (c.perAdditionalDwelling !== null || !b.length || b.some((x, i) => !isNum(x.percent) || x.percent > 100 || (x.upTo === undefined) !== (i === b.length - 1) || (i > 0 && x.upTo !== undefined && x.upTo <= b[i - 1].upTo!)))) bad(`${c.id}: a levy needs rates by cost, in order, the last one open, and no amount per dwelling`);
   }
   if (p.majorRoads && (!(p.majorRoads.setback > 0) || !isText(p.majorRoads.clause) || !p.majorRoads.roads.length || new Set(p.majorRoads.roads.map((r) => roadKey(r.name))).size !== p.majorRoads.roads.length)) bad("major roads need a setback, a clause and each road once");
-  for (const c of p.priorChecks ?? []) if (!isText(c.item) || !isText(c.answeredBy)) bad("a check before an offer needs what answers it");
+  for (const c of p.priorChecks ?? []) {
+    if (!isText(c.item) || !isText(c.answeredBy)) bad("a check before an offer needs what answers it");
+    if (c.byda && (c.byda.asset !== "pole" || !isNum(c.byda.withinM) || !(c.byda.withinM > 0))) bad("a check a BYDA plan helps with needs an asset and a distance");
+  }
   for (const c of p.contributions) if (!STATUSES.includes(c.status) || !isDate(c.checked)) bad(`${c.id}: a contribution needs a status and date`);
   return out;
 }

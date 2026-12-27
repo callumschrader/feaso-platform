@@ -2,7 +2,7 @@
  * Uploaded documents (Package C1): what may be uploaded, and checking a file
  * is what it says it is. Pure, tested. pdf.ts opens PDFs.
  */
-export const DOCUMENT_KINDS = ["certificate", "contract", "plan", "sewer_diagram", "quote", "term_sheet", "report", "flood_certificate", "appraisal"] as const;
+export const DOCUMENT_KINDS = ["certificate", "contract", "plan", "sewer_diagram", "quote", "term_sheet", "report", "flood_certificate", "appraisal", "byda"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export const KIND_LABELS: Record<DocumentKind, string> = {
@@ -15,6 +15,7 @@ export const KIND_LABELS: Record<DocumentKind, string> = {
   report: "Report",
   flood_certificate: "Council flood certificate",
   appraisal: "Appraisal or valuation",
+  byda: "BYDA response",
 };
 
 export const BUCKET = "site-documents";
@@ -28,7 +29,8 @@ const MB = 1024 * 1024;
 /** Also enforced by the database (site_documents_size) and the bucket. */
 export const MAX_PDF_BYTES = 20 * MB;
 export const MAX_IMAGE_BYTES = 7 * MB;
-export const MAX_FILES = 20;
+/** 40 since D4: one BYDA enquiry comes back as several files. */
+export const MAX_FILES = 40;
 /** Pages Claude reads at once. */
 export const MAX_READ_PAGES = 100;
 /** An opened file's link works for this long. */

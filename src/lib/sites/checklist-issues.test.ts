@@ -47,9 +47,11 @@ describe("saving an Issue", () => {
     expect(parse({ ...ACID_OK, cost: null, phase: undefined, firm: false })).toEqual({ ok: true, value: { checks: { [ACID]: { ...ACID_OK, cost: 0 } } } });
     expect(parse(FLOOD_STOP, FLOOD)).toEqual({ ok: true, value: { checks: { [FLOOD]: FLOOD_STOP } } });
   });
+  it("an allowance with no figures yet waits as Needs review (D4)", () => {
+    for (const n of ["Management plan", ""]) expect(parse({ ...ACID_OK, n, cost: null, months: null })).toMatchObject({ ok: true, value: { checks: n ? { [ACID]: { s: "Needs review", n } } : {} } });
+  });
   it("says what's missing or wrong", () => {
     expect(errors({ ...ACID_OK, n: "" })).toEqual([`${ACID}: say what the allowance is for in the note`]);
-    expect(errors({ ...ACID_OK, cost: null, months: null })).toEqual([`${ACID}: enter a cost allowance, a time allowance or both`]);
     expect(errors({ ...ACID_OK, cost: Number.NaN })).toEqual([`${ACID} cost allowance: must be a number`]);
     expect(errors({ ...ACID_OK, cost: -5 })).toHaveLength(1);
     expect(errors({ ...ACID_OK, months: 25 })).toHaveLength(1);
@@ -90,11 +92,13 @@ describe("the engine request", () => {
 
 describe("To resolve", () => {
   const items = (checks: Json) => toResolve(withChecks(checks), evaluateSite(withChecks(checks), NOW)).items.filter((i) => i.field.startsWith("check:"));
-  it("an allowance asks to be firmed up until the quote or report is in", () => {
-    expect(items({ [ACID]: ACID_OK })).toEqual([
+  it("an allowance closes the item; firming it up waits on the Check later list until the quote or report is in (D4)", () => {
+    const later = (checks: Json) => toResolve(withChecks(checks), evaluateSite(withChecks(checks), NOW)).checkLater;
+    expect(items({ [ACID]: ACID_OK })).toEqual([]);
+    expect(later({ [ACID]: ACID_OK })).toEqual([
       expect.objectContaining({ id: `flags:allowance:${ACID}`, status: "Flag", text: `${ACID}: firm up the allowance (quote/report), $40,000 and 2 months (Construction)`, href: expect.stringContaining("#field-check-acid-sulfate-soils") }),
     ]);
-    expect(items({ [ACID]: { ...ACID_OK, firm: true } })).toEqual([]);
+    expect(later({ [ACID]: { ...ACID_OK, firm: true } })).toEqual([]);
   });
   it("a deal-breaker and an incomplete allowance stay flagged", () => {
     expect(items({ [FLOOD]: FLOOD_STOP }).map((i) => i.text)).toEqual([`${FLOOD}: deal-breaker: Floodway`]);
@@ -104,14 +108,14 @@ describe("To resolve", () => {
     const open = (b: SiteBundle) => Object.values(siteGates(b, evaluateSite(b, NOW), TODAY).gates).map((g) => g.items.filter((i) => i.state === "open").map((i) => i.id));
     expect(open(withChecks({ [ACID]: ACID_OK }))).toEqual(open(withChecks({ [ACID]: { ...ACID_OK, firm: true } })));
   });
-  it("a deal-breaker is a HIGH risk, an allowance a MEDIUM one to firm up", () => {
+  it("a deal-breaker is a HIGH risk, an allowance a MEDIUM one with nothing to do now", () => {
     const b = withChecks({ [ACID]: ACID_OK, [FLOOD]: FLOOD_STOP });
     const r = evaluateSite(b, NOW);
     const open = toResolve(b, r);
     const risks = topRisks(b, r, open, 50);
     expect(risks.find((x) => x.text.startsWith(FLOOD))!.severity).toBe("HIGH");
     expect(risks.find((x) => x.text.startsWith(ACID))!.severity).toBe("MEDIUM");
-    expect(nextActions(b, r, open, 20).map((a) => a.label)).toContain(`Firm up ${ACID}`);
+    expect(nextActions(b, r, open, 20).map((a) => a.label)).not.toContain(`Firm up ${ACID}`);
   });
 });
 

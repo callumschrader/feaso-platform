@@ -17,6 +17,7 @@
  */
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CHECKLIST_ITEMS, type Checks } from "../engine/core/checklist.ts";
 import { planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
 import { adoptedOf } from "./adopted.ts";
 import { canCheckLater, withCheckLater } from "./check-later.ts";
@@ -28,6 +29,8 @@ import { movesFrom } from "./archive.ts";
 import { listBlock, listBlockCurrent, readListBlock, resultsToStore, sinceArchived, type SinceArchived } from "./list-block.ts";
 import { isUuid, loadSiteBundle } from "./load.ts";
 import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
+import { readChecks } from "./engine-request.ts";
+import { blankCheckItem, type ResolveItem } from "./to-resolve.ts";
 import { evaluateSite, readStoredResults, type StoredResults } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
@@ -473,6 +476,17 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
   });
 }
 
+/** A checklist item with no answer, or "Needs review", ready to go on the Check later list. */
+function unanswered(bundle: SiteBundle, itemId: string): { item: ResolveItem; bundle: SiteBundle; checks: Checks | null } | null {
+  const name = CHECKLIST_ITEMS.find((x) => itemId === `unconfirmed:check:${x}`);
+  if (!name) return null;
+  const had = readChecks(bundle.site.checks);
+  const checks = had[name]?.s === "Needs review" ? { ...had, [name]: { s: "", n: had[name]!.n ?? "" } } : null;
+  const next = checks ? { ...bundle, site: { ...bundle.site, checks: checks as unknown as Json } } : bundle;
+  const item = blankCheckItem(next, name);
+  return item && { item, bundle: next, checks };
+}
+
 export const NOT_CHECK_LATER = "Only an unconfirmed value can be left to check later. Reload the page to see what it needs now.";
 
 /**
@@ -488,10 +502,13 @@ export function setCheckLater(db: SupabaseClient, actor: Actor, siteId: string, 
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     const { resolve } = siteGates(bundle, evaluateSite(bundle, now), sydneyDay(now));
-    const item = (on ? resolve.items : resolve.checkLater).find((i) => i.id === itemId);
+    const listed = (on ? resolve.items : resolve.checkLater).find((i) => i.id === itemId);
+    // A checklist item with no answer isn't in To resolve (D4). One that "Needs review" counts as answered, so it's blanked and keeps its note.
+    const blank = on && !listed ? unanswered(bundle, itemId) : null;
+    const item = listed ?? blank?.item;
     if (!item || !canCheckLater(item)) return { ok: false, error: NOT_CHECK_LATER };
-    const next = withCheckLater(bundle, resolve.checkLater, item, on ? { by: actor.userId, at: now.toISOString() } : null);
-    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { check_later: next }))) return { ok: false, error: CONFLICT };
+    const next = withCheckLater(blank?.bundle ?? bundle, resolve.checkLater, item, on ? { by: actor.userId, at: now.toISOString() } : null);
+    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { check_later: next, ...(blank?.checks ? { checks: blank.checks } : {}) }))) return { ok: false, error: CONFLICT };
     await refreshResults(db, siteId, now);
     return { ok: true };
   });

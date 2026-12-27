@@ -1,5 +1,21 @@
 # Changelog
 
+## Package D4: easements and services (27 Dec 2026, branch `package-d4-services`)
+
+Plan approved 27 Dec 2026 with two answers from the owner (`docs/plans/package-d4-services.md` §11). No `ENGINE_VERSION` bump, no recalculation or backfill; request hashes and all benchmarks unchanged. `LIST_VERSION` 8: a site's list values show "—" until it's next opened or saved.
+- **An allowance closes its checklist item**, on every item. Firming it up (quote or report) moves from To resolve to the Check later list, and stays a condition in the offer pack. It's still a MEDIUM top risk.
+- **Allow for it with no figures** is saved as "Needs review", where it was refused before.
+- **"Accept, check later" on checklist items** that are blank or need review. The item stays blank, so the verdict is Marginal at best.
+- **Default allowances** in Admin → Settings: type, description, cost, months and phase, one per checklist item or kind of service. They pre-fill an "allow for it" choice on the checklist, in document review, on the flood form and for a pole. None are set to begin with, and changing the list never changes a site.
+- **Services and easements** on Prior to offer: a link to lodge a BYDA enquiry with a hint, upload of several files at once, "Read all", what the files show beside the contract's sewer diagram, easements and restrictions, and the checklist item they bear on.
+- **BYDA readings** (kind `byda`, prompt `d4.1`): each asset's owner, type, position, size as printed, page and quote. Plan pages are also drawn as sharper images (`@hyzyla/pdfium`). A distance is kept only if it's printed. Enquirers, contacts, phones, emails and reference numbers are removed; asset owners' business names stay. A BYDA response never fills the Lot/DP.
+- **What they suggest:** a pipe in the site or on its boundary → allow for it, Approval; a cable, gas or telecom asset there → allow for it, Construction; a trunk or major asset in the site → Needs review until a cost or deal-breaker is chosen; anything else is information. Nothing found never clears the item.
+- **Before You Dig (BYDA)** is the checklist's new label for "Dial Before You Dig", ticked off once every file is reviewed.
+- **Randwick's power pole check** can be answered Yes, No or Not known. The plans suggest; a person answers. No, or Yes with an allowance, settles the check and its offer condition.
+- **Before and after** (old and new code on the same data, read-only; 7 staging and 4 production sites): no verdict, margin, max offer, request hash, ranking or gate moves. To resolve falls at 10 Cary Street only: 5 → 3 on production, 3 → 2 on staging.
+- **Migration** `20261227220000_d4_services` (document kind `byda`, 40 files per site, `sites.facts` key `services`): applied to staging (27 Dec 2026, with the owner's approval). Production waits for approval.
+- **Live check** `live:document -- --confirm-spend --byda` (three made-up files, stops at A$3): not run; needs the owner's go-ahead.
+
 ## Package D3: planning outputs (27 Dec 2026, branch `package-d3-planning-outputs`)
 
 Plan approved 27 Dec 2026 with the owner's corrections from the Housing SEPP Chapter 6 text (`docs/plans/package-d3-planning-outputs.md` §9). No `ENGINE_VERSION` bump, no recalculation or backfill; pinned request hashes and all benchmark files unchanged. No paid calls. `LIST_VERSION` 7: a site's list values show "—" until it's next opened or saved.

@@ -37,7 +37,8 @@ Investigation (done 27 Dec) → D1 → D2 → D3 → D4 → D5. Later: feedback 
 ## Status and owner's answers (27 Dec 2026)
 - D1 merged and live (PR #36).
 - D2 built on `package-d2-sale-price` (see the changelog), migration on staging and production, merged and live (PR #37).
-- D3 built on `package-d3-planning-outputs` (see the changelog), preview checked, migration on staging and production; ready to merge. D4 next.
+- D3 built on `package-d3-planning-outputs` (see the changelog), preview checked, migration on staging and production, merged and live (PR #38).
+- D4 built on `package-d4-services` (plan and answers in `docs/plans/package-d4-services.md`), migration on staging only; waiting for the owner's preview check. D5 next.
 - D2, option A (owner, 27 Dec 2026): scaling for ranking only, labelled "assumed, for comparison only", from the floor area the price really refers to and never the default product size; on adopting, the scaled price is only offered (Use / Keep my price); where they differ, both RLVs are shown. `benchmarks-pathways.json` unchanged.
 - At the Offer made gate a check-later item clears if it's a ticked offer condition; it stays on the list after Offer made.
 - FSR stays Unconfirmed when the map flags another clause that may change it.

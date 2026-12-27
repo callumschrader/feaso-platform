@@ -5,6 +5,7 @@ import { siteGates } from "./gates";
 import { listBasis } from "./list-block";
 import { offerConditions } from "./offer-conditions";
 import { evaluateSite, requestHash } from "./results";
+import { blankCheckItem } from "./to-resolve";
 import { benchmarkBundle } from "./test-bundle";
 import type { Json, SiteBundle, SiteRow } from "./types";
 
@@ -93,5 +94,25 @@ describe("accept and check later", () => {
     expect(Object.keys(withCheckLater(two, r.checkLater, r.checkLater[0], null))).toEqual([r.checkLater[1].id]);
     const c = stage(changed).resolve;
     expect(Object.keys(withCheckLater(changed, c.checkLater, c.items.find((i) => i.id === "unconfirmed:frontage")!, { by: "u", at: AT })).sort()).toEqual(["unconfirmed:frontage", ID].sort());
+  });
+});
+
+describe("a checklist item nobody has answered (D4)", () => {
+  const ITEM = "Contamination (previous uses)";
+  const b = benchmarkBundle(0, { site: { checks: {} } });
+  const item = blankCheckItem(b, ITEM)!;
+  const parked: SiteBundle = { ...b, site: { ...b.site, check_later: withCheckLater(b, [], item, { by: "u", at: AT }) as unknown as Json } };
+  it("isn't an item until someone puts it on the list, and leaves the figures alone", () => {
+    const all = (x: SiteBundle) => [stage(x).resolve.items, stage(x).resolve.checkLater].map((l) => l.some((i) => i.id === item.id));
+    expect([all(b), all(parked)]).toEqual([[false, false], [false, true]]);
+    expect(stage(parked).resolve.count).toBe(stage(b).resolve.count);
+    expect(requestHash(buildEngineRequest(parked))).toBe(requestHash(buildEngineRequest(b)));
+  });
+  it("is a ticked condition of the offer, and comes off once it's answered", () => {
+    const s = stage(parked);
+    expect(offerConditions(parked, s.resolve, s.evaluation, TODAY).find((c) => c.key === `todo:${ITEM}`)).toMatchObject({ include: true });
+    const answered = { ...parked, site: { ...parked.site, checks: { [ITEM]: { s: "Clear / complies", n: "" } } as Json } };
+    expect(stage(answered).resolve.checkLater.map((i) => i.id)).not.toContain(item.id);
+    expect(blankCheckItem(answered, ITEM)).toBeNull();
   });
 });
