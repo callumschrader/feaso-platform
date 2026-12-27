@@ -20,5 +20,5 @@ export default function FullIndex({ params, searchParams }: Props) {
 async function Redirect({ params, searchParams }: Props): Promise<never> {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const tab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
-  redirect(fullHref(id, isFullStep(tab) ? tab : "pathway"));
+  redirect(fullHref(id, isFullStep(tab) ? tab : undefined));
 }

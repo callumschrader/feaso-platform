@@ -2,7 +2,7 @@
 
 ## Package D3: planning outputs (27 Dec 2026, branch `package-d3-planning-outputs`)
 
-Plan approved 27 Dec 2026 with the owner's corrections from the Housing SEPP Chapter 6 text (`docs/plans/package-d3-planning-outputs.md` §9). No `ENGINE_VERSION` bump, no recalculation or backfill; pinned request hashes and all benchmark files unchanged. No paid calls. `LIST_VERSION` 6: a site's list values show "—" until it's next opened or saved.
+Plan approved 27 Dec 2026 with the owner's corrections from the Housing SEPP Chapter 6 text (`docs/plans/package-d3-planning-outputs.md` §9). No `ENGINE_VERSION` bump, no recalculation or backfill; pinned request hashes and all benchmark files unchanged. No paid calls. `LIST_VERSION` 7: a site's list values show "—" until it's next opened or saved.
 - **Permissibility is worked out, not chosen.** The LEP's Land Use Table from the rule pack, then Housing SEPP s 166 in R2, then an applied s10.7. The row shows the answer, its status, clause and source. The dropdown is gone from the Quick screen and Site and planning; "Override…" needs a reason and shows beside the rules' answer.
 - **Excluded land (s 164) is checked first,** from the lookup's maps (six added) and council area. If any applies, only the LEP counts. If some can't be checked, it reads "Permitted via Housing SEPP s 166 – Unconfirmed (exclusions not all checked: …)". Pipelines and Schedule 12 stations have no map we read, so s 166 answers and low and mid-rise options stay Unconfirmed until a person ticks them or an s10.7 says permitted.
 - **R2 with no rule pack:** the same answer, Unconfirmed.
@@ -12,6 +12,13 @@ Plan approved 27 Dec 2026 with the owner's corrections from the Housing SEPP Cha
 - **Low and mid-rise subdivision (s 169):** a battle-axe lot now fails. ss 168 and 169 were already limited to dual occupancies.
 - **"Recommendation changed because …"** names the inputs that moved it, found by trying each change alone, with both options' RLVs before and after. The last 10 are on the Pathway step. Options within 2% aren't a change, and slow drift is measured from the last recorded recommendation. An adopted pathway never changes by itself. Viewers don't see it. Existing sites start with a first entry and no reason.
 - **Before and after** (calculated, read-only, 6 staging and 4 production sites): no verdict, margin, RLV, ranking or To resolve count moves. 10 Cary Street's low and mid-rise dual occupancy goes from Go to Marginal (both projects).
+- **Preview feedback (27 Dec 2026):**
+  - **Dead link:** "Go to it" on the pathway item landed nowhere once the options had been evaluated, ranked or not. The id was only in the "not assessed" branch, and `anchors.test.tsx` read the step's source text instead of rendering it. It now renders the real Pathway step and Research page. Prior to offer is still checked by source text.
+  - **A missing floor area never blocks ranking.** The price input asks "for a home of about ___ m²", starting at the product's floor area, Unconfirmed until changed or accepted. With no typed price, the sales' floor areas are used.
+  - **Step order:** Site and planning → Pathway → Product → Sales → Costs → Finance and review. The ranking reads "Provisional – until sales evidence" until 3 confirmed sales or an appraisal.
+  - **Options table:** total and per-dwelling floor area beside each RLV, the largest marked. Still ranked by RLV.
+  - **Saved permissibility answers** from before D3, and overrides, show the app's own beside them: "App: Permitted via s 166, unconfirmed – agrees". Nothing is overwritten.
+  - **On existing sites** (old and new code on the same data, read-only): no verdict, margin or To resolve count moves. 6 Brook Street (both), 59 Neville and 107 Malakoff Streets (staging) are now ranked. 10 Cary Street (production): its two closest options swap places, still too close to call; the comparison now scales from its own price.
 - **Migration** `20261227180000_d3_pathway_history` (`pathway_history`): applied to staging only (27 Dec 2026, with the owner's approval). **It must be on production before this is merged:** every site page reads the table.
 
 ## Package D2: sale price (27 Dec 2026, branch `package-d2-sale-price`)

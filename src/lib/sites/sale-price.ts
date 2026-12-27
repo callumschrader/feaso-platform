@@ -13,6 +13,7 @@
 import { compStats } from "../engine/core/comps.ts";
 import type { Comp } from "../engine/core/types.ts";
 import { ASSUMED_PREFIX, assumedText, DEFAULT_ELASTICITY, salesBase, scaledPrice, similarMedian, similarSize, type PriceBase, type SimilarMedian } from "../pathways/price.ts";
+import { adoptedOf } from "./adopted.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export type PriceEntry = {
@@ -30,7 +31,7 @@ export type SalePrice = PriceEntry & { history: PriceEntry[] };
 export const MAX_PRICE_HISTORY = 10;
 
 type Scenario = Pick<NonNullable<SiteBundle["scenario"]>, "inputs" | "sale_price" | "appraisal">;
-type PriceBundle = { scenario: Scenario | null; sales: SiteBundle["sales"]; orgDefaults: Json };
+type PriceBundle = Pick<SiteBundle, "site" | "scenario" | "sales" | "orgDefaults">;
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -86,17 +87,49 @@ export function priceInUse(b: PriceBundle): number | null {
   return priceOverrideOf(b.scenario) ?? requestPrice(b) ?? (compStats(compsOf(b.sales)).med || null);
 }
 
+/** The floor area a typed price is for. `confirmed`: a person entered or accepted it; else it's the product's. */
+export type PriceArea = { gfa: number; confirmed: boolean };
+
 /**
- * What the pathway comparison scales from: a typed price at its own floor area,
- * else the sales within 25% of the product at theirs (owner, 27 Dec 2026).
- * Null: neither, so nothing is scaled or ranked.
+ * Recorded with the price, else the floor area the product had when the price
+ * was set: a price from before an adoption is for the product it replaced.
+ * Null when the price isn't typed. Nothing is stored until a person accepts or
+ * changes it, so no recorded floor area always means unconfirmed.
+ */
+export function priceArea(b: PriceBundle): PriceArea | null {
+  const own = priceOverrideOf(b.scenario);
+  if (own === null) return null;
+  const r = readSalePrice(b.scenario);
+  if (r?.gfa) return { gfa: r.gfa, confirmed: true };
+  const d = adoptedOf(b)?.decision;
+  // An adoption before D2 wrote its own price at the floor area it adopted, so an unrecorded price since is for that too.
+  const since = !d || (r ? !!r.at && !!d.at && r.at > d.at : typeof d.wrote.inputs.priceOverride === "number");
+  const before = since ? null : num(d.before.inputs.gfaEach);
+  const gfa = before !== null && before > 0 ? before : productGfa(b.scenario);
+  return gfa === null ? null : { gfa, confirmed: false };
+}
+
+/**
+ * What the pathway comparison scales from (owner, 27 Dec 2026): a typed price
+ * at its floor area, else the sales behind the price at theirs: those within
+ * 25% of the product, else every sale with a floor area, else the median at
+ * the product's floor area. Null only when there's no price (or no product size).
  */
 export function priceBase(b: PriceBundle): PriceBase | null {
-  const r = readSalePrice(b.scenario);
-  if (r?.choice === "typed" && r.price && r.gfa) return { from: "typed", price: r.price, gfa: r.gfa, sales: 0, confirmed: false };
+  const own = priceOverrideOf(b.scenario);
+  if (own !== null) {
+    const area = priceArea(b);
+    return area && { from: "typed", price: own, gfa: area.gfa, sales: 0, confirmed: false, ...(area.confirmed ? {} : { unsized: true as const }) };
+  }
   const gfa = productGfa(b.scenario);
-  const base = gfa === null ? null : salesBase(compsOf(b.sales).filter((c) => similarSize(c.g ?? 0, gfa)));
-  return base && priceOverrideOf(b.scenario) !== null ? { ...base, unsized: true } : base;
+  if (gfa === null) return null;
+  const comps = compsOf(b.sales);
+  const near = salesBase(comps.filter((c) => similarSize(c.g ?? 0, gfa)));
+  if (near) return near;
+  const any = salesBase(comps);
+  if (any) return { ...any, confirmed: false, far: true };
+  const { med, n } = compStats(comps);
+  return med ? { from: "sales", price: med, gfa, sales: n, confirmed: false, unsized: true } : null;
 }
 
 /** Written by "Use" on an assumed price, never by a person's own words alone: the server sets it. */
@@ -107,7 +140,8 @@ export type Suggestion = { price: number; gfa: number; text: string; far: boolea
 /** The scaled price for a dwelling of `gfa`, offered and never applied by itself; null when there's nothing to scale from or it's the price already. */
 export function suggestPrice(b: PriceBundle, gfa: number | null = productGfa(b.scenario)): Suggestion | null {
   const base = priceBase(b);
-  if (!base || !gfa || gfa <= 0) return null;
+  // Sales of another size, or with none recorded, may rank the pathways but never offer a price (D2).
+  if (!base || base.far || (base.from === "sales" && base.unsized) || !gfa || gfa <= 0) return null;
   const price = Math.round(scaledPrice(base, gfa, elasticityFrom(b.orgDefaults)));
   const now = priceInUse(b);
   if (now !== null && Math.abs(now - price) < 1) return null;
@@ -164,8 +198,9 @@ export type PriceBreakdown = {
   scaling: string;
   /** Who chose it; null when it was never recorded. */
   record: SalePrice | null;
-  /** The floor area the price is for, where it's known. */
+  /** The floor area the price is for, where it's known, and whether a person has accepted it. */
   gfa: number | null;
+  gfaConfirmed: boolean;
 };
 
 const dollars = (v: number) => `$${Math.round(v).toLocaleString("en-AU")}`;
@@ -174,6 +209,7 @@ const dollars = (v: number) => `$${Math.round(v).toLocaleString("en-AU")}`;
 export function priceBreakdown(b: PriceBundle, adopted: number | null = null): PriceBreakdown {
   const record = readSalePrice(b.scenario);
   const set = priceOverrideOf(b.scenario);
+  const area = priceArea(b);
   const target = record?.gfa ?? productGfa(b.scenario);
   const sales = b.sales
     .filter((s) => s.included && (s.price ?? 0) > 0)
@@ -195,7 +231,7 @@ export function priceBreakdown(b: PriceBundle, adopted: number | null = null): P
         : price === null
           ? ["No price yet", "None"]
           : ["Plain median of the sales", record ? `None: ${near} of the 3 sales it needs have a floor area within 25% of ${target === null ? "the product" : `${Math.round(target)} m²`}, so this is the plain median` : "None: this is the plain median"];
-  return { price, basis, sales, median, scaling, record, gfa: set !== null ? (record?.gfa ?? null) : scaled ? target : null };
+  return { price, basis, sales, median, scaling, record, gfa: set !== null ? (area?.gfa ?? null) : scaled ? target : null, gfaConfirmed: set === null || area?.confirmed === true };
 }
 
 /* ---------------- Appraisal ---------------- */

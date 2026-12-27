@@ -86,8 +86,8 @@ export type PathwayMoney = {
   elasticity: number;
   /** The price the comparison scales from, at the floor area it's really for (D2); null when none is known. */
   base: PriceBase | null;
-  /** The site uses its own typed price: with no base, its floor area is what's missing. */
-  own?: boolean;
+  /** No sales evidence yet: the ranking rests on the Quick screen's price, so it's labelled provisional. */
+  provisional?: boolean;
 };
 
 /**
@@ -178,6 +178,8 @@ export type PathwayEvaluation =
       unlocks: Unlock[];
       /** Why nothing is ranked, or null. */
       unranked: string | null;
+      /** Ranked before there's sales evidence behind the price. */
+      provisional?: true;
       priceBasis: string;
       assumptions: string[];
     };

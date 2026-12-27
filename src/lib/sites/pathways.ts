@@ -18,13 +18,14 @@ import { sydneyDay } from "../rules/label.ts";
 import { siteRoads } from "../rules/major-roads.ts";
 import { PACKS } from "../rules/packs.ts";
 import type { RulePack } from "../rules/types.ts";
-import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
+import { adoptedOf, EVIDENCE_SALES, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
 import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
-import { elasticityFrom, priceBase, priceOverrideOf } from "./sale-price.ts";
+import { appraisalSupports, elasticityFrom, priceBase } from "./sale-price.ts";
+import { confirmedSalesInPrice } from "./price-evidence.ts";
 import { changedBecause } from "./pathway-history.ts";
 import { settledPermission } from "./permission-meta.ts";
 import { formOf, jurisdictionOf, packValues, zoneCode, packNone, type PackNone, type PackValue } from "./pack-proposals.ts";
@@ -155,7 +156,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       ...evidenceExtras(bundle),
       ...extras,
     },
-    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), own: priceOverrideOf(bundle.scenario) !== null },
+    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), provisional: confirmedSalesInPrice(bundle) < EVIDENCE_SALES && !appraisalSupports(bundle) },
   };
 }
 
@@ -273,6 +274,9 @@ export function whyText(o: PathwayOption): string {
   return `${t.result === "variation" ? "Needs a variation" : "To confirm"}: ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}${figures}${more}. `;
 }
 
+/** Before there's sales evidence, the ranking rests on the Quick screen's price (owner, 27 Dec 2026). */
+export const PROVISIONAL = "Provisional – until sales evidence";
+
 /** `recommended`: the top option's key, when there is one to adopt. */
 export type PathwayLines = { best: string; unlocks: string[]; recommended: string | null };
 
@@ -283,13 +287,14 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
   if (!first) return { best: `Pathway not ranked – ${ev.unranked}`, unlocks: [], recommended: null };
+  const lead = ev.provisional ? `${PROVISIONAL}. ` : "";
   if (ev.close.length) {
     const near = ev.close.map((k) => by.get(k)!);
     const names = near.map((o) => `${o.label} ${value(o)}`);
-    return { best: `Too close to call: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, within 2% (RLV at assumed prices, unconfirmed). First: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
+    return { best: `${lead}Too close to call: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, within 2% (RLV at assumed prices, unconfirmed). First: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
   }
   const next = second ? `. Next: ${second.label} ${value(second)}` : "";
-  return { best: `Recommended: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
+  return { best: `${lead}Recommended: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
 }
 
 /**
@@ -347,7 +352,7 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
   }
   const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
   if (passes) {
-    // Ranking needs a real floor area behind the price (D2); an adopted option that still passes doesn't.
+    // Ranking needs a price; an adopted option that still passes doesn't.
     const a = adoptedOf(bundle);
     const mine = a && ev.options.find((o) => o.key === a.key);
     if (a && mine && (mine.state === "go" || mine.state === "marginal")) return rulesChanged(a, mine) ? { state: "flag", text: `The rules for the adopted pathway, ${a.label}, have changed. ${lines.best}` } : { state: "done", text: `Adopted: ${a.label}` };

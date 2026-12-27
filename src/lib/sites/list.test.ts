@@ -116,7 +116,7 @@ describe("openHref", () => {
   it("opens the site at its current stage and step", () => {
     const open = ["screening", "full", "prior_to_offer", "offer", "acquired", "not_proceeding"].map((s) => openHref("x", s, "costs"));
     expect(open).toEqual(["/sites/x/quick", "/sites/x/full/costs", "/sites/x/prior", "/sites/x", "/sites/x", "/sites/x"]);
-    expect(openHref("x", "full", null)).toBe("/sites/x/full/pathway");
+    expect(openHref("x", "full", null)).toBe("/sites/x/full/site");
   });
 });
 

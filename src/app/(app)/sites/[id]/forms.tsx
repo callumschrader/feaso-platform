@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { InputList, NumberInput, SelectInput, TextInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
@@ -20,13 +20,14 @@ import { bedDifference, distanceText, linkWasDropped, priceEnteredByHand, produc
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { adoptedOf, configForSite } from "@/lib/sites/adopted";
 import { PRICE_EVIDENCE_ITEM } from "@/lib/sites/to-resolve";
-import { isAssumed, priceInUse, priceOverrideOf, productGfa, readSalePrice, suggestPrice } from "@/lib/sites/sale-price";
+import { isAssumed, priceArea, priceInUse, priceOverrideOf, productGfa, readSalePrice, suggestPrice } from "@/lib/sites/sale-price";
+import { PriceArea } from "./price-area";
 import { PriceBreakdown, type People } from "./price-breakdown";
 import { useAdoption } from "./pathway-adopt";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
-import { NO_PERMISSION_DRAFT, PermissionAnswer, permissionEditOf, permissionText } from "./permission-answer";
+import { AppAnswer, NO_PERMISSION_DRAFT, PermissionAnswer, permissionEditOf, permissionText } from "./permission-answer";
 import { isNotKnownLater } from "@/lib/sites/check-later";
 import { NOT_KNOWN } from "@/lib/engine/core/standards-marks";
 import { NO_MINIMUM, NO_MINIMUM_KEYS, type SiteBundle } from "@/lib/sites/types";
@@ -421,23 +422,28 @@ function draftFrom(r: SaleRowState): SaleDraft {
   };
 }
 
-type PriceState = { choice: "median" | "typed"; price: string; gfa: string; reason: string; /** The median chosen again, for today's product. */ again?: true };
+type PriceState = { choice: "median" | "typed"; price: string; /** Blank until a person accepts or changes it: the product's floor area stands in. */ gfa: string; gfaOk: boolean; reason: string; /** The median chosen again, for today's product. */ again?: true };
+
+const areaText = (gfa: number | null | undefined): string => (gfa ? String(Math.round(gfa * 10) / 10) : "");
+/** The floor area shown until a person accepts or changes it. A new price is for today's product. */
+const startArea = (saved: SiteBundle, live: SiteBundle): string =>
+  areaText((priceOverrideOf(saved.scenario) !== null && priceOverrideOf(saved.scenario) === priceOverrideOf(live.scenario) ? priceArea(live)?.gfa : null) ?? productGfa(live.scenario));
 
 function priceStateOf(bundle: SiteBundle): PriceState {
   const r = readSalePrice(bundle.scenario);
   const set = priceOverrideOf(bundle.scenario);
   // An assumed price's wording is the app's own: typing over it needs a reason of their own.
-  return { choice: set !== null ? "typed" : "median", price: set === null ? "" : String(set), gfa: r?.choice === "typed" && r.gfa ? String(Math.round(r.gfa * 10) / 10) : "", reason: isAssumed(r) ? "" : (r?.reason ?? "") };
+  return { choice: set !== null ? "typed" : "median", price: set === null ? "" : String(set), gfa: r?.choice === "typed" && r.gfa ? areaText(r.gfa) : "", gfaOk: r?.choice === "typed" && !!r.gfa, reason: isAssumed(r) ? "" : (r?.reason ?? "") };
 }
 
 function priceEditOf(p: PriceState, start: PriceState): PriceEdit | undefined {
   if (p === start || JSON.stringify(p) === JSON.stringify(start)) return undefined;
   if (p.choice === "median") return { choice: "median" };
-  return { choice: "typed", price: numberFromField(p.price) ?? 0, gfa: numberFromField(p.gfa), reason: p.reason.trim() || null };
+  return { choice: "typed", price: numberFromField(p.price) ?? 0, gfa: p.gfaOk ? numberFromField(p.gfa) : null, reason: p.reason.trim() || null };
 }
 
 /** The price's choices (D2); "Accept, check later" follows from the row itself. */
-function PriceChoice({ live, state, onChange, onUse, suggested }: { live: SiteBundle; state: PriceState; onChange: (p: PriceState) => void; onUse: () => void; suggested: boolean }) {
+function PriceChoice({ saved, live, state, onChange, onUse, suggested }: { saved: SiteBundle; live: SiteBundle; state: PriceState; onChange: (p: PriceState) => void; onUse: () => void; suggested: boolean }) {
   const s = suggestPrice(live);
   const gfa = productGfa(live.scenario);
   const record = readSalePrice(live.scenario);
@@ -476,7 +482,7 @@ function PriceChoice({ live, state, onChange, onUse, suggested }: { live: SiteBu
           Use median-adjusted price
         </label>
         <label className="flex min-h-11 items-center gap-2">
-          <input type="radio" name="price-choice" className="size-5 accent-olive" checked={typed} onChange={() => onChange({ price: state.price, gfa: state.gfa, reason: state.reason, choice: "typed" })} />
+          <input type="radio" name="price-choice" className="size-5 accent-olive" checked={typed} onChange={() => onChange({ price: state.price, gfa: state.gfa, gfaOk: state.gfaOk, reason: state.reason, choice: "typed" })} />
           Enter my own
         </label>
       </fieldset>
@@ -491,8 +497,13 @@ function PriceChoice({ live, state, onChange, onUse, suggested }: { live: SiteBu
       {typed && (
         <>
           <RowNumber id="price-own" label="Price per dwelling" unit="$" value={state.price} onChange={(v) => onChange({ ...state, price: v })} />
-          {!state.gfa.trim() && <RowNote>Its floor area isn&apos;t recorded. Add it, so pathways of other sizes can be compared from your price.</RowNote>}
-          <RowNumber id="price-gfa" label="Floor area that price is for" unit="m²" hint={gfa ? `The product is ${Math.round(gfa)} m² each` : undefined} value={state.gfa} onChange={(v) => onChange({ ...state, gfa: v })} />
+          <PriceArea
+            id="price-gfa"
+            value={state.gfaOk ? state.gfa : startArea(saved, live)}
+            confirmed={state.gfaOk}
+            onChange={(v) => onChange({ ...state, gfa: v, gfaOk: true })}
+            onConfirm={(on) => onChange({ ...state, gfa: on ? startArea(saved, live) : "", gfaOk: on })}
+          />
           <RowText id="price-reason" label="Reason" hint="Where it comes from. Everyone who can see the site can read this, so don't name people or licensed sales" value={state.reason} onChange={(v) => onChange({ ...state, reason: v })} />
         </>
       )}
@@ -687,7 +698,7 @@ export function SalesForm({ bundle, inputs, onDraft, results, people = {} }: For
 
       <RowGroup title="Sale price">
         <ValueRow id="exit-priceOverride" ids={[PRICE_EVIDENCE_ITEM]} label="Sale price per dwelling" value={money(priceInUse(live))} changed={priceEdit !== undefined}>
-          <PriceChoice live={live} state={price} onChange={setPriceState} onUse={useSuggestion} suggested={priceEdit?.choice === "assumed"} />
+          <PriceChoice saved={bundle} live={live} state={price} onChange={setPriceState} onUse={useSuggestion} suggested={priceEdit?.choice === "assumed"} />
         </ValueRow>
         <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
         <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
@@ -1058,7 +1069,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
           fields={["permissibility"]}
           id="site-permit"
           label={`${cfg.useName} permitted in the zone`}
-          value={permissionText(bundle)}
+          value={<>{permissionText(bundle)}<AppAnswer bundle={bundle} /></>}
           changed={permission.choice !== "" || (!!meta.fields.permissibility && ticks.changed("f.permissibility"))}
           confirmed={meta.fields.permissibility && !meta.fields.permissibility.override ? ticks.values["f.permissibility"] === "yes" : undefined}
         >
@@ -1242,6 +1253,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     // The site's own input: a scaled median isn't a typed price (D2).
     priceOverride: String(priceOverrideOf(bundle.scenario) ?? 0),
     priceGfa: startPrice.gfa,
+    priceGfa_ok: startPrice.gfaOk ? "yes" : "no",
     site_area_m2: str(bundle.site.site_area_m2),
     frontage_m: str(bundle.site.frontage_m),
     site_area_accepted: bundle.site.site_area_accepted === false ? "no" : "yes",
@@ -1251,6 +1263,15 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     beds: product.beds,
     dwellings: product.dwellings ?? "",
   });
+  // The site as edited: the floor area beside the price follows the product until someone accepts it.
+  const [draft, setDraft] = useState<SiteEdit | null>(null);
+  const live = useMemo(() => {
+    try {
+      return draft ? applyEdit(bundle, draft).bundle : bundle;
+    } catch {
+      return bundle;
+    }
+  }, [bundle, draft]);
   const change = (k: string, v: string) => changeAll({ [k]: v });
   const changeAll = (values: Record<string, string>) => {
     const [[k, v]] = Object.entries(values);
@@ -1262,7 +1283,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     const own = numberFromField(n.priceOverride) ?? 0;
     const priceChanged = n.priceOverride !== f.initial.priceOverride;
     const price: PriceEdit | undefined =
-      !priceChanged && (n.priceGfa === f.initial.priceGfa || own === 0) ? undefined : own === 0 ? { choice: "median" } : { choice: "typed", price: own, gfa: numberFromField(n.priceGfa), reason: priceChanged ? null : startPrice.reason || null };
+      (!priceChanged && ((n.priceGfa === f.initial.priceGfa && n.priceGfa_ok === f.initial.priceGfa_ok) || own === 0)) ? undefined : own === 0 ? { choice: "median" } : { choice: "typed", price: own, gfa: n.priceGfa_ok === "yes" ? numberFromField(n.priceGfa) : null, reason: priceChanged ? null : startPrice.reason || null };
     if (n.total !== f.initial.total) {
       const t = numberFromField(n.total);
       if (t !== null && Number.isFinite(t)) {
@@ -1286,7 +1307,9 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
       fieldMeta: Object.keys(ticks).length ? { fields: ticks } : undefined,
       product: productChanged ? { ...product, quality: n.quality, beds: n.beds, ...(devType === "townhouses" ? { dwellings: n.dwellings } : {}) } : undefined,
     };
-    onDraft(isEmpty(edit) ? null : edit);
+    const next = isEmpty(edit) ? null : edit;
+    setDraft(next);
+    onDraft(next);
   };
   return (
     <Section title="Quick screen" intro="A handful of inputs and a first answer. Everything else uses standard assumptions, listed under the result.">
@@ -1304,7 +1327,15 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
           changed={f.changed("priceOverride")}
           onChange={(v) => change("priceOverride", v)}
         />
-        <NumberInput id="q-price-gfa" label="Floor area that price is for" hint="If you know it: pathways of other sizes are compared from it" unit="m²" value={f.values.priceGfa} changed={f.changed("priceGfa")} onChange={(v) => change("priceGfa", v)} />
+        {(numberFromField(f.values.priceOverride) ?? 0) > 0 && (
+          <PriceArea
+            id="q-price-gfa"
+            value={f.values.priceGfa_ok === "yes" ? f.values.priceGfa : startArea(bundle, live)}
+            confirmed={f.values.priceGfa_ok === "yes"}
+            onChange={(v) => changeAll({ priceGfa: v, priceGfa_ok: "yes" })}
+            onConfirm={(on) => changeAll({ priceGfa: on ? startArea(bundle, live) : "", priceGfa_ok: on ? "yes" : "no" })}
+          />
+        )}
         <NumberInput id="q-area" label="Site area" unit="m²" value={f.values.site_area_m2} changed={f.changed("site_area_m2")} onChange={(v) => change("site_area_m2", v)} />
         <ConfirmedBox id="q-area-ok" label="Site area confirmed" checked={f.values.site_area_accepted === "yes"} onChange={(on) => change("site_area_accepted", on ? "yes" : "no")} />
         <NumberInput id="q-frontage" label="Frontage" unit="m" value={f.values.frontage_m} changed={f.changed("frontage_m")} onChange={(v) => change("frontage_m", v)} />
@@ -1313,7 +1344,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
         <div id="q-permit" className="space-y-2 px-3 py-2 text-sm" data-row="">
           <p className="flex flex-wrap justify-between gap-x-3 text-[15px]">
             <span>{`${cfg.useName} permitted in the zone`}</span>
-            <strong className="font-semibold">{permissionText(bundle)}</strong>
+            <strong className="font-semibold">{permissionText(bundle)}<AppAnswer bundle={bundle} /></strong>
           </p>
           <PermissionAnswer
             bundle={bundle}

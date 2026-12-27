@@ -2,7 +2,7 @@ import { patternText } from "@/lib/sites/site-evidence";
 import { Note, Section } from "@/components/feaso/bits";
 import type { PathwayEvaluation, PathwayOption, TestResult } from "@/lib/pathways/types";
 import { money, moneyShort } from "@/lib/sites/format";
-import { bindingText, currentMoney, pathwayLines, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/pathways";
+import { bindingText, currentMoney, pathwayLines, PROVISIONAL, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/pathways";
 
 /**
  * Every pathway and approval route, tested (pathway engine P3). The site
@@ -29,6 +29,7 @@ export function PathwaysPanel({ evaluation, options = "all" }: { evaluation: Pat
         )}
         {evaluation.state === "evaluated" && (
           <>
+            <Compare evaluation={evaluation} />
             {(options === "ranked" ? rankedFirst(evaluation.options, evaluation.ranking) : evaluation.options).map((o) => (
               <Option key={o.key} o={o} rank={evaluation.ranking.indexOf(o.key) + 1} />
             ))}
@@ -56,6 +57,63 @@ const STATE_STYLE: Record<PathwayOption["state"], string> = {
 };
 const ATTENTION: readonly TestResult[] = ["fail", "near", "variation"];
 
+const area = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString("en-AU")} m²`;
+const total = (o: PathwayOption) => o.gfa.reduce((a, b) => a + b, 0);
+/** "165 m²", or "150 / 180 m²" where the two lots differ. */
+const each = (o: PathwayOption) => ([...new Set(o.gfa)].length === 1 ? area(o.gfa[0]) : `${o.gfa.join(" / ")} m²`);
+
+/** Every option's floor area beside its RLV, in ranking order: the biggest is marked, and doesn't lead for being big. */
+function Compare({ evaluation: ev }: { evaluation: Extract<PathwayEvaluation, { state: "evaluated" }> }) {
+  const shown = rankedFirst(ev.options, ev.ranking).filter((o) => o.state !== "not-available" && o.gfa.length > 0);
+  if (!shown.length) return null;
+  // Only among options that could go ahead: a failing one's floor area isn't a yield.
+  const largest = Math.max(0, ...shown.filter((o) => o.state === "go" || o.state === "marginal").map(total));
+  return (
+    <div className="space-y-1" data-testid="pathway-compare">
+      {ev.provisional && (
+        <p className="font-semibold" data-testid="pathway-provisional">
+          {PROVISIONAL}
+        </p>
+      )}
+      <div className="overflow-x-auto rounded-lg border-2 border-olive/10 bg-white/50">
+        <table className="w-full min-w-[34rem] text-left text-sm tabular-nums">
+          <thead>
+            <tr className="text-xs text-olive/75">
+              {["Rank", "Option", "Planning", "Floor area, total", "Per dwelling", "RLV (assumed price)"].map((h, i) => (
+                <th key={h} scope="col" className={`px-3 py-2 font-medium ${i > 2 ? "text-right" : ""}`}>
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((o) => {
+              const rank = ev.ranking.indexOf(o.key) + 1;
+              const top = largest > 0 && (o.state === "go" || o.state === "marginal") && total(o) >= largest - 0.05;
+              return (
+                <tr key={o.key} className="border-t border-olive/10" data-compare={o.key} data-largest={top || undefined}>
+                  <td className="px-3 py-2">{rank || "—"}</td>
+                  <th scope="row" className="px-3 py-2 font-medium">
+                    {o.label}
+                  </th>
+                  <td className="px-3 py-2">{STATE_TEXT[o.state]}</td>
+                  <td className="px-3 py-2 text-right">
+                    <span className={top ? "font-bold" : undefined}>{area(total(o))}</span>
+                    {top && <span className="block text-xs font-semibold">Largest</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right">{each(o)}</td>
+                  <td className="px-3 py-2 text-right">{o.money ? `~${moneyShort(o.money.rlv)}` : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <Note>Ranked by RLV, never by floor area. An option needing a variation goes below one without that is within 10%.</Note>
+    </div>
+  );
+}
+
 function Option({ o, rank }: { o: PathwayOption; rank: number }) {
   const open = o.state !== "not-available";
   const own = currentMoney(o);
@@ -71,7 +129,7 @@ function Option({ o, rank }: { o: PathwayOption; rank: number }) {
         </span>
         {open && (
           <span className="block tabular-nums">
-            {o.gfa.length ? `${o.gfa.length === 2 && o.gfa[0] === o.gfa[1] ? `2 × ${o.gfa[0]}` : o.gfa.join(" + ")} m²` : "Floor area not known"}
+            {o.gfa.length ? `${area(total(o))} in total${o.gfa.length > 1 ? `, ${each(o)} per dwelling` : ""}` : "Floor area not known"}
             {o.money && ` · RLV ~${moneyShort(o.money.rlv)} at the assumed price, ${moneyShort(o.money.price)} each (${money(o.money.pricePerM2)}/m²; for comparison only, unconfirmed)`}
             {own && <span data-testid="rlv-current">{` · RLV ~${moneyShort(own.rlv)} at your current price, ${moneyShort(own.price)} each`}</span>}
             {o.pathway === "dual_occ" && " · no RLV: one title can't be priced from single-dwelling sales"}

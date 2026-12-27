@@ -18,7 +18,7 @@ import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
 import { RiskAllowanceRows } from "./risk-rows";
 import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
-import { PermissionAnswer, permissionText } from "./permission-answer";
+import { AppAnswer, PermissionAnswer, permissionText } from "./permission-answer";
 import { NOT_KNOWN } from "@/lib/engine/core/standards-marks";
 import { isNotKnownLater } from "@/lib/sites/check-later";
 import { permissionUnconfirmed } from "@/lib/sites/permission-meta";
@@ -181,7 +181,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         })()}
         {sourced("Zoning", s.zone, "zone", meta.fields.zone)}
         {sourced("Approval pathway", s.pathway, "pathway", meta.fields.pathway)}
-        <ValueRow id={fieldAnchor("permissibility")} fields={["permissibility"]} label={`${cfg.useName} permitted in the zone`} value={permissionText(bundle)} confirmed={meta.fields.permissibility && !meta.fields.permissibility.override ? meta.fields.permissibility.accepted !== false : undefined}>
+        <ValueRow id={fieldAnchor("permissibility")} fields={["permissibility"]} label={`${cfg.useName} permitted in the zone`} value={<>{permissionText(bundle)}<AppAnswer bundle={bundle} /></>} confirmed={meta.fields.permissibility && !meta.fields.permissibility.override ? meta.fields.permissibility.accepted !== false : undefined}>
           <PermissionAnswer bundle={bundle} prefix="site-permit" confirmed={meta.fields.permissibility?.accepted} />
         </ValueRow>
         {measure("siteArea", "Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted)}
@@ -575,7 +575,7 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
           ],
           ...siteMeasureRows(bundle.site),
           ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`, undefined, "q-total"],
-          [`${cfg.useName} permitted in the zone`, permissionText(bundle), permissionUnconfirmed(bundle.site) ? <UnconfirmedPill key="p" /> : undefined, "q-permit"],
+          [`${cfg.useName} permitted in the zone`, <>{permissionText(bundle)}<AppAnswer bundle={bundle} /></>, permissionUnconfirmed(bundle.site) ? <UnconfirmedPill key="p" /> : undefined, "q-permit"],
           ...(cfg.devType === "townhouses" ? ([["Dwellings", p.dwellings || "—"]] as [ReactNode, ReactNode][]) : []),
           ["Finish level", p.quality || "—", undefined, "q-quality"],
           ["Bedrooms per dwelling", p.beds || "—"],

@@ -542,7 +542,7 @@ function permissionAfterEdit(bundle: SiteBundle, e: PermissionEdit, ctx: EditCon
 const PRICE_LABEL = "Sale price per dwelling";
 export const PRICE_REASON_MAX = 200;
 
-/** The sale price's choice (D2). `strict`: the Sales step wants the floor area and the reason; the Quick screen only the price. */
+/** The sale price's choice (D2). `strict`: the Sales step wants the reason too. No floor area = the product's, not yet accepted (D3). */
 function parsePrice(raw: unknown, strict: boolean, errors: string[]): PriceEdit | null {
   if (isObj(raw) && raw.choice === "median") return { choice: "median" };
   if (isObj(raw) && raw.choice === "assumed" && strict) return { choice: "assumed" };
@@ -556,7 +556,6 @@ function parsePrice(raw: unknown, strict: boolean, errors: string[]): PriceEdit 
   const reason = text(raw.reason, "Reason for the price", errors, PRICE_REASON_MAX);
   if (errors.length === before && !price) errors.push(`${PRICE_LABEL}: enter the price`);
   if (strict && errors.length === before) {
-    if (gfa === null) errors.push("Floor area the price is for: enter it, so the price can be compared with other sizes");
     if (!reason || reason.length < 3) errors.push("Reason for the price: say where it comes from");
   }
   // Those words mark a price the app worked out.

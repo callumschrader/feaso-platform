@@ -8,7 +8,8 @@
  * - the comparison between pathway options, which have different floor areas:
  *   a price scaled by floor area to the power e (0.75), "assumed, for
  *   comparison only". It scales from the floor area a price really refers to
- *   (`PriceBase`), never from the product's default size.
+ *   (`PriceBase`); where none is recorded, the product's floor area stands in
+ *   for it, unconfirmed (D3 preview feedback), so a price always ranks.
  */
 import { compStats } from "../engine/core/comps.ts";
 import type { Comp } from "../engine/core/types.ts";
@@ -27,8 +28,10 @@ export type PriceBase = {
   /** Sales behind it (0 for a typed price). */
   sales: number;
   confirmed: boolean;
-  /** The site's own price has no floor area recorded, so the sales stand in for it. */
+  /** No floor area is recorded for the price: the product's stands in for it, unconfirmed (owner, 27 Dec 2026). */
   unsized?: true;
+  /** No sale is within 25% of the product's floor area: every sale with one is used, as a rough guide. */
+  far?: true;
 };
 
 const median = (xs: number[]): number => {
@@ -66,7 +69,7 @@ const dollars = (v: number) => `$${Math.round(v).toLocaleString("en-AU")}`;
 
 /** "$2,650,000 at 154 m²". One or two sales are only counted: the text is kept where Viewers can read it. */
 export function baseText(b: PriceBase): string {
-  return b.from === "sales" && b.sales < MIN_COMPS ? `${b.sales} ${b.sales === 1 ? "sale" : "sales"} with a floor area` : `${dollars(b.price)} at ${Math.round(b.gfa)} m²`;
+  return b.from === "sales" && b.sales < MIN_COMPS ? `${b.sales} ${b.sales === 1 ? "sale" : "sales"} ${b.unsized ? "without" : "with"} a floor area` : `${dollars(b.price)} at ${b.unsized ? "about " : ""}${Math.round(b.gfa)} m²`;
 }
 
 export const ASSUMED_PREFIX = "Assumed, from ";

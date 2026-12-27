@@ -1,4 +1,4 @@
-import { withoutAssumed } from "./sale-price";
+import { priceArea, withoutAssumed } from "./sale-price";
 import { describe, expect, it } from "vitest";
 import { applyEdit, parseEdit } from "./edit";
 import { buildEngineRequest } from "./engine-request";
@@ -69,9 +69,9 @@ describe("typing a price", () => {
     expect(readSalePrice(b.scenario)!.history).toHaveLength(MAX_PRICE_HISTORY);
     expect(readSalePrice(b.scenario)!.history[0].price).toBe(2_000_012);
   });
-  it("the Sales step wants the floor area and a reason; the Quick screen only the price", () => {
+  it("the Sales step wants a reason; neither screen needs the floor area", () => {
     const typed = { choice: "typed", price: 2_500_000, gfa: null, reason: null };
-    expect(parseEdit("sales", { price: typed })).toMatchObject({ ok: false, errors: [expect.stringMatching(/^Floor area/), expect.stringMatching(/^Reason/)] });
+    expect(parseEdit("sales", { price: typed })).toMatchObject({ ok: false, errors: [expect.stringMatching(/^Reason/)] });
     expect(parseEdit("quick", { price: typed })).toEqual({ ok: true, value: { price: typed } });
     expect(parseEdit("quick", { price: { choice: "assumed" } }).ok).toBe(false);
     expect(parseEdit("costs", { price: typed }).ok).toBe(false);
@@ -83,22 +83,35 @@ describe("typing a price", () => {
 });
 
 describe("the assumed price", () => {
-  it("scales from the typed price's own floor area, else the sales' floor areas; never the product's", () => {
+  it("scales from the typed price's own floor area, else the product's, unconfirmed", () => {
     expect(priceBase(own(site(THREE), 2_500_000, 160))).toMatchObject({ from: "typed", price: 2_500_000, gfa: 160 });
-    expect(priceBase(own(site(THREE), 2_500_000, null))).toMatchObject({ from: "sales", price: 2_200_000, gfa: 170, unsized: true });
+    expect(priceBase(own(site(THREE), 2_500_000, null))).toMatchObject({ from: "typed", price: 2_500_000, gfa: 190, unsized: true });
     expect(priceBase(site(THREE))).not.toHaveProperty("unsized");
-    expect(priceBase(site([sale("x", 2_000_000, null)], { priceOverride: 2_500_000 }))).toBeNull();
+    expect(priceBase(site([], { priceOverride: 0 }))).toBeNull();
   });
-  it("only from sales within 25% of the product, so never from much bigger ones", () => {
+  it("priceArea: nothing is confirmed until a person records it, and it follows the product until then", () => {
+    const b = own(site(THREE), 2_500_000, null);
+    expect(priceArea(b)).toEqual({ gfa: 190, confirmed: false });
+    expect(priceArea({ ...b, scenario: { ...b.scenario!, inputs: { ...inputs(b), gfaEach: 210 } as Json } })).toEqual({ gfa: 210, confirmed: false });
+    expect(priceArea(own(b, 2_500_000, 190))).toEqual({ gfa: 190, confirmed: true });
+    expect(priceArea(site(THREE))).toBeNull();
+    expect(priceBreakdown(b)).toMatchObject({ gfa: 190, gfaConfirmed: false });
+    // The engine never reads it.
+    expect(requestHash(buildEngineRequest(own(b, 2_500_000, 190)))).toBe(requestHash(buildEngineRequest(b)));
+  });
+  it("never offers a price from sales of another size, though they can rank", () => {
     const big = [sale("x", 2_650_000, 255), sale("y", 2_500_000, 235)];
-    const at = (sales: SaleRow[], gfa: number | null) => own({ ...site(sales, { gfaEach: 154 }) }, 2_650_000, gfa);
-    expect(priceBase(at(big, null))).toBeNull();
+    const at = (sales: SaleRow[], gfa: number | null) => (gfa === null ? site(sales, { gfaEach: 154 }) : own(site(sales, { gfaEach: 154 }), 2_650_000, gfa));
+    expect(priceBase(at(big, null))).toMatchObject({ gfa: 245, sales: 2, far: true, confirmed: false });
     expect(suggestPrice(at(big, null))).toBeNull();
+    expect(priceBase(at([sale("n", 2_000_000, null)], null))).toMatchObject({ gfa: 154, sales: 1, unsized: true });
+    expect(suggestPrice(at([sale("n", 2_000_000, null)], null))).toBeNull();
     // Mixed: only the similar one counts, not a middle of the two.
     expect(priceBase(at([...big, sale("z", 2_000_000, 160)], null))).toMatchObject({ gfa: 160, sales: 1 });
     // The edge: 25% of 154 is 38.5.
     expect(priceBase(at([sale("e", 2_000_000, 192.5)], null))).toMatchObject({ gfa: 192.5 });
-    expect(priceBase(at([sale("e", 2_000_000, 193)], null))).toBeNull();
+    expect(priceBase(at([sale("e", 2_000_000, 192.5)], null))).not.toHaveProperty("far");
+    expect(priceBase(at([sale("e", 2_000_000, 193)], null))).toMatchObject({ far: true });
     // Its own floor area recorded: it scales from that.
     expect(priceBase(at(big, 154))).toMatchObject({ from: "typed", gfa: 154 });
   });
@@ -170,7 +183,7 @@ describe("appraisals", () => {
 describe("withoutAssumed: undoing an adoption (D2)", () => {
   const AT = "2026-12-27T00:00:00.000Z";
   const typed = { choice: "typed", price: 2_100_000, gfa: 140, reason: "Agent", by: "u", at: "2026-12-26T00:00:00.000Z" };
-  const b = { scenario: { inputs: { priceOverride: 2_277_544, gfaEach: 156 }, appraisal: null, sale_price: { choice: "typed", price: 2_277_544, gfa: 156, reason: "Assumed, from $2,100,000 at 140 m²", by: "u", at: AT, history: [typed] } }, sales: [], orgDefaults: {} };
+  const b = { scenario: { ...benchmarkBundle(1).scenario!, inputs: { priceOverride: 2_277_544, gfaEach: 156 }, appraisal: null, sale_price: { choice: "typed", price: 2_277_544, gfa: 156, reason: "Assumed, from $2,100,000 at 140 m²", by: "u", at: AT, history: [typed] } }, sales: [], orgDefaults: {}, site: benchmarkBundle(1).site };
   it("takes off the price the adoption set, even for the same floor area", () => {
     expect(withoutAssumed(b, 156, AT)).toMatchObject({ inputs: { priceOverride: 2_100_000 }, sale_price: { price: 2_100_000, history: [] } });
   });

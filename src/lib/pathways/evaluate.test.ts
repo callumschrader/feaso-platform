@@ -10,7 +10,7 @@ import { pathwayInputs } from "../sites/pathways";
 import { planFill, planningProposals } from "../sites/proposals";
 import { benchmarkBundle } from "../sites/test-bundle";
 import type { PlanningRunRow, SiteRow } from "../sites/types";
-import { contributionsOf, evaluatePathways, NO_BASE, onLand } from "./evaluate";
+import { contributionsOf, evaluatePathways, NO_PRICE, onLand } from "./evaluate";
 import type { PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite } from "./types";
 
 const AT = "2026-12-14T02:00:00.000Z";
@@ -140,11 +140,14 @@ describe("programme, contributions and price", () => {
     expect(o.money!.current!.rlv).toBeLessThan(o.money!.rlv);
   });
 
-  it("scales only from a real floor area: with none known, nothing is ranked; the default product size is never used", () => {
+  it("scales from the price's floor area, whatever the product's size is; says when that area is only assumed", () => {
     const x = inputs.neville;
     const none = run(x, {}, { base: null });
-    expect([none.ranking, none.close, none.unranked]).toEqual([[], [], NO_BASE]);
-    expect(none.priceBasis).toBe(`Prices aren't scaled: ${NO_BASE}.`);
+    expect([none.ranking, none.close, none.unranked]).toEqual([[], [], NO_PRICE]);
+    expect(none.priceBasis).toBe("There's no sale price to scale from.");
+    const assumed = run(x, {}, { base: { ...x.money.base!, unsized: true } });
+    expect(assumed.ranking).toEqual(run(x).ranking);
+    expect(assumed.priceBasis).toContain("your price, $2,900,000 at about 156 m² (the product's floor area, unconfirmed");
     const other = run(x, {}, { core: { ...x.money.core!, gfaEach: 90 } });
     expect(other.options.map((o) => o.money?.price)).toEqual(run(x).options.map((o) => o.money?.price));
     expect(run(x).priceBasis).toMatch(/^Assumed, for comparison only: prices scale from your price, \$2,900,000 at 156 m²/);

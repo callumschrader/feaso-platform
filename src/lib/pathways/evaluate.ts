@@ -23,7 +23,7 @@ import type { EnvelopeRole, PackControl, PathwayId, RouteId, RouteProgramme, Rul
 import { levyOn, levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts";
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { chapterExclusions, chapterTest, onLand, permissionOf, type PermissionAnswer } from "./permission.ts";
-import { baseText, scaledPrice } from "./price.ts";
+import { baseText, scaledPrice, type PriceBase } from "./price.ts";
 import { closeCalls, rankOptions, unlocks } from "./rank.ts";
 import { atOrBelow, patternStats, reliesOnOutliers } from "./street-pattern.ts";
 import type { Fact, LmrAnswer, OptionMoney, OptionControlKey, OptionRules, OptionState, PatternBasis, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
@@ -498,9 +498,17 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
   return { ...draft, money: pathway === "dual_occ" || state === "not-available" ? null : moneyOf(draft, money) };
 }
 
-/** Without a real floor area, options of different sizes can't be compared (never the default product size: owner, 27 Dec 2026). */
-export const NO_BASE = "enter the floor area your price is for";
-export const NO_SIMILAR = "add a sale with a floor area within 25% of the product's";
+/** The only thing about the price that stops a ranking: a missing floor area never does (owner, 27 Dec 2026). */
+export const NO_PRICE = "add a sale price";
+
+/** Where the compared prices scale from, in words. */
+function basisText(b: PriceBase): string {
+  if (b.from === "typed") return `your price, ${baseText(b)}${b.unsized ? " (the product's floor area, unconfirmed: accept or change it beside the price)" : ""}`;
+  const figures = b.confirmed ? `, ${baseText(b)}` : "";
+  if (b.far) return `the median of ${b.sales === 1 ? "the 1 sale" : `the ${b.sales} sales`} with a floor area${figures} (none is within 25% of the product's size, so treat it as rough)`;
+  if (b.unsized) return `the median of ${b.sales === 1 ? "the 1 sale" : `the ${b.sales} sales`} at the product's floor area, ${Math.round(b.gfa)} m² (unconfirmed: no sale has one recorded)`;
+  return `the median of ${b.sales === 1 ? "the 1 similar-size sale" : `the ${b.sales} similar-size sales`}${figures}`;
+}
 
 export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: string = sydneyDay(new Date())): PathwayEvaluation {
   const j = site.jurisdiction;
@@ -508,8 +516,6 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
   const { pack } = j;
   if (!pack.applies!.zones.includes(site.zone)) return { state: "no-pack", reason: `The ${pack.name} rule pack covers ${pack.applies!.zones.join(", ")} only.` };
   const { base } = money;
-  const noBase = money.own === false ? NO_SIMILAR : NO_BASE;
-  const priced = !!money.core && (money.core.priceOverride > 0 || compStats(money.core.comps).n > 0);
   const options = OPTIONS.flatMap(([pathway, route]) => evaluateOption(site, pack, pathway, route, money, today) ?? []);
   const ranking = rankOptions(options);
   const best = options.find((o) => o.key === ranking[0]) ?? null;
@@ -522,12 +528,11 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
     ranking,
     close: closeCalls(options, ranking),
     unlocks: unlocks(options, best),
-    unranked: best ? null : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !priced ? "add a sale price" : !base ? noBase : "no option has a residual land value",
+    unranked: best ? null : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
+    ...(best && money.provisional ? { provisional: true as const } : {}),
     priceBasis: base
-      ? `Assumed, for comparison only: prices scale from ${base.from === "typed" ? `your price, ${baseText(base)}` : `the median of ${base.sales === 1 ? "the 1 similar-size sale" : `the ${base.sales} similar-size sales`}${base.confirmed ? `, ${baseText(base)}` : ""}`}, by floor area to the power of ${money.elasticity}. ${base.unsized ? "Your own price has no floor area recorded: add it on the Sales step to compare from it instead. " : ""}The feasibility keeps your own price unless you choose another.`
-      : priced
-        ? `Prices aren't scaled: ${noBase}.`
-        : "There's no sale price to scale from.",
+      ? `Assumed, for comparison only: prices scale from ${basisText(base)}, by floor area to the power of ${money.elasticity}. The feasibility keeps your own price unless you choose another.`
+      : "There's no sale price to scale from.",
     assumptions: [
       "Each option is built to the largest floor area allowed, over two storeys.",
       site.lots ? `Lots of ${n2(site.lots[0])} and ${n2(site.lots[1])} m².` : "Two equal lots.",

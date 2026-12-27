@@ -552,7 +552,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(page.body)).toContain("Next: Costs");
       expect(text(page.body)).toContain("Sites›A shared›Full feasibility›Sales");
       expect((await get(`/sites/${w.a.sharedSite}/full?tab=costs`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/costs`);
-      expect((await get(`/sites/${w.a.sharedSite}/full`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/pathway`);
+      expect((await get(`/sites/${w.a.sharedSite}/full`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/site`);
       const last = await get(full(w.a.sharedSite, "finance"), cookie);
       expect(text(last.body)).toContain("Review the gate");
       const bad = await get(`/sites/${w.a.sharedSite}/full/research`, cookie);
@@ -677,7 +677,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // The tracker opens the stages reached: here Quick screen and Full feasibility (you're on it).
       const tracker = owner.body.slice(owner.body.indexOf('data-testid="stage-tracker"')).split('data-testid="gate-count"')[0];
       expect(tracker).toContain(`href="/sites/${id}/quick"`);
-      const fullLink = tracker.match(new RegExp(`<a[^>]*href="/sites/${id}/full/pathway"[^>]*>`))![0];
+      const fullLink = tracker.match(new RegExp(`<a[^>]*href="/sites/${id}/full/site"[^>]*>`))![0];
       expect(fullLink).toContain('aria-current="page"');
       // A Viewer gets Overview only (no Research), and the stage links but no moves.
       const viewer = await get(`/sites/${id}`, await cookieFor(w.users.aViewer));

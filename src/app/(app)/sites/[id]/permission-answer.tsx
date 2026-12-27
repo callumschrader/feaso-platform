@@ -30,6 +30,25 @@ export function permissionText(bundle: SiteBundle): string {
   return v === "Permitted" && e?.source?.startsWith(VIA_SEPP) ? VIA_SEPP : v;
 }
 
+/** For an answer the app didn't give (from before D3, or an override): what it works out now, and whether they agree. Null otherwise. */
+export function appAnswerText(bundle: SiteBundle): string | null {
+  const kind = answerKind(bundle.site);
+  if (kind !== "typed" && kind !== "override") return null;
+  const rules = permissibilityOf(bundle);
+  if (!rules) return null;
+  const answer = rules.value === "Check" ? "not settled" : rules.via === "sepp" ? "Permitted via s 166" : rules.via === "lep" ? `${rules.value} by the LEP` : `${rules.value} by the s10.7 certificate`;
+  return `App: ${answer}${rules.confirmed || rules.value === "Check" ? "" : ", unconfirmed"}${rules.value === "Check" ? "" : rules.value === bundle.site.permissibility ? " – agrees" : " – differs"}`;
+}
+
+export function AppAnswer({ bundle }: { bundle: SiteBundle }) {
+  const text = appAnswerText(bundle);
+  return text && (
+    <span className="block text-sm font-normal text-olive/80" data-testid="app-permission">
+      {text}
+    </span>
+  );
+}
+
 export function PermissionAnswer({ bundle, prefix, draft, onDraft, confirmed, onConfirm }: { bundle: SiteBundle; prefix: string; draft?: PermissionDraft; onDraft?: (d: PermissionDraft) => void; confirmed?: boolean; onConfirm?: (on: boolean) => void }) {
   const e = readFieldMeta(bundle.site.field_meta).fields.permissibility;
   const kind = answerKind(bundle.site);

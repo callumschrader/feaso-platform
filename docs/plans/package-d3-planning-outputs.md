@@ -129,3 +129,7 @@ Current code against the same data, all 10 sites. **No verdict, margin, RLV, flo
 - No exclusion was found on any site. Six of the maps weren't in the stored lookups, so looking up again reads them; pipelines and Schedule 12 stay open.
 
 `docs/benchmarks-pathways.json` is unchanged. Its cases run as if a person had checked the s 164 land; without that, only the Randwick case's `dual_occ_torrens:LMR` differs from its pin (Go → Marginal, `excluded_land` Pass → Unconfirmed).
+
+## 11. Preview feedback (27 Dec 2026)
+
+The owner's five points and what they changed on existing sites are in `docs/changelog.md` under Package D3. `LIST_VERSION` is now 7.
