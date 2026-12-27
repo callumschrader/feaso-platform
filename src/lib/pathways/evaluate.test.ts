@@ -186,6 +186,20 @@ describe("low and mid-rise housing area", () => {
 });
 
 describe("lots", () => {
+  /** The lot pattern rules as Confirmed: the old DCP's are Unconfirmed since it was superseded, which would hide what these tests check. */
+  const confirmedPattern = (): Pick<PathwaySite, "jurisdiction"> => {
+    const j = inputs.neville.site.jurisdiction;
+    if (!j.pack) throw new Error("no pack");
+    return { jurisdiction: { ...j, pack: { ...j.pack, rules: j.pack.rules.map((r) => (r.id.startsWith("lot_pattern") ? { ...r, status: "Confirmed" as const } : r)) } } };
+  };
+
+  it("the old DCP's street pattern is Unconfirmed, and says why (superseded 1 Jan 2027)", () => {
+    const o = opt(run(inputs.neville, { area: { value: 2 * 193, confirmed: true } }), "semi_torrens:DA");
+    for (const id of ["lot_pattern_area", "pos_min"]) expect(o.tests.find((t) => t.id === id)).toMatchObject({ result: "unconfirmed", note: expect.stringContaining("Superseded by the Inner West DCP from 1 Jan 2027") });
+    // A miss is still a miss.
+    expect(result(opt(run(inputs.neville, { area: { value: 2 * 173, confirmed: true } }), "semi_torrens:DA"), "lot_pattern_area")).toBe("fail");
+  });
+
   it("44 Bayview: equal lots are 7.8% short of 460 m², so a cl 4.6 variation; the real lots are 13.7% short, so No-go", () => {
     const equal = opt(run(inputs.bayview, { lots: undefined }), "semi_torrens:DA");
     expect([equal.state, equal.variation, equal.months.approve]).toEqual(["marginal", true, 7]);
@@ -193,7 +207,7 @@ describe("lots", () => {
   });
 
   it("Inner West lot pattern: within 10% of the smallest approved is Marginal, below that No-go", () => {
-    const at = (area: number) => opt(run(inputs.neville, { area: { value: area, confirmed: true } }), "semi_torrens:DA");
+    const at = (area: number) => opt(run(inputs.neville, { ...confirmedPattern(), area: { value: area, confirmed: true } }), "semi_torrens:DA");
     expect(result(at(2 * 193), "lot_pattern_area")).toBe("pass");
     expect(result(at(2 * 174), "lot_pattern_area")).toBe("unconfirmed");
     expect(result(at(2 * 173), "lot_pattern_area")).toBe("fail");
@@ -203,7 +217,7 @@ describe("lots", () => {
 
   it("a survey of the street replaces the precedents", () => {
     const streetLots = [90, 92, 95, 250, 260, 300].map((area) => ({ area, frontage: 7 }));
-    const o = opt(run(inputs.neville, { area: { value: 192, confirmed: true }, streetLots, streetSurvey: { street: "NEVILLE ST", checkedAt: "2026-12-22" } }), "semi_torrens:DA");
+    const o = opt(run(inputs.neville, { ...confirmedPattern(), area: { value: 192, confirmed: true }, streetLots, streetSurvey: { street: "NEVILLE ST", checkedAt: "2026-12-22" } }), "semi_torrens:DA");
     expect(o.tests.find((t) => t.id === "lot_pattern_area")).toMatchObject({
       result: "pass",
       label: "Street lot pattern: lot area (smallest of 6 lots in Neville St)",
@@ -220,7 +234,7 @@ describe("lots", () => {
 
   it("a lot that meets the smallest by leaning on one or two surveyed lots is Marginal (owner, 22 Dec 2026)", () => {
     const streetLots = [90, 95, 250, 260, 300, 320].map((area) => ({ area, frontage: 7 }));
-    const at = (area: number) => opt(run(inputs.neville, { area: { value: area, confirmed: true }, streetLots }), "semi_torrens:DA").tests.find((t) => t.id === "lot_pattern_area")!;
+    const at = (area: number) => opt(run(inputs.neville, { ...confirmedPattern(), area: { value: area, confirmed: true }, streetLots }), "semi_torrens:DA").tests.find((t) => t.id === "lot_pattern_area")!;
     // 96 m² lots: only the 90 and 95 m² lots are as small.
     expect(at(192)).toMatchObject({ result: "unconfirmed", pattern: { atOrBelow: 2, reliesOnOutliers: true }, note: expect.stringContaining("relies on outliers") });
     // 92 m²: only one.
