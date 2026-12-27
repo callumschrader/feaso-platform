@@ -256,7 +256,7 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
 
 ### rule_pack_versions (Package D5b)
-Migration `20261228090000_d5_rule_pack_versions`: applied to staging (27 Dec 2026, with the owner's approval), not to production. An organisation's published council rule packs, over the built-in files. Add-only: nobody changes or deletes a row.
+Migration `20261228090000_d5_rule_pack_versions`: applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). An organisation's published council rule packs, over the built-in files. Add-only: nobody changes or deletes a row.
 
 | Column | Notes |
 | --- | --- |

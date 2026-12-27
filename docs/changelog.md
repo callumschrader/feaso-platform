@@ -7,7 +7,7 @@ Plan in `docs/plans/package-d5b-pack-versions.md`. No screens and no visible cha
 - **Checked again on every read:** a stored pack that fails the pack checks, or covers the same land as another, isn't used and is logged. The built-in one stays.
 - **Add-only:** withdrawing and rolling back are new versions. A version waits for its start day, in Sydney.
 - **The Sites list** shows "—" for a site whose council has a newly published version, until it's next opened.
-- **Migration** `20261228090000_d5_rule_pack_versions`: applied to staging (27 Dec 2026, with the owner's approval), not to production. Apply it there before merging.
+- **Migration** `20261228090000_d5_rule_pack_versions`: applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's).
 - **Before and after** (live and new code on the same data, read only): all 7 staging sites identical, also with stored copies of the built-in packs.
 - **Council reader:** an information-only rule is published with its condition showing; two documents that disagree on a figure are both exceptions. Randwick has 99 Confirmed and 19 exceptions, Canterbury-Bankstown 27 and 11 (free re-check of the saved answers).
 

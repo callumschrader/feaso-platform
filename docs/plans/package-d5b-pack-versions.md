@@ -1,6 +1,6 @@
 # Package D5b: rule packs from the database — plan
 
-Status: **built** (27 Dec 2026). The migration is applied to staging with the owner's approval, not to production. Production needs its own dry run and approval, and **must have the migration before this is merged**: every site page reads the new view.
+Status: **built** (27 Dec 2026). The migration is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview. Ready to merge.
 
 **What it does:** a site uses its organisation's published version of a council's pack where there is one, and the built-in file otherwise. No screens and no visible change: nothing can be published until D5d.
 
