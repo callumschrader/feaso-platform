@@ -12,6 +12,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AppraisalSection } from "../../appraisal-section";
 import { StepCloseOut } from "../../live-stage";
 import { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel, type PanelProps } from "../../panels";
+import { historyLines } from "@/lib/sites/pathway-history";
 import { PathwayStep } from "../../pathway-step";
 import { SiteFrame, SiteLoadProblem, SitesCrumb } from "../../site-chrome";
 import { loadSitePage } from "../../site-data";
@@ -26,7 +27,7 @@ export const maxDuration = 300;
 type Props = { params: Promise<{ id: string; step: string }> };
 
 /**
- * A full feasibility step (Package A2): Pathway → Site and planning → Product →
+ * A full feasibility step (Package A2): Site and planning → Pathway → Product →
  * Sales → Costs → Finance and review. The editor for Admins and the site's
  * Analyst owner, read-only for everyone else.
  */
@@ -53,7 +54,7 @@ async function StepContent({ params }: Props) {
   const load = await loadSitePage(id);
   if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
   const d = load.data;
-  const pathway = <PathwayStep devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} adopted={d.adoption?.adopted?.label ?? null} />;
+  const pathway = <PathwayStep siteId={id} devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} adopted={d.adoption?.adopted?.label ?? null} history={historyLines(d.bundle)} />;
   const panel: PanelProps = { bundle: d.bundle, inputs: d.inputs, proposedHeight: d.proposedHeight, results: d.results };
   // Viewers see neither files nor findings.
   const docs = step === "sales" && d.author ? await (await createSupabaseServerClient()).from("site_documents").select(DOCUMENT_COLUMNS).eq("site_id", id).eq("kind", "appraisal").order("created_at") : null;

@@ -39,7 +39,7 @@ export function PathwayRecommendation() {
   const [useAssumed, setUseAssumed] = useState(false);
   if (!ctx?.view) return null;
   const { siteId, token } = ctx;
-  const { best, unlocks, recommended, close, adopted, editable, previews } = ctx.view;
+  const { best, unlocks, recommended, close, changed, adopted, editable, previews } = ctx.view;
 
   const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     if (document.querySelector("[data-unsaved='true']")) return setProblem(UNSAVED);
@@ -88,6 +88,13 @@ export function PathwayRecommendation() {
       {best && (!adopted || adopted.key !== recommended) && (
         <p className="font-semibold" data-testid="pathway-best">
           {best}
+        </p>
+      )}
+      {changed && (!adopted || adopted.key !== recommended) && (
+        <p data-testid="pathway-changed">
+          {/* The adopted pathway's warning above says why already. */}
+          {!adopted?.drift && `${changed.text} (${dayOf(changed.at)}). `}
+          {changed.rlv && `${changed.rlv}.`}
         </p>
       )}
       {unlocks.map((u) => (

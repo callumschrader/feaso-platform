@@ -41,7 +41,7 @@ Unique (org_id, user_id).
 | frontage_accepted | boolean not null default true | Phase 4b-3. As `site_area_accepted`, for frontage |
 | frontage_source | text | Phase 4b-3. As `site_area_source`, for frontage |
 | zone | text | e.g. "R2 Low Density" |
-| permissibility | text check in ('Permitted','Prohibited','Check') | |
+| permissibility | text check in ('Permitted','Prohibited','Check') | Package D3: worked out by the lookup, not typed. Its source and Confirmed flag are in `field_meta.permissibility`, which can also hold `override: {reason, by, at}` (a person's answer) and `certificate: {answer, source, at}` (what an applied s10.7 says). "Check" = not known |
 | pathway | text | DA / CDC / Housing SEPP LMR |
 | controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}`. Duplex sites use the first five; townhouse sites (4c) also use `sitePerDwelling` (min site area per dwelling, m²) and need `minSub` only for Torrens title. A value from a rule pack (P2) has a source starting "From rule pack <id>:"; past the pack's `recheckBy` it reads as unconfirmed whatever `accepted` says. `none: true` with a null value (24 Dec 2026; minLot, minFront, minSub, sitePerDwelling only) means the council has no minimum, `source` says where; it counts as confirmed |
 | checks | jsonb | `{"<item>": {"s": status, "n": note}}`, using the checklist items from the current tool. An Issue (20 Dec 2026) also has `sev`: `"stop"` (deal-breaker) or `"allow"` with `cost` (AUD ex GST), `months`, `phase` (`approval`/`construction`) and `firm: true` once a quote or report is in. No `sev` = marked before the choice existed, read as a deal-breaker. No database check on the shape: the app validates it, and the engine reads anything invalid as a deal-breaker |
@@ -66,7 +66,7 @@ Unique (org_id, user_id).
 | dev_type | text check in ('duplex','townhouses') | extendable. Chosen on New site and fixed from then on (4c, Q7); the app runs the engine module for it, and townhouse scenarios store the product as `{dwellings, layout, title, quality, beds, baths, cars}` (text) |
 | dev_pathway | text check in ('dual_occ_torrens','semi_torrens'), duplex only | Pathway engine P4. The pathway the feasibility models. Null = not adopted: the dual occupancy model, as before P4 |
 | pathway_eval | jsonb | Pathway engine P4. The evaluation as it stood at adoption (options, ranking, why, floor areas, price and RLV). A record only: nothing reads it back. Never holds individual sales, because Viewers can read scenarios |
-| sale_price | jsonb null | Package D2 (migration `20261227140000_d2_sale_price`, staging and production 27 Dec 2026). Where the price came from: `{choice: typed/median, price, gfa, reason, by, at, history}`; `gfa` is the floor area the price is for, `history` up to 10 earlier entries, newest first. Null = never recorded: `inputs.priceOverride`, else the plain median. A record that no longer matches `inputs.priceOverride` is ignored. A price taken from the pathway comparison has a reason starting "Assumed, from ". Viewers can read it: never a sale. Keys and sizes are checked by the database |
+| sale_price | jsonb null | Package D2 (migration `20261227140000_d2_sale_price`, staging and production 27 Dec 2026). Where the price came from: `{choice: typed/median, price, gfa, reason, by, at, history}`; `gfa` is the floor area the price is for (null = nobody has accepted one: the app uses the product's, unconfirmed, `priceArea`), `history` up to 10 earlier entries, newest first. Null = never recorded: `inputs.priceOverride`, else the plain median. A record that no longer matches `inputs.priceOverride` is ignored. A price taken from the pathway comparison has a reason starting "Assumed, from ". Viewers can read it: never a sale. Keys and sizes are checked by the database |
 | appraisal | jsonb null | Package D2 (same migration). The appraisal or valuation applied as sales evidence: `{kind: agent/valuer, value, low, high, gfa, productGfa, issued, runId, by, at}`, per dwelling. Never a name, a quote or a file name: Viewers can read it. Request hashes read it only through whether an adopted price has evidence |
 | mode | text check in ('quick','full') | |
 | product | jsonb | type-specific selectors (see calc-spec) |
@@ -254,6 +254,19 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 
 ### api_spend (view)
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
+
+### pathway_history (Package D3)
+Migration `20261227180000_d3_pathway_history`: applied to staging and production (27 Dec 2026, both with the owner's approval). Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
+| Column | Type | Notes |
+| --- | --- | --- |
+| id, org_id, site_id, created_at, created_by | | deleted with the site |
+| seq | integer ≥ 1 | 1, 2, 3 … per site (unique), so two people opening a site at once add one row |
+| previous | text ≤ 40 | option key, e.g. `semi_torrens:DA`; null only on the first row (the starting point) |
+| recommended | text ≤ 40 | option key |
+| detail | jsonb object ≤ 16 KB | `{causes: [{field, label, from, to, alone}], labels, rlv: {"<option>": {before, after}}}` |
+| basis | jsonb object ≤ 64 KB | the comparison's inputs, to work out the next change. Never a sale: only the price and floor area worked out from them |
+
+- **RLS:** Admins and Analysts who can read the site read it; Admins and the site's owner add. No update or delete grant. Viewers get nothing: it holds residual land values at an assumed price. The audit log leaves out `basis` and `detail`.
 
 ### precedents (Package C2b)
 Migration `20261222105404_c2b_site_evidence`: applied to staging and production (22 Dec 2026, production with the owner's approval; types identical). Approved, refused or withdrawn developments, organisation-wide (not per site). **No column for any person** (applicant, owner, objector, officer).

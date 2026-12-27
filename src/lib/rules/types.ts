@@ -60,7 +60,30 @@ export type Measure = "site_area" | "lot" | "frontage" | "frontage_each" | "widt
  * Mapped land a rule excludes: any feature on the layer, or only those whose
  * class starts with one of `match`, or (airport noise) from this ANEF up.
  */
-export type Exclusion = { layer: string; match?: string[]; from?: number };
+export type Exclusion = { layer: string; match?: string[]; from?: number; /** Airport noise: from this ANEC up, on a concept (ANEC) map. */ conceptFrom?: number };
+
+/**
+ * Land a SEPP chapter doesn't apply to (Housing SEPP s 164; Package D3). Read
+ * in this order: outside `lgas` it's clear; outside the `within` map it's
+ * clear; then `layers` decide. With none, `unmapped` says why it can't be
+ * checked, and without that the council alone excludes the land.
+ */
+export type ChapterExclusion = {
+  /** The paragraph, e.g. "s 164(a)". */
+  clause: string;
+  text: string;
+  /** Only in these councils. */
+  lgas?: string[];
+  /** Councils read as not on the list; with `lgas`, any other council is unchecked (the extract's list isn't complete). */
+  notLgas?: string[];
+  /** Only inside this mapped area. */
+  within?: string;
+  layers?: Exclusion[];
+  /** The map can miss affected land here, so nothing mapped isn't clear unless a certificate says so. */
+  partial?: true;
+  /** No public map: what would answer it. */
+  unmapped?: string;
+};
 
 export type EnvelopeRole = "front" | "side" | "rear" | "depth";
 
@@ -91,6 +114,12 @@ export type Rule = {
   measureOnSite?: { item: string; check: string };
   /** Land on these maps fails the rule (P3). */
   excludes?: Exclusion[];
+  /** The chapter's excluded land (D3): in place of `excludes`. */
+  chapter?: ChapterExclusion[];
+  /** Fails on these site types (s 169: no battle-axe lots). */
+  notSiteType?: string[];
+  /** From the Lot Size Map: land off the map has no minimum under the instrument, which a lookup records as "No minimum" (D3). */
+  offMap?: "none";
   /** "check": being on the map needs checking, but doesn't rule the route out. */
   effect?: "check";
   note?: string;

@@ -10,7 +10,7 @@ import { pathwayInputs } from "../sites/pathways";
 import { planFill, planningProposals } from "../sites/proposals";
 import { benchmarkBundle } from "../sites/test-bundle";
 import type { PlanningRunRow, SiteRow } from "../sites/types";
-import { contributionsOf, evaluatePathways, NO_BASE, onLand } from "./evaluate";
+import { contributionsOf, evaluatePathways, NO_PRICE, onLand } from "./evaluate";
 import type { PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite } from "./types";
 
 const AT = "2026-12-14T02:00:00.000Z";
@@ -55,7 +55,8 @@ beforeAll(async () => {
 
 describe("docs/benchmarks-pathways.json", () => {
   it.each(benchmarks.sites.map((s) => [s.name, s] as const))("%s", (_, s) => {
-    const ev = run(inputs[s.lookup]);
+    // Pinned as if someone had checked the s 164 land no map answers (D3); the test below is without.
+    const ev = run(inputs[s.lookup], { permission: { confirmed: true } });
     for (const [key, want] of Object.entries(s.options as unknown as Record<string, { state: string; gfa: number[]; binding?: string[]; unconfirmed?: string[]; variation?: boolean; contributions?: number; tests?: Record<string, string> }>)) {
       const o = opt(ev, key);
       expect([key, o.state, o.gfa]).toEqual([key, want.state, want.gfa]);
@@ -63,7 +64,8 @@ describe("docs/benchmarks-pathways.json", () => {
       for (const id of want.unconfirmed ?? []) expect([key, id, result(o, id)]).toEqual([key, id, "unconfirmed"]);
       expect(o.variation).toBe(want.variation ?? false);
       if (want.contributions !== undefined) expect([key, o.contributions]).toEqual([key, want.contributions]);
-      if (want.tests) expect([key, Object.fromEntries(o.tests.map((t) => [t.id, t.result]))]).toEqual([key, want.tests]);
+      // torrens_road_frontage (s 169: no battle-axe lots) came after the pin.
+      if (want.tests) expect([key, Object.fromEntries(o.tests.filter((t) => t.id !== "torrens_road_frontage").map((t) => [t.id, t.result]))]).toEqual([key, want.tests]);
     }
     // The Randwick case pins no ranking: it rests on prices.
     if (s.ranking) expect(ev.ranking).toEqual(s.ranking);
@@ -78,6 +80,19 @@ describe("docs/benchmarks-pathways.json", () => {
     expect([result(was, "height_max"), result(was, "lot_min")]).toEqual(["unconfirmed", "unconfirmed"]);
     expect([result(now, "height_max"), result(now, "lot_min")]).toEqual(["pass", "pass"]);
     expect([now.gfa, now.money, now.state]).toEqual([was.gfa, was.money, was.state]);
+  });
+
+  it("without that check, an option that relies on Chapter 6 is Marginal at best, and no figure moves (D3)", () => {
+    for (const s of benchmarks.sites) {
+      const [checked, plain] = [run(inputs[s.lookup], { permission: { confirmed: true } }), run(inputs[s.lookup])];
+      expect(plain.ranking).toEqual(checked.ranking);
+      for (const o of plain.options) {
+        const was = opt(checked, o.key);
+        expect([o.gfa, o.money, o.variation]).toEqual([was.gfa, was.money, was.variation]);
+        if (o.state !== was.state) expect([was.state, o.state]).toEqual(["go", "marginal"]);
+        if (o.key.endsWith(":LMR")) expect(o.state).not.toBe("go");
+      }
+    }
   });
 
   it("pins no residual land value", () => {
@@ -125,11 +140,14 @@ describe("programme, contributions and price", () => {
     expect(o.money!.current!.rlv).toBeLessThan(o.money!.rlv);
   });
 
-  it("scales only from a real floor area: with none known, nothing is ranked; the default product size is never used", () => {
+  it("scales from the price's floor area, whatever the product's size is; says when that area is only assumed", () => {
     const x = inputs.neville;
     const none = run(x, {}, { base: null });
-    expect([none.ranking, none.close, none.unranked]).toEqual([[], [], NO_BASE]);
-    expect(none.priceBasis).toBe(`Prices aren't scaled: ${NO_BASE}.`);
+    expect([none.ranking, none.close, none.unranked]).toEqual([[], [], NO_PRICE]);
+    expect(none.priceBasis).toBe("There's no sale price to scale from.");
+    const assumed = run(x, {}, { base: { ...x.money.base!, unsized: true } });
+    expect(assumed.ranking).toEqual(run(x).ranking);
+    expect(assumed.priceBasis).toContain("your price, $2,900,000 at about 156 m² (the product's floor area, unconfirmed");
     const other = run(x, {}, { core: { ...x.money.core!, gfaEach: 90 } });
     expect(other.options.map((o) => o.money?.price)).toEqual(run(x).options.map((o) => o.money?.price));
     expect(run(x).priceBasis).toMatch(/^Assumed, for comparison only: prices scale from your price, \$2,900,000 at 156 m²/);

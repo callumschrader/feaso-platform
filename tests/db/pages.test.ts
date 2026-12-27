@@ -552,7 +552,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(page.body)).toContain("Next: Costs");
       expect(text(page.body)).toContain("Sites›A shared›Full feasibility›Sales");
       expect((await get(`/sites/${w.a.sharedSite}/full?tab=costs`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/costs`);
-      expect((await get(`/sites/${w.a.sharedSite}/full`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/pathway`);
+      expect((await get(`/sites/${w.a.sharedSite}/full`, cookie)).body).toContain(`/sites/${w.a.sharedSite}/full/site`);
       const last = await get(full(w.a.sharedSite, "finance"), cookie);
       expect(text(last.body)).toContain("Review the gate");
       const bad = await get(`/sites/${w.a.sharedSite}/full/research`, cookie);
@@ -677,7 +677,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // The tracker opens the stages reached: here Quick screen and Full feasibility (you're on it).
       const tracker = owner.body.slice(owner.body.indexOf('data-testid="stage-tracker"')).split('data-testid="gate-count"')[0];
       expect(tracker).toContain(`href="/sites/${id}/quick"`);
-      const fullLink = tracker.match(new RegExp(`<a[^>]*href="/sites/${id}/full/pathway"[^>]*>`))![0];
+      const fullLink = tracker.match(new RegExp(`<a[^>]*href="/sites/${id}/full/site"[^>]*>`))![0];
       expect(fullLink).toContain('aria-current="page"');
       // A Viewer gets Overview only (no Research), and the stage links but no moves.
       const viewer = await get(`/sites/${id}`, await cookieFor(w.users.aViewer));
@@ -947,7 +947,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const page = await get(quick(th), await cookieFor(w.users.aViewer));
       expect(page.body).toContain('data-view="quick"');
       expect(page.body).toContain('data-testid="site-type"');
-      expect(page.body).toContain("Multi dwelling housing permitted in the zone?");
+      expect(page.body).toContain("Multi dwelling housing permitted in the zone");
       expect(page.body).not.toContain("Dual occupancy permitted");
       expect(page.body).not.toContain('data-testid="save-bar"');
     });
@@ -955,7 +955,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     it("owner Analyst, quick screen editor: dwellings select and the townhouse permissibility question", async () => {
       const page = await get(quick(th), await cookieFor(w.users.aAnalyst1));
       expect(page.body).toContain('id="q-dwellings"');
-      expect(page.body).toContain("Multi dwelling housing permitted in the zone?");
+      expect(page.body).toContain("Multi dwelling housing permitted in the zone");
     });
 
     it("owner Analyst, full analysis: townhouse product, sales timing, site area per dwelling and the cost notes", async () => {
@@ -971,7 +971,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(sales.body).not.toContain("Sell both");
       const planning = await get(site(th, "site"), cookie);
       expect(planning.body).toContain("Min site area per dwelling");
-      expect(planning.body).toContain("Multi dwelling housing in land use table");
+      expect(planning.body).toContain("Multi dwelling housing permitted in the zone");
       const costs = await get(site(th, "costs"), cookie);
       expect(costs.body).toContain("company vs trust");
       expect(costs.body).toContain("contributions plan");
@@ -1130,7 +1130,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(planningStep.body)).toContain("Max FSR (semi-detached, per lot)");
       expect(planningStep.body).toContain('id="site-gfa-ok"');
       // Permissibility from the pack, with its clause.
-      expect(text(planningStep.body)).toContain("Semi-detached in land use table");
+      expect(text(planningStep.body)).toContain("Semi-detached permitted in the zone");
       expect(planningStep.body).toMatch(/From rule pack IW: [^<]*Land Use Table, Zone R2/);
       // A Viewer sees what's adopted, without the recommendation or any button.
       const seen = await get(site(r.siteId), await cookieFor(w.users.aViewer));
@@ -1357,7 +1357,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(page.body).toContain("This product, 4 bedrooms each: 2 spaces per dwelling");
       expect(page.body).toContain("Not found on the maps (confirm via s10.7)");
       expect(page.body).toContain("The NSW road network classes Prince Edward Ave as a local road");
-      expect(page.body).toContain("Permissibility: never filled from a rule pack.");
+      expect(page.body).not.toContain("never filled from a rule pack"); // the lookup works permissibility out (D3)
       expect(page.body).not.toContain("Differs from the Planning Portal (Portal: 8.5 m)");
       expect(page.body).toContain('data-testid="research-filled"');
       expect(page.body).toContain('data-testid="research-listing"');

@@ -42,7 +42,7 @@ describe("planningProposals", () => {
     expect(byField.minLot).toMatchObject({ value: 600, pack: "CB-Area2" });
     expect(byField.maxHt).toMatchObject({ value: 8.5, display: "8.5 m", source: expect.stringMatching(/^NSW Planning Portal, Height of Building \(Canterbury-Bankstown LEP 2023, Clause 4\.3\), 7 Dec 2026$/) });
     expect(byField.siteArea.source).toMatch(/not a survey/);
-    expect(p.every((x) => x.outcome === "pending" && (x.pack || x.sourceUrl?.startsWith("https://")))).toBe(true);
+    expect(p.every((x) => x.outcome === "pending" && (x.pack || x.output || x.sourceUrl?.startsWith("https://")))).toBe(true);
   });
 });
 

@@ -1,3 +1,4 @@
+import { priceArea } from "./sale-price";
 import { describe, expect, it } from "vitest";
 import type { PathwayEvaluation } from "../pathways/types";
 import { interpret } from "../planning/interpret";
@@ -165,17 +166,18 @@ describe("adopting semi-detached: 59 Neville St", () => {
     expect(p.site.permissibility).toBe("Permitted");
     expect(permitMeta(p).source).toMatch(/^From rule pack CB-Area2: .*Land Use Table, Zone R2/);
     expect(planUndo(p)!.sitePatch.permissibility).toBe("Check");
-    const edited = applyEdit(p, { site: { permissibility: "Prohibited" } }, CTX).bundle;
+    const edited = applyEdit(p, { permission: { choice: "override", value: "Prohibited", reason: "Council said so" } }, CTX).bundle;
     expect(planUndo(edited)!.sitePatch.permissibility).toBe("Prohibited");
     expect(adopt({ ...b, site: { ...b.site, permissibility: "Prohibited" } }).bundle.site.permissibility).toBe("Prohibited");
   });
 
-  it("an Inner West dual occupancy relies on Housing SEPP s 166, so the pack's LEP answer is never written", async () => {
+  it("an Inner West dual occupancy relies on Housing SEPP s 166: written with that source, unconfirmed (D3)", async () => {
     const b = await neville();
     b.site = { ...b.site, permissibility: "Check" };
     const p = adopt(b, "dual_occ_torrens:DA", "Simpler");
-    expect(evalOf(b).options.find((o) => o.key === "dual_occ_torrens:DA")!.rules.permission).toBeNull();
-    expect(p.sitePatch.permissibility).toBe("Check");
+    expect(evalOf(b).options.find((o) => o.key === "dual_occ_torrens:DA")!.rules.permission).toMatchObject({ value: "Permitted", confirmed: false, source: expect.stringContaining("Permitted via Housing SEPP s 166") });
+    expect(p.sitePatch.permissibility).toBe("Permitted");
+    expect(permitMeta(p.bundle).accepted).toBe(false);
   });
 
   it("a later lookup doesn't offer the dual occupancy's controls back", async () => {
@@ -404,10 +406,25 @@ describe("after adopting", () => {
 
   it("an adopted option that still passes stays adopted when nothing can be ranked", async () => {
     const a = adopt(await earlwood()).bundle;
-    const bare = { ...typed(a, 2_650_000, null), sales: [] };
+    const none = typed(a, 2_650_000, null);
+    const bare = { ...none, sales: [], scenario: { ...none.scenario!, sale_price: null, inputs: { ...(none.scenario!.inputs as object), priceOverride: 0 } as never } };
     expect(evalOf(bare).ranking).toEqual([]);
     expect(pathwayAssessment(bare, evalOf(bare))).toMatchObject({ state: "done" });
-    expect(pathwayAssessment({ ...bare, site: { ...bare.site, pathway_decision: null } }, evalOf(bare))).toMatchObject({ state: "gap", text: expect.stringContaining("Pathway not ranked – enter the floor area your price is for") });
+    expect(pathwayAssessment({ ...bare, site: { ...bare.site, pathway_decision: null } }, evalOf(bare))).toMatchObject({ state: "gap", text: expect.stringContaining("Pathway not ranked – add a sale price") });
+  });
+
+  it("a price with no floor area is for the product when it was set: before the adoption, or since", async () => {
+    const e = await earlwood();
+    const a = adopt({ ...e, scenario: { ...e.scenario!, sale_price: null } }).bundle;
+    const now = (a.scenario!.inputs as Record<string, number>).gfaEach;
+    expect(now).not.toBe(154);
+    expect(priceArea(a)).toEqual({ gfa: 154, confirmed: false });
+    // Adopting before D2 wrote a price at the adopted size, so one typed over it is for that size too.
+    const d = a.site.pathway_decision as Record<string, Record<string, object>>;
+    const old = { ...a, site: { ...a.site, pathway_decision: { ...d, wrote: { ...d.wrote, inputs: { ...d.wrote.inputs, priceOverride: 3_354_849 } } } as never } };
+    expect(priceArea(old)).toEqual({ gfa: now, confirmed: false });
+    const at = (iso: string) => priceArea({ ...a, scenario: { ...a.scenario!, sale_price: { choice: "typed", price: (a.scenario!.inputs as Record<string, number>).priceOverride, gfa: null, reason: null, by: null, at: iso } } });
+    expect([at("2020-01-01T00:00:00.000Z")?.gfa, at("2099-01-01T00:00:00.000Z")?.gfa]).toEqual([154, now]);
   });
 
   it("adopting another option starts from the site's own values, so Undo goes all the way back", async () => {

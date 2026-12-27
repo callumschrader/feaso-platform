@@ -23,7 +23,8 @@ import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
 import { adoptedOf, assumedGfa, configForSite } from "./adopted.ts";
 import { isPolicyItem, mapAnswer, notCleared, POLICY_TOPICS, type PolicyTopic } from "./certificate-policy.ts";
-import { canCheckLater, isCheckLater, PRICE_EVIDENCE_ITEM } from "./check-later.ts";
+import { answerKind } from "./permission-meta.ts";
+import { canCheckLater, isCheckLater, LOT_SIZE_KEYS, PRICE_EVIDENCE_ITEM } from "./check-later.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { evidenceNeeded } from "./price-evidence.ts";
 import { APPRAISAL_LABELS, appraisalStale, readAppraisal } from "./sale-price.ts";
@@ -32,7 +33,7 @@ import { readCertificate, readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { allowanceText, money } from "./format.ts";
-import { levyDrift, openMeasures, packOffers, pathwayAssessment, pathwayEvaluation } from "./pathways.ts";
+import { levyDrift, openMeasures, packNoMinimum, packOffers, pathwayAssessment, pathwayEvaluation, permissibilityOf } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { readResearchRun } from "./research-run-view.ts";
@@ -180,6 +181,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   const blank = new Set<string>(blankControls(bundle));
   // Packs fill values only during a lookup: say so when today's pack answers a blank.
   const offers = new Map(blank.size ? packOffers(bundle, opts.today).filter((v) => blank.has(v.control)).map((v) => [v.control as string, v]) : []);
+  const noMinimum = blank.has("minSub") ? packNoMinimum(bundle, opts.today) : null;
   const confirmable: { key: string; label: string; value: number | null; source: string | null; accepted: boolean }[] = [
     { key: "siteArea", label: "Site area", value: s.site_area_m2, source: s.site_area_source, accepted: s.site_area_accepted !== false },
     { key: "frontage", label: "Frontage", value: s.frontage_m, source: s.frontage_source, accepted: s.frontage_accepted !== false },
@@ -203,6 +205,11 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         add({ id: `gaps:${c.key}`, group: "gaps", field: c.key, text: `${c.label}: not entered; ${has}`, short: `${c.label} — not entered; ${has}`, status: "Gap", href: planningHref(id, mode) });
         continue;
       }
+      if (c.key === "minSub" && blank.has("minSub") && noMinimum) {
+        const says = `the ${noMinimum.pack.name} rule pack says there's no minimum: look up planning again`;
+        add({ id: "gaps:minSub", group: "gaps", field: "minSub", text: `${c.label}: not entered; ${says}`, short: `${c.label} — not entered; ${says}`, status: "Gap", href: planningHref(id, mode) });
+        continue;
+      }
       // "No minimum (council has none)" is an answer. A blank the engine needs is always a gap; one it doesn't need, only while unconfirmed.
       if (controls[c.key]?.none) continue;
       if (c.accepted && !blank.has(c.key) && c.key !== "siteArea" && c.key !== "frontage") continue;
@@ -222,9 +229,13 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
 
   // Researched values without their own column (field_meta; no entry = confirmed).
   const meta = readFieldMeta(s.field_meta);
+  const permission = permissibilityOf(bundle, opts.today);
+  const permitted = `${cfg.useName} permitted`;
   for (const k of FIELD_META_KEYS) {
     const e = meta.fields[k];
     if (e && e.accepted === false) {
+      // Only a "yes" waits to be confirmed; blank and prohibited have their own items (D3).
+      if (k === "permissibility" && s.permissibility !== "Permitted") continue;
       // Lot / DP is the cadastre's, with nothing to tick (D1): only one from elsewhere still needs checking against it.
       if (k === "lotDp" && e.source?.startsWith("NSW cadastre")) continue;
       const value = k === "lotDp" ? s.lot_dp : k === "location" ? null : (s[k as "zone" | "permissibility" | "council" | "pathway"] ?? null);
@@ -232,12 +243,17 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         id: `unconfirmed:${k}`,
         group: "unconfirmed",
         field: k,
-        text: `${META_LABELS[k]}${value ? ` ${value}` : ""}: ${fromSource(e.source)}`,
-        short: k === "lotDp" ? "Lot / DP — not from the cadastre: look up planning again" : `${META_LABELS[k]} — unconfirmed`,
+        text: k === "permissibility" && permission?.value === "Permitted" ? `${permitted}: ${permission.detail}` : `${META_LABELS[k]}${value ? ` ${value}` : ""}: ${fromSource(e.source)}`,
+        short: k === "permissibility" ? `${permitted} — unconfirmed` : k === "lotDp" ? "Lot / DP — not from the cadastre: look up planning again" : `${META_LABELS[k]} — unconfirmed`,
         status: "Unconfirmed",
         href: fieldHref(id, mode, k),
       });
     }
+  }
+  // The site's answer no longer matches what the rules give, and no lookup difference says so already.
+  const held = answerKind(s);
+  if (permission && (held === "typed" || held === "rules") && permission.value !== s.permissibility && !items.some((i) => i.group === "differences" && i.field === "permissibility")) {
+    add({ id: "differences:permissibility", group: "differences", field: "permissibility", text: `${permitted}: the site has ${s.permissibility}, the rules now give ${permission.value === "Check" ? "no answer" : permission.value}. ${permission.detail}`, short: `${permitted} — differs from the rules`, status: "Differs", href: fieldHref(id, mode, "permissibility") });
   }
   for (const [item, e] of Object.entries(meta.checks)) {
     if (e.accepted === false) {
@@ -374,7 +390,9 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   if (!s.address?.trim()) add({ id: "gaps:address", group: "gaps", field: "address", text: "Address: not entered", short: "Address — not entered", status: "Gap", href: fieldHref(id, mode, "address") });
   if (!s.zone?.trim()) add({ id: "gaps:zone", group: "gaps", field: "zone", text: "Zone: not entered", short: "Zone — not entered", status: "Gap", href: fieldHref(id, mode, "zone") });
   if (!s.permissibility || s.permissibility === "Check") {
-    add({ id: "gaps:permissibility", group: "gaps", field: "permissibility", text: `${cfg.useName} permitted: not yet checked`, short: `${cfg.useName} permitted — not yet checked`, status: "Gap", href: fieldHref(id, mode, "permissibility") });
+    const known = permission && permission.value !== "Check" ? permission : null;
+    const text = known ? `${permitted}: ${known.detail}. Look up planning again to record it` : `${permitted}: not known${permission ? `. ${permission.detail}` : ""}`;
+    add({ id: "gaps:permissibility", group: "gaps", field: "permissibility", text, short: known ? `${permitted} — look up planning again` : `${permitted} — not known`, status: "Gap", href: known ? planningHref(id, mode) : fieldHref(id, mode, "permissibility") });
   }
   if (bundle.scenario && !(typeof inputs.purchase === "number" && inputs.purchase > 0)) {
     add({ id: "gaps:purchase", group: "gaps", field: "purchase", text: "Purchase price: not entered", short: "Purchase price — not entered", status: "Gap", href: fieldHref(id, mode, "purchase") });
@@ -398,8 +416,9 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   };
   for (const f of planning?.findings ?? []) {
     if ((f.state === "unmapped" || f.state === "unread") && f.group === "controls" && confirmedValue(f.field)) continue;
-    // The rule pack answers this blank: its item is above.
-    if (offers.has(f.field)) continue;
+    // The rule pack answers this blank: its item is above. So does a blank lot minimum, which can be checked later (D3).
+    if (offers.has(f.field) || (f.field === "minSub" && noMinimum)) continue;
+    if (f.state === "unmapped" && (LOT_SIZE_KEYS as readonly string[]).includes(f.field) && blank.has(f.field)) continue;
     // An applied s10.7 certificate answers what the map didn't (C1).
     if (f.field.startsWith("check:") && meta.checks[f.field.slice(6)]?.authority === "s10.7" && !isPolicyItem(f.field.slice(6))) continue;
     // Most LEPs have no Clause Application map: nothing to do unless it couldn't be read.

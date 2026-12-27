@@ -18,6 +18,10 @@ import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
 import { RiskAllowanceRows } from "./risk-rows";
 import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
+import { AppAnswer, PermissionAnswer, permissionText } from "./permission-answer";
+import { NOT_KNOWN } from "@/lib/engine/core/standards-marks";
+import { isNotKnownLater } from "@/lib/sites/check-later";
+import { permissionUnconfirmed } from "@/lib/sites/permission-meta";
 import { checkAnchor, fieldAnchor } from "@/lib/sites/routes";
 import { LMR_TEXT, readFacts } from "@/lib/sites/facts";
 import { SITE_TYPE_TEXT, type SiteType } from "@/lib/planning/boundaries";
@@ -177,7 +181,9 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
         })()}
         {sourced("Zoning", s.zone, "zone", meta.fields.zone)}
         {sourced("Approval pathway", s.pathway, "pathway", meta.fields.pathway)}
-        {sourced(`${cfg.useName} in land use table`, s.permissibility, "permissibility", meta.fields.permissibility)}
+        <ValueRow id={fieldAnchor("permissibility")} fields={["permissibility"]} label={`${cfg.useName} permitted in the zone`} value={<>{permissionText(bundle)}<AppAnswer bundle={bundle} /></>} confirmed={meta.fields.permissibility && !meta.fields.permissibility.override ? meta.fields.permissibility.accepted !== false : undefined}>
+          <PermissionAnswer bundle={bundle} prefix="site-permit" confirmed={meta.fields.permissibility?.accepted} />
+        </ValueRow>
         {measure("siteArea", "Site area", s.site_area_m2, "m²", s.site_area_source, s.site_area_accepted)}
         {measure("frontage", "Frontage", s.frontage_m, "m", s.frontage_source, s.frontage_accepted)}
       </RowGroup>
@@ -215,7 +221,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
               id={`field-${key}`}
               fields={[key]}
               label={label}
-              value={c?.none ? NO_MINIMUM : unit === ":1" ? (value === null ? notSet() : `${quantity(value)}:1`) : quantity(value, unit)}
+              value={c?.none ? NO_MINIMUM : value === null && isNotKnownLater(bundle, key) ? NOT_KNOWN : unit === ":1" ? (value === null ? notSet() : `${quantity(value)}:1`) : quantity(value, unit)}
               confirmed={c ? c.accepted !== false : false}
               data={{ "data-confirmable": key }}
             >
@@ -569,7 +575,7 @@ export function QuickInputs({ bundle, inputs, results }: PanelProps) {
           ],
           ...siteMeasureRows(bundle.site),
           ["Programme", `${totalMonths(prog)} months (${prog.approve} / ${prog.build} / ${prog.sell})`, undefined, "q-total"],
-          [`${cfg.useName} permitted in the zone?`, bundle.site.permissibility ?? "—", undefined, "q-permit"],
+          [`${cfg.useName} permitted in the zone`, <>{permissionText(bundle)}<AppAnswer bundle={bundle} /></>, permissionUnconfirmed(bundle.site) ? <UnconfirmedPill key="p" /> : undefined, "q-permit"],
           ...(cfg.devType === "townhouses" ? ([["Dwellings", p.dwellings || "—"]] as [ReactNode, ReactNode][]) : []),
           ["Finish level", p.quality || "—", undefined, "q-quality"],
           ["Bedrooms per dwelling", p.beds || "—"],

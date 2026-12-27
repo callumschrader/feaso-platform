@@ -12,19 +12,23 @@ import type { CoreInputs } from "../engine/core/types.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
 import { interpret } from "../planning/interpret.ts";
 import { contributionsOf, evaluatePathways, levyCost } from "../pathways/evaluate.ts";
+import { permissionOf, type PermissionAnswer } from "../pathways/permission.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { siteRoads } from "../rules/major-roads.ts";
 import { PACKS } from "../rules/packs.ts";
 import type { RulePack } from "../rules/types.ts";
-import { adoptedOf, evaluationBasis, type Adopted } from "./adopted.ts";
+import { adoptedOf, EVIDENCE_SALES, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
 import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
-import { elasticityFrom, priceBase, priceOverrideOf } from "./sale-price.ts";
-import { formOf, jurisdictionOf, packValues, zoneCode, type PackValue } from "./pack-proposals.ts";
+import { appraisalSupports, elasticityFrom, priceBase } from "./sale-price.ts";
+import { confirmedSalesInPrice } from "./price-evidence.ts";
+import { changedBecause } from "./pathway-history.ts";
+import { settledPermission } from "./permission-meta.ts";
+import { formOf, jurisdictionOf, packValues, zoneCode, packNone, type PackNone, type PackValue } from "./pack-proposals.ts";
 import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -33,6 +37,9 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 
 export { elasticityFrom };
+
+/** An airport noise contour; on a concept map "ANEC 20-25", which the SEPP limits at a lower number. */
+const noiseLevel = (f: Record<string, unknown>): string => (text(f.ANEF_CODE) && /ANEC|concept/i.test(text(f.LAY_NAME)) && !/ANEC/i.test(text(f.ANEF_CODE)) ? `ANEC ${text(f.ANEF_CODE)}` : text(f.ANEF_CODE));
 
 /** Costs, programme and checklist allowances for the options. The purchase price isn't needed: the residual land value replaces it. */
 function coreOf(bundle: SiteBundle): CoreInputs | null {
@@ -62,9 +69,11 @@ function certified(c: CertificateFinding, map: MapLand | undefined, byClass: boo
   return map?.status === "found" ? map : { status: "failed", classes: [] };
 }
 
-export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): { site: PathwaySite; money: PathwayMoney } | null {
-  if (devTypeOf(stored) !== "duplex" || !stored.planning) return null;
-  const bundle = { ...evaluationBasis(stored), planning: stored.planning };
+type Looked = Pick<SiteBundle, "site" | "scenario" | "planning">;
+
+/** What the stored lookup and any applied certificate say about the land: where the site is, and what's on it. Null before a lookup has found it, for other development types and for Viewers. */
+function landRead(bundle: Looked) {
+  if (devTypeOf(bundle) !== "duplex" || !bundle.planning) return null;
   const step = isObj(bundle.planning.step_planning) ? bundle.planning.step_planning : {};
   const lookup = isObj(step.lookup) ? step.lookup : {};
   const address = isObj(lookup.address) ? lookup.address : {};
@@ -74,14 +83,8 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
   const screen = isObj(lookup.lmr) ? storedLmr(lookup.lmr.screen) : null;
   const mapped = interpret(layers, text(lookup.checkedAt).slice(0, 10), screen);
   const s = bundle.site;
-  const facts = readFacts(s.facts);
-  const product = productFromJson(bundle.scenario?.product, "duplex").stored;
-  const { site: engineSite } = buildEngineRequest(bundle);
-
-  const cadastre = isObj(lookup.property) ? num(lookup.property.areaM2) : null;
-  const widths = facts.widthAtBuildingLine;
   const land: Record<string, MapLand> = Object.fromEntries(
-    layers.map((l) => [l.key, { status: l.status, classes: l.features.map((f) => text(f.ANEF_CODE) || text(f.LAY_CLASS) || text(f.d_Category) || text(f.Category)) }]),
+    layers.map((l) => [l.key, { status: l.status, classes: l.features.map((f) => noiseLevel(f) || text(f.LAY_CLASS) || text(f.d_Category) || text(f.Category)) }]),
   );
   // An applied s10.7 certificate outranks the hazard maps (C1).
   const certificate = readCertificate(s.facts)?.findings ?? {};
@@ -93,14 +96,47 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
   const flood = readFlood(bundle);
   const floodMap = flood ? floodLand(flood.value) : null;
   if (floodMap && (flood!.entry.authority === "flood_certificate" || !land.flood?.certificate)) land.flood = floodMap;
+  const at = {
+    jurisdiction: jurisdictionOf(mapped, s.address),
+    zone: zoneCode(s.zone ?? mapped.zone?.value),
+    land,
+    lga: text(layers.find((l) => l.key === "zoning")?.features[0]?.LGA_NAME) || mapped.council?.value.replace(/ LEP \d{4}$/, "") || null,
+    permission: settledPermission(s),
+    form: formOf(productFromJson(bundle.scenario?.product, "duplex").stored.type),
+  };
+  return { lookup, address, layers, screen, mapped, at };
+}
+
+/** Whether the site's dwelling type is permitted (D3): the adopted pathway's, else the product's dual occupancy. Null when nothing answers it. */
+export function permissibilityOf(bundle: Looked, today: string = sydneyDay(new Date())): PermissionAnswer | null {
+  const r = landRead(bundle);
+  if (!r) return null;
+  const { jurisdiction: j, ...at } = r.at;
+  const pack = j.pack?.applies!.zones.includes(at.zone) ? j.pack : null;
+  const title = productFromJson(bundle.scenario?.product, "duplex").stored.title;
+  const pathway = adoptedOf(bundle)?.pathway ?? (title === "Torrens" ? "dual_occ_torrens" : "dual_occ");
+  return permissionOf({ ...at, pack, fromMap: j.pack ? j.fromMap : false }, pathway, today);
+}
+
+export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): { site: PathwaySite; money: PathwayMoney } | null {
+  const read = landRead(stored);
+  if (!read) return null;
+  const { lookup, address, layers, screen, mapped, at } = read;
+  const bundle = { ...evaluationBasis(stored), planning: stored.planning };
+  const s = bundle.site;
+  const facts = readFacts(s.facts);
+  const product = productFromJson(bundle.scenario?.product, "duplex").stored;
+  const { site: engineSite } = buildEngineRequest(bundle);
+  const cadastre = isObj(lookup.property) ? num(lookup.property.areaM2) : null;
+  const widths = facts.widthAtBuildingLine;
   const lotSize = layers.find((l) => l.key === "lotSize")?.status;
   const recorded = lmrOf(s);
   const lmr: LmrAnswer = recorded?.value ?? screen?.state ?? "unread";
 
   return {
     site: {
-      jurisdiction: jurisdictionOf(mapped, s.address),
-      zone: zoneCode(s.zone ?? mapped.zone?.value),
+      ...at,
+      form: formOf(product.type),
       area: s.site_area_m2 !== null ? { value: s.site_area_m2, confirmed: s.site_area_accepted !== false } : { value: cadastre, confirmed: false },
       frontage: { value: s.frontage_m, confirmed: s.frontage_m !== null && s.frontage_accepted !== false },
       widths: Array.isArray(widths?.value) ? widths.value.flatMap((w) => (isObj(w) && num(w.setbackM) !== null ? [{ setbackM: w.setbackM as number, widthM: num(w.widthM) }] : [])) : [],
@@ -112,17 +148,15 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       heightMap: mapped.maxHt?.value ?? null,
       proposedHeight: num(engineSite.proposedHeight) ?? 8.5,
       controls: readControls(s.controls),
-      land,
       lmr,
       lmrConfirmed: recorded ? recorded.entry.accepted : lmr === "outside",
-      form: formOf(product.type),
       cars: Math.max(1, Number(product.cars) || 1),
       roads: siteRoads(storedAnalysis(isObj(lookup.site) ? lookup.site.analysis : null), text(address.matched) || s.address),
       // The street lot survey and proposed lots (C2b), when saved.
       ...evidenceExtras(bundle),
       ...extras,
     },
-    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), own: priceOverrideOf(bundle.scenario) !== null },
+    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), provisional: confirmedSalesInPrice(bundle) < EVIDENCE_SALES && !appraisalSupports(bundle) },
   };
 }
 
@@ -164,6 +198,12 @@ function noPackIsFinal(bundle: SiteBundle): boolean {
 export function packOffers(bundle: SiteBundle, today: string = sydneyDay(new Date())): PackValue[] {
   const f = storedFound(bundle);
   return f ? packValues(f.found, bundle, f.cadastre, today) : [];
+}
+
+/** The pack says the site has no subdivision minimum, from the stored lookup: looking up again records it (D3). */
+export function packNoMinimum(bundle: SiteBundle, today: string = sydneyDay(new Date())): PackNone | null {
+  const f = storedFound(bundle);
+  return f ? packNone(f.found, bundle, today) : null;
 }
 
 const SETTLED = ["Clear / complies", "N/A"];
@@ -234,6 +274,9 @@ export function whyText(o: PathwayOption): string {
   return `${t.result === "variation" ? "Needs a variation" : "To confirm"}: ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}${figures}${more}. `;
 }
 
+/** Before there's sales evidence, the ranking rests on the Quick screen's price (owner, 27 Dec 2026). */
+export const PROVISIONAL = "Provisional – until sales evidence";
+
 /** `recommended`: the top option's key, when there is one to adopt. */
 export type PathwayLines = { best: string; unlocks: string[]; recommended: string | null };
 
@@ -244,13 +287,14 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
   if (!first) return { best: `Pathway not ranked – ${ev.unranked}`, unlocks: [], recommended: null };
+  const lead = ev.provisional ? `${PROVISIONAL}. ` : "";
   if (ev.close.length) {
     const near = ev.close.map((k) => by.get(k)!);
     const names = near.map((o) => `${o.label} ${value(o)}`);
-    return { best: `Too close to call: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, within 2% (RLV at assumed prices, unconfirmed). First: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
+    return { best: `${lead}Too close to call: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, within 2% (RLV at assumed prices, unconfirmed). First: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
   }
   const next = second ? `. Next: ${second.label} ${value(second)}` : "";
-  return { best: `Recommended: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
+  return { best: `${lead}Recommended: ${first.label}, ${STATE_TEXT[first.state]}. ${whyText(first)}${rlvText(first)}${next}`, unlocks: ev.unlocks.map(unlockText), recommended: first.key };
 }
 
 /**
@@ -290,7 +334,8 @@ export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): 
   if (!mine || !ev.ranking.includes(a.key)) return `The adopted pathway, ${a.label}, no longer passes${mine?.binding.length ? `: ${bindingText(mine.binding)}` : ""}`;
   if (rulesChanged(a, mine)) return `The rules for the adopted pathway, ${a.label}, have changed. Adopt it again to use them`;
   if (ev.close.includes(a.key) || (a.decision.recommended !== null && ev.close.includes(a.decision.recommended))) return null;
-  if (a.decision.recommended !== ev.ranking[0]) return `The recommendation has changed since ${a.label} was adopted: now ${ev.options.find((o) => o.key === ev.ranking[0])!.label}`;
+  const why = changedBecause(bundle, ev.ranking[0]);
+  if (a.decision.recommended !== ev.ranking[0]) return `The recommendation has changed since ${a.label} was adopted: now ${ev.options.find((o) => o.key === ev.ranking[0])!.label}${why ? `. ${why.text}` : ""}`;
   return null;
 }
 
@@ -307,7 +352,7 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
   }
   const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
   if (passes) {
-    // Ranking needs a real floor area behind the price (D2); an adopted option that still passes doesn't.
+    // Ranking needs a price; an adopted option that still passes doesn't.
     const a = adoptedOf(bundle);
     const mine = a && ev.options.find((o) => o.key === a.key);
     if (a && mine && (mine.state === "go" || mine.state === "marginal")) return rulesChanged(a, mine) ? { state: "flag", text: `The rules for the adopted pathway, ${a.label}, have changed. ${lines.best}` } : { state: "done", text: `Adopted: ${a.label}` };

@@ -76,8 +76,8 @@ describe("Randwick, R2", () => {
 
   it("detached: prohibited by the LEP, possible under s 166, never confirmed; semi unaffected", () => {
     const b = site(620, 18.5, { type: "Detached side-by-side" });
-    expect(test(b, DUAL, "permission")).toMatchObject({ result: "unconfirmed", detail: "Prohibited by the LEP, possible under Housing SEPP s 166" });
-    expect([opt(b, DUAL).state, opt(b, DUAL).rules.permission]).toEqual(["marginal", null]);
+    expect(test(b, DUAL, "permission")).toMatchObject({ result: "unconfirmed", detail: expect.stringMatching(/^Prohibited by the LEP, possible under Housing SEPP s 166 – Unconfirmed \(exclusions not all checked: .*pipeline.*Schedule 12/) });
+    expect([opt(b, DUAL).state, opt(b, DUAL).rules.permission]).toEqual(["marginal", expect.objectContaining({ confirmed: false })]);
     expect(test(b, SEMI, "permission")!.result).toBe("pass");
     const x = pathwayInputs(b)!;
     expect(x.site.form).toBe("detached");

@@ -29,6 +29,17 @@ export function markUnconfirmed(
   });
 }
 
+/** Tests whose minimum isn't known yet and was accepted to check later (D3). Unresolved, so the verdict is Marginal at best. */
+export const UNDETERMINED_TESTS = ["siteArea", "subdivision"] as const;
+export type UndeterminedTestId = (typeof UNDETERMINED_TESTS)[number];
+export const NOT_KNOWN = "Not known – check later";
+
+/** Runs last: with no minimum there's nothing to compare, vary or confirm. */
+export function markUndetermined(tests: StandardsTest[], ids: readonly string[] | undefined): StandardsTest[] {
+  if (!ids?.length) return tests;
+  return tests.map((t) => (ids.includes(t.id) ? { id: t.id, label: t.label, status: "unresolved", detail: NOT_KNOWN } : t));
+}
+
 /** Strict check of an optional list of allowed keys; adds an issue per bad entry. */
 export function checkKeyList(value: unknown, allowed: readonly string[], field: string, notAllowed: (k: string) => string, issues: string[]): void {
   if (value === undefined) return;

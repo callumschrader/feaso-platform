@@ -22,7 +22,9 @@ import type { ChecklistEntry, Checks } from "../engine/core/checklist.ts";
 import { riskAllowances, type RiskAllowance } from "../engine/core/risk.ts";
 import { sourceExpired } from "../rules/label.ts";
 import { adoptedRequest, controlKeysOf } from "./adopted.ts";
+import { isNotKnownLater } from "./check-later.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
+import { permissionUnconfirmed } from "./permission-meta.ts";
 import { compsOf, requestPrice } from "./sale-price.ts";
 import { ALL_CONTROL_KEYS, NO_MINIMUM_KEYS, type ControlEntry, type ControlKey, type Json, type SiteBundle, type VariationEntry } from "./types.ts";
 
@@ -137,6 +139,9 @@ export function blankControls(bundle: SiteBundle): ControlKey[] {
   return controlKeysFor(bundle).filter((k) => typeof c[k]?.value !== "number" && !c[k]?.none && !optional(k));
 }
 
+/** Lot size minimums left blank and accepted to check later (D3): "Not known", never a number. */
+export const notKnown = (bundle: SiteBundle): ControlKey[] => blankControls(bundle).filter((k) => isNotKnownLater(bundle, k));
+
 /** The standards test each minimum feeds; left out where the council has no minimum (a site area per dwelling is simply not sent). */
 const NONE_TEST: Partial<Record<ControlKey, string>> = { minLot: "siteArea", minFront: "frontage", minSub: "subdivision" };
 
@@ -210,7 +215,8 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   const siteInput: Record<string, unknown> = {
     siteArea: site.site_area_m2 ?? undefined,
     frontage: site.frontage_m ?? undefined,
-    permit: site.permissibility ?? undefined,
+    // "Permitted" nobody has confirmed is still to check (D3): the verdict is Marginal at best.
+    permit: permissionUnconfirmed(site) ? "Check" : (site.permissibility ?? undefined),
     proposedHeight: proposedHeight === undefined || proposedHeight === null ? DEFAULT_PROPOSED_HEIGHT : proposedHeight,
   };
   for (const k of controlKeysFor(bundle)) siteInput[k] = controls[k]?.value ?? undefined;
@@ -225,6 +231,9 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   // "No minimum": the test is left out, as for a pathway with no such rule. Absent otherwise, so no other request changes.
   const none = controlKeysFor(bundle).flatMap((k) => (controls[k]?.none && NONE_TEST[k] ? [NONE_TEST[k]] : []));
   if (none.length) siteInput.omit = [...new Set([...((siteInput.omit as string[] | undefined) ?? []), ...none])];
+  // Absent unless someone has accepted a blank lot minimum to check later, so no other request changes.
+  const unknown = notKnown(bundle).map((k) => NONE_TEST[k]!);
+  if (unknown.length) siteInput.undetermined = unknown;
 
   return { inputs, site: siteInput, checks: readChecks(site.checks) };
 }

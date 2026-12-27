@@ -36,7 +36,9 @@ import type { FetchFn } from "../planning/arcgis.ts";
 import { distanceM } from "../research/comps.ts";
 import { propertyKey } from "../research/dedupe.ts";
 import { locateSale } from "../research/locate.ts";
-import { NOT_ENTERED, type Json, type SiteBundle, type SiteRow } from "./types.ts";
+import { planHistory } from "./pathway-history.ts";
+import type { PathwayEvaluation } from "../pathways/types.ts";
+import { HISTORY_COLUMNS, NOT_ENTERED, type PathwayHistoryRow, type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
 export type Actor = { userId: string; orgId: string; role: "admin" | "analyst" | "viewer" };
 
@@ -133,6 +135,29 @@ export async function refreshListBlock(db: SupabaseClient, actor: Actor, bundle:
   }
 }
 
+/**
+ * Records a change of the recommended pathway, with what moved it (D3), when
+ * someone who may edit the site opens it (every save reopens the page). A
+ * second person doing the same at once is refused by the unique number.
+ * Returns the bundle with the row added. Never fails the page.
+ */
+export async function recordRecommendation(db: SupabaseClient, actor: Actor, bundle: SiteBundle, ev: PathwayEvaluation | null, now: Date = new Date()): Promise<SiteBundle> {
+  if (!canEdit(actor, bundle.site)) return bundle;
+  try {
+    const plan = planHistory(bundle, ev, sydneyDay(now));
+    if (!plan) return bundle;
+    const res = await db.from("pathway_history").insert({ org_id: bundle.site.org_id, site_id: bundle.site.id, ...plan }).select(HISTORY_COLUMNS).single();
+    if (res.error) {
+      if (res.error.code !== "23505") console.error("pathway history failed:", res.error.code);
+      return bundle;
+    }
+    return { ...bundle, pathwayHistory: [res.data as unknown as PathwayHistoryRow, ...(bundle.pathwayHistory ?? [])] };
+  } catch (e) {
+    console.error("pathway history failed:", e instanceof Error ? e.message : "unknown");
+    return bundle;
+  }
+}
+
 /** Runs a save, turning unexpected errors into a plain message (details only in the server log). */
 export async function runSave<T = SaveResult>(fn: () => Promise<T>): Promise<T | Extract<SaveResult, { ok: false }>> {
   try {
@@ -150,7 +175,8 @@ export async function runSave<T = SaveResult>(fn: () => Promise<T>): Promise<T |
 /** Saves one tab's edits. */
 export function saveEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string, tab: string, raw: unknown, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
-    const loaded = await loadForEdit(db, actor, siteId, token);
+    // Going back to the rules' answer on permissibility reads the planning lookup (D3).
+    const loaded = await (raw && typeof raw === "object" && "permission" in raw ? loadForGate : loadForEdit)(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     // What a tab may change depends on the development type, so parse once the site is loaded.
@@ -452,8 +478,9 @@ export const NOT_CHECK_LATER = "Only an unconfirmed value can be left to check l
 /**
  * "Accept and check later" (D1), or taking it off the list (`on` false). The
  * item is worked out again here, so nothing that must be settled now (a
- * deal-breaker, a failed test, a blank, a difference, a duplicate) can be put
- * off. The value stays unconfirmed: no figure or request changes.
+ * deal-breaker, a failed test, a difference, a duplicate, or a blank other
+ * than a lot size minimum) can be put off. The value stays unconfirmed; only a
+ * lot minimum changes the request, where its test reads "Not known" (D3).
  */
 export function setCheckLater(db: SupabaseClient, actor: Actor, siteId: string, token: string, itemId: string, on: boolean, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {

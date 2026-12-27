@@ -73,21 +73,35 @@ describe("the scaling base (owner, 27 Dec 2026)", () => {
     return ev;
   };
 
-  it("sales more than 25% from the product are never scaled from: not ranked, no RLV, and it says what to enter", async () => {
-    const ev = evaluated(await prince([255, 235, null], 2_650_000));
-    expect(ev.ranking).toEqual([]);
-    expect(ev.options.filter((o) => o.money)).toEqual([]);
-    expect(pathwayLines(ev)).toEqual({ best: "Pathway not ranked – enter the floor area your price is for", unlocks: [], recommended: null });
-    expect(ev.priceBasis).toBe("Prices aren't scaled: enter the floor area your price is for.");
+  it("a typed price with no floor area is for the product's, unconfirmed: it always ranks, and ranks as if that were entered", async () => {
+    const bare = await prince([255, 235, null], 2_650_000);
+    const ev = evaluated(bare);
+    expect(ev.ranking).toEqual(evaluated(sized(bare)).ranking);
+    expect(ev.ranking).toContain("dual_occ_torrens:DA");
+    expect(ev.priceBasis).toContain("your price, $2,650,000 at about 154 m² (the product's floor area, unconfirmed");
+  });
+  it("provisional until 3 confirmed sales are in the price, then not", async () => {
+    const two = evaluated(await prince([255, null], 2_650_000));
+    expect(two.provisional).toBe(true);
+    expect(pathwayLines(two)!.best).toMatch(/^Provisional – until sales evidence\. Recommended: /);
+    const b = await prince([255, 235, null], 2_650_000);
+    expect(evaluated(b).provisional).toBeUndefined();
+    expect(evaluated({ ...b, sales: b.sales.map((s, i) => (i ? s : { ...s, accepted: false })) }).provisional).toBe(true);
   });
   it("entering that floor area ranks it, from the price itself", async () => {
     const ev = evaluated(sized(await prince([255, 235, null], 2_650_000)));
     expect(ev.ranking).toContain("dual_occ_torrens:DA");
     expect(ev.priceBasis).toContain("your price, $2,650,000 at 154 m²");
   });
-  it("a similar-size sale ranks it too; with no price of its own, that's what it asks for", async () => {
-    expect(evaluated(await prince([255, 235, 160], 2_650_000)).priceBasis).toContain("the 1 similar-size sale,");
-    expect(pathwayLines(evaluated(await prince([255, 235, null], 0)))!.best).toBe("Pathway not ranked – add a sale with a floor area within 25% of the product's");
+  it("with no typed price, the floor areas of the sales behind it: similar sizes, else any, else the product's", async () => {
+    const basis = async (gfas: (number | null)[]) => {
+      const ev = evaluated(await prince(gfas, 0));
+      expect(ev.ranking).toContain("dual_occ_torrens:DA");
+      return ev.priceBasis;
+    };
+    expect(await basis([255, 235, 160])).toContain("the 1 similar-size sale,");
+    expect(await basis([255, 235, null])).toContain("the 2 sales with a floor area (none is within 25% of the product's size, so treat it as rough)");
+    expect(await basis([null, null])).toContain("the 2 sales at the product's floor area, 154 m² (unconfirmed: no sale has one recorded)");
   });
 });
 

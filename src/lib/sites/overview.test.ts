@@ -78,8 +78,8 @@ describe("routes", () => {
     expect(quickHref(id, "q-area")).toBe("/sites/abc/quick#q-area");
     expect(fullHref(id, "sales", "sales")).toBe("/sites/abc/full/sales#sales");
     expect(researchHref(id)).toBe("/sites/abc/research");
-    expect(workHref(id, "full")).toBe("/sites/abc/full/pathway");
-    expect(fullHref(id)).toBe("/sites/abc/full/pathway");
+    expect(workHref(id, "full")).toBe("/sites/abc/full/site");
+    expect(fullHref(id)).toBe("/sites/abc/full/site");
     expect(priorHref(id)).toBe("/sites/abc/prior");
     expect(workHref(id, "quick")).toBe("/sites/abc/quick");
   });
@@ -93,7 +93,7 @@ describe("routes", () => {
   });
   it("each stage's page in the tracker; none for offer, acquired, not proceeding", () => {
     expect(stageHref(id, "screening")).toBe("/sites/abc/quick");
-    expect(stageHref(id, "full")).toBe("/sites/abc/full/pathway");
+    expect(stageHref(id, "full")).toBe("/sites/abc/full/site");
     expect(stageHref(id, "prior_to_offer")).toBe("/sites/abc/prior");
     for (const s of ["offer", "acquired", "not_proceeding"]) expect(stageHref(id, s)).toBeNull();
   });
@@ -101,7 +101,8 @@ describe("routes", () => {
     expect(isFullStep("finance")).toBe(true);
     expect(isFullStep("research")).toBe(false);
     expect(isFullStep(undefined)).toBe(false);
-    expect(stepNeighbours("pathway")).toEqual({ back: null, next: "site" });
+    expect(stepNeighbours("site")).toEqual({ back: null, next: "pathway" });
+    expect(stepNeighbours("pathway")).toEqual({ back: "site", next: "product" });
     expect(stepNeighbours("sales")).toEqual({ back: "product", next: "costs" });
     expect(stepNeighbours("finance")).toEqual({ back: "costs", next: null });
   });

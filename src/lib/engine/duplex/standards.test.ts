@@ -25,6 +25,18 @@ describe("duplexStandards", () => {
     expect(duplexStandards(site, 150).map((t) => t.detail)).toEqual(["R2 Low Density", "600 / 450 m²", "15 / 12 m", "300 / 360 m²", "8.5 / 9.5 m", "300 / 250 m²"]);
   });
 
+  it("undetermined: a lot minimum nobody knows is unresolved, needs no figure, and changes nothing else (D3)", () => {
+    const { minLot: _a, minSub: _b, ...rest } = site;
+    void [_a, _b];
+    const s = validateDuplexSite({ ...rest, undetermined: ["siteArea", "subdivision"], unconfirmed: ["siteArea"] } as never);
+    const t = duplexStandards(s, 150);
+    for (const id of ["siteArea", "subdivision"]) expect(t.find((x) => x.id === id)).toEqual({ id, label: expect.any(String), status: "unresolved", detail: "Not known – check later" });
+    expect(t.filter((x) => x.status === "pass").map((x) => x.id)).toEqual(["permissibility", "frontage", "height"]); // the FSR rests on the unconfirmed area
+    expect(validateDuplexSite(site)).not.toHaveProperty("undetermined");
+    expect(() => validateDuplexSite({ ...site, undetermined: ["fsr"] } as never)).toThrow(EngineInputError);
+    expect(() => validateDuplexSite(rest as never)).toThrow(EngineInputError);
+  });
+
   it("maps permissibility to pass, fail or unresolved", () => {
     expect(status({ ...site, permit: "Prohibited" }).permissibility).toBe("fail");
     expect(status({ ...site, permit: "Check" }).permissibility).toBe("unresolved");

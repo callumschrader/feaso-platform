@@ -285,12 +285,19 @@ Optional site keys for the duplex module, sent only after a pathway is adopted. 
 - `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal.
 - **Price on adopting:** adopting never changes the price (Package D2, 27 Dec 2026; before that it wrote a scaled one). See "Sale price" below.
 
+### Planning outputs (Package D3, approved 27 Dec 2026)
+
+- **Permissibility unconfirmed:** "Permitted" that nobody has confirmed is sent as `permit: "Check"`, so the test is unresolved and the verdict is Marginal at best. Values with no entry in `field_meta` still count as confirmed, so existing requests don't move.
+- `undetermined` (site input, both modules; `siteArea`, `subdivision`): a lot size minimum nobody knows yet, left blank and accepted to check later. No minimum is needed; the test is unresolved with the detail "Not known – check later", whatever variation or unconfirmed mark it would have had. Never a number, never 0. Absent unless used: no other request or result changes, so no `ENGINE_VERSION` bump.
+
 ### Sale price (Package D2, owner's option A, 27 Dec 2026)
 
 `src/lib/pathways/price.ts` and `src/lib/sites/sale-price.ts`. The engine still reads `priceOverride`, else the plain median (§3).
 - **Similar size:** a floor area within 25% of the dwelling's.
 - **Median-adjusted price** (only once someone chooses it): with 3 or more similar-size sales in the price, their median adjusted price × (dwelling floor area ÷ their median floor area)^0.75, rounded to the dollar and sent as `priceOverride`. With fewer, the plain median, labelled as such and never scaled.
-- **Comparing pathways:** options have different floor areas, so each is priced at base price × (option floor area ÷ base floor area)^0.75, labelled "Assumed, for comparison only". The base is the typed price at the floor area recorded with it, else the median adjusted price of the sales in the price whose floor areas are within 25% of the product's, at their median floor area; **never the product's default size**. With neither, options aren't ranked. Where the site's own price differs, the RLV at that price is shown too.
+- **Comparing pathways:** options have different floor areas, so each is priced at base price × (option floor area ÷ base floor area)^0.75, labelled "Assumed, for comparison only". The base (owner, 27 Dec 2026, replacing D2's "never the product's size"): a typed price at the floor area recorded with it, else at the product's floor area when the price was set, unconfirmed. With no typed price, the median adjusted price of the sales in the price at their median floor area: those within 25% of the product's, else every sale with a floor area (rough), else all the sales at the product's floor area (unconfirmed). A missing floor area never stops the ranking; only having no price does. Sales of another size are never used to offer a price.
+- **Provisional:** until 3 confirmed sales are in the price or an appraisal supports it, the ranking is labelled "Provisional – until sales evidence". A label only: nothing in the calculation changes.
+- **Own price beside it:** where the site's own price differs, the RLV at that price is shown too.
 - **Close calls:** options whose RLV is within 2% of the best option's are "Too close to call".
 - 0.75 is `organisations.defaults.pathways.priceElasticity` when set.
 

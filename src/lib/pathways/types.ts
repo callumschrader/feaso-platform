@@ -51,6 +51,10 @@ export type PathwaySite = {
   form: "attached" | "detached" | null;
   /** Car spaces per dwelling. */
   cars: number;
+  /** The council area, e.g. "INNER WEST"; null when it isn't known. */
+  lga?: string | null;
+  /** What a person or an applied s10.7 has settled about permissibility (D3). `confirmed`: someone checked the s 164 exclusions the maps can't answer. */
+  permission?: { confirmed?: boolean; certificate?: "Permitted" | "Prohibited" | null };
   /** Streets the site adjoins, for the council's major road list. */
   roads?: SiteRoads | null;
   /** Lots in the street, if a survey of them exists (Inner West lot pattern): the counted ones only. */
@@ -82,8 +86,8 @@ export type PathwayMoney = {
   elasticity: number;
   /** The price the comparison scales from, at the floor area it's really for (D2); null when none is known. */
   base: PriceBase | null;
-  /** The site uses its own typed price: with no base, its floor area is what's missing. */
-  own?: boolean;
+  /** No sales evidence yet: the ranking rests on the Quick screen's price, so it's labelled provisional. */
+  provisional?: boolean;
 };
 
 /**
@@ -124,7 +128,7 @@ export type OptionRules = {
   /** What the frontage minimum is measured on; "width" at `setbackM` from the street. */
   frontageBasis: "whole" | "each" | "width" | null;
   setbackM: number | null;
-  /** The pack's answer on whether the pathway is permitted, only where it confirms that it is; null where it's silent, unverified, or relies on Housing SEPP s 166. */
+  /** Whether the pathway is permitted, when it is: by the LEP or Housing SEPP s 166 (D3). Null when it isn't, or isn't known. */
   permission: { value: "Permitted"; source: string; confirmed: boolean } | null;
   /** A floor area formula in place of an FSR (complying development). */
   floorFormula: { perM2: number; plus: number; maxLot: number | null; above: number | null; carSpace: number } | null;
@@ -174,6 +178,8 @@ export type PathwayEvaluation =
       unlocks: Unlock[];
       /** Why nothing is ranked, or null. */
       unranked: string | null;
+      /** Ranked before there's sales evidence behind the price. */
+      provisional?: true;
       priceBasis: string;
       assumptions: string[];
     };

@@ -14,15 +14,16 @@ import { CHECKLIST_ITEMS, type ChecklistEntry } from "../engine/core/checklist.t
 import { defaultPhase, ISSUE_NOTE_MIN, MAX_RISK_MONTHS, RISK_PHASES } from "../engine/core/risk.ts";
 import { SALES_TIMINGS } from "../engine/core/types.ts";
 import { DUPLEX_TITLES, DUPLEX_TYPES, POOLS, QUALITIES, type DuplexProduct, type ProductLines } from "../engine/duplex/product.ts";
-import { PERMISSIBILITY } from "../engine/duplex/standards.ts";
 import { MAX_TOWNHOUSES, MIN_TOWNHOUSES } from "../engine/townhouses/product.ts";
 import { isPackSource, recheckedSource, sourceExpired, sydneyDay } from "../rules/label.ts";
 import { APP_DEV_TYPES, configFor, devTypeOf, duplexRatesFrom, productFromJson, productIssues, type AppDevType } from "./dev-types.ts";
 import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_TEXT, CONFIRMABLE_FACTS, LMR_TEXT, readFacts, USER_AUTHORITIES, writeFacts } from "./facts.ts";
-import { FIELD_META_KEYS, META_COLUMN, readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
+import { BY_HAND, FIELD_META_KEYS, META_COLUMN, readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { hash53 } from "./results.ts";
 import { ASSUMED_PREFIX } from "../pathways/price.ts";
+import { permissibilityOf } from "./pathways.ts";
+import { certificateAnswer } from "./permission-meta.ts";
 import { choosePrice, productGfa, suggestPrice, type PriceEntry } from "./sale-price.ts";
 import { NO_MINIMUM, NO_MINIMUM_KEYS, NOT_ENTERED, type ControlKey, type Json, type SaleRow, type SiteBundle } from "./types.ts";
 
@@ -51,7 +52,7 @@ export const SITE_FLAG_FIELDS = ["site_area_accepted", "frontage_accepted"] as c
 export const SITE_SOURCE_FIELDS = ["site_area_source", "frontage_source"] as const;
 type SiteFlagField = (typeof SITE_FLAG_FIELDS)[number];
 type SiteSourceField = (typeof SITE_SOURCE_FIELDS)[number];
-type SiteField = SiteTextField | SiteNumberField | SiteFlagField | SiteSourceField | "permissibility";
+type SiteField = SiteTextField | SiteNumberField | SiteFlagField | SiteSourceField;
 
 /** `none`: "No minimum (council has none)"; the value is null, the source says where, and it counts as Confirmed. */
 export type ControlDraft = { value: number | null; source: string | null; accepted: boolean; none?: true };
@@ -95,9 +96,13 @@ export type SiteEdit = {
   facts?: FactsEdit;
   /** The Confirmed tick on the floor area an adopted pathway set (P4). */
   adoptedGfa?: boolean;
+  /** Permissibility is worked out (D3): a person may only override it, with a reason, or go back to the rules' answer. */
+  permission?: PermissionEdit;
   /** The sale price's choice (D2). "assumed" takes the suggested price, worked out again here. */
   price?: PriceEdit;
 };
+
+export type PermissionEdit = { choice: "rules" } | { choice: "override"; value: "Permitted" | "Prohibited"; reason: string };
 
 export type PriceEdit = { choice: "median" } | { choice: "assumed" } | { choice: "typed"; price: number; gfa: number | null; reason: string | null };
 
@@ -112,8 +117,7 @@ export type FactsEdit = {
 /** Who saves and when: stamped on facts the user records (set on the server; absent in the browser preview). */
 export type EditContext = { userId: string | null; at: string | null };
 
-/** Source recorded when someone changes a researched value by hand. */
-export const BY_HAND = "Entered by hand";
+export { BY_HAND };
 
 /** A field_sources entry for a value someone typed in. */
 export const handSource = (ctx: EditContext): Json => ({ source: BY_HAND, at: ctx.at, by: ctx.userId });
@@ -180,12 +184,12 @@ export const TAB_INPUTS: Record<EditTab, readonly string[]> = {
 
 const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
   // Lot / DP comes from the lookup or an applied document, never by hand (D1).
-  site: [...SITE_TEXT_FIELDS.filter((k) => k !== "lot_dp"), ...SITE_NUMBER_FIELDS, ...SITE_FLAG_FIELDS, ...SITE_SOURCE_FIELDS, "permissibility"],
+  site: [...SITE_TEXT_FIELDS.filter((k) => k !== "lot_dp"), ...SITE_NUMBER_FIELDS, ...SITE_FLAG_FIELDS, ...SITE_SOURCE_FIELDS],
   product: [],
   sales: [],
   costs: [],
   finance: [],
-  quick: ["address", "zone", "site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS, "permissibility"],
+  quick: ["address", "zone", "site_area_m2", "frontage_m", ...SITE_FLAG_FIELDS],
 };
 
 const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: boolean; sales: boolean; fieldMeta: boolean; facts: boolean }> = {
@@ -197,7 +201,7 @@ const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: 
   quick: { controls: false, checks: false, product: true, sales: false, fieldMeta: true, facts: false },
 };
 
-const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
+const SITE_LABELS: Record<SiteField, string> = {
   name: "Nickname",
   address: "Address",
   council: "Council / LEP",
@@ -211,8 +215,6 @@ const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
   site_area_source: "Site area source",
   frontage_source: "Frontage source",
 };
-
-const siteLabel = (f: SiteField, devType: AppDevType) => (f === "permissibility" ? `${configFor(devType).useName} permitted` : SITE_LABELS[f]);
 
 export const MAX_SALES = 200;
 const MAX_TEXT = 200;
@@ -370,6 +372,7 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
       (k === "fieldMeta" && parts.fieldMeta) ||
       (k === "facts" && parts.facts) ||
       (k === "adoptedGfa" && t === "site") ||
+      (k === "permission" && (t === "site" || t === "quick")) ||
       (k === "price" && (t === "sales" || t === "quick"));
     if (!allowed) errors.push(`This tab can't change "${k}"`);
   }
@@ -384,14 +387,11 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
           errors.push(`This tab can't change "${k}"`);
           continue;
         }
-        const label = siteLabel(f, devType);
+        const label = SITE_LABELS[f];
         if ((SITE_NUMBER_FIELDS as readonly string[]).includes(f)) site[f] = number(v, label, errors, { max: 1e6 });
         else if ((SITE_FLAG_FIELDS as readonly string[]).includes(f)) {
           if (typeof v !== "boolean") errors.push(`${label}: must be yes or no`);
           site[f] = v === true;
-        } else if (f === "permissibility") {
-          if (v !== null && !(PERMISSIBILITY as readonly unknown[]).includes(v)) errors.push(`${label}: must be one of ${PERMISSIBILITY.join(", ")}`);
-          site[f] = (v as string | null) ?? null;
         } else {
           site[f] = text(v, label, errors);
         }
@@ -457,6 +457,11 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
     else out.adoptedGfa = raw.adoptedGfa;
   }
 
+  if (raw.permission !== undefined) {
+    const p = parsePermission(raw.permission, configFor(devType).useName, errors);
+    if (p) out.permission = p;
+  }
+
   if (raw.price !== undefined) {
     const p = parsePrice(raw.price, t === "sales", errors);
     if (p) out.price = p;
@@ -500,10 +505,44 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
   return errors.length ? { ok: false, errors } : { ok: true, value: out };
 }
 
+export const PERMISSION_REASON_MIN = 3;
+export const PERMISSION_REASON_MAX = 300;
+
+function parsePermission(raw: unknown, use: string, errors: string[]): PermissionEdit | null {
+  const label = `${use} permitted`;
+  if (isObj(raw) && raw.choice === "rules") return { choice: "rules" };
+  if (!isObj(raw) || raw.choice !== "override" || (raw.value !== "Permitted" && raw.value !== "Prohibited")) {
+    errors.push(`${label}: choose Permitted or Prohibited`);
+    return null;
+  }
+  const before = errors.length;
+  const reason = text(raw.reason, `${label}, reason`, errors, PERMISSION_REASON_MAX);
+  if (errors.length === before && (!reason || reason.length < PERMISSION_REASON_MIN)) errors.push(`${label}: give the reason for overriding, e.g. who confirmed it and when`);
+  return errors.length > before ? null : { choice: "override", value: raw.value, reason: reason! };
+}
+
+/** The site's answer replaced by a person's, or by what the rules give now. An applied certificate's own answer is kept either way. */
+function permissionAfterEdit(bundle: SiteBundle, e: PermissionEdit, ctx: EditContext): { permissibility: string; field_meta: Json } {
+  const meta = readFieldMeta(bundle.site.field_meta);
+  const answer = certificateAnswer(bundle.site);
+  const certificate = meta.fields.permissibility?.certificate ?? (answer ? { answer, source: meta.fields.permissibility?.source ?? null, at: meta.fields.permissibility?.at ?? null } : undefined);
+  const kept = certificate ? { certificate } : {};
+  if (e.choice === "override") {
+    meta.fields.permissibility = { source: BY_HAND, sourceUrl: null, accepted: true, runId: null, at: ctx.at, override: { reason: e.reason, by: ctx.userId, at: ctx.at }, ...kept };
+    return { permissibility: e.value, field_meta: writeFieldMeta(meta) };
+  }
+  // Without the person's answer, so nothing of it counts towards the rules'.
+  delete meta.fields.permissibility;
+  if (certificate) meta.fields.permissibility = { source: null, sourceUrl: null, accepted: false, runId: null, at: null, ...kept };
+  const a = permissibilityOf({ ...bundle, site: { ...bundle.site, permissibility: null, field_meta: writeFieldMeta(meta) } }, ctx.at ? sydneyDay(new Date(ctx.at)) : undefined);
+  if (a && a.value !== "Check") meta.fields.permissibility = { source: a.source, sourceUrl: null, accepted: a.confirmed, runId: null, at: ctx.at, ...kept };
+  return { permissibility: a?.value ?? "Check", field_meta: writeFieldMeta(meta) };
+}
+
 const PRICE_LABEL = "Sale price per dwelling";
 export const PRICE_REASON_MAX = 200;
 
-/** The sale price's choice (D2). `strict`: the Sales step wants the floor area and the reason; the Quick screen only the price. */
+/** The sale price's choice (D2). `strict`: the Sales step wants the reason too. No floor area = the product's, not yet accepted (D3). */
 function parsePrice(raw: unknown, strict: boolean, errors: string[]): PriceEdit | null {
   if (isObj(raw) && raw.choice === "median") return { choice: "median" };
   if (isObj(raw) && raw.choice === "assumed" && strict) return { choice: "assumed" };
@@ -517,7 +556,6 @@ function parsePrice(raw: unknown, strict: boolean, errors: string[]): PriceEdit 
   const reason = text(raw.reason, "Reason for the price", errors, PRICE_REASON_MAX);
   if (errors.length === before && !price) errors.push(`${PRICE_LABEL}: enter the price`);
   if (strict && errors.length === before) {
-    if (gfa === null) errors.push("Floor area the price is for: enter it, so the price can be compared with other sizes");
     if (!reason || reason.length < 3) errors.push("Reason for the price: say where it comes from");
   }
   // Those words mark a price the app worked out.
@@ -693,6 +731,7 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
   if (edit.checks) patchSite("checks", edit.checks);
   const meta = metaAfterEdit(bundle.site, site, edit);
   if (meta) patchSite("field_meta", meta);
+  if (edit.permission) for (const [k, v] of Object.entries(permissionAfterEdit({ ...bundle, site }, edit.permission, ctx))) patchSite(k, v);
   if (edit.facts) {
     const facts = factsAfterEdit(site, edit.facts, ctx, issues);
     if (facts) patchSite("facts", facts);

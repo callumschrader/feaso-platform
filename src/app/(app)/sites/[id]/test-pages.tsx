@@ -12,6 +12,14 @@ import { duplexBeds, readPlanningRun, ruleSiteOf, siteAreaOf } from "@/lib/sites
 import { evaluateSite, type StoredResults } from "@/lib/sites/results";
 import type { FullStep } from "@/lib/sites/routes";
 import type { SiteBundle } from "@/lib/sites/types";
+import { adoptionView } from "@/lib/sites/adopt";
+import { councilChecks } from "@/lib/sites/pathways";
+import { historyLines } from "@/lib/sites/pathway-history";
+import { readResearchRun } from "@/lib/sites/research-run-view";
+import { AdoptionProvider } from "./pathway-adopt";
+import { PathwayStep } from "./pathway-step";
+import { PathwaysPanel } from "./pathways-panel";
+import { ResearchRunPanel } from "./research-panel";
 import { LiveStage } from "./live-stage";
 import { CostsPanel, FinancePanel, ProductPanel, QuickInputs, SalesPanel, SitePanel } from "./panels";
 import { PlanningPanel } from "./planning-panel";
@@ -46,17 +54,26 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
   const results = resultsOf(b);
   const inputs = buildEngineRequest(b).inputs as Record<string, unknown>;
   const full = path.match(/\/full\/([a-z]+)$/);
-  if (full?.[1] === "pathway") return [readFileSync(join(process.cwd(), "src/app/(app)/sites/[id]/pathway-step.tsx"), "utf8")];
+  // As site-chrome.tsx and full/[step]/page.tsx: the real step, never its source (an id in a branch that isn't shown can't be landed on).
+  const pathwayStep = (editable: boolean) => {
+    const stage = stageOf(b);
+    const view = adoptionView(b, stage.evaluation, { editable });
+    return (
+      <AdoptionProvider view={view} siteId={id} token="t">
+        <PathwayStep siteId={id} devType={b.scenario?.dev_type ?? null} stage={stage} author adopted={view?.adopted?.label ?? null} history={historyLines(b)} />
+      </AdoptionProvider>
+    );
+  };
   if (full) {
     const step = full[1] as FullStep;
     // As full/[step]/page.tsx: the Sales step's appraisal section.
     const appraisal = <AppraisalRow bundle={b} people={{}} />;
-    const editor = withLive(b, <SiteWorkspace bundle={b} token="t" view="full" step={step} results={results} source="saved" stale={false} planning={null} pathway={<div id="pathway-options" />} appraisal={appraisal} />);
+    const editor = withLive(b, <SiteWorkspace bundle={b} token="t" view="full" step={step} results={results} source="saved" stale={false} planning={null} pathway={step === "pathway" ? pathwayStep(true) : null} appraisal={appraisal} />);
     const panel = { bundle: b, inputs, proposedHeight: 8.5, results };
     const Panel = { site: SitePanel, product: ProductPanel, costs: CostsPanel, finance: FinancePanel, pathway: null, sales: null }[step];
     // As full/[step]/page.tsx: the read-only Finance step has the results section after the panel.
     const readOnly =
-      step === "sales" ? withLive(b, <><SalesPanel {...panel} canSeeLicensed />{appraisal}</>) : step === "finance" ? withLive(b, <><FinancePanel {...panel} /><section id="results" /></>) : Panel ? withLive(b, <Panel {...panel} />) : "";
+      step === "pathway" ? withLive(b, pathwayStep(false)) : step === "sales" ? withLive(b, <><SalesPanel {...panel} canSeeLicensed />{appraisal}</>) : step === "finance" ? withLive(b, <><FinancePanel {...panel} /><section id="results" /></>) : Panel ? withLive(b, <Panel {...panel} />) : "";
     return readOnly ? [editor, readOnly] : [editor];
   }
   if (path === `/sites/${id}/quick`) {
@@ -67,11 +84,24 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
       withLive(b, <>{planning(false)}<QuickInputs bundle={b} inputs={inputs} proposedHeight={8.5} results={results} /><aside id="results" /></>),
     ];
   }
+  if (path === `/sites/${id}/research`) {
+    // As research/page.tsx.
+    return [true, false].map((editable) =>
+      withLive(
+        b,
+        <>
+          <PlanningPanel siteId={id} token="t" view={readPlanningRun(b.planning, undefined, siteAreaOf(b.site), duplexBeds(b), ruleSiteOf(b))} editable={editable} hasAddress={!!b.site.address?.trim()} />
+          <PathwaysPanel evaluation={stageOf(b).evaluation} />
+          <ResearchRunPanel siteId={id} token="t" view={readResearchRun(b.researchRun ?? null, b.sales)} editable={editable} hasAddress={!!b.site.address?.trim()} council={councilChecks(b)} available lookupAgeDays={null} notice={undefined} legacy={null} />
+        </>,
+      ),
+    );
+  }
   throw new Error(`no renderer for ${path}`);
 }
 
 const idsOf = new Map<string, Set<string>>();
-/** ids set literally in a page's own source files (Research, Prior to offer, a document review). */
+/** ids set literally in Prior to offer's source files: its page loads its own rows, so it isn't rendered here. */
 export function sourceIds(dir: string): Set<string> {
   const was = idsOf.get(dir);
   if (was) return was;
@@ -92,7 +122,7 @@ export function landing(b: SiteBundle): (href: string) => string | null {
     // A document's review is a page of its own.
     if (/\/prior\/[^/]+$/.test(path)) return null;
     if (!anchor) return `${href} has no anchor`;
-    const other = path === `/sites/${id}/research` ? "research" : path === `/sites/${id}/prior` ? "prior" : null;
+    const other = path === `/sites/${id}/prior` ? "prior" : null;
     if (other) return sourceIds(other).has(anchor) ? null : `no id="${anchor}" on the ${other} page`;
     if (!pages.has(path)) pages.set(path, pageHtml(b, path));
     const missing = pages.get(path)!.flatMap((html, i) => (html.includes(`id="${anchor}"`) ? [] : [i ? "read-only view" : "editor"]));

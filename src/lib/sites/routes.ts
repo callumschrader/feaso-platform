@@ -3,7 +3,7 @@
  *
  *   /sites/[id]                 overview
  *   /sites/[id]/quick           quick screen (editor or read-only)
- *   /sites/[id]/full/[step]     full feasibility steps (A2): pathway, site, product, sales, costs, finance
+ *   /sites/[id]/full/[step]     full feasibility steps (A2; order D3): site, pathway, product, sales, costs, finance
  *   /sites/[id]/prior           prior to offer; /prior/[runId] reviews one document's findings (C1)
  *   /sites/[id]/research        planning lookup and Claude research
  *
@@ -12,7 +12,9 @@
  */
 
 export type FullStep = "pathway" | "site" | "product" | "sales" | "costs" | "finance";
-export const FULL_STEPS: readonly FullStep[] = ["pathway", "site", "product", "sales", "costs", "finance"];
+/** The pathway follows the planning facts it's worked out from (owner, 27 Dec 2026). */
+export const FULL_STEPS: readonly FullStep[] = ["site", "pathway", "product", "sales", "costs", "finance"];
+const FIRST_STEP = FULL_STEPS[0];
 export const STEP_LABELS: Record<FullStep, string> = {
   pathway: "Pathway",
   site: "Site and planning",
@@ -27,7 +29,7 @@ const hash = (anchor?: string) => (anchor ? `#${anchor}` : "");
 
 export const siteHref = (id: string) => base(id);
 export const quickHref = (id: string, anchor?: string) => `${base(id)}/quick${hash(anchor)}`;
-export const fullHref = (id: string, step: FullStep = "pathway", anchor?: string) => `${base(id)}/full/${step}${hash(anchor)}`;
+export const fullHref = (id: string, step: FullStep = FIRST_STEP, anchor?: string) => `${base(id)}/full/${step}${hash(anchor)}`;
 export const priorHref = (id: string, anchor?: string) => `${base(id)}/prior${hash(anchor)}`;
 /** Reviewing what one document said (C1). */
 export const documentHref = (id: string, runId: string) => `${base(id)}/prior/${encodeURIComponent(runId)}`;
@@ -127,7 +129,7 @@ export function stepCounts(items: readonly { field: string }[]): Record<FullStep
  * results). Stages with no page of their own open the overview.
  */
 export function openHref(id: string, status: string, step: FullStep | null): string {
-  return status === "full" ? fullHref(id, step ?? "pathway") : (stageHref(id, status) ?? siteHref(id));
+  return status === "full" ? fullHref(id, step ?? FIRST_STEP) : (stageHref(id, status) ?? siteHref(id));
 }
 
 /**

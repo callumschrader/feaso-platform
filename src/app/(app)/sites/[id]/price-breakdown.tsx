@@ -60,7 +60,7 @@ export function PriceBreakdown({ bundle, people, unsaved = false, summary }: { b
         )}
         {line("Median", (summary ? summary.median : b.median) ? money(summary ? summary.median : b.median) : "—", "median")}
         {line("Scaling", summary && b.basis === "Plain median of the sales" ? "Worked out from sales not all shown here" : b.scaling, "scaling")}
-        {line("Floor area the price is for", b.gfa ? `${Math.round(b.gfa)} m²` : "Not recorded", "gfa")}
+        {line("Floor area the price is for", b.gfa ? `${b.gfaConfirmed ? "" : "About "}${Math.round(b.gfa)} m²${b.gfaConfirmed ? "" : ", the product's: unconfirmed until accepted or changed beside the price"}` : "Not recorded", "gfa")}
         {line(
           "Set by",
           unsaved ? (

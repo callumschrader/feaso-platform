@@ -24,6 +24,15 @@ describe("townhouseStandards", () => {
     expect(run(site).map((t) => t.detail)).toEqual(["R3 Medium Density", "1000 / 700 m²", "250 / 200 m²", "20 / 15 m", "600 / 600 m²", "8.5 / 9.5 m"]);
   });
 
+  it("undetermined: a lot minimum nobody knows is unresolved (D3)", () => {
+    const { minLot: _a, ...rest } = site;
+    void _a;
+    const s = validateTownhouseSite({ ...rest, title: "Torrens", minSub: undefined, undetermined: ["siteArea", "subdivision"] } as never);
+    const t = townhouseStandards(s, 150, 4);
+    for (const id of ["siteArea", "subdivision"]) expect(t.find((x) => x.id === id)).toMatchObject({ status: "unresolved", detail: "Not known – check later" });
+    expect(validateTownhouseSite(site)).not.toHaveProperty("undetermined");
+  });
+
   it("omit leaves out tests the council has no minimum for, and their minimums aren't needed", () => {
     const { minLot, minFront, ...rest } = site;
     void minLot;

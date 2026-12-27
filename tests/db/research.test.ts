@@ -105,7 +105,7 @@ describe("a research run", () => {
     for (const [k, value] of [["maxFSR", 0.5], ["minLot", 600], ["minFront", 15]] as const) {
       expect(controls[k]).toMatchObject({ value, accepted: true, source: expect.stringContaining("From rule pack CB-Area2") });
     }
-    expect(s).toMatchObject({ permissibility: "Check", frontage_m: 14.02, frontage_accepted: false, research_status: "done" });
+    expect(s).toMatchObject({ permissibility: "Permitted", frontage_m: 14.02, frontage_accepted: false, research_status: "done" });
     expect(readFieldMeta(s.field_meta as never).checks["Significant trees / tree controls"].accepted).toBe(false);
 
     const proposals = readProposals((await runRow(run.runId)).proposals as never);
@@ -115,7 +115,7 @@ describe("a research run", () => {
     const c = (await runRow(run.runId)).step_claude as { pack: string; issues: string[]; output: { controls: object; gaps: string[] } };
     expect(c.pack).toBe("CB-Area2");
     expect(c.output.controls).toEqual({});
-    expect(c.output.gaps[0]).toMatch(/^Permissibility: never filled from a rule pack/);
+    expect(c.output.gaps.join(" ")).not.toMatch(/Permissibility/); // worked out by the lookup (D3)
     expect(c.issues).toContainEqual(expect.stringMatching(/^Height: dropped, the rule pack/));
     const sent = claude.requests.find((q) => kindOf(q) === "planning")!.messages[0].content as string;
     expect(sent).toContain("Rule pack (already known");

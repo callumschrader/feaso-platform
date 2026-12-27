@@ -7,6 +7,9 @@
 import { AUTHORITIES, type Authority } from "./facts.ts";
 import type { Json, SiteRow } from "./types.ts";
 
+/** Source recorded when someone changes a researched value by hand. */
+export const BY_HAND = "Entered by hand";
+
 export const FIELD_META_KEYS = ["zone", "permissibility", "council", "lotDp", "location", "pathway"] as const;
 export type FieldMetaKey = (typeof FIELD_META_KEYS)[number];
 
@@ -19,7 +22,21 @@ export const META_COLUMN: Record<Exclude<FieldMetaKey, "location">, keyof SiteRo
   pathway: "pathway",
 };
 
-export type MetaEntry = { source: string | null; sourceUrl: string | null; accepted: boolean; runId: string | null; at: string | null; /** Set when a document gave the value (C1): a weaker source's difference is then settled. */ authority?: Authority };
+export type MetaEntry = { source: string | null; sourceUrl: string | null; accepted: boolean; runId: string | null; at: string | null; /** Set when a document gave the value (C1): a weaker source's difference is then settled. */ authority?: Authority } & PermissionMeta;
+
+/** Permissibility only (D3): a person's own answer with its reason, and what an applied s10.7 certificate says about dual occupancy. */
+export type PermissionMeta = {
+  override?: { reason: string; by: string | null; at: string | null };
+  certificate?: { answer: "Permitted" | "Prohibited"; source: string | null; at: string | null };
+};
+
+function permissionMeta(v: Record<string, unknown>): PermissionMeta {
+  const { override: o, certificate: c } = v;
+  return {
+    ...(isObj(o) && str(o.reason) ? { override: { reason: str(o.reason)!, by: str(o.by), at: str(o.at) } } : {}),
+    ...(isObj(c) && (c.answer === "Permitted" || c.answer === "Prohibited") ? { certificate: { answer: c.answer, source: str(c.source), at: str(c.at) } } : {}),
+  };
+}
 
 export type FieldMeta = { fields: Partial<Record<FieldMetaKey, MetaEntry>>; checks: Record<string, MetaEntry> };
 
@@ -33,7 +50,7 @@ const httpUrl = (v: unknown): string | null => {
 function entry(v: unknown): MetaEntry | null {
   if (!isObj(v)) return null;
   const authority = AUTHORITIES.find((a) => a === v.authority);
-  return { source: str(v.source), sourceUrl: httpUrl(v.sourceUrl), accepted: v.accepted !== false, runId: str(v.runId), at: str(v.at), ...(authority ? { authority } : {}) };
+  return { source: str(v.source), sourceUrl: httpUrl(v.sourceUrl), accepted: v.accepted !== false, runId: str(v.runId), at: str(v.at), ...(authority ? { authority } : {}), ...permissionMeta(v) };
 }
 
 export function readFieldMeta(json: Json | undefined): FieldMeta {

@@ -35,7 +35,7 @@ describe("the list block", () => {
     expect(r.list).toMatchObject({
       version: LIST_VERSION,
       toResolve: stage.resolve.count,
-      step: "pathway",
+      step: "site",
       pathway: { key: "dual_occ_torrens:DA", label: "Dual occupancy + Torrens (DA)" },
       packId: "CB-Area2",
     });

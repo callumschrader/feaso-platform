@@ -7,7 +7,9 @@
  * itself stays unconfirmed, so the verdict is Marginal at best and the engine
  * request doesn't move.
  *
- * Only unconfirmed values. Never a deal-breaker, a failed test, a blank, an
+ * Only unconfirmed values, and (D3, owner 27 Dec 2026) a blank lot size
+ * minimum, which then reads "Not known – check later", never a number, and
+ * holds the verdict at Marginal. Never a deal-breaker, a failed test, any other blank, an
  * undecided difference or a duplicate; nor a single sale, which is settled on
  * the Sales step. The price itself can be (D2): the item opens again when the
  * price or the product's floor area changes.
@@ -42,7 +44,17 @@ export function readCheckLater(json: unknown): Record<string, CheckLaterEntry> {
   return out;
 }
 
+/** The minimums that can be left as not known. */
+export const LOT_SIZE_KEYS = ["minLot", "minSub"] as const;
+const isLotSizeGap = (i: Pick<ResolveItem, "id" | "group" | "field">) => i.group === "gaps" && (LOT_SIZE_KEYS as readonly string[]).includes(i.field) && i.id === `gaps:${i.field}`;
+
+/** A blank lot size minimum someone accepted to check later. Entering a value, or "no minimum", ends it. */
+export function isNotKnownLater(bundle: SiteBundle, key: string): boolean {
+  return isCheckLater(bundle, { id: `gaps:${key}`, group: "gaps", field: key });
+}
+
 export function canCheckLater(i: Pick<ResolveItem, "id" | "group" | "field">): boolean {
+  if (isLotSizeGap(i)) return true;
   return i.group === "unconfirmed" && i.id.startsWith("unconfirmed:") && (i.field !== "sales" || i.id === PRICE_EVIDENCE_ITEM);
 }
 

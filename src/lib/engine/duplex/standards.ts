@@ -13,10 +13,12 @@
  * - `omit`: tests the pathway has no rule for (their minimums aren't needed);
  * - `frontageBasis`: what `frontage` and `minFront` measure;
  * - `maxGfa`: a floor area limit (m², both dwellings) in place of the FSR (CDC);
+ * - `undetermined`: a lot minimum nobody knows yet, accepted to check later
+ *   (D3): its test is unresolved, "Not known – check later";
  * - `assumed`: the floor area or price came from the adopted pathway and isn't
  *   confirmed, so the verdict is at best Marginal.
  */
-import { checkKeyList, markUnconfirmed, markVariations } from "../core/standards-marks.ts";
+import { checkKeyList, markUnconfirmed, markUndetermined, markVariations, UNDETERMINED_TESTS, type UndeterminedTestId } from "../core/standards-marks.ts";
 import { EngineInputError } from "../core/validate.ts";
 import type { StandardsTest, TestStatus } from "../core/verdict.ts";
 
@@ -49,6 +51,8 @@ export interface DuplexSite {
   pathway?: "semi_torrens";
   /** Tests that don't apply to the adopted pathway. */
   omit?: OmittableTestId[];
+  /** Tests whose minimum isn't known, accepted to check later (D3); absent = none. */
+  undetermined?: UndeterminedTestId[];
   /** "each": each lot's half of the frontage. "width": `frontage` is the width at the building line. Absent: the whole frontage. */
   frontageBasis?: FrontageBasis;
   /** Most floor area allowed, both dwellings (m²); replaces the FSR. */
@@ -97,7 +101,8 @@ export function validateDuplexSite(x: unknown): DuplexSite {
   const s = x as Record<string, unknown>;
   const issues: string[] = [];
   const omitted = Array.isArray(s.omit) ? (s.omit as unknown[]) : [];
-  const notNeeded = new Set<string>([...OMITTABLE_TESTS.filter((t) => omitted.includes(t)).map((t) => OMIT_KEY[t]), ...(s.maxGfa !== undefined ? ["maxFSR"] : [])]);
+  const undetermined = UNDETERMINED_TESTS.filter((t) => Array.isArray(s.undetermined) && (s.undetermined as unknown[]).includes(t));
+  const notNeeded = new Set<string>([...OMITTABLE_TESTS.filter((t) => omitted.includes(t) || (undetermined as string[]).includes(t)).map((t) => OMIT_KEY[t]), ...(s.maxGfa !== undefined ? ["maxFSR"] : [])]);
   for (const k of SITE_NUMBER_KEYS) {
     if (notNeeded.has(k)) continue;
     const v = s[k];
@@ -112,6 +117,7 @@ export function validateDuplexSite(x: unknown): DuplexSite {
   const variations = s.variations;
   checkKeyList(variations, VARIABLE_TESTS, "site.variations", (k) => `no variation can be sought for "${k}"`, issues);
   checkKeyList(s.omit, OMITTABLE_TESTS, "site.omit", (k) => `"${k}" can't be left out`, issues);
+  checkKeyList(s.undetermined, UNDETERMINED_TESTS, "site.undetermined", (k) => `"${k}" can't be left as not known`, issues);
   checkKeyList(s.assumed, ASSUMED_KEYS, "site.assumed", (k) => `"${k}" can't be assumed`, issues);
   if (s.pathway !== undefined && s.pathway !== "semi_torrens") issues.push("site.pathway: not a pathway the engine knows");
   if (s.frontageBasis !== undefined && !(FRONTAGE_BASES as readonly unknown[]).includes(s.frontageBasis)) issues.push(`site.frontageBasis: must be one of ${FRONTAGE_BASES.join(", ")}`);
@@ -127,6 +133,7 @@ export function validateDuplexSite(x: unknown): DuplexSite {
     ...(Array.isArray(variations) && variations.length ? { variations: [...new Set(variations as VariableTestId[])] } : {}),
     ...(s.pathway !== undefined ? { pathway: "semi_torrens" as const } : {}),
     ...(omitted.length ? { omit: [...new Set(omitted as OmittableTestId[])] } : {}),
+    ...(undetermined.length ? { undetermined } : {}),
     ...(s.frontageBasis !== undefined ? { frontageBasis: s.frontageBasis as FrontageBasis } : {}),
     ...(s.maxGfa !== undefined ? { maxGfa: s.maxGfa as number } : {}),
     ...(Array.isArray(s.assumed) && s.assumed.length ? { assumed: [...new Set(s.assumed as AssumedKey[])] } : {}),
@@ -163,7 +170,7 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
   ];
   const omit = new Set<string>(s.omit ?? []);
   const kept = omit.size ? tests.filter((t) => !omit.has(t.id)) : tests;
-  const marked = markUnconfirmed(markVariations(kept, new Set(s.variations ?? [])), unconfirmed, TEST_DEPENDS_ON);
+  const marked = markUndetermined(markUnconfirmed(markVariations(kept, new Set(s.variations ?? [])), unconfirmed, TEST_DEPENDS_ON), s.undetermined);
   if (!s.assumed?.length) return marked;
   const out = s.assumed.includes("gfaEach") ? marked.map((t): StandardsTest => (t.id === "fsr" && t.status !== "fail" ? { ...t, status: "unresolved", unconfirmed: [...(t.unconfirmed ?? []), "gfaEach"] } : t)) : marked;
   return s.assumed.includes("price") ? [...out, { id: PRICE_TEST, label: "Sale price has evidence for this product", status: "unresolved", detail: "Scaled price, not sales", unconfirmed: ["price"] }] : out;

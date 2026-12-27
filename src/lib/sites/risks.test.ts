@@ -86,7 +86,7 @@ describe("nextActions", () => {
 
   it("with nothing open, opens the working view", () => {
     const b = benchmarkBundle(1);
-    expect(nextActions(b, null, { count: 0, items: [], checkLater: [], groups: [] })).toEqual([{ label: "Open the full feasibility", href: `/sites/${ID}/full/pathway`, primary: true }]);
+    expect(nextActions(b, null, { count: 0, items: [], checkLater: [], groups: [] })).toEqual([{ label: "Open the full feasibility", href: `/sites/${ID}/full/site`, primary: true }]);
     b.scenario!.mode = "quick";
     expect(nextActions(b, null, { count: 0, items: [], checkLater: [], groups: [] })[0]).toMatchObject({ label: "Open the quick screen", href: `/sites/${ID}/quick` });
   });

@@ -3,7 +3,7 @@
  * element with that id on the page it names. Renders each Full feasibility
  * step (the editor and the read-only view) and the quick screen on the
  * server, as the page does, and looks for the id in the HTML. Items that
- * point to other pages (Research, Prior to offer, a document) are checked
+ * point to Prior to offer or a document are checked
  * against the ids those pages' source files set.
  */
 import { readFileSync } from "node:fs";
@@ -150,7 +150,21 @@ function staleAppraisalSite(): SiteBundle {
   return { ...b, sales: b.sales.slice(0, 1), scenario: { ...b.scenario!, appraisal: { kind: "agent", value: 2_900_000, low: null, high: null, gfa: 100, productGfa: 190, issued: "2026-06-01", runId: null, by: "u1", at: AT } } };
 }
 
+/** The rules say permitted and the site, answered before D3, says prohibited, with no lookup difference waiting (D3). */
+async function differsSite(): Promise<SiteBundle> {
+  const b = await siteFor(CASES.find((c) => c.pack === "CB-Area2")!, "full", "filled");
+  return { ...b, site: { ...b.site, permissibility: "Prohibited", field_meta: {} }, planning: { ...b.planning!, proposals: [] } };
+}
+
+/** Options that could be ranked, but no price at all: the pathway item must still land (D3 preview feedback). */
+async function unpricedSite(): Promise<SiteBundle> {
+  const b = quickDone(await siteFor(CASES.find((c) => c.pack === "CB-Area2")!, "full", "looked up"));
+  return { ...b, sales: [], scenario: { ...b.scenario!, sale_price: null, inputs: { ...(b.scenario!.inputs as object), priceOverride: 0 } as Json } };
+}
+
 const SITES: [string, SiteBundle][] = [
+  ["no price, so no ranking", await unpricedSite()],
+  ["ranked, none adopted", quickDone(await siteFor(CASES.find((c) => c.pack === "CB-Area2")!, "full", "looked up"))],
   ["unconfirmed, full", unconfirmedSite("full")],
   ["unconfirmed, quick screen", unconfirmedSite("screening")],
   ["gaps", gapSite()],
@@ -161,10 +175,13 @@ const SITES: [string, SiteBundle][] = [
   ["engine, quick screen", engineSite("screening")],
   ["money and documents", moneySite()],
   ["adopted pathway", await adoptedSite()],
+  ["permissibility differs from the rules", await differsSite()],
   ["low and mid-rise area to check", await siteFor(CASES.find((c) => c.name === "Inner West, LMR")!, "full", "blank")],
 ];
 
-/** The first site again, with everything that can wait accepted to check later (D1). */
+const site = (name: string): SiteBundle => SITES.find(([n]) => n === name)![1];
+
+/** A site again, with everything that can wait accepted to check later (D1). */
 function parked(b: SiteBundle): SiteBundle {
   const { resolve } = stageOf(b);
   const later = resolve.items.filter(canCheckLater).reduce<Record<string, CheckLaterEntry>>((had, i) => ({ ...had, ...withCheckLater(b, [], i, { by: "u1", at: AT }) }), {});
@@ -174,6 +191,14 @@ function parked(b: SiteBundle): SiteBundle {
 const itemsOf = (b: SiteBundle) => stageOf(b).resolve.items;
 
 describe("To resolve: every Go to it lands on a row", () => {
+  it("the pathway item lands whether the options are ranked, not ranked or not assessed", () => {
+    const seen = SITES.flatMap(([name, b]) => itemsOf(b).filter((i) => i.id === "pathway:assessment").map((i) => ({ name, b, i })));
+    expect(seen.map((x) => x.i.text).filter((t) => t.startsWith("Pathway not ranked – add a sale price"))).toHaveLength(1);
+    expect(seen.some((x) => x.i.text.startsWith("No pathway adopted yet"))).toBe(true);
+    expect(seen.some((x) => x.i.text.startsWith("Pathway not assessed"))).toBe(true);
+    for (const { name, b, i } of seen) expect([name, landing(b)(i.href)]).toEqual([name, null]);
+  });
+
   for (const [name, b] of SITES) {
     describe(name, () => {
       const items = itemsOf(b);
@@ -189,7 +214,7 @@ describe("To resolve: every Go to it lands on a row", () => {
   }
 
   it("Check later (D1): the panel lists every value accepted that way, its Go to it lands, and its row says so", () => {
-    const was = SITES[0][1];
+    const was = site("unconfirmed, full");
     const b = parked(was);
     const { resolve, gates } = stageOf(b);
     expect(resolve.checkLater.map((i) => i.id).sort()).toEqual(itemsOf(was).filter(canCheckLater).map((i) => i.id).sort());
@@ -206,8 +231,8 @@ describe("To resolve: every Go to it lands on a row", () => {
   });
 
   it("Accept, check later shows only to someone who can edit, and only beside values that can wait", () => {
-    const { resolve, gates } = stageOf(SITES[3][1]);
-    const all = [...resolve.items, ...itemsOf(SITES[0][1])];
+    const { resolve, gates } = stageOf(site("flags"));
+    const all = [...resolve.items, ...itemsOf(site("unconfirmed, full"))];
     const shown = (edit: StageEdit | null) => all.filter((i) => renderToStaticMarkup(<LiveStage resolve={resolve} gates={gates} edit={edit}><CheckLaterButton item={i} /></LiveStage>).includes("data-check-later"));
     expect(shown(null)).toEqual([]);
     expect(shown({ siteId: "s", token: "t" }).map((i) => i.id)).toEqual(all.filter(canCheckLater).map((i) => i.id));
@@ -223,7 +248,7 @@ describe("To resolve: every Go to it lands on a row", () => {
   });
 
   it("Lot / DP is read-only in the editor, and the site is called by its address or a nickname (D1)", () => {
-    const [editor] = pageHtml(SITES[0][1], `/sites/${SITES[0][1].site.id}/full/site`);
+    const [editor] = pageHtml(site("unconfirmed, full"), `/sites/${site("unconfirmed, full").site.id}/full/site`);
     const row = editor.slice(editor.indexOf('id="site-lot_dp"'));
     expect(row.slice(0, row.indexOf("</details>"))).not.toMatch(/<input|<select/);
     expect(editor).toContain("Nickname (optional)");
@@ -231,7 +256,7 @@ describe("To resolve: every Go to it lands on a row", () => {
   });
 
   it("near misses sit after the sales, closed, with ignored ones set aside (D1)", () => {
-    const base = SITES[0][1];
+    const base = site("unconfirmed, full");
     const run = { id: "run-n", status: "ok", started_at: AT, finished_at: AT, error: null, steps: {}, step_sales: {}, proposals: [], updated_at: AT, step_claude: { output: { nearMisses: ["37B Test Ave, Earlwood", "40 Test Ave, Earlwood"].map((address) => ({ address, reason: "price not published", url: "https://www.example.com/x" })) } } } as unknown as SiteBundle["researchRun"];
     const b: SiteBundle = { ...base, researchRun: run, site: { ...base.site, ignored_near_misses: [nearMissKey(base.site.id, "40 Test Ave, Earlwood")] } };
     const [html] = pageHtml(b, `/sites/${b.site.id}/full/sales`);
@@ -256,7 +281,7 @@ describe("To resolve: every Go to it lands on a row", () => {
   });
 
   it("the Location row has the map link, opening in a new tab, in the editor and the read-only view", () => {
-    const b = SITES[0][1];
+    const b = site("unconfirmed, full");
     const link = 'href="https://www.google.com/maps/search/?api=1&amp;query=-33.920000,151.130000" target="_blank" rel="noopener noreferrer"';
     for (const page of pageHtml(b, `/sites/${b.site.id}/full/site`)) {
       const row = page.slice(page.indexOf('id="field-location"'));
@@ -274,6 +299,6 @@ describe("To resolve: every Go to it lands on a row", () => {
   });
 
   it("covers every full feasibility step's renderer", () => {
-    for (const step of FULL_STEPS) expect(() => pageHtml(SITES[0][1], `/sites/${SITES[0][1].site.id}/full/${step}`)).not.toThrow();
+    for (const step of FULL_STEPS) expect(() => pageHtml(site("unconfirmed, full"), `/sites/${site("unconfirmed, full").site.id}/full/${step}`)).not.toThrow();
   });
 });
