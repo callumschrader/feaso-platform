@@ -116,7 +116,7 @@ The script reads the chosen pages, builds a draft and compares it with `randwick
 
 ## 9. Data model
 **Migration 1 (D5b) `d5_rule_pack_versions`**
-- `rule_pack_versions`: `org_id`, `pack_id`, `version`, `pack` (the pack), `evidence` (page and quote per rule), `starts_on`, `note`, `status` (published / withdrawn), `restored_from`, `published_by`, `published_at`. Unique on organisation, pack and version.
+- `rule_pack_versions`: `org_id`, `pack_id`, `version`, `pack` (the pack), `evidence` (page and quote per rule), `starts_on`, `note`, `restored_from`; a withdrawal is a row with no pack (see `package-d5b-pack-versions.md`), `published_by`, `published_at`. Unique on organisation, pack and version.
 - All members read (public rules, and site pages need them). Admins with 2FA insert. No one updates or deletes.
 
 **Migration 2 (D5c) `d5_council_drafts`**
