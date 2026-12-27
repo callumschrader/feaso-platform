@@ -1,0 +1,472 @@
+{
+ "version": "d5a.1",
+ "model": "claude-opus-5-6",
+ "pages": [
+  17,
+  18,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39
+ ],
+ "usd": 0.263768,
+ "answer": {
+  "document": {
+   "title": "Randwick Local Environmental Plan 2012 (2013 EPI 36) [NSW]",
+   "version": "Current version for 4 December 2026 to date (accessed 19 December 2026 at 19:46)"
+  },
+  "rules": [
+   {
+    "slot": "lot_result",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "from",
+     "from": "lot_size_map"
+    },
+    "clause": "4.1(3)",
+    "quotes": [
+     {
+      "page": 3,
+      "quote": "This clause applies to a subdivision of any land shown on the Lot Size Map that requires development consent"
+     },
+     {
+      "page": 3,
+      "quote": "The size of any lot resulting from a subdivision of land to which this clause applies is not to be less than the minimum size shown on the Lot Size Map in relation to that land."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Clause 4.1 does not apply to strata or community title subdivision."
+   },
+   {
+    "slot": "lot_result",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": "dual occupancy granted development consent before 6 July 2018",
+    "value": {
+     "type": "text",
+     "text": "Torrens title subdivision may be approved despite any other provision of the Plan if it meets the standards in clause 6.4 of the Exempt and Complying Development Codes SEPP 2008."
+    },
+    "clause": "4.1D(2)(b)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "This clause applies to a dual occupancy on land in Zone R2 Low Density Residential for which development consent was granted before 6 July 2018."
+     },
+     {
+      "page": 5,
+      "quote": "development consent may be granted for the subdivision of a dual occupancy to which this clause applies if the development meets the standards specified in the following provisions of State Environmental Planning Policy (Exempt and Complying Development Codes) 2008"
+     },
+     {
+      "page": 5,
+      "quote": "for Torrens title subdivision—clause 6.4."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The lot size standard itself is in the SEPP, and a note says clause 4.6 can be used to vary it."
+   },
+   {
+    "slot": "lot_strata",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 275
+    },
+    "clause": "4.1AA(3A)(a) and 4.1A(4)(a)",
+    "quotes": [
+     {
+      "page": 4,
+      "quote": "Despite subclause (3), if the subdivision is of a lot on which there is a dual occupancy—"
+     },
+     {
+      "page": 4,
+      "quote": "the size of each lot resulting from the subdivision must not be less than 275m2"
+     },
+     {
+      "page": 5,
+      "quote": "Despite subclause (3), if the subdivision is of a lot on which there is a dual occupancy—"
+     },
+     {
+      "page": 5,
+      "quote": "the size of each lot resulting from the subdivision must not be less than 275m2"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Applies to both community title (4.1AA) and strata (4.1A) subdivision, and one dwelling must be on each resulting lot."
+   },
+   {
+    "slot": "lot_strata",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": "dual occupancy granted development consent before 6 July 2018",
+    "value": {
+     "type": "text",
+     "text": "Strata subdivision may be approved despite any other provision of the Plan if it meets the standards in clause 6.2 of the Exempt and Complying Development Codes SEPP 2008."
+    },
+    "clause": "4.1D(2)(a)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "This clause applies to a dual occupancy on land in Zone R2 Low Density Residential for which development consent was granted before 6 July 2018."
+     },
+     {
+      "page": 5,
+      "quote": "development consent may be granted for the subdivision of a dual occupancy to which this clause applies if the development meets the standards specified in the following provisions of State Environmental Planning Policy (Exempt and Complying Development Codes) 2008"
+     },
+     {
+      "page": 5,
+      "quote": "for strata subdivision—clause 6.2, or"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The standards themselves are in the SEPP, and a note says clause 4.6 can be used to vary them."
+   },
+   {
+    "slot": "lot_parent",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 550
+    },
+    "clause": "4.1C(2)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "Development consent must not be granted to development for the purposes of dual occupancies on a lot in Zone R2 Low Density Residential unless the area of the lot is at least 550m2."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "height",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "from",
+     "from": "height_map"
+    },
+    "clause": "4.3(2)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "The height of a building on any land is not to exceed the maximum height shown for the land on the Height of Buildings Map."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "from",
+     "from": "fsr_map"
+    },
+    "clause": "4.4(2)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "The maximum floor space ratio for a building on any land is not to exceed the floor space ratio shown for the land on the Floor Space Ratio Map."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "In Zone R2, clause 4.4A(2) sets its own ratios by lot size for attached dual occupancies."
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "semi",
+     "house"
+    ],
+    "zones": [
+     "R2",
+     "R3"
+    ],
+    "areas": null,
+    "condition": "lot larger than 300 m²",
+    "value": {
+     "type": "from",
+     "from": "fsr_map"
+    },
+    "clause": "4.4(2) and 4.4A(4)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "The maximum floor space ratio for a building on any land is not to exceed the floor space ratio shown for the land on the Floor Space Ratio Map."
+     },
+     {
+      "page": 10,
+      "quote": "Clause 4.4(2) does not apply to a dwelling house or semi-detached dwelling on a lot in Zone R2 Low Density Residential or Zone R3 Medium Density Residential if the lot size is 300m2 or less."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Clause 4.4A sets its own ratios by lot size for these dwellings as exceptions to the map."
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "dual_attached"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "whole_site",
+     "from": 550,
+     "bands": [
+      {
+       "under": 600,
+       "value": 0.65
+      },
+      {
+       "value": 0.6
+      }
+     ]
+    },
+    "clause": "4.4A(2)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "The maximum floor space ratio for a building used for the purposes specified in the table to this subclause is the ratio determined in accordance with the table."
+     },
+     {
+      "page": 9,
+      "quote": "Dual occupancies (attached) | Zone R2 | ≥550m2 and <600m2 | 0.65:1 | ≥600m2 | 0.6:1"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "semi",
+     "house"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "per_lot",
+     "from": 275,
+     "bands": [
+      {
+       "upTo": 300,
+       "value": 0.65
+      },
+      {
+       "value": 0.6
+      }
+     ]
+    },
+    "clause": "4.4A(2)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "The maximum floor space ratio for a building used for the purposes specified in the table to this subclause is the ratio determined in accordance with the table."
+     },
+     {
+      "page": 9,
+      "quote": "Dwelling houses, semidetached dwellings | Zone R2 | ≥275m2 and ≤300m2 | 0.65:1 | >300m2 | 0.6:1"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Clause 4.4A(3) sets different ratios for lots over 300 m² created before Amendment No 9 commenced."
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "semi",
+     "house"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": "lot created before the commencement of Randwick LEP 2012 (Amendment No 9)",
+    "value": {
+     "type": "bands",
+     "basis": "per_lot",
+     "from": 300,
+     "bands": [
+      {
+       "upTo": 450,
+       "value": 0.75
+      },
+      {
+       "upTo": 600,
+       "value": 0.65
+      },
+      {
+       "value": 0.6
+      }
+     ]
+    },
+    "clause": "4.4A(3)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "For a building on a lot created before the commencement of Randwick Local Environmental Plan 2012 (Amendment No 9), the maximum floor space ratio for the building used for the purposes specified in the table to this subclause is the ratio determined in accordance with the table."
+     },
+     {
+      "page": 9,
+      "quote": "Dwelling houses, semidetached dwellings | Zone R2 | >300m2 and ≤450m2 | 0.75:1"
+     },
+     {
+      "page": 10,
+      "quote": ">450m2 and ≤600m2 | 0.65:1 | >600m2 | 0.6:1"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The table starts above 300 m², so a lot of exactly 300 m² is not covered by it."
+   }
+  ],
+  "none": [],
+  "permissions": [
+   {
+    "use": "dual_attached",
+    "answer": "with consent",
+    "term": "Dual occupancies (attached)",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "Dual occupancies (attached); Dwelling houses;"
+     }
+    ]
+   },
+   {
+    "use": "dual_detached",
+    "answer": "prohibited",
+    "term": "Any other development not specified in item 2 or 3",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "Dual occupancies (attached); Dwelling houses;"
+     },
+     {
+      "page": 2,
+      "quote": "Funeral homes; Any other development not specified in item 2 or 3"
+     }
+    ]
+   },
+   {
+    "use": "semi",
+    "answer": "with consent",
+    "term": "Semi-detached dwellings",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "Restaurants or cafes; Roads; Semi-detached dwellings; Shops;"
+     }
+    ]
+   },
+   {
+    "use": "house",
+    "answer": "with consent",
+    "term": "Dwelling houses",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "Dual occupancies (attached); Dwelling houses;"
+     }
+    ]
+   }
+  ],
+  "levies": [],
+  "majorRoads": null,
+  "elsewhere": [
+   "Standards for strata subdivision of a dual occupancy approved before 6 July 2018: clause 6.2 of State Environmental Planning Policy (Exempt and Complying Development Codes) 2008",
+   "Standards for Torrens title subdivision of a dual occupancy approved before 6 July 2018: clause 6.4 of State Environmental Planning Policy (Exempt and Complying Development Codes) 2008",
+   "Strata subdivision of a building as complying development: Part 6 of State Environmental Planning Policy (Exempt and Complying Development Codes) 2008",
+   "Minimum subdivision lot size figures: Lot Size Map",
+   "Maximum building height figures: Height of Buildings Map",
+   "Floor space ratio figures: Floor Space Ratio Map"
+  ],
+  "unreadable": []
+ },
+ "error": null
+}

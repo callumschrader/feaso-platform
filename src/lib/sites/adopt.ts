@@ -13,6 +13,7 @@
  * Adoptions from before D2 wrote a scaled price: it stays in their `wrote`, so
  * their Undo still puts the price they replaced back.
  */
+import { packsOf } from "../rules/versions.ts";
 import { SUBDIV_COST } from "../engine/duplex/product.ts";
 import type { PathwayEvaluation, PathwayOption } from "../pathways/types.ts";
 import type { RouteId } from "../rules/types.ts";
@@ -218,7 +219,7 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   }
 
   const controls = rec(base.site.controls);
-  const read = readControls(base.site.controls);
+  const read = readControls(base.site.controls, packsOf(base));
   const wroteControls: Rec = {};
   for (const [k, c] of Object.entries(o.rules.controls)) {
     // The same number is already there: its source and Confirmed tick stand.

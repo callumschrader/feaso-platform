@@ -1,3 +1,4 @@
+import { packsOf } from "@/lib/rules/versions";
 import type { ReactNode } from "react";
 import { priceInUse, priceOverrideOf } from "@/lib/sites/sale-price";
 import { AppraisalRow, PriceBreakdown, type People } from "./price-breakdown";
@@ -137,7 +138,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   const meta = readFieldMeta(s.field_meta);
   const devType = devTypeOf(bundle);
   const cfg = configForSite(bundle);
-  const controls = readControls(s.controls);
+  const controls = readControls(s.controls, packsOf(bundle));
   const checks = readChecks(s.checks);
   const facts = readFacts(s.facts);
   const variations = readVariations(s.variations, devType) as Record<string, { clause: string; note: string } | undefined>;
@@ -323,7 +324,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
 export function ProductPanel({ bundle, inputs }: PanelProps) {
   const p = product(bundle);
   const cfg = configFor(devTypeOf(bundle));
-  const fsr = readControls(bundle.site.controls).maxFSR?.value ?? null;
+  const fsr = readControls(bundle.site.controls, packsOf(bundle)).maxFSR?.value ?? null;
   const area = bundle.site.site_area_m2;
   const gfaEach = n(inputs, "gfaEach");
   const buildRate = n(inputs, "buildRate");

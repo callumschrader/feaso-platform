@@ -1,0 +1,426 @@
+{
+ "version": "d5a.1",
+ "model": "claude-opus-5-6",
+ "pages": [
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  21,
+  22,
+  23
+ ],
+ "usd": 0.225236,
+ "answer": {
+  "document": {
+   "title": "Randwick Development Control Plan - B4 Landscaping and Biodiversity",
+   "version": "Final"
+  },
+  "rules": [
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": {
+     "map": "other",
+     "names": [
+      "Biodiversity",
+      "Biodiversity Habitat Corridor"
+     ]
+    },
+    "condition": "clearing of vegetation that does not exceed the Biodiversity Offsets Scheme threshold",
+    "value": {
+     "type": "text",
+     "text": "Development consent is required to clear vegetation on land mapped 'Biodiversity' in the RLEP or 'Biodiversity Habitat Corridor' in the SSROC map."
+    },
+    "clause": "2.1 Controls a), b)",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "The following as vegetation is declared by Council to require development consent for clearing:"
+     },
+     {
+      "page": 1,
+      "quote": "vegetation on land identified as ‘Biodiversity’ on the Terrestrial Biodiversity Map in the RLEP"
+     },
+     {
+      "page": 1,
+      "quote": "vegetation on land identified as ‘Biodiversity Habitat Corridor’ in the SSROC Connected Corridors for Biodiversity map"
+     },
+     {
+      "page": 1,
+      "quote": "development consent is required for clearing of vegetation that does not exceed the Biodiversity Offsets Scheme (BOS) threshold where identified by this DCP"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Removal of weed species listed in Appendix B4-1 is exempt from this control."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "development involving clearing of native vegetation",
+    "value": {
+     "type": "text",
+     "text": "A Biodiversity Development Assessment Report is required if the footprint meets land on the Biodiversity Values Map or clearing exceeds the threshold (0.25 ha where minimum lot size is under 1 ha)."
+    },
+    "clause": "6.1 Note; 2.1 Table 1",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "the proposed development footprint intersects land mapped on the Biodiversity Values Map"
+     },
+     {
+      "page": 10,
+      "quote": "The proposal exceeds the site area clearing threshold which varies depending on the minimum lot size associated with the site."
+     },
+     {
+      "page": 10,
+      "quote": "If either of these triggers is met the applicant must submit a Biodiversity Development Assessment Report (BDAR) with the Development Application."
+     },
+     {
+      "page": 1,
+      "quote": "Less than 1 hectare | 0.25 hectare or more"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Table 1 sets higher clearing thresholds where the minimum lot size is 1 hectare or more."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "where trees on the site or adjoining land are to be retained",
+    "value": {
+     "type": "text",
+     "text": "Buildings, structures and excavation must be outside the Tree Protection Zone of trees to be retained; no excavation, trenching, soil disturbance or changes to soil levels within it."
+    },
+    "clause": "4.1 Controls b)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "Buildings, structures and excavation must be located outside the Tree Protection Zone (TPZ) of trees to be retained (whether on the site or on adjoining land)"
+     },
+     {
+      "page": 5,
+      "quote": "The following activities are not permitted within the TPZ:"
+     },
+     {
+      "page": 5,
+      "quote": "Excavation, trenching or soil disturbance"
+     },
+     {
+      "page": 5,
+      "quote": "Changes to soil levels"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The Tree Protection Zone is set in accordance with AS4970."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Development must respond to natural landform and avoid excessive excavation, filling or regrading that would alter the site's natural character."
+    },
+    "clause": "4.2 Controls c)",
+    "quotes": [
+     {
+      "page": 6,
+      "quote": "Development must be designed to respond to natural landform and avoid excessive excavation, filling or regrading that would alter the site’s natural character"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "No depth limit is given in this control."
+   },
+   {
+    "slot": "tree_distance",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Trees must be planted no closer than 3.5 m to the external wall of a building and at least 2 m from any proposed or existing drainage infrastructure."
+    },
+    "clause": "4.3 Controls g)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "As a minimum, trees must be planted no closer than 3.5 metres"
+     },
+     {
+      "page": 8,
+      "quote": "to the external wall of a building and trees must be located at least two (2) metres from any proposed or existing drainage infrastructure"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "tree_replacement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Replacement planting must be provided on site where a tree to be removed is 3 m or more in height or has a canopy spread of 3 m or more."
+    },
+    "clause": "4.3 Controls h)",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "Where a tree proposed for removal under a Development Application is three (3) metres or more in height or has a canopy spread of three (3) metres or more, replacement planting must be provided on a site"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "tree_replacement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Replacement trees must reach a mature canopy at least equal to the removed tree's, be from Council's Desirable Species List and be planted from a minimum 45L pot size."
+    },
+    "clause": "4.3 Controls i)",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "Achieve a mature canopy size equal to or greater than that of the tree to be removed"
+     },
+     {
+      "page": 8,
+      "quote": "Be selected from Council’s Desirable Species List"
+     },
+     {
+      "page": 8,
+      "quote": "Be planted as advanced stock from a minimum 45L pot size to support successful establishment."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Replacement trees must also be supported by a Landscape Plan and Arborist Report."
+   },
+   {
+    "slot": "tree_replacement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "insufficient space on site for replacement trees, in Council's opinion",
+    "value": {
+     "type": "text",
+     "text": "The applicant may seek to contribute to offset planting on public land, generally at a minimum of 3 replacement trees for each tree removed."
+    },
+    "clause": "4.3 Controls j)",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "Where, in Council’s opinion, there is insufficient space on site to accommodate replacement trees of an appropriate size, the applicant may seek to contribute to offset planting on public land."
+     },
+     {
+      "page": 8,
+      "quote": "Generally, for each tree removed, a minimum ratio of three (3) replacement trees for each tree removed is to be planted"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The contribution fees are in Council's Fees and Charges schedule."
+   },
+   {
+    "slot": "tree_count",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "At least 1 canopy tree within the property boundary where practicable; if site constraints prevent it, a compensatory planting contribution or bond must be provided."
+    },
+    "clause": "4.3 Controls k)",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "Development must provide at least one (1) canopy tree within the property boundary where practicable."
+     },
+     {
+      "page": 8,
+      "quote": "Where it is demonstrated that this requirement cannot be achieved due to the site constraints, a compensatory planting contribution or bond must be provided"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The control is per development, not per dwelling, and gives no tree size."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "within, or within 20 m of, areas of high biodiversity significance",
+    "value": {
+     "type": "text",
+     "text": "Development must not impact on natural areas' processes (erosion, siltation, runoff, overshadowing, vegetation loss) and must take protective measures such as adequate buffer areas."
+    },
+    "clause": "6.1 Controls a), b)",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "Development (including landscape works) within, or within 20m of areas of high biodiversity significance:"
+     },
+     {
+      "page": 11,
+      "quote": "Must not impact on the environmental processes of natural areas, such as:"
+     },
+     {
+      "page": 11,
+      "quote": "Must consider and undertake appropriate protective measures during the design, construction and operation phases, such as:"
+     },
+     {
+      "page": 11,
+      "quote": "adequate buffer areas between any building structures and the natural areas"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Table 3 lists the maps that identify areas of high biodiversity value; no buffer width is given."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "within, or within 20 m of, areas of high biodiversity significance",
+    "value": {
+     "type": "text",
+     "text": "At least 80% of proposed trees, 90% of shrubs and 80% of grasses and groundcovers (not including turfed areas) must be endemic or native species suited to the local ecological context."
+    },
+    "clause": "6.1 Controls c)",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "Development (including landscape works) within, or within 20m of areas of high biodiversity significance:"
+     },
+     {
+      "page": 11,
+      "quote": "A minimum of 80% of the proposed trees"
+     },
+     {
+      "page": 11,
+      "quote": "90% of the proposed shrubs"
+     },
+     {
+      "page": 11,
+      "quote": "80% of the proposed grasses and groundcovers (not including turfed areas)"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Elsewhere, 4.3 a) requires at least 60% of all plant species in the landscape plan to be native."
+   }
+  ],
+  "none": [],
+  "permissions": [],
+  "levies": [],
+  "majorRoads": null,
+  "elsewhere": [
+   "Location, extent and design of landscaped areas and deep soil zones for low density housing: DCP Part C1 Low density residential",
+   "Tree preservation and permits: DCP Part B5 Preservation of Trees",
+   "Stormwater, overland flow and construction water management: DCP Part B8 Water Management (Section 3.3 for construction)",
+   "Landscape plan requirements: Appendix B4-3",
+   "Undesirable weed species list: Appendix B4-1",
+   "Native species list: Appendix B4-2",
+   "Contribution fees for public tree planting in lieu of on-site replacement: Council's Fees and Charges schedule",
+   "Street gardens in residential verges: Council's Street Garden Guidelines"
+  ],
+  "unreadable": []
+ },
+ "error": null
+}

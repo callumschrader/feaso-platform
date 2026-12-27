@@ -12,8 +12,9 @@
  * `archived` is what was open, and the figures, when the site was set to Not
  * proceeding: `sinceArchived` says what has changed since.
  */
-import { PACKS } from "../rules/packs.ts";
 import { packExpired, sydneyDay } from "../rules/label.ts";
+import type { RulePack } from "../rules/types.ts";
+import { packsOf } from "../rules/versions.ts";
 import { buildEngineRequest } from "./engine-request.ts";
 import { money, pct } from "./format.ts";
 import { appraisalStale, readAppraisal } from "./sale-price.ts";
@@ -80,14 +81,16 @@ export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun" | "documen
   documentRuns?: readonly RunRef[];
   quotes?: readonly MoneyRef[];
   lenderTerms?: readonly MoneyRef[];
+  /** As the site's own (D5b). Pass it, or a published pack looks like no change. */
+  rulePacks?: RulePack[];
 };
 
 /** Not read by the To resolve rules: changing them leaves the block current. */
 const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_proceeding", "ignored_near_misses", "visibility", "active_scenario_id", "updated_at"];
 
 /** The rule packs a block depends on: its council's and the state's; every pack when no council pack covers the site yet. */
-function packsKey(packId: string | null, today: string): string[] {
-  return PACKS.filter((p) => p.kind === "state" || packId === null || p.id === packId).map((p) => `${p.id}:${p.version}:${packExpired(p, today)}`);
+function packsKey(packs: readonly RulePack[], packId: string | null, today: string): string[] {
+  return packs.filter((p) => p.kind === "state" || packId === null || p.id === packId).map((p) => `${p.id}:${p.version}:${packExpired(p, today)}`);
 }
 
 const staleAppraisal = (b: BasisBundle, today: string): boolean => {
@@ -112,7 +115,7 @@ export function listBasis(b: BasisBundle, packId: string | null, today: string):
       ...(b.documentRuns?.length ? { documents: b.documentRuns.map((r) => `${r.id}:${r.updated_at}`).sort() } : {}),
       // Only once a quote or term sheet exists (C2a), with whether each has expired today.
       ...(b.quotes?.length || b.lenderTerms?.length ? { money: [...(b.quotes ?? []), ...(b.lenderTerms ?? [])].map((r) => `${r.id}:${r.updated_at}:${!!r.expires_on && r.expires_on < today}`).sort() } : {}),
-      packs: packsKey(packId, today),
+      packs: packsKey(packsOf(b), packId, today),
     }),
   );
 }

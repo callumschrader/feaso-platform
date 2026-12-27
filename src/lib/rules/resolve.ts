@@ -6,7 +6,6 @@
  * area labels. The suburb is only a fallback when the FSR Map couldn't be
  * read, and nothing that rests on it is ever confirmed.
  */
-import { PACKS } from "./packs.ts";
 import type { Pathway, Permission, Rule, RulePack } from "./types.ts";
 
 /** An area on an LEP map ("Area 7"), or only its clause where the service gives no label. */
@@ -56,9 +55,10 @@ function inSuburb(address: string, suburb: string): boolean {
   return a.endsWith(` ${suburb.toLowerCase()}`);
 }
 
-export function resolvePack(w: Where): Jurisdiction {
+/** `packs`: the site's own (packsOf), never the built-in list by default. */
+export function resolvePack(w: Where, packs: readonly RulePack[]): Jurisdiction {
   if (!w.lep) return { pack: null, reason: "The LEP isn't known, so no rule pack could be chosen." };
-  const forLep = PACKS.filter((p) => p.applies?.lep === w.lep);
+  const forLep = packs.filter((p) => p.applies?.lep === w.lep);
   if (!forLep.length) return { pack: null, reason: `No rule pack for ${w.lep} yet. Its controls come from the maps and research only.` };
   const pack = forLep.find((p) => !p.applies!.localProvisions || p.applies!.localProvisions === w.localProvisions);
   if (!pack) {

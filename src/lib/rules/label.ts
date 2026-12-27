@@ -8,7 +8,6 @@
  * checked before that date read as Unconfirmed, until the pack is checked
  * again (a later date in its file) or someone ticks the value again.
  */
-import { packById } from "./packs.ts";
 import type { Rule, RulePack } from "./types.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -31,9 +30,9 @@ const PACK_SOURCE = /^From rule pack ([A-Za-z0-9-]+):/;
 export const isPackSource = (source: string | null | undefined): boolean => PACK_SOURCE.test(source ?? "");
 
 /** The pack a control's source names, or null when it didn't come from one. */
-export function packOfSource(source: string | null | undefined): RulePack | null {
+export function packOfSource(source: string | null | undefined, packs: readonly RulePack[]): RulePack | null {
   const id = PACK_SOURCE.exec(source ?? "")?.[1];
-  return id ? packById(id) : null;
+  return id ? (packs.find((p) => p.id === id) ?? null) : null;
 }
 
 export const packExpired = (pack: RulePack, today: string): boolean => pack.recheckBy !== null && today >= pack.recheckBy;
@@ -53,7 +52,8 @@ function lastChecked(source: string): string | null {
  * the value hasn't been checked since. Without `today` the clock is read only
  * for packs that have a recheck-by date, so nothing else depends on it.
  */
-export function sourceExpired(source: string | null | undefined, today?: string, pack: RulePack | null = packOfSource(source)): boolean {
+export function sourceExpired(source: string | null | undefined, packs: readonly RulePack[], today?: string): boolean {
+  const pack = packOfSource(source, packs);
   if (!source || !pack?.recheckBy) return false;
   if (!packExpired(pack, today ?? sydneyDay(new Date()))) return false;
   const last = lastChecked(source);

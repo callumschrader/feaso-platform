@@ -20,7 +20,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sydneyDay } from "../rules/label.ts";
 import { listBlockCurrent, readListBlock, type BasisBundle } from "./list-block.ts";
-import { isUuid } from "./load.ts";
+import { isUuid, loadRulePacks } from "./load.ts";
 import { isCurrent, readStoredResults } from "./results.ts";
 import { SALE_COLUMNS, SITE_COLUMNS, type Json, type SaleRow, type ScenarioRow, type SiteBundle, type SiteRow } from "./types.ts";
 
@@ -89,7 +89,7 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
         allRows<Money>("lender terms", (a, b) => db.from("lender_terms").select("id, site_id, updated_at, expires_on").in("site_id", ids).order("id").range(a, b)),
       ]);
       const orgIds = [...new Set(sites.map((s) => s.org_id))];
-      const orgs = await db.from("organisations").select("id, defaults").in("id", orgIds);
+      const [orgs, rulePacks] = await Promise.all([db.from("organisations").select("id, defaults").in("id", orgIds), loadRulePacks(db, orgIds)]);
       if (orgs.error) throw new Error(`organisations: ${orgs.error.code}`);
       const defaults = new Map(((orgs.data ?? []) as { id: string; defaults: Json }[]).map((o) => [o.id, o.defaults]));
       const [scenariosOf, salesOf, lookupsOf, researchOf, documentsOf, quotesOf, termsOf] = [groupBy(scenarios), groupBy(sales), groupBy(lookups), groupBy(research), groupBy(documents), groupBy(quotes), groupBy(terms)];
@@ -107,6 +107,7 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
           documentRuns: documentsOf.get(site.id) ?? [],
           quotes: quotesOf.get(site.id) ?? [],
           lenderTerms: termsOf.get(site.id) ?? [],
+          rulePacks: rulePacks.get(site.org_id),
         };
         const stored = scenario && readStoredResults({ schema: scenario.schema, status: scenario.status, requestHash: scenario.requestHash, engineVersion: scenario.engineVersion });
         out.set(site.id, { results: isCurrent(stored, bundle as unknown as SiteBundle), list: listBlockCurrent(readListBlock(scenario?.list), bundle, today) });

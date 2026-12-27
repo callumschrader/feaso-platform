@@ -317,7 +317,7 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   }
   if (limit === null) return { ...base, result: "unconfirmed", detail: ruleText(rule), margin: null };
   const actual = measured(rule, p, site, gfa);
-  const r = judge({ actual: actual.value, limit, bound, kind: rule.kind, ruleConfirmed: conf.ok, actualConfirmed: actual.confirmed, pattern });
+  const r = judge({ actual: actual.value, limit, bound, kind: rule.kind, ruleConfirmed: conf.ok, actualConfirmed: actual.confirmed, pattern, noVariation: rule.noVariation });
   // "from council" with nothing captured isn't confirmed, whatever the pack says.
   const ruleOk = packConfirms(site, p.from, rule, today) && !conf.note?.startsWith("No council minimum");
   const detail = actual.value === null ? `Not known / ${n2(limit)}${unitText(rule.unit)}` : `${n2(actual.value)} / ${n2(limit)}${unitText(rule.unit)} (${pctText(r.margin!)})`;

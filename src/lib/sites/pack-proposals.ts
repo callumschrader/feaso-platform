@@ -17,6 +17,7 @@ import { packSource, ruleConfirmed } from "../rules/label.ts";
 import type { PackBrief } from "../research/prompt.ts";
 import { resolvePack, routeRules, ruleApplies, type Form, type Jurisdiction, type Resolved } from "../rules/resolve.ts";
 import type { PackControl, PathwayId, Rule, RulePack } from "../rules/types.ts";
+import { packsOf } from "../rules/versions.ts";
 import { levyText, ruleText, valueOf } from "../rules/value.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import type { SiteBundle } from "./types.ts";
@@ -32,14 +33,17 @@ export function formOf(type: unknown): Form {
   return type === "Attached side-by-side" ? "attached" : type === "Detached side-by-side" ? "detached" : null;
 }
 
-export function jurisdictionOf(found: Found, address: string | null): Jurisdiction {
-  return resolvePack({
+export function jurisdictionOf(found: Found, address: string | null, packs: readonly RulePack[]): Jurisdiction {
+  return resolvePack(
+    {
     lep: found.council?.value ?? null,
     localProvisions: found.localProvisions?.value ?? null,
     fsrAreas: found.areas?.fsr ?? null,
     lotSizeAreas: found.areas?.lotSize ?? null,
     address,
-  });
+    },
+    packs,
+  );
 }
 
 /**
@@ -48,16 +52,16 @@ export function jurisdictionOf(found: Found, address: string | null): Jurisdicti
  * zones and other councils have none, so research looks for their LEP
  * standards (owner's decision, 19 Dec 2026).
  */
-function covering(found: Found, bundle: Pick<SiteBundle, "scenario" | "site">): { j: Resolved; pathway: PathwayId; form: Form } | null {
+function covering(found: Found, bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">): { j: Resolved; pathway: PathwayId; form: Form } | null {
   if (devTypeOf(bundle) !== "duplex") return null;
-  const j = jurisdictionOf(found, bundle.site.address);
+  const j = jurisdictionOf(found, bundle.site.address, packsOf(bundle));
   if (!j.pack || !j.pack.applies!.zones.includes(zoneCode(found.zone?.value ?? bundle.site.zone))) return null;
   const product = productFromJson(bundle.scenario?.product, "duplex").stored;
   return { j, pathway: product.title === "Torrens" ? "dual_occ_torrens" : "dual_occ", form: formOf(product.type) };
 }
 
 /** What the packs say about the site's controls, given a planning lookup. Empty when no pack covers it. */
-export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "site">, cadastreArea: number | null, today: string): PackValue[] {
+export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">, cadastreArea: number | null, today: string): PackValue[] {
   const c = covering(found, bundle);
   if (!c) return [];
   const { j, pathway, form } = c;
@@ -98,7 +102,7 @@ export type PackNone = { control: "minSub"; pack: RulePack; source: string };
  * cl 4.1), and the map was read and doesn't show the site: "No minimum" (D3).
  * Only from a Confirmed rule whose sub-area was read from the map.
  */
-export function packNone(found: Found, bundle: Pick<SiteBundle, "scenario" | "site">, today: string): PackNone | null {
+export function packNone(found: Found, bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">, today: string): PackNone | null {
   const c = found.offLotSizeMap ? covering(found, bundle) : null;
   if (!c || !c.j.fromMap) return null;
   const rule = routeRules(c.j.pack, c.j.pack.pathways[c.pathway]?.routes.DA?.rules ?? [], c.j).find((r) => r.offMap === "none");
@@ -114,7 +118,7 @@ const GAP_LABEL: Record<PackControl, string> = { minLot: "Minimum lot size", min
  */
 export function packForResearch(
   found: (Found & Partial<Pick<Interpreted, "maxFSR">>) | null | undefined,
-  bundle: Pick<SiteBundle, "scenario" | "site">,
+  bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">,
   cadastreArea: number | null,
   today: string,
 ): { brief: PackBrief; gaps: string[] } | null {

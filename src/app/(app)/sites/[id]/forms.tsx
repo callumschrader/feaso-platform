@@ -1,5 +1,6 @@
 "use client";
 
+import { packsOf } from "@/lib/rules/versions";
 import { useMemo, useState, type ReactNode } from "react";
 import { InputList, NumberInput, SelectInput, TextInput } from "@/components/feaso/inputs";
 import { Note, Section } from "@/components/feaso/bits";
@@ -262,14 +263,14 @@ export function ProductForm({ bundle, inputs, onDraft }: FormProps) {
   };
   let lines: Record<string, number> | null = null;
   try {
-    const c = readControls(bundle.site.controls);
+    const c = readControls(bundle.site.controls, packsOf(bundle));
     lines = cfg.productLines(productFromJson(f.values, devType).typed, bundle.site.site_area_m2, c.maxFSR?.value ?? null, bundle.orgDefaults);
   } catch {
     lines = null;
   }
   const lineValue = (key: string, kind: string) =>
     kind === "rate" ? `${money(lines![key])}/m²` : kind === "area" ? `${lines![key]} m²` : kind === "count" ? String(lines![key]) : money(lines![key]);
-  const noFsr = readControls(bundle.site.controls).maxFSR?.value == null;
+  const noFsr = readControls(bundle.site.controls, packsOf(bundle)).maxFSR?.value == null;
   const frontBack = f.values.type === "Front & back" && (bundle.site.frontage_m ?? 0) < 15;
   return (
     <div className="space-y-8">
@@ -788,7 +789,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     name: nicknameOf(s) ?? "",
   });
   const [permission, setPermission] = useState(NO_PERMISSION_DRAFT);
-  const startControls = readControls(s.controls);
+  const startControls = readControls(s.controls, packsOf(bundle));
   const fsrByPathway = fsrOptions(bundle);
   const adoption = useAdoption();
   const adopted = adoptedOf(bundle)?.decision.wrote ?? null;

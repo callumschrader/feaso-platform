@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -82,7 +83,7 @@ describe("researchProposals (Earlwood fixture, duplex)", () => {
 describe("planFill with research proposals", () => {
   it("fills empty fields unconfirmed (permissibility 'Check' counts as empty) but never a held difference", async () => {
     const site = blankSite();
-    const { patch, proposals } = planFill(site, researchProposals(out, await portal(), benchmarkBundle(0), AT), "run-r", AT);
+    const { patch, proposals } = planFill(site, researchProposals(out, await portal(), benchmarkBundle(0), AT), "run-r", AT, PACKS);
     const by = Object.fromEntries(proposals.map((x) => [x.field, x]));
     expect(by.maxHt.outcome).toBe("pending"); // held, though the site's height is empty
     expect(by.maxFSR.outcome).toBe("filled");
@@ -96,8 +97,8 @@ describe("planFill with research proposals", () => {
   it("a frontage within 5 cm is the same", () => {
     const site = { ...blankSite(), frontage_m: 13.9 };
     const p = researchProposals(out, null, benchmarkBundle(0), AT).filter((x) => x.field === "frontage");
-    expect(planFill(site, p, "r", AT).proposals[0].outcome).toBe("pending");
-    expect(planFill({ ...site, frontage_m: 14.03 }, p, "r", AT).proposals[0].outcome).toBe("same");
+    expect(planFill(site, p, "r", AT, PACKS).proposals[0].outcome).toBe("pending");
+    expect(planFill({ ...site, frontage_m: 14.03 }, p, "r", AT, PACKS).proposals[0].outcome).toBe("same");
   });
 });
 

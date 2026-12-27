@@ -4,6 +4,7 @@
  */
 
 import type { DistanceBasis } from "../research/comps.ts";
+import type { RulePack } from "../rules/types.ts";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -319,4 +320,6 @@ export type SiteBundle = {
   packs?: PackRow[];
   /** organisations.defaults */
   orgDefaults: Json;
+  /** The organisation's published rule packs (D5b), checked; missing when it has none. Read them only through packsOf. */
+  rulePacks?: RulePack[];
 };

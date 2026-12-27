@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { CERTIFICATE_ANSWER, CONTRACT_ANSWER } from "../documents/test-documents";
 import { validateDocument } from "../documents/validate";
@@ -149,7 +150,7 @@ describe("after the certificate is applied", () => {
     const changed = { ...CERTIFICATE_ANSWER, values: CERTIFICATE_ANSWER.values.map((v) => (v.key === "zone" ? { ...v, text: "R3 Medium Density Residential", quote: "Zone R3 Medium Density Residential" } : v)) };
     const b = apply(benchmarkBundle(0), changed, { "value:zone": { accept: true } }).bundle;
     expect(b.site.zone).toBe("R3 Medium Density Residential");
-    const fill = planFill(b.site, planningProposals(l, interpret(l.layers, "2026-12-20", l.lmr?.screen ?? null), b), "later", AT);
+    const fill = planFill(b.site, planningProposals(l, interpret(l.layers, "2026-12-20", l.lmr?.screen ?? null), b), "later", AT, PACKS);
     const by = Object.fromEntries(fill.proposals.map((p) => [p.field, p.outcome]));
     expect(by.zone).toBe("outranked");
     expect(by[`check:${FLOOD}`]).toBe("outranked");

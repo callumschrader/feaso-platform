@@ -20,6 +20,7 @@
     "live:planning": "node scripts/live-planning.mts",
     "live:claude": "node scripts/live-claude.mts",
     "live:document": "node scripts/live-document.mts",
+    "live:council": "node scripts/live-council.mts",
     "seed:precedents": "node scripts/seed-precedents.mts"
   },
   "dependencies": {

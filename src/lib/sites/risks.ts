@@ -12,6 +12,7 @@
  *   LOW     everything else still to resolve (differences, other unconfirmed
  *           values, gaps, research not run)
  */
+import { packsOf } from "../rules/versions.ts";
 import { readPlanningRun } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
 import { researchHref, workHref } from "./routes.ts";
@@ -49,7 +50,7 @@ export function topRisks(bundle: SiteBundle, results: StoredResults | null, open
   // Allowed for, so nothing to resolve, but still a risk until a quote or report firms it up.
   for (const i of open.checkLater) if (i.id.startsWith(ALLOWANCE_ITEM)) push("MEDIUM", i.text, i.href);
   // Hazards found on the map are risks without being "to resolve".
-  for (const f of readPlanningRun(bundle.planning ?? null)?.findings ?? []) {
+  for (const f of readPlanningRun(bundle.planning ?? null, packsOf(bundle))?.findings ?? []) {
     if (f.group === "hazards" && f.state === "found") push("MEDIUM", `${f.label}: found on the map`, researchHref(bundle.site.id, "planning-findings"));
   }
 
