@@ -91,6 +91,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     ├─ documents/          Reading uploaded documents (C1). Pure + tested: files (limits, real type, pages), pdf (pdf-lib),
 │     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate, money (C2a: quotes, term sheets, reports), services (D4: BYDA responses), render (D4: plan pages as images);
 │     │                      test-documents.ts (made-up answers)
+│     ├─ councils/           Reading a council's LEP, DCP and contributions plan into a draft rule pack (D5a). Pure + tested: slots (what to look for),
+│     │                      prompt (COUNCIL_PROMPT_VERSION), read, text (quote and Land Use Table checks), validate, assemble, compare; test-councils.ts, test-answers.ts
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -327,6 +329,15 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Deleting a site** removes its files first (`removeSiteFiles`); if that fails the site stays. Never delete `sites` rows any other way once files exist. Files on sites Not proceeding for 90 days are offered for removal, never removed automatically.
 - **Storage:** Supabase's 1 GB is shared across the Supabase organisation (production, staging and `reo-portal-dev`). The Admin line counts this project only; the total is in the Supabase dashboard under Usage.
 
+## Reading council documents (Package D5a)
+
+- **Claude fills slots; code wires them.** `slots.ts` sets `measure`, `control`, `envelope` and `topic`; the document type sets the kind. Never let an answer set them, and never raise a rule above VERIFY here.
+- **Nothing wrong may pass silently:** every doubt goes in a candidate's `flags`. A quote on a scanned page is "couldn't check", never found. Two answers for one thing are both kept and flagged.
+- **Permissibility** needs Claude and the Land Use Table's own text (`zoneTable`) to agree; otherwise "Check".
+- **No real council's name, figures or wording in the prompt** (`read.test.ts` checks it against the tested packs). Bump `COUNCIL_PROMPT_VERSION` when the prompt, format or slots change.
+- **A difference from a hand-built pack is settled against the page.** Never change a hand-built pack without the owner's approval.
+- `noVariation` on an LEP standard makes any miss No-go. Topic `land` is information only.
+
 ## Services and easements (Package D4)
 
 - **Default allowances** (`default-allowances.ts`, `organisations.defaults.allowances`, Admin → Settings) only pre-fill a choice a person saves. Never hard-code an allowance figure, and never pre-fill where the cost is the decision (`needsCost`: medium flood hazard, a major asset in the site).
@@ -400,6 +411,7 @@ npm run dev                    # http://localhost:3000
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
 | `npm run live:document -- --confirm-spend [--money \| --flood \| --appraisal \| --byda]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate; with `--appraisal`, an appraisal and a valuation; with `--byda`, three BYDA responses) with Claude, using the staging key; only with the owner's go-ahead |
+| `npm run live:council -- --docs <folder> [--council randwick\|canterbury] [--out <folder>] [--confirm-spend \| --compare]` | tests the council document reader against the hand-built packs. Free by default (estimates only); `--compare` reuses saved answers for free; `--confirm-spend` **spends money** (staging key, stops at A$16): only with the owner's go-ahead |
 | `npm run seed:precedents -- --env <file> --project <ref> [--apply]` | adds the reviewed precedents in `docs/research/precedents/seed.json` to the JAC Projects org, skipping DA numbers on file; dry run unless `--apply`. Apply only with the owner's approval |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
@@ -423,6 +435,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package D5a (branch `package-d5-council-onboarding`):** no migration, recalculation or `LIST_VERSION` change. The paid run (`live:council -- --confirm-spend`, Randwick and Canterbury-Bankstown Ch 5.2, A$16 at most) is waiting for the owner's go-ahead. D5b to D5e each need their own.
 - **Package D4 (branch `package-d4-services`):** migration `20261227220000_d4_services` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 8; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --byda`, stops at A$3) ran on 27 Dec 2026 with the owner's go-ahead: A$0.29, 14 of 14 facts right on made-up plans, no personal details back. Running it again needs the owner's go-ahead.
 - **Package D3 (branch `package-d3-planning-outputs`):** migration `20261227180000_d3_pathway_history` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 7; no recalculation or backfill. Schedule 11's text is needed to confirm the light rail stations in `lmr-stations.json`, and Schedule 12's to check s 164(k).
 - **Package D2 (branch `package-d2-sale-price`):** migration `20261227140000_d2_sale_price` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). `LIST_VERSION` 5; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --appraisal`) ran on 27 Dec 2026 with the owner's go-ahead: A$0.06, 12 of 13 facts right, the miss fixed in our check (13 of 13 on the saved answer). Running it again needs the owner's go-ahead.

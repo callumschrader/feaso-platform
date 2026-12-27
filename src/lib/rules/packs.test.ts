@@ -78,6 +78,11 @@ describe("packIssues", () => {
     expect(broken((p) => (p.rules[0].status = "Sure" as never))).toMatch(/parent_lot_min: status/);
     expect(broken((p) => (p.rules[0].checked = "12 Dec"))).toMatch(/checked must be a date/);
     expect(broken((p) => (p.rules[0].clause = ""))).toMatch(/clause missing/);
+    // D5: optional fields for packs read from uploaded documents.
+    expect(broken((p) => Object.assign(p.rules[0], { page: 12, noVariation: true }))).toBe("");
+    expect(broken((p) => (p.rules[0].page = 0))).toMatch(/page must be/);
+    expect(broken((p) => (p.rules.find((r) => r.kind === "dcp")!.noVariation = true))).toMatch(/only for an LEP standard/);
+    expect(broken((p) => (p.rules[0].topic = "land"))).toMatch(/information only/);
     expect(broken((p) => (p.rules[0].value = { type: "number", value: Number.NaN }))).toMatch(/value must be a number/);
     expect(broken((p) => (p.rules[0].control = "maxHt" as never))).toMatch(/can't fill/);
     expect(broken((p) => (p.rules[1].id = p.rules[0].id))).toMatch(/used twice/);

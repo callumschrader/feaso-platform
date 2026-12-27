@@ -19,6 +19,9 @@ describe("judge", () => {
     // It's the measurement a survey can settle, not the rule.
     expect(j({ kind, actual: 95, ruleConfirmed: false })).toBe("fail");
   });
+  it("a standard cl 4.6 can't vary: any miss fails", () => {
+    expect([j({ noVariation: true, actual: 99 }), j({ noVariation: true, actual: 100 }), j({ actual: 99 })]).toEqual(["fail", "pass", "variation"]);
+  });
   it("a precedent or street pattern: unconfirmed within 10%, then fail", () => {
     expect([j({ kind: "dcp", pattern: true, actual: 90 }), j({ kind: "dcp", pattern: true, actual: 89 })]).toEqual(["unconfirmed", "fail"]);
   });

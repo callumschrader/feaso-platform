@@ -117,7 +117,7 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
   // Parking and landscaping are the same for every pathway, so they're listed once.
   const topicIds = new Set(Object.values(pack.pathways).flatMap((p) => p.routes.DA?.rules ?? []));
   const building = pack.rules.filter((r) => r.topic === "building" && topicIds.has(r.id));
-  const topics = pack.rules.filter((r) => r.topic && r.topic !== "building" && topicIds.has(r.id));
+  const topics = pack.rules.filter((r) => r.topic && r.topic !== "building" && r.topic !== "land" && topicIds.has(r.id));
   if (topics.length) {
     const spaces = (r: Rule) => (r.value.type === "bands" && r.value.basis === "bedrooms" ? valueOf(r, { bedrooms: beds }) : null);
     const rows = topics.map((r) => {
@@ -127,6 +127,8 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
     groups.push({ title: "Parking and landscaping (DCP, information only)", rows, open: true });
   }
   if (building.length) groups.push({ title: "Building form (DCP, information only)", rows: building.map((r) => row(pack, r, "dual_occ")) });
+  const land = pack.rules.filter((r) => r.topic === "land" && topicIds.has(r.id));
+  if (land.length) groups.push({ title: "Land and subdivision (information only)", rows: land.map((r) => row(pack, r, "dual_occ")) });
   for (const pid of ["dual_occ_torrens", "semi_torrens"] as const) {
     const pathway = pack.pathways[pid];
     for (const [route, def] of Object.entries(pathway?.routes ?? {}) as [RouteId, NonNullable<RulePack["pathways"][PathwayId]>["routes"][RouteId]][]) {

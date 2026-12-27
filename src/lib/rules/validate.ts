@@ -19,7 +19,7 @@ const isDate = (v: unknown) => typeof v === "string" && DATE.test(v) && !Number.
 const isText = (v: unknown) => typeof v === "string" && v.trim() !== "";
 const isNum = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-function valueIssues(r: Rule): string[] {
+export function valueIssues(r: Pick<Rule, "value">): string[] {
   const v = r.value;
   switch (v?.type) {
     case "number":
@@ -84,11 +84,13 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (!STATUSES.includes(r.status)) at("status must be Confirmed or VERIFY");
     if (!KINDS.includes(r.kind)) at("unknown kind");
     if (typeof r.unit !== "string") at("unit missing");
+    if (r.page !== undefined && (!Number.isInteger(r.page) || r.page < 1)) at("page must be a whole number from 1");
+    if (r.noVariation && r.kind !== "standard") at("noVariation is only for an LEP standard");
     if (r.control && !CONTROLS.includes(r.control)) at(`can't fill "${r.control}"`);
     if (r.control && p.kind !== "council") at("only a council pack fills controls");
     if (r.measure && !MEASURES.includes(r.measure)) at(`unknown measure "${r.measure}"`);
-    if (r.topic && !["parking", "landscaping", "building"].includes(r.topic)) at(`unknown topic "${r.topic}"`);
-    if (r.topic && (r.measure || r.control)) at("a parking, landscaping or building rule is information only");
+    if (r.topic && !["parking", "landscaping", "building", "land"].includes(r.topic)) at(`unknown topic "${r.topic}"`);
+    if (r.topic && (r.measure || r.control)) at("a parking, landscaping, building or land rule is information only");
     if (r.envelope && !["front", "side", "rear", "depth"].includes(r.envelope)) at(`unknown envelope side "${r.envelope}"`);
     if (r.envelope && (r.topic || r.measure)) at("an envelope rule isn't tested or listed under a topic");
     if (r.measureOnSite && (!isText(r.measureOnSite.item) || !CHECKLIST_ITEMS.includes(r.measureOnSite.check))) at("measureOnSite needs an item and a checklist item");

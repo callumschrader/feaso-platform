@@ -97,9 +97,13 @@ export type Rule = {
   /** Short name of the instrument, as shown before the clause. */
   instrument: string;
   source: string;
+  /** The page of the source document, for a pack read from uploaded documents (D5). */
+  page?: number;
   /** The day it was checked (YYYY-MM-DD). */
   checked: string;
   status: RuleStatus;
+  /** The LEP says cl 4.6 can't vary it, so any miss is No-go (D5). */
+  noVariation?: true;
   when?: RuleWhen;
   /** Drops out where any of these rules in the same route applies (the mapped FSR gives way to an FSR Map area's table). */
   unless?: string[];
@@ -107,7 +111,7 @@ export type Rule = {
   /** Tested by the evaluator against this (P3). */
   measure?: Measure;
   /** Shown once in the pack's own list for the topic, not under each pathway. Information only. */
-  topic?: "parking" | "landscaping" | "building";
+  topic?: "parking" | "landscaping" | "building" | "land";
   /** Which side of the buildable envelope it sets: only the floor area check uses it, never a test. */
   envelope?: EnvelopeRole;
   /** The rule rests on something to measure on site: an open To resolve item until the named checklist item is settled. */

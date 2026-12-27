@@ -4,6 +4,7 @@
  * Prices are US$ per million tokens, from the Claude pricing page (read
  * 8 Dec 2026, https://platform.claude.com/docs/en/about-claude/pricing):
  *   Opus 5.5    input 4, 5-min cache write 5, 1-hour cache write 8, cache read 0.20, output 20
+ *   Opus 5.6    the same prices as Opus 5.5 (read 27 Dec 2026)
  *   Sonnet 5.5  input 2, 5-min cache write 2.50, 1-hour cache write 4, cache read 0.10, output 10
  *   Web search  US$10 per 1,000 searches; web fetch has no charge beyond tokens.
  * When the price list changes, update this table (and its test) before the
@@ -19,6 +20,7 @@ export type ModelPrice = { input: number; cacheWrite5m: number; cacheWrite1h: nu
 
 export const MODEL_PRICES_USD_PER_MTOK: Readonly<Record<string, ModelPrice>> = {
   "claude-opus-5-5": { input: 4, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20 },
+  "claude-opus-5-6": { input: 4, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20 },
   "claude-sonnet-5-5": { input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10 },
 };
 

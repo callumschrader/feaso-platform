@@ -1,5 +1,17 @@
 # Changelog
 
+## Package D5a: reading a council's documents (27 Dec 2026, branch `package-d5-council-onboarding`)
+
+Plan approved 27 Dec 2026 (`docs/plans/package-d5-council-onboarding.md` §15). Extraction and its test only: no screens, no migration, no change to any site. The paid Randwick and Canterbury-Bankstown run hasn't been done; it needs the owner's go-ahead (A$16 at most for both).
+- **Reading** (`src/lib/councils/`): Claude fills a fixed list of slots (lot sizes, FSR, setbacks, parking and so on) with a value, clause, page and word-for-word quotes. Code decides how each rule is tested, and every rule arrives VERIFY.
+- **Free checks on every rule:** the quote is on the page, the value's numbers are in the quote, the figure is in a sensible range, and two answers for the same thing are both kept and flagged. A scanned page can't be checked and says so.
+- **Permissibility is worked out twice:** by Claude, and by code from the Land Use Table's own text. If they differ, the answer is "Check".
+- **Draft pack:** goes through the same checks as the built-in packs. A rule that applies only under some condition is shown but never tested.
+- **Comparison** with the hand-built Randwick and Canterbury-Bankstown Area 2 packs, rule by rule, against the owner's pass mark.
+- **Script** `live:council`: free by default (checks files and pages, estimates cost, sends nothing). Saved answers can be compared again for free.
+- **Rule packs** can also hold a page number, a standard cl 4.6 can't vary (any miss is No-go) and information-only land provisions. No existing pack uses them.
+- Opus 5.6 is priced (same rates as 5.5) and used for council documents only.
+
 ## Package D4: easements and services (27 Dec 2026, branch `package-d4-services`)
 
 Plan approved 27 Dec 2026 with two answers from the owner (`docs/plans/package-d4-services.md` §11). No `ENGINE_VERSION` bump, no recalculation or backfill; request hashes and all benchmarks unchanged. `LIST_VERSION` 8: a site's list values show "—" until it's next opened or saved.
