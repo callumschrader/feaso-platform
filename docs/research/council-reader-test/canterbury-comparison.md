@@ -1,7 +1,7 @@
 # Former Canterbury, Chapter 5.2 (read from its document): read against the hand-built pack
 
 - LEP standards that differ: 0. Permissibility answers that differ: 0.
-- DCP and contribution rules found: 21 of 23 (91%). Leaving out the 4 read with a condition: 17 (74%).
+- DCP and contribution rules found: 23 of 23 (100%). Leaving out the 4 read with a condition: 19 (83%).
 - Differences with no flag: 0.
 - Pass mark, before anyone reads the wording: met.
 
@@ -14,11 +14,11 @@
 | Private open space, each dwelling | 50 m² | 50 m² | ✓ figures, with a condition | 29 | Section 3.2, C2 | Read as applying only to some land. Only where: frontage of 7.5m or greater |
 | Private open space, each semi-detached dwelling | Under 7.5 m wide (each lot): 40 m²; Wider: 50 m² | Under 7.5 m wide (each lot): 40 m²; Wider: 50 m² | ✓ match | 29 | Section 3.2, C1 and C2 |  |
 | Max storeys | 2 storeys | 2 storeys | ✓ match | 30 | Section 3.4, C1(a) |  |
-| Max external wall height | Up to 8.5 m height limit: 7 m; Higher: 8 m | Up to 8.5 m height limit: 7 m; Higher: 8 m | ✓ match | 30 | Section 3.4, C1(b) and (c) |  |
+| Max external wall height | Up to 8.5 m height limit: 7 m; Higher: 8 m | Up to 8.5 m height limit: 7 m; Higher: 8 m | ✓ match | 30 | Section 3.4, C1(b) and (c) | Couldn't match the figures to the table's rows |
 | Front setback | 6 m | 6 m | ✓ figures, with a condition | 32 | Section 3.5, C2, Table 8 | Read as applying only to some land. Only where: 12.5m or greater (Table 8) |
 | Side setback | 1.2 m | 1.2 m | ✓ figures, with a condition | 32 | Section 3.5, C2, Table 8 | Read as applying only to some land. Only where: 12.5m or greater (Table 8) |
-| Front setback, semi-detached | Under 12.5 m wide (each lot): 5.5 m; Wider: 6 m |  | – missed |  |  |  |
-| Side setback, semi-detached | Under 12.5 m wide (each lot): 0.9 m; Wider: 1.2 m |  | – missed |  |  |  |
+| Front setback, semi-detached | Under 12.5 m wide (each lot): 5.5 m; Wider: 6 m | Under 12.5 m wide (each lot): 5.5 m; Wider: 6 m | ✓ match | 32 | Section 3.5, C2, Table 7; Section 3.5, C2, Table 8 | The table doesn't say what 12.5 m is measured on: read as each dwelling's lot |
+| Side setback, semi-detached | Under 12.5 m wide (each lot): 0.9 m; Wider: 1.2 m | Under 12.5 m wide (each lot): 0.9 m; Wider: 1.2 m | ✓ match | 32 | Section 3.5, C2, Table 7; Section 3.5, C2, Table 8 | The table doesn't say what 12.5 m is measured on: read as each dwelling's lot |
 | Rear setback | 6 m | 6 m | ✓ match | 32 | Section 3.5, C2, Tables 7 and 8 |  |
 | Max building depth | 25 m | 25 m | ✓ match | 33 | Section 3.6, C1 |  |
 | Max ground floor level above natural ground | 1 m | 1 m | ✓ match | 30 | Section 3.4, C1(d) |  |
@@ -41,8 +41,6 @@
 | roof | dual_attached, dual_detached, semi | Roof top terraces are not acceptable on any building or outbuilding in any residential zone. Attics and mezzanine floors do not count as a storey. | 31 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.4, C2 and C3 |  |
 | cut_fill | dual_attached, dual_detached, semi | Walls enclosing a sub-floor area: maximum 2m on steeply sloping land, 1m elsewhere. Retaining walls at a boundary: maximum 3m on steeply sloping land, only for a street-level garage; 1m elsewhere. | 31 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.4, C4 and C5 |  |
 | setback_front | dual_attached, dual_detached, semi | 9 | 32 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.5, C1 | Only where: fronting a major road |
-| setback_front | semi | 5.5 | 32 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.5, C2, Table 7 | Only where: semi-detached dwelling less than 12.5m (Table 7) |
-| setback_side | semi | 0.9 | 32 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.5, C2, Table 7 | Only where: semi-detached dwelling less than 12.5m (Table 7) |
 | setback_side | dual_attached, dual_detached, semi | 3.5 | 32 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.5, C2, Table 8 | Only where: corner lots, to the secondary street frontage; 12.5m or greater (Table 8) |
 | garage | dual_attached, dual_detached, semi | One garage or carport may have a nil rear setback; it must not take up more than 50% of the rear boundary frontage to the lane or be wider than 6m. | 33 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.5, C6 | Only where: sites that adjoin a rear laneway |
 | garage | dual_attached, dual_detached, semi | May encroach beyond the minimum front or side setback: one carport up to 6m wide; on sites rising from the street, one garage up to 6m wide and no higher than 3m above street level. | 33 | Canterbury-Bankstown DCP 2023 Ch 5.2 Section 3.5, C9 | Only where: land with a mapped height of 9.5m |
@@ -70,6 +68,37 @@
 - Driveway clear width, one-way (driveway_one_way): Not in the documents read for this test
 - Driveway clear width, two-way (driveway_two_way): Not in the documents read for this test
 - Canopy trees (canopy_trees): Not in the documents read for this test
+
+## If published under the exceptions-only rule
+
+- 19 would publish as Confirmed; 19 are shown as exceptions: 10 a site could be tested on or charged by, 9 information only.
+
+| Why | What | Page | Clause | Detail |
+|---|---|---|---|---|
+| Quote or figure to check | Max wall height (information) | 30 | Section 3.4, C1(b) and (c) | Couldn't match the figures to the table's rows |
+| Quote or figure to check | Front setback | 32 | Section 3.5, C2, Table 7; Section 3.5, C2, Table 8 | The table doesn't say what 12.5 m is measured on: read as each dwelling's lot |
+| Quote or figure to check | Side setback | 32 | Section 3.5, C2, Table 7; Section 3.5, C2, Table 8 | The table doesn't say what 12.5 m is measured on: read as each dwelling's lot |
+| Has a condition to edit | Private open space, each dwelling | 29 | Section 3.2, C2 | Only where: frontage of 7.5m or greater |
+| Has a condition to edit | Front setback | 32 | Section 3.5, C1 | Only where: fronting a major road |
+| Has a condition to edit | Side setback | 32 | Section 3.5, C2, Table 8 | Only where: corner lots, to the secondary street frontage; 12.5m or greater (Table 8) |
+| Has a condition to edit | Light wells and side courtyards (information) | 32 | Section 3.5, C2, Table 7 | Only where: semi-detached dwelling less than 12.5m (Table 7) |
+| Has a condition to edit | Garages and carports (information) | 33 | Section 3.5, C6 | Only where: sites that adjoin a rear laneway |
+| Has a condition to edit | Garages and carports (information) | 33 | Section 3.5, C9 | Only where: land with a mapped height of 9.5m |
+| Has a condition to edit | Max building depth | 33 | Section 3.6, C2 | Only where: corner site where one dwelling faces the secondary (longest) street frontage |
+| Has a condition to edit | Separation between the two dwellings (information) | 34 | Section 3.7, C1 | Only where: each dwelling has a primary street frontage |
+| Has a condition to edit | Min lot size after Torrens subdivision | 42 | Section 3.15, C1(c) | Only where: Torrens title subdivision of a dual occupancy approved by the former Canterbury City Council before 1 November 2005 |
+| Has a condition to edit | Basements (information) | 43 | Section 3.16, C5(a), (b) and (c) | Only where: basement provides parking |
+| Has a condition to edit | Basements (information) | 43 | Section 3.16, C6 | Only where: basement does not provide parking |
+| Has a condition to edit | Tandem parking (information) | 43 | Section 3.16, C5(d) | Only where: basement parking |
+| Has a condition to edit | Driveway width (information) | 44 | Section 3.18, C1 | Only where: development with a basement (the control is under the Basements heading) |
+| Has a condition to edit | Front setback | 32 | Section 3.5, C2, Table 8 | Only where: 12.5m or greater (Table 8) |
+| Has a condition to edit | Side setback | 32 | Section 3.5, C2, Table 8 | Only where: 12.5m or greater (Table 8) |
+| Expected, not found | Car spaces, each dwelling, dual occupancy (attached) and semi-detached |  |  | Expected, but not found in the pages read |
+
+## Planted errors
+
+- Figures moved by 10% or half: 66 of 66 flagged; 0 would have been published.
+- Figures swapped for another one in the same quote: 26 of 35 flagged; 0 would have been published; 9 still exceptions, for another reason (wall_height .bands[0].upTo 8.5 → 7; wall_height .bands[0].upTo 8.5 → 8; wall_height .bands[0].upTo 8.5 → 9.5; wall_height .bands[0].value 7 → 8.5; wall_height .bands[0].value 7 → 8; wall_height .bands[0].value 7 → 9.5; wall_height .bands[1].value 8 → 7; wall_height .bands[1].value 8 → 8.5; wall_height .bands[1].value 8 → 9.5).
 
 ## Checks on the reading
 

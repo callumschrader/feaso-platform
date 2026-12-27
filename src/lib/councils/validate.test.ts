@@ -29,7 +29,7 @@ describe("a wrong reading never passes silently", () => {
     ["a worked-out figure", { worked: "7 × 111" }, /Worked out, not printed/],
     ["a figure from a drawing", { figure: true }, /Read from a figure/],
     ["a condition", { condition: "corner lots" }, /Only where: corner lots/],
-    ["a map rule whose quote has no map", { slot: "fsr", value: { type: "from", from: "fsr_map" } }, /doesn't mention the map/],
+    ["a map rule whose quote has no map", { slot: "fsr", value: { type: "from", from: "fsr_map" } }, /doesn't name this map/],
     ["no clause", { clause: "" }, /No clause/],
   ])("%s", (_, over, want) => expect(flags(over)?.join(" ")).toMatch(want));
   it("a quote found on another page moves to it", () => {
@@ -73,14 +73,14 @@ describe("values", () => {
     expect(readValue({ type: "from", from: "council:minLot" })).toBeNull();
   });
   it("a band printed as 911 or more supports an edge of 910; a share is printed as a percentage", () => {
-    expect(numberFlags({ type: "bands", basis: "whole_site", bands: [{ upTo: 910, value: 40 }, { value: 50 }] }, "911 or above 40% 50%")).toEqual([]);
-    expect(numberFlags({ type: "depth_share", share: 0.3, max: 9 }, "30% of the depth or 9m")).toEqual([]);
-    expect(numberFlags({ type: "depth_share", share: 0.35, max: 9 }, "30% of the depth or 9m")).toEqual(["Not in the quote: 0.35"]);
+    expect(numberFlags({ type: "bands", basis: "whole_site", bands: [{ upTo: 910, value: 40 }, { value: 50 }] }, ["Up to 910 sqm | 40% | 911 sqm or above | 50%"], { unit: "%" })).toEqual([]);
+    expect(numberFlags({ type: "depth_share", share: 0.3, max: 9 }, ["30% of the depth or 9m"], { unit: "m" })).toEqual([]);
+    expect(numberFlags({ type: "depth_share", share: 0.35, max: 9 }, ["30% of the depth or 9m"], { unit: "m" })).toEqual(["Not in the quote: 0.35"]);
   });
 });
 
 describe("levies and major roads", () => {
-  const texts = { 1: "The levy is nil up to $123,000, 0.7% from $123,001 to $456,000, and 0.9% of the cost above that amount.", 2: "Development on a major road must be set back 11.5m. Major roads are Alpha Street (between Beta Road and Gamma Lane) and Delta Road." };
+  const texts = { 1: "Up to $123,000 | Nil | $124,000 to $456,000 | 0.7% | Over $456,000 | 0.9%", 2: "Development on a major road must be set back 11.5m. Major roads are Alpha Street (between Beta Road and Gamma Lane) and Delta Road." };
   it("a levy's rates are checked against its quote", () => {
     const read = (bands: unknown) => validateCouncil({ levies: [{ bands, amount: null, applies: "all land", clause: "s 2", quotes: [{ page: 1, quote: texts[1] }] }] }, { read: { type: "contributions", title: "Madeup plan", zone: "R2", pages: 1 }, pages: [1], texts }).output.levies[0];
     expect(read([{ upTo: 123000, percent: 0 }, { upTo: 456000, percent: 0.7 }, { percent: 0.9 }]).flags).toEqual([]);
@@ -108,4 +108,50 @@ describe("several reads together", () => {
     // The map and the clause's own table aren't two answers.
     expect(c.rules.filter((r) => r.slot === "fsr").every((r) => !r.flags.length)).toBe(true);
   });
+});
+
+describe("what a figure is for", () => {
+  it("a use the quote doesn't name is flagged; a quote that names none isn't", () => {
+    expect(flags({ quotes: [{ page: 2, quote: "A lot must have an area of at least 777m2 for a dual occupancy" }], uses: ["dual_attached", "semi"] })).toEqual(["The quote doesn't name semi-detached"]);
+    expect(flags({ quotes: [{ page: 2, quote: "A lot must have an area of at least 777m2" }], uses: ["dual_attached", "semi"] })).toEqual([]);
+  });
+  const dcp = (words: string) => validateCouncil({ rules: [rule({ slot: "setback_front", uses: ["semi"], value: { type: "number", value: 6.7 }, quotes: [{ page: 1, quote: words }] })] }, { read: { type: "dcp", title: "Madeup DCP", zone: "R2", pages: 1 }, pages: [1], texts: { 1: words } }).output.rules[0].flags;
+  it("a condition left out of the rule is flagged", () => {
+    expect(dcp("The setback is the neighbours' average. Where there are no neighbours, it must be no less than 6.7m.")).toEqual(["The quote has a condition the rule doesn't mention"]);
+    expect(dcp("A front setback of 6.7m. This control does not apply to corner lots.")).toEqual(["The quote has a condition the rule doesn't mention"]);
+    // The usual way an LEP states a minimum.
+    expect(dcp("Consent must not be granted unless the front setback is at least 6.7m.")).toEqual([]);
+  });
+});
+
+describe("a table split in two becomes one stepped rule", () => {
+  // The titles sit under their tables, as DCPs often print them.
+  const page = "Front Setback • Minimum setback of 5.7m from the front boundary.\nTable 1: Semi-detached dwellings with a width less than 11m\nFront Setback • Minimum setback of 6.7m from the front boundary.\nTable 2: Dual occupancies and semi-detached dwellings with a width of 11m or greater";
+  const title = ["Table 1: Semi-detached dwellings with a width less than 11m", "Table 2: Dual occupancies and semi-detached dwellings with a width of 11m or greater"];
+  const half = (i: 0 | 1, value: number, uses: string[], over = {}) => rule({ slot: "setback_front", uses, clause: "C2", value: { type: "number", value }, condition: ["semi-detached dwellings less than 11m (Table 1)", "11m or greater (Table 2)"][i], quotes: [{ page: 1, quote: `Minimum setback of ${value}m from the front boundary` }, { page: 1, quote: title[i] }], ...over });
+  const read = (rules: unknown[], text = page) => validateCouncil({ rules }, { read: { type: "dcp", title: "Madeup DCP", zone: "R2", pages: 1 }, pages: [1], texts: { 1: text } }).output.rules;
+  const both = [half(0, 5.7, ["semi"]), half(1, 6.7, ["dual_attached", "semi"])];
+  it("for the use both halves cover; the other use keeps its condition", () => {
+    const out = read(both);
+    expect(out.map((r) => [r.uses, r.value, r.condition, r.flags])).toEqual([
+      [["semi"], { type: "bands", basis: "lot_width", bands: [{ under: 11, value: 5.7 }, { value: 6.7 }] }, null, []],
+      [["dual_attached"], { type: "number", value: 6.7 }, "11m or greater (Table 2)", ["Only where: 11m or greater (Table 2)"]],
+    ]);
+    expect(read([...both].reverse()).find((r) => r.uses.includes("semi"))?.value).toEqual(out[0].value);
+  });
+  it("says so when the titles don't say what the width is of", () => {
+    const text = page.replaceAll(" with a width less", " less").replaceAll(" with a width of", " of");
+    const bare = both.map((r, i) => ({ ...r, quotes: [r.quotes[0], { page: 1, quote: title[i].replace(" with a width less", " less").replace(" with a width of", " of") }] }));
+    expect(read(bare, text)[0].flags).toEqual(["The table doesn't say what 11 m is measured on: read as each dwelling's lot"]);
+  });
+  it("figures given to the wrong table are flagged", () => {
+    const swapped = [half(0, 6.7, ["semi"]), half(1, 5.7, ["semi"])];
+    expect(read(swapped)[0].flags).toEqual(["Check which of the two tables each figure is in"]);
+  });
+  it.each([
+    ["ranges that don't meet", [both[0], { ...both[1], condition: "12m or greater" }]],
+    ["a further condition on one half", [both[0], { ...both[1], condition: "corner lots, 11m or greater" }]],
+    ["no use in common", [both[0], { ...both[1], uses: ["dual_attached"] }]],
+    ["only one half read", [both[0]]],
+  ])("never joined: %s", (_, rules) => expect(read(rules).every((r) => r.value.type === "number" && r.flags.some((f) => f.startsWith("Only where")))).toBe(true));
 });

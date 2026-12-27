@@ -11,9 +11,9 @@ const issues = (d: ReturnType<typeof draftOf>) => packIssues(d.pack, [...PACKS.m
 
 describe("the draft pack", () => {
   const d = draftOf();
-  it("passes the built-in packs' own checks, with everything to verify", () => {
+  it("passes the built-in packs' own checks, and confirms what passed every check", () => {
     expect(issues(d)).toEqual([]);
-    expect(d.pack.rules.every((r) => r.status === "VERIFY" && r.kind === "standard" && r.page === 9)).toBe(true);
+    expect(d.pack.rules.every((r) => r.status === "Confirmed" && r.kind === "standard" && r.page === 9)).toBe(true);
   });
   it("wires each rule from its slot, never from the answer", () => {
     expect(d.pack.rules[0]).toMatchObject({ id: "lot_parent", control: "minLot", measure: "site_area", noVariation: true });
@@ -25,7 +25,7 @@ describe("the draft pack", () => {
     expect(d.pack.pathways.semi_torrens!.routes.DA!.rules).toEqual(["fsr_2"]);
   });
   it("keeps the two forms of dual occupancy apart where the zone does", () => {
-    expect(d.pack.pathways.dual_occ).toMatchObject({ permission: { value: "Permitted", status: "VERIFY" }, detachedPermission: { value: "Prohibited", unconfirmed: true } });
+    expect(d.pack.pathways.dual_occ).toMatchObject({ permission: { value: "Permitted", status: "Confirmed" }, detachedPermission: { value: "Prohibited", status: "Confirmed", unconfirmed: true } });
   });
   it("lists what wasn't found", () => {
     expect(d.gaps.find((g) => g.slot === "lot_parent")?.uses).toEqual(["semi", "house"]);
@@ -34,7 +34,7 @@ describe("the draft pack", () => {
   it("shows a conditional rule but never tests a site on it", () => {
     const x = draftOf([rule({ slot: "height", value: { type: "number", value: 9 }, condition: "corner lots", quotes: [] })]);
     const r = x.pack.rules.find((y) => y.id === "height")!;
-    expect(r).toMatchObject({ note: "Only where: corner lots" });
+    expect(r).toMatchObject({ note: "Only where: corner lots", status: "VERIFY" });
     expect(r).not.toHaveProperty("measure");
     expect(issues(x)).toEqual([]);
   });

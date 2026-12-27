@@ -1,6 +1,6 @@
 # Package D5: council onboarding tool — plan
 
-Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built and its paid test has run (`docs/research/council-reader-test/README.md`), waiting for the owner's review; each later phase and every paid run needs its own go-ahead.
+Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead.
 
 ## 1. What the code allows today
 - Packs are six JSON files, loaded once as a fixed list (`PACKS`). About ten modules read that list directly, some of them in the browser. In-app packs mean passing packs in with the site instead.
@@ -81,7 +81,9 @@ For each slot Claude returns: found, "the document says none", or not in these p
 **Review**, by group:
 - Each rule shows its value, clause, page, quote, checks and the live version's value, with "Open page" (the PDF at that page).
 - **Accept, Edit or Reject.** Editing keeps Claude's original beside it. A rejected rule needs a reason only if it replaces a live one.
-- **Accepted rules stay VERIFY.** A separate tick, "I've checked this against the page", makes one Confirmed. A group (one DCP section or LEP clause) can be ticked at once; the whole pack can't.
+- **Only exceptions are shown** (owner, 27 Dec 2026, replacing "accepted rules stay VERIFY until ticked"). A rule that passes every automatic check is published as Confirmed, sourced to its document, clause and page. The checks: quote on the page given; each figure in its own table row; no condition, stated or left unsaid; the quote names the use; permissibility agreeing both ways.
+- **Exceptions:** a condition to edit, a scanned page, a quote or figure mismatch (including one worked out or read from a drawing), and anything expected but not found. Those a site is tested on come first, information-only ones after. One accepted as it stands is published as VERIFY.
+- The rules confirmed automatically are listed, closed, with their pages: to look at, not to tick.
 - **Gaps** come from the same slots: "No dual occupancy lot size clause found (pages 29–39 read)". Each can be answered by reading more pages, typing a rule with clause and page, "The council has none", or left as a published gap.
 
 **Before publishing:** no undecided rules or conflicts, the pack is valid, and at least one test address per sub-area picks this pack (§7).
@@ -90,7 +92,7 @@ For each slot Claude returns: found, "the document says none", or not in these p
 1. **As soon as it's published:** covering pack, recommended pathway, each option's state, permissibility, To resolve count.
 2. **If someone looks up again and accepts:** changed controls, verdict, margin, max offer.
 
-**Publish** saves an unchangeable version with its start date and note, then refreshes the saved Sites list values of the affected sites. A start date in the future (1 Jan 2027) takes over by itself that day.
+**Publish** is one Admin click after the exceptions and the before and after. It saves an unchangeable version with its start date and note, then refreshes the saved Sites list values of the affected sites. A start date in the future (1 Jan 2027) takes over by itself that day.
 **Roll back** publishes an earlier version again as a new one, after the same preview. For a council's first version, "Withdraw" returns its sites to the built-in pack, or to none.
 
 ## 7. Choosing the pack for a site
@@ -155,7 +157,7 @@ Estimates from the real Randwick files at US$4 / US$20 per million tokens and A$
 Public instruments only, no site or client data in any request. The upload page says not to upload consents, certificates or anything about a property. Names of council officers in documents aren't extracted.
 
 ## 13. Risks
-- **A confident wrong value** is the main one. The defences are the quote check, VERIFY by default, one-by-one confirmation and the preview.
+- **A confident wrong value** is the main one. The defences are the quote check, the row check, exceptions and the preview. Since rules that pass are Confirmed without a person (owner, 27 Dec 2026), a rule wrong in a way no check sees (a sentence left out of a summary) would be published as Confirmed.
 - **Rules in diagrams** (setback figures) can be misread, with no text to check against. They're flagged as from a figure.
 - **LEP amendments** aren't detected. Each version gets a recheck date (6 months suggested).
 - **Rules that fit no format** become text: shown, not tested. The review page says so.
@@ -167,7 +169,7 @@ The council's DCP takes effect on 1 Jan 2027, not the 4 Jan in `feedback-round-1
 
 ## 15. Owner's answers (27 Dec 2026)
 1. Database pack versions on top of the built-in files, with the same pack checks run at publish.
-2. Accepted rules stay VERIFY until "I've checked this against the page" is ticked. A group (one DCP section or LEP clause) can be ticked at once.
+2. ~~Accepted rules stay VERIFY until ticked.~~ Replaced on 27 Dec 2026 after the test run: rules that pass every automatic check are published as Confirmed; only exceptions are reviewed (§6). A right figure with a condition counts as found, and stays an exception.
 3. Pass mark: as in §8.
 4. CB Ch 5.2 is run as a second test. Ask before the paid Randwick and CB run; it stops at A$16 in total. The rule-by-rule comparison with the hand-built packs is shown to the owner.
 5. The Inner West interim change (§14) goes on its own small branch: every rule from the old DCPs Unconfirmed, with the note "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP". Before and after first, including the pathway benchmark.

@@ -33,7 +33,7 @@ export async function pageTexts(pdf: Uint8Array): Promise<Record<number, string>
 }
 
 /** Line-break hyphens (U+FFFE, soft hyphen) joined, and unit signs made plain. */
-const tidy = (s: string): string =>
+export const tidy = (s: string): string =>
   s
     .normalize("NFKC")
     .replace(/\r\n?/g, "\n")

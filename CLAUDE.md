@@ -92,7 +92,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate, money (C2a: quotes, term sheets, reports), services (D4: BYDA responses), render (D4: plan pages as images);
 │     │                      test-documents.ts (made-up answers)
 │     ├─ councils/           Reading a council's LEP, DCP and contributions plan into a draft rule pack (D5a). Pure + tested: slots (what to look for),
-│     │                      prompt (COUNCIL_PROMPT_VERSION), read, text (quote and Land Use Table checks), validate, assemble, compare; test-councils.ts, test-answers.ts
+│     │                      prompt (COUNCIL_PROMPT_VERSION), read, text (quote and Land Use Table checks), rows (figure in its own row), validate, review (exceptions), assemble, compare, seeded (planted errors); test-councils.ts, test-answers.ts
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -331,7 +331,9 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Reading council documents (Package D5a)
 
-- **Claude fills slots; code wires them.** `slots.ts` sets `measure`, `control`, `envelope` and `topic`; the document type sets the kind. Never let an answer set them, and never raise a rule above VERIFY here.
+- **Claude fills slots; code wires them.** `slots.ts` sets `measure`, `control`, `envelope` and `topic`; the document type sets the kind. Never let an answer set them.
+- **Exceptions only** (owner, 27 Dec 2026): a rule with no `flags` is published as Confirmed (`passes`, `review.ts`); anything flagged is VERIFY and shown to a person, with expected things not found (`expect` in `slots.ts`). So a new doubt must become a flag, and a check that can't decide must flag, never pass.
+- **Each figure in its own row** (`rows.ts`): a band needs its printed edges and value in one row. A table split by width or bedrooms is joined into one stepped rule (`joinSteps`) for the uses both halves cover. Run `--compare` after changing a check: no planted error (`seeded.ts`) may be published.
 - **Nothing wrong may pass silently:** every doubt goes in a candidate's `flags`. A quote on a scanned page is "couldn't check", never found. Two answers for one thing are both kept and flagged.
 - **Permissibility** needs Claude and the Land Use Table's own text (`zoneTable`) to agree; otherwise "Check".
 - **No real council's name, figures or wording in the prompt** (`read.test.ts` checks it against the tested packs). Bump `COUNCIL_PROMPT_VERSION` when the prompt, format or slots change.
@@ -435,7 +437,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
-- **Package D5a (branch `package-d5-council-onboarding`):** no migration, recalculation or `LIST_VERSION` change. The paid run (`live:council -- --confirm-spend`, Randwick and Canterbury-Bankstown Ch 5.2) ran on 27 Dec 2026 with the owner's go-ahead: A$3.93, no wrong values (`docs/research/council-reader-test/README.md`). Running it again needs the owner's go-ahead. Don't start D5b until the owner has reviewed the results. Known gap: a figure taken from another row of the same quoted table isn't flagged.
+- **Package D5a (branch `package-d5-council-onboarding`):** no migration, recalculation or `LIST_VERSION` change. The paid run (`live:council -- --confirm-spend`, Randwick and Canterbury-Bankstown Ch 5.2) ran on 27 Dec 2026 with the owner's go-ahead: A$3.93, no wrong values (`docs/research/council-reader-test/README.md`). Running it again needs the owner's go-ahead. The owner accepted the results the same day. D5b (stored pack versions) is planned; its migration is applied only with the owner's approval.
 - **Package D4 (branch `package-d4-services`):** migration `20261227220000_d4_services` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 8; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --byda`, stops at A$3) ran on 27 Dec 2026 with the owner's go-ahead: A$0.29, 14 of 14 facts right on made-up plans, no personal details back. Running it again needs the owner's go-ahead.
 - **Package D3 (branch `package-d3-planning-outputs`):** migration `20261227180000_d3_pathway_history` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 7; no recalculation or backfill. Schedule 11's text is needed to confirm the light rail stations in `lmr-stations.json`, and Schedule 12's to check s 164(k).
 - **Package D2 (branch `package-d2-sale-price`):** migration `20261227140000_d2_sale_price` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). `LIST_VERSION` 5; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --appraisal`) ran on 27 Dec 2026 with the owner's go-ahead: A$0.06, 12 of 13 facts right, the miss fixed in our check (13 of 13 on the saved answer). Running it again needs the owner's go-ahead.

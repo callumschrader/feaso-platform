@@ -10,7 +10,8 @@ import { stripContacts } from "../documents/money.ts";
 import { valueIssues } from "../rules/validate.ts";
 import type { Band, BandBasis, HeightBand, LevyBand, RuleValue } from "../rules/types.ts";
 import { MAX_QUOTE, MAX_QUOTES, type CouncilRead } from "./prompt.ts";
-import { slotOf, USES, type DocType, type Use } from "./slots.ts";
+import { levyRowFlags, placesOf, rangesIn, rowFlags, sameRange, stepOf } from "./rows.ts";
+import { slotOf, USES, type DocType, type Slot, type Use, USE_LABELS } from "./slots.ts";
 import { checkQuote, listOf, missingNumbers, numbersIn, zoneTable, type PageTexts, type QuoteCheck, type ZoneTable } from "./text.ts";
 
 type Obj = Record<string, unknown>;
@@ -132,20 +133,21 @@ const extremes = (v: RuleValue): number[] => (v.type === "number" ? [v.value] : 
 
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
-export function numberFlags(v: RuleValue, quoteText: string): string[] {
+export function numberFlags(v: RuleValue, quotes: readonly string[], slot: Pick<Slot, "unit" | "each" | "whole">): string[] {
+  const quoteText = quotes.join(" ");
   const { exact, edges } = numbersOf(v);
   const missing = [...missingNumbers(exact, quoteText), ...edges.filter((e) => missingNumbers([e], quoteText).length && missingNumbers([e + 1], quoteText).length)];
   const share = (x: number) => missingNumbers([x], quoteText).length > 0 && missingNumbers([x * 100], quoteText).length > 0;
   if (v.type === "depth_share" && share(v.share)) missing.push(v.share);
   if (v.type === "linear" && share(v.perM2)) missing.push(v.perM2);
   const out = missing.length ? [`Not in the quote: ${[...new Set(missing)].map(fmt).join(", ")}`] : [];
-  if (v.type === "from" && !/\bmaps?\b/i.test(quoteText)) out.push("The quote doesn't mention the map");
-  return out;
+  // In the quote isn't enough: another row's figure is in it too.
+  return out.length ? out : rowFlags(v, quotes, slot);
 }
 
 const QUOTE_FLAGS: Record<QuoteCheck["state"], string | null> = {
   found: null,
-  other_page: null,
+  other_page: "Found on another page than the one given: check it's the right place",
   scattered: "The words are on the page but not in this order (often a table): check the row and column",
   missing: "The quote isn't on the page",
   scanned: "Couldn't check the quote: scanned page",
@@ -212,6 +214,81 @@ function permissionsOf(raw: unknown, c: Ctx): PermissionRead[] {
   return out;
 }
 
+const NAMES: Record<Use, RegExp> = {
+  dual_attached: /dual\s+occupanc(?:y|ies)(?!\s*\(detached\))/i,
+  dual_detached: /dual\s+occupanc(?:y|ies)(?!\s*\(attached\))|detached dual\s+occupanc/i,
+  semi: /semi-?\s?detached/i,
+  house: /dwelling\s+houses?/i,
+};
+/** The quote names some of the uses but not one the rule claims. A quote that names none (most sections cover several) says nothing either way. */
+function namedFlags(uses: readonly Use[], quotes: readonly string[]): string[] {
+  const all = quotes.join(" ");
+  const named = USES.filter((u) => NAMES[u].test(all));
+  const not = named.length ? uses.filter((u) => !named.includes(u)) : [];
+  return not.length ? [`The quote doesn't name ${not.map((u) => USE_LABELS[u]).join(", ")}`] : [];
+}
+
+/** Words in the figure's own sentence that limit it, left unsaid by the rule: it would be tested on sites it isn't for. "Must not … unless at least 550m²" is the rule itself. */
+function unsaid(v: RuleValue, quotes: readonly string[]): boolean {
+  if (quotes.some((q) => /\bdo(?:es)? not apply\b/i.test(q))) return true;
+  const mine = v.type === "by_height" ? [] : numbersOf(v).exact;
+  return quotes
+    .flatMap((q) => q.split(/[.;](?:\s|$)|\|/))
+    .filter((s) => mine.some((n) => !missingNumbers([n], s).length))
+    .some((s) => /\b(?:where there (?:is|are)|except|only (?:if|where)|corner (?:lots?|sites?|allotments?)|merit)\b/i.test(s) || (/\bunless\b/i.test(s) && !/\bmust not\b.*\bunless\b/i.test(s)));
+}
+
+/**
+ * A table split in two by width or bedrooms ("less than 12.5m", "12.5m or
+ * greater") is one rule with a step. Joined for the uses both halves cover;
+ * a use in only one half keeps its condition for a person. The halves' order
+ * on the page must match their titles' order, whichever side titles are on.
+ */
+function joinSteps(rules: readonly Candidate[], texts: PageTexts): Candidate[] {
+  const out = [...rules];
+  const half = (r: Candidate) => {
+    const s = r.condition && r.value.type === "number" ? stepOf(r.condition) : null;
+    const title = s && r.quotes.find((q) => rangesIn(q.quote).some((x) => sameRange(x, s.range)));
+    return s && title ? { r, ...s, title, value: r.value as { type: "number"; value: number } } : null;
+  };
+  for (const low of rules.map(half)) {
+    if (!low || low.range.lo !== null || low.range.hi === null) continue;
+    const highs = rules.map(half).filter((h) => h && h.r.slot === low.r.slot && h.rest === low.rest && h.range.unit === low.range.unit && h.range.hi === null && h.range.lo === low.range.hi && h.range.loIn !== low.range.hiIn && JSON.stringify(h.r.areas) === JSON.stringify(low.r.areas));
+    const high = highs.length === 1 ? highs[0]! : null;
+    const uses = high ? low.r.uses.filter((u) => high.r.uses.includes(u)) : [];
+    if (!high || !uses.length || !out.includes(low.r) || !out.includes(high.r)) continue;
+    const width = low.range.unit === "length";
+    const edge = low.range.hiIn ? { upTo: low.range.hi } : { under: low.range.hi };
+    const quotes = [...low.r.quotes, ...high.r.quotes.filter((q) => !low.r.quotes.some((x) => x.page === q.page && x.quote === q.quote))];
+    const flags = [...new Set([...low.r.flags, ...high.r.flags])].filter((x) => !x.startsWith("Only where: "));
+    if (low.rest) flags.push(`Only where: ${low.rest}`);
+    const said = [low, high].map((h) => h.title.quote).join(" ");
+    if (width && !/\b(?:width|wide|frontage)\b/i.test(said)) flags.push(`The table doesn't say what ${low.range.hi} m is measured on: read as each dwelling's lot`);
+    const place = (h: typeof low) => ({ row: h.r.quotes.filter((q) => q !== h.title).flatMap((q) => placesOf(q.quote, q.page, texts)), title: placesOf(h.title.quote, h.title.page, texts) });
+    const [a, b] = [place(low), place(high)];
+    const samePage = new Set(quotes.map((q) => q.page)).size === 1;
+    if (low.title !== high.title && samePage && !(a.row.length && b.row.length && a.title.length && b.title.length && Math.min(...a.row) < Math.min(...b.row) === Math.min(...a.title) < Math.min(...b.title))) flags.push("Check which of the two tables each figure is in");
+    const rule: Candidate = {
+      ...low.r,
+      uses,
+      value: { type: "bands", basis: width ? "lot_width" : "bedrooms", bands: [{ ...edge, value: low.value.value }, { value: high.value.value }] },
+      quotes,
+      flags,
+      condition: low.rest || null,
+      clause: low.r.clause === high.r.clause ? low.r.clause : `${low.r.clause}; ${high.r.clause}`.slice(0, 160),
+      note: [low.r.note, high.r.note].filter(Boolean).join(" ") || null,
+    };
+    out[out.indexOf(low.r)] = rule;
+    for (const h of [low, high]) {
+      const left = h.r.uses.filter((u) => !uses.includes(u));
+      const at = out.indexOf(h.r);
+      if (at >= 0) out.splice(at, 1);
+      if (left.length) out.push({ ...h.r, uses: left });
+    }
+  }
+  return out;
+}
+
 const KEEP_OUT = "left out";
 
 export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutput; issues: string[] } {
@@ -245,7 +322,8 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     const { quotes, flags } = readQuotes(r.quotes, c);
     const worked = text(r.worked, 120);
     if (worked) flags.push(`Worked out, not printed: ${worked}`);
-    flags.push(...numberFlags(value, quotes.map((q) => q.quote).join(" ")));
+    flags.push(...numberFlags(value, quotes.map((q) => q.quote), slot));
+    flags.push(...namedFlags(uses, quotes.map((q) => q.quote)));
     if (r.figure === true) flags.push("Read from a figure");
     const [lo, hi] = slot.range ?? [-Infinity, Infinity];
     const odd = extremes(value).filter((n) => n < lo || n > hi);
@@ -253,11 +331,13 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     const areas = isObj(r.areas) ? { map: (["fsr", "lot_size", "clause"] as const).find((m) => m === (r.areas as Obj).map) ?? ("other" as const), names: list(r.areas.names).map((n) => text(n, 60)).filter(Boolean) } : null;
     const condition = text(r.condition, 160) || null;
     if (condition) flags.push(`Only where: ${condition}`);
+    else if (value.type !== "text" && unsaid(value, quotes.map((q) => q.quote))) flags.push("The quote has a condition the rule doesn't mention");
     const clause = text(r.clause, 100);
     if (!clause) flags.push("No clause given");
     const noVariation = r.noVariation === true && c.read.type === "lep";
     rules.push({ ...base, slot: slot.key, uses, value, clause: clause || "Clause not given", quotes, flags, areas: areas?.names.length ? areas : null, condition, noVariation, note: text(r.note, 300) || null });
   }
+  const joined = joinSteps(rules, c.texts);
   const none: NoneSaid[] = list(a.none).flatMap((n) => {
     const uses = isObj(n) ? usesOf(n.uses) : [];
     if (!isObj(n) || typeof n.slot !== "string" || !slotOf(n.slot) || !uses.length) return [];
@@ -277,6 +357,7 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     // "Nil" is printed for no levy.
     const missing = missingNumbers(wanted.filter((n) => n !== 0), quotes.map((q) => q.quote).join(" ")).filter((n) => missingNumbers([n + 1], quotes.map((q) => q.quote).join(" ")).length);
     if (missing.length) flags.push(`Not in the quote: ${missing.map(fmt).join(", ")}`);
+    else if (usable) flags.push(...levyRowFlags(bands, quotes.map((q) => q.quote)));
     return [{ ...base, clause: text(l.clause, 100), quotes, flags, bands: usable ? bands : null, amount: usable ? null : amount, applies: text(l.applies, 200) }];
   });
   const m = c.read.type === "dcp" && isObj(a.majorRoads) ? a.majorRoads : null;
@@ -295,7 +376,7 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
   return {
     output: {
       document: { title: text(doc.title, 160), version: text(doc.version, 100) || null },
-      rules,
+      rules: joined,
       none,
       permissions: c.read.type === "lep" ? permissionsOf(a.permissions, c) : [],
       levies,

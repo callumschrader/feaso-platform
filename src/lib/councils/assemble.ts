@@ -1,11 +1,13 @@
 /**
  * Turns the rules read from a council's documents into a draft rule pack
- * (Package D5a). Pure, tested. Everything arrives VERIFY; a rule with a
+ * (Package D5a). Pure, tested. A rule that passes every free check is
+ * Confirmed (review.ts); anything flagged is VERIFY. A rule with a
  * condition the packs can't express is kept for information and never tested,
  * so it can't decide a site it may not apply to. The draft goes through the
  * same packIssues as the built-in files.
  */
 import type { Contribution, PathwayId, Permission, Rule, RulePack } from "../rules/types.ts";
+import { passes } from "./review.ts";
 import { SLOTS, slotOf, USE_LABELS, USES, type Use } from "./slots.ts";
 import type { Candidate, combine } from "./validate.ts";
 
@@ -48,7 +50,7 @@ function toRules(c: Candidate, today: string): Omit<DraftRule, "id">[] {
       source: `${c.instrument}${page ? `, page ${page}` : ""}`,
       ...(page ? { page } : {}),
       checked: today,
-      status: "VERIFY",
+      status: passes(c) ? "Confirmed" : "VERIFY",
       ...(c.noVariation ? { noVariation: true as const } : {}),
       ...(when ? { when } : {}),
       ...(tested && slot.control && (c.value.type !== "from" || slot.key === "lot_result") && has(uses, ...DUAL) ? { control: slot.control } : {}),
@@ -75,7 +77,7 @@ export function assembleDraft(found: ReturnType<typeof combine>, info: DraftInfo
   const permission = (use: Use): Permission => {
     const p = found.permissions.find((x) => x.use === use);
     return p
-      ? { value: p.value, clause: p.clause, status: "VERIFY", ...(p.flags.length ? { note: p.flags.join(". ") } : {}) }
+      ? { value: p.value, clause: p.clause, status: passes(p) ? "Confirmed" : "VERIFY", ...(p.flags.length ? { note: p.flags.join(". ") } : {}) }
       : { value: "Check", clause: `Land Use Table, Zone ${info.zone}`, status: "VERIFY", note: "The Land Use Table hasn't been read." };
   };
   const [attached, detached] = [permission("dual_attached"), permission("dual_detached")];
@@ -98,7 +100,7 @@ export function assembleDraft(found: ReturnType<typeof combine>, info: DraftInfo
     label: l.bands ? "s7.12 levy" : "Contribution",
     perAdditionalDwelling: l.bands ? null : l.amount,
     ...(l.bands ? { percentOfCost: l.bands } : {}),
-    status: "VERIFY",
+    status: passes(l) ? "Confirmed" : "VERIFY",
     checked: info.today,
     note: [`${l.instrument} ${l.clause}`.trim(), l.applies].filter(Boolean).join(": "),
   }));

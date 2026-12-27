@@ -32,6 +32,8 @@ import { parsePages } from "../src/lib/documents/files.ts";
 import { keepPages, pdfPages } from "../src/lib/documents/pdf.ts";
 import type { ClaudeFn } from "../src/lib/research/call.ts";
 import type { ClaudeMessage } from "../src/lib/research/transcript.ts";
+import { reviewOf, reviewText } from "../src/lib/councils/review.ts";
+import { seedErrors } from "../src/lib/councils/seeded.ts";
 import { packById, PACKS } from "../src/lib/rules/packs.ts";
 import { packIssues } from "../src/lib/rules/validate.ts";
 import { costUsd, toAud } from "../src/lib/spend/pricing.ts";
@@ -180,7 +182,18 @@ for (const council of councils) {
   const draft = assembleDraft(found, { id: `DRAFT-${council.key}`, name: council.name, lep: council.lep, zone: council.zone, today, hpc: hand.contributions.find((c) => c.id === "hpc") ?? null });
   const problems = packIssues(draft.pack, [...PACKS.map((p) => p.id), draft.pack.id]);
   const report = compareWithPack(hand, council.known, found);
+  const seeded = (["nearby", "swapped"] as const).map((how) => {
+    const each = mine.map((j) => {
+      const s = load(j)!;
+      return seedErrors(s.answer as Parameters<typeof seedErrors>[0], { read: { type: j.read.type, title: j.read.title, zone: council.zone, pages: s.pages.length }, pages: s.pages, texts: j.texts }, how);
+    });
+    const sum = (k: "tried" | "caught") => each.reduce((t, e) => t + e[k], 0);
+    const [published, unnamed] = [each.flatMap((e) => e.published), each.flatMap((e) => e.unnamed)];
+    return `- ${how === "nearby" ? "Figures moved by 10% or half" : "Figures swapped for another one in the same quote"}: ${sum("caught")} of ${sum("tried")} flagged; ${published.length} would have been published${published.length ? ` (${published.join("; ")})` : ""}${unnamed.length ? `; ${unnamed.length} still exceptions, for another reason (${unnamed.join("; ")})` : ""}.`;
+  });
   const notes = [
+    `\n## If published under the exceptions-only rule\n\n${reviewText(reviewOf(found, [...new Set(mine.map((j) => j.read.type))]))}`,
+    `## Planted errors\n\n${seeded.join("\n")}`,
     `\n## Checks on the reading\n`,
     `- Draft pack: ${draft.pack.rules.length} rules; ${problems.length ? `problems: ${problems.join("; ")}` : "passes the same checks as the built-in packs"}.`,
     ...checked.flatMap((c) => [...c.issues.map((i) => `- ${c.j.read.key}: ${i}`), ...c.output.elsewhere.map((e) => `- ${c.j.read.key} points elsewhere: ${e}`), ...(c.output.unreadable.length ? [`- ${c.j.read.key}: couldn't read page ${c.output.unreadable.join(", ")}`] : [])]),

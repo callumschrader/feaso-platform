@@ -33,13 +33,13 @@
 | Min frontage, each semi-detached dwelling | 7.5 m | 7.5 m | ✓ match | 8 | 2.2 a) |  |
 | Private open space, each dwelling | Up to 600 m²: 25 m²; Larger: 36 m² | 451 to 600 m²: 25 m²; Larger: 36 m² | ✓ match | 20 | 2.7 a) | The table starts at nothing by hand, 451 read. Worked out, not printed: 5 x 5 = 25; 6 x 6 = 36. Not in the quote: 25, 36 |
 | Private open space, each semi-detached dwelling | Up to 300 m²: 25 m²; Up to 450 m²: 36 m²; Up to 600 m²: 49 m²; Larger: 64 m² | Up to 300 m²: 25 m²; Up to 450 m²: 36 m²; Up to 600 m²: 49 m²; Larger: 64 m² | ✓ match | 20 | 2.7 a) | Worked out, not printed: 5 x 5 = 25; 6 x 6 = 36; 7 x 7 = 49; 8 x 8 = 64. Not in the quote: 25, 36, 49, 64 |
-| Front setback | 6 m | 6 m | ✓ match | 23 | 3.3.1 a) |  |
+| Front setback | 6 m | 6 m | ✓ match | 23 | 3.3.1 a) | The quote has a condition the rule doesn't mention |
 | Side setback | By the site's frontage and the wall's height: 0.9 m from 6 m of frontage, 1.2 m from 12 m. Above 4.5 m (9 m of frontage or more), plus a quarter of the extra height; above 7 m, plus the extra height (twice it from 9 m of frontage) | Under 6m frontage: merit. 6 to <9m: 0.9m to 7m high, then 0.9m + (height - 7m). 9 to <12m: 0.9m to 4.5m high, 0.9m + (height - 4.5m)/4 to 7m, then 1.5m + 2 x (height - 7m). 12m and above: 1.2m to 4.5m high, 1.2m + (height - 4.5m)/4 to 7m, then 1.8m + 2 x (height - 7m). | ✓ match | 23 | 3.3.2 a) | Worked out, not printed: dividing the extra height by 4 is 0.25m for each metre |
 | Rear setback | 25% of the lot's depth, at most 8 m | 25% of the lot's depth, at most 8 m | ✓ figures, with a condition | 25 | 3.3.3 a) | Read as applying only to some land. Only where: not corner allotments |
 | Floor heights | At least 3.1 m floor to floor and 2.7 m floor to ceiling in living rooms and bedrooms | Floor to ceiling at least 2.7m for living areas, such as living/lounge, dining and bedrooms; floor to floor at least 3.1m, except storeys above the first floor within the roofline. | ≈ compare the words | 22 | 3.2 b), c) | Same numbers |
 | Max site coverage | Up to 300 m²: 60%; Up to 450 m²: 55%; Up to 600 m²: 50%; Larger: 45% | Up to 300 m²: 60%; Up to 450 m²: 55%; Up to 600 m²: 50%; Larger: 45% | ✓ match | 12 | 2.4 a) |  |
 | Min bedroom sizes | Main bedroom 10 m², others 9 m², at least 3 m wide | Master bedroom at least 10 m²; other bedrooms at least 9 m²; both with a minimum dimension of 3 m, excluding wardrobe space. | ≈ compare the words | 27 | 4.1 i) | Same numbers |
-| Basements | Generally not encouraged | Area only for 1 car space (up to 2 bedrooms) or 2 car spaces (3 or more bedrooms) plus a plant room; max 3 m deep and wholly within the building footprint. | ≈ compare the words | 38 | 4.7 a) |  |
+| Basements | Generally not encouraged | Area only for 1 car space (up to 2 bedrooms) or 2 car spaces (3 or more bedrooms) plus a plant room; max 3 m deep and wholly within the building footprint. | ≈ compare the words | 38 | 4.7 a) | The quote doesn't name semi-detached |
 | Cut and fill | Up to 1 m within the footprint on a flat site | Excavation and backfilling limited to a maximum of 1 m at any point on the allotment; does not apply to swimming pools or spa pools. | ≈ compare the words | 38 | 4.7 b) | Read as applying only to some land. Same numbers. Only where: within the building footprint on a flat site |
 | Car spaces, dual occupancy or semi, each dwelling | Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces | Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces | ✓ figures, with a condition | 24 | Section 5, Table 1 | Read as applying only to some land. Only where: Outside the Kensington and Kingsford Town Centres, Randwick Junction Town Centre and the five Well Located Housing Areas |
 | Car spaces, single house | Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces | Up to 2 bedrooms: 1 space; 3 or more bedrooms: 2 spaces | ✓ figures, with a condition | 24 | Section 5, Table 1 | Read as applying only to some land. Only where: Outside the Kensington and Kingsford Town Centres, Randwick Junction Town Centre and the five Well Located Housing Areas |
@@ -49,7 +49,7 @@
 | Max driveway width | 3 m | 3 m | ✓ figures, with a condition | 53 | 6.4 a) i. | Read as applying only to some land. Only where: single driveway |
 | Driveways per property | One. One for each dwelling only if the front deep soil and trees are met, a street parking space is kept and no street tree is lost | Maximum of one vehicular access per property. | ≈ compare the words | 50 | 6.1 a) | Same numbers |
 | Min deep soil | Up to 300 m²: 30%; Up to 450 m²: 35%; Up to 600 m²: 40%; Larger: 45% | Up to 300 m²: 30%; Up to 450 m²: 35%; Up to 600 m²: 40%; Larger: 45% | ✓ figures, with a condition | 14 | 2.5 a), g) | Read as applying only to some land. Only where: site coverage changes by more than 10% |
-| Min tree canopy | 25% | 25% | ✓ figures, with a condition | 16 | 2.6 a), m) | Read as applying only to some land. Only where: site coverage changes by more than 10% |
+| Min tree canopy | 25% | 25% | ✓ figures, with a condition | 16 | 2.6 a), m) | Read as applying only to some land. The quote also gives 10: check which one applies. The quote doesn't name dual occupancy (attached), dual occupancy (detached), semi-detached. Only where: site coverage changes by more than 10% |
 | Replacement trees | A tree 3 m or taller, or with a 3 m canopy, must be replaced, in pots of at least 45 L | Existing mature native trees must be retained whenever possible; where removed, replacement planting of equivalent or larger size must be provided. | ≈ compare the words | 17 | 2.6 i) | Numbers not in it: 3, 3, 45 |
 | Trees from buildings | At least 2.5 m from buildings (C1), or 3.5 m from external walls (B4) | Trunks of canopy trees should be at least 2.5m from any existing or proposed building. | ≈ compare the words | 17 | 2.6 f) | Numbers not in it: 1, 3.5, 4 |
 
@@ -153,6 +153,83 @@
 
 - Max FSR where cl 4.4A has no figure (fsr_map): A judgement for cases the LEP gives no figure for
 - Max FSR, house on an existing lot (fsr_house_existing): Two tables put together, assuming the lot is older than Amendment 9
+
+## If published under the exceptions-only rule
+
+- 53 would publish as Confirmed; 65 are shown as exceptions: 14 a site could be tested on or charged by, 51 information only.
+
+| Why | What | Page | Clause | Detail |
+|---|---|---|---|---|
+| Scanned page | Contribution | 5 | 1.8.1 and 1.8.2 | Couldn't check the quote: scanned page |
+| Quote or figure to check | Tree canopy cover (information) | 16 | 2.6 a), m) | The quote also gives 10: check which one applies. The quote doesn't name dual occupancy (attached), dual occupancy (detached), semi-detached. Only where: site coverage changes by more than 10% |
+| Quote or figure to check | Private open space, each dwelling | 20 | 2.7 a) | Worked out, not printed: 5 x 5 = 25; 6 x 6 = 36; 7 x 7 = 49; 8 x 8 = 64. Not in the quote: 25, 36, 49, 64 |
+| Quote or figure to check | Private open space, each dwelling | 20 | 2.7 a) | Worked out, not printed: 5 x 5 = 25; 6 x 6 = 36. Not in the quote: 25, 36 |
+| Quote or figure to check | Front setback | 23 | 3.3.1 a) | The quote has a condition the rule doesn't mention |
+| Quote or figure to check | Side setback | 23 | 3.3.2 a) | Worked out, not printed: dividing the extra height by 4 is 0.25m for each metre |
+| Quote or figure to check | Basements (information) | 38 | 4.7 a) | The quote doesn't name semi-detached |
+| Has a condition to edit | Min lot size after Torrens subdivision (information) | 31 | 4.1D(2)(b) | Only where: dual occupancy granted development consent before 6 July 2018 |
+| Has a condition to edit | Min lot size after strata or community subdivision (information) | 31 | 4.1D(2)(a) | Only where: dual occupancy granted development consent before 6 July 2018 |
+| Has a condition to edit | Max floor space ratio | 35 | 4.4(2) and 4.4A(4) | Only where: lot larger than 300 m² |
+| Has a condition to edit | Max floor space ratio | 35 | 4.4A(3) | Only where: lot created before the commencement of Randwick LEP 2012 (Amendment No 9) |
+| Has a condition to edit | Acid sulfate soils provisions (information) | 57 | 6.1 | Only where: land shown on the Acid Sulfate Soils Map |
+| Has a condition to edit | Other land provisions (information) | 60 | 6.4 | Only where: land in residential and employment zones |
+| Has a condition to edit | Other land provisions (information) | 63 | 6.8 | Only where: development that will penetrate the Limitation or Operations Surface for Sydney (Kingsford Smith) Airport |
+| Has a condition to edit | Aircraft noise provisions (information) | 64 | 6.9 | Only where: land near Sydney (Kingsford Smith) Airport where the consent authority considers aircraft noise is likely to adversely affect the development |
+| Has a condition to edit | Other land provisions (information) | 65 | 6.11 | Only where: site of 10,000 square metres or more, land needing a development control plan under clause 6.12, or a building at least 15 metres high |
+| Has a condition to edit | Other land provisions (information) | 66 | 6.12 | Only where: site area of at least 10,000 square metres, or land identified as “DCP required” on the Key Sites Map |
+| Has a condition to edit | Max floor space ratio | 69 | 6.16 | Only where: land at Young Street, Randwick, where a contiguous, suitable part of at least 5,000m2 will be used for recreational purposes |
+| Has a condition to edit | Min frontage or width of the site | 8 | 2.2 a) | Only where: subdivision of the lot |
+| Has a condition to edit | Min frontage or width of the site | 8 | 2.2 a) | Only where: subdivision of the lot |
+| Has a condition to edit | Min frontage or width of the site | 9 | 2.2 b) | Only where: dual frontages with rear lane or secondary street access (corner lot) |
+| Has a condition to edit | Min frontage or width of the site | 9 | 2.2 b) | Only where: dwellings side by side fronting the primary street |
+| Has a condition to edit | Separation between the two dwellings (information) | 10 | 2.3 c) | Only where: dual frontages with rear lane access, one dwelling fronting the street and the other the lane |
+| Has a condition to edit | Separation between the two dwellings (information) | 10 | 2.3 c) | Only where: corner allotment, one dwelling fronting the primary street and the other the secondary street |
+| Has a condition to edit | Separation between the two dwellings (information) | 10 | 2.3 c) | Only where: single frontage, both dwellings side by side fronting the street |
+| Has a condition to edit | Deep soil (information) | 14 | 2.5 a), g) | Only where: site coverage changes by more than 10% |
+| Has a condition to edit | Deep soil (information) | 14 | 2.5 b) | Only where: site coverage does not change by more than 10% |
+| Has a condition to edit | Replacing trees (information) | 16 | 2.6 b) | Only where: site constraints (such as significant slope) limit achieving 25% canopy cover |
+| Has a condition to edit | Front setback (information) | 23 | 3.3.1 a) | Only where: area identified in the site analysis as undergoing transition |
+| Has a condition to edit | Front setback | 23 | 3.3.1 b) | Only where: corner allotments, setback from the secondary street |
+| Has a condition to edit | Side setback (information) | 24 | 3.3.2 b) | Only where: sites with a significant slope |
+| Has a condition to edit | Rear setback | 25 | 3.3.3 a) | Only where: not corner allotments |
+| Has a condition to edit | Rear setback (information) | 25 | 3.3.3 d) | Only where: irregularly shaped allotments, or frontage wider than the site depth; not corner allotments |
+| Has a condition to edit | Roof (information) | 33 | 4.4 a) | Only where: roof terrace on the uppermost or main roof |
+| Has a condition to edit | Roof (information) | 33 | 4.4 b) | Only where: stepped buildings on sloping sites, terrace on a roof other than the uppermost |
+| Has a condition to edit | Roof (information) | 33 | 4.4 c) | Only where: roof terraces above garages |
+| Has a condition to edit | Roof (information) | 35 | 4.5 b) | Only where: dormer windows |
+| Has a condition to edit | Cut and fill (information) | 38 | 4.7 b) | Only where: within the building footprint on a flat site |
+| Has a condition to edit | Cut and fill (information) | 38 | 4.7 c), d) | Only where: sites with a significant slope |
+| Has a condition to edit | Cut and fill (information) | 39 | 4.7 i) | Only where: retaining walls that must be less than 900 mm from a side or rear boundary due to site conditions |
+| Has a condition to edit | Cut and fill (information) | 39 | 4.7 k), l) | Only where: outside the building footprint |
+| Has a condition to edit | Sunlight (information) | 42 | 5.1 e) | Only where: neighbouring dwelling has solar panels at least 6 m above ground level (existing) |
+| Has a condition to edit | Sunlight (information) | 42 | 5.1 f) | Only where: neighbouring dwelling has no solar panels |
+| Has a condition to edit | Garages and carports (information) | 50 | 6.1 d) | Only where: site frontage less than 12 m |
+| Has a condition to edit | Garages and carports (information) | 50 | 6.1 e) | Only where: site frontage at least 12 m |
+| Has a condition to edit | Garages and carports (information) | 51 | 6.1 h) | Only where: parking accessed off the primary street |
+| Has a condition to edit | Garages and carports (information) | 51 | 6.1 i) | Only where: parking accessed off a rear laneway, or the secondary street on a corner lot |
+| Has a condition to edit | Garages and carports (information) | 52 | 6.2 a) | Only where: parking behind the front façade alignment is not feasible |
+| Has a condition to edit | Garages and carports (information) | 53 | 6.3 b) | Only where: garages and carports entered off a rear laneway |
+| Has a condition to edit | Garages and carports (information) | 53 | 6.3 c) | Only where: adjoining property has parking or outbuildings built to the common boundary |
+| Has a condition to edit | Garages and carports (information) | 53 | 6.5 e) | Only where: detached garages fronting the street |
+| Has a condition to edit | Garages and carports (information) | 55 | 6.7 b) | Only where: hardstand car spaces |
+| Has a condition to edit | Tandem parking (information) | 51 | 6.1 f) | Only where: two car spaces are required for the dwelling |
+| Has a condition to edit | Driveway width (information) | 53 | 6.4 a) i. | Only where: single driveway |
+| Has a condition to edit | Driveway width (information) | 53 | 6.4 a) ii. | Only where: double driveway |
+| Has a condition to edit | Driveway width (information) | 22 | 4.7 Control b) | Only where: Dwellings elevated above retaining walls in the public domain |
+| Has a condition to edit | Car spaces, each dwelling (information) | 24 | Section 5, Table 1 | Only where: Outside the Kensington and Kingsford Town Centres, Randwick Junction Town Centre and the five Well Located Housing Areas |
+| Has a condition to edit | How parking is counted (information) | 24 | Section 5, Note | Only where: Outside the Kensington and Kingsford Town Centres, Randwick Junction Town Centre and the five Well Located Housing Areas |
+| Has a condition to edit | Tandem parking (information) | 24 | Section 5, Table 1 | Only where: Outside the Kensington and Kingsford Town Centres, Randwick Junction Town Centre and the five Well Located Housing Areas |
+| Has a condition to edit | Other land provisions (information) | 7 | 2.1 Controls a), b) | Only where: clearing of vegetation that does not exceed the Biodiversity Offsets Scheme threshold |
+| Has a condition to edit | Other land provisions (information) | 21 | 6.1 Note; 2.1 Table 1 | Only where: development involving clearing of native vegetation |
+| Has a condition to edit | Cut and fill (information) | 11 | 4.1 Controls b) | Only where: where trees on the site or adjoining land are to be retained |
+| Has a condition to edit | Replacing trees (information) | 14 | 4.3 Controls j) | Only where: insufficient space on site for replacement trees, in Council's opinion |
+| Has a condition to edit | Other land provisions (information) | 22 | 6.1 Controls a), b) | Only where: within, or within 20 m of, areas of high biodiversity significance |
+| Has a condition to edit | Other land provisions (information) | 22 | 6.1 Controls c) | Only where: within, or within 20 m of, areas of high biodiversity significance |
+
+## Planted errors
+
+- Figures moved by 10% or half: 285 of 285 flagged; 0 would have been published.
+- Figures swapped for another one in the same quote: 646 of 662 flagged; 0 would have been published; 16 still exceptions, for another reason (open_space .bands[0].upTo 300 → 1; open_space .bands[0].upTo 300 → 5; open_space .bands[0].upTo 300 → 6; open_space .bands[0].upTo 300 → 7; open_space .bands[0].upTo 300 → 8; open_space .bands[1].upTo 450 → 301; open_space .bands[2].upTo 600 → 451; open_space .from 451 → 1; open_space .from 451 → 5; open_space .from 451 → 6; setback_side .bands[2].steps[1].per 0.25 → 4.5; setback_side .bands[2].steps[1].per 0.25 → 4; setback_side .bands[2].steps[2].per 2 → 7; setback_side .bands[3].steps[1].per 0.25 → 4.5; setback_side .bands[3].steps[1].per 0.25 → 4; setback_side .bands[3].steps[2].per 2 → 7).
 
 ## Checks on the reading
 

@@ -32,30 +32,36 @@ export type Slot = {
   measure?: Measure;
   envelope?: EnvelopeRole;
   topic?: Rule["topic"];
+  /** The figure is for each dwelling, or for the whole site: tells two columns of one table apart. */
+  each?: true;
+  whole?: true;
+  /** Every council should have one for these uses: none found is a gap to look at. */
+  expect?: readonly Use[];
 };
 
+const TWO = ["dual_attached", "semi"] as const;
 const DCP = ["dcp"] as const;
 const BOTH = ["lep", "dcp"] as const;
 
 export const SLOTS: readonly Slot[] = [
-  { key: "lot_parent", group: "Lot size and frontage", docs: BOTH, label: "Min lot size to build it", ask: "minimum area of the lot the development is built on (the parent lot), e.g. a minimum lot size for dual occupancies", unit: "m²", range: [100, 5000], control: "minLot", measure: "site_area" },
-  { key: "lot_result", group: "Lot size and frontage", docs: BOTH, label: "Min lot size after Torrens subdivision", ask: "minimum area of each lot after a Torrens title subdivision; where it's the Lot Size Map, use the \"from\" value", unit: "m²", range: [80, 5000], control: "minSub", measure: "lot" },
+  { key: "lot_parent", group: "Lot size and frontage", docs: BOTH, label: "Min lot size to build it", ask: "minimum area of the lot the development is built on (the parent lot), e.g. a minimum lot size for dual occupancies", unit: "m²", range: [100, 5000], control: "minLot", measure: "site_area", expect: ["dual_attached"] },
+  { key: "lot_result", group: "Lot size and frontage", docs: BOTH, label: "Min lot size after Torrens subdivision", ask: "minimum area of each lot after a Torrens title subdivision; where it's the Lot Size Map, use the \"from\" value", unit: "m²", range: [80, 5000], control: "minSub", measure: "lot", expect: TWO },
   { key: "lot_strata", group: "Lot size and frontage", docs: BOTH, label: "Min lot size after strata or community subdivision", ask: "minimum area of each lot after a strata or community title subdivision of a dual occupancy", unit: "m²", range: [80, 5000], topic: "land" },
-  { key: "frontage_site", group: "Lot size and frontage", docs: BOTH, label: "Min frontage or width of the site", ask: "minimum street frontage or width of the whole site (the parent lot) before any subdivision", unit: "m", range: [4, 60], control: "minFront", measure: "frontage" },
-  { key: "frontage_each", group: "Lot size and frontage", docs: BOTH, label: "Min frontage of each dwelling or new lot", ask: "minimum street frontage or width of each dwelling or each lot after subdivision", unit: "m", range: [3, 40], measure: "frontage_each" },
+  { key: "frontage_site", group: "Lot size and frontage", docs: BOTH, label: "Min frontage or width of the site", ask: "minimum street frontage or width of the whole site (the parent lot) before any subdivision", unit: "m", range: [4, 60], control: "minFront", measure: "frontage", whole: true, expect: TWO },
+  { key: "frontage_each", group: "Lot size and frontage", docs: BOTH, label: "Min frontage of each dwelling or new lot", ask: "minimum street frontage or width of each dwelling or each lot after subdivision", unit: "m", range: [3, 40], measure: "frontage_each", each: true },
   { key: "battle_axe", group: "Lot size and frontage", docs: BOTH, label: "Battle-axe lots", ask: "whether battle-axe or hatchet lots are allowed", unit: "", topic: "land" },
 
-  { key: "fsr", group: "Floor space and height", docs: BOTH, label: "Max floor space ratio", ask: "maximum floor space ratio, from the map or by clause or table; a table by lot size that applies instead of the map is its own rule, and the general map clause another", unit: ":1", range: [0.2, 3], control: "maxFSR", measure: "gfa" },
-  { key: "height", group: "Floor space and height", docs: BOTH, label: "Max building height", ask: "maximum building height; where it's the Height of Buildings Map, use the \"from\" value", unit: "m", range: [5, 30], measure: "height" },
+  { key: "fsr", group: "Floor space and height", docs: BOTH, label: "Max floor space ratio", ask: "maximum floor space ratio, from the map or by clause or table; a table by lot size that applies instead of the map is its own rule, and the general map clause another", unit: ":1", range: [0.2, 3], control: "maxFSR", measure: "gfa", expect: TWO },
+  { key: "height", group: "Floor space and height", docs: BOTH, label: "Max building height", ask: "maximum building height; where it's the Height of Buildings Map, use the \"from\" value", unit: "m", range: [5, 30], measure: "height", expect: TWO },
   { key: "storeys", group: "Floor space and height", docs: BOTH, label: "Max storeys", ask: "maximum number of storeys", unit: "storeys", range: [1, 4], topic: "building" },
   { key: "wall_height", group: "Floor space and height", docs: BOTH, label: "Max wall height", ask: "maximum external wall height", unit: "m", range: [3, 15], topic: "building" },
 
-  { key: "setback_front", group: "Building envelope", docs: DCP, label: "Front setback", ask: "minimum front setback of the dwelling; where it's the average of the neighbours, give the metres used where there are none and say so in the note", unit: "m", range: [0, 20], envelope: "front" },
-  { key: "setback_side", group: "Building envelope", docs: DCP, label: "Side setback", ask: "minimum side setback; use \"by_height\" where it grows with the wall's height", unit: "m", range: [0, 10], envelope: "side" },
-  { key: "setback_rear", group: "Building envelope", docs: DCP, label: "Rear setback", ask: "minimum rear setback; use \"depth_share\" for a share of the lot's depth", unit: "m", range: [0, 30], envelope: "rear" },
+  { key: "setback_front", group: "Building envelope", docs: DCP, label: "Front setback", ask: "minimum front setback of the dwelling; where it's the average of the neighbours, give the metres used where there are none and say so in the note", unit: "m", range: [0, 20], envelope: "front", expect: TWO },
+  { key: "setback_side", group: "Building envelope", docs: DCP, label: "Side setback", ask: "minimum side setback; use \"by_height\" where it grows with the wall's height", unit: "m", range: [0, 10], envelope: "side", expect: TWO },
+  { key: "setback_rear", group: "Building envelope", docs: DCP, label: "Rear setback", ask: "minimum rear setback; use \"depth_share\" for a share of the lot's depth", unit: "m", range: [0, 30], envelope: "rear", expect: TWO },
   { key: "depth", group: "Building envelope", docs: DCP, label: "Max building depth", ask: "maximum depth or length of the building", unit: "m", range: [8, 60], envelope: "depth" },
 
-  { key: "open_space", group: "Open space and landscaping", docs: DCP, label: "Private open space, each dwelling", ask: "minimum area of private open space for each dwelling; where only dimensions are given, multiply them and say so in \"worked\"", unit: "m²", range: [8, 300], measure: "open_space" },
+  { key: "open_space", group: "Open space and landscaping", docs: DCP, label: "Private open space, each dwelling", ask: "minimum area of private open space for each dwelling; where only dimensions are given, multiply them and say so in \"worked\"", unit: "m²", range: [8, 300], measure: "open_space", expect: TWO },
   { key: "deep_soil", group: "Open space and landscaping", docs: DCP, label: "Deep soil", ask: "minimum deep soil or permeable area, as a % of the site, or in words where there's no percentage", unit: "%", range: [5, 80], topic: "landscaping" },
   { key: "landscaped", group: "Open space and landscaping", docs: DCP, label: "Landscaped area", ask: "minimum landscaped area as a % of the site, where it's separate from deep soil", unit: "%", range: [5, 80], topic: "landscaping" },
   { key: "canopy_cover", group: "Open space and landscaping", docs: DCP, label: "Tree canopy cover", ask: "minimum tree canopy cover as a % of the site", unit: "%", range: [5, 60], topic: "landscaping" },
@@ -74,7 +80,7 @@ export const SLOTS: readonly Slot[] = [
   { key: "light_well", group: "Building form", docs: DCP, label: "Light wells and side courtyards", ask: "light wells or courtyards required along a side wall", unit: "", topic: "building" },
   { key: "solar", group: "Building form", docs: DCP, label: "Sunlight", ask: "hours of sunlight to living rooms and open space, for the dwellings and the neighbours", unit: "", topic: "building" },
 
-  { key: "parking_rate", group: "Parking and access", docs: DCP, label: "Car spaces, each dwelling", ask: "car spaces for each dwelling, by bedrooms where the rate depends on them", unit: "spaces", range: [0, 4], topic: "parking" },
+  { key: "parking_rate", group: "Parking and access", docs: DCP, label: "Car spaces, each dwelling", ask: "car spaces for each dwelling, by bedrooms where the rate depends on them", unit: "spaces", range: [0, 4], topic: "parking", expect: TWO },
   { key: "parking_count", group: "Parking and access", docs: DCP, label: "How parking is counted", ask: "how spaces are rounded, and whether a study or other room counts as a bedroom", unit: "", topic: "parking" },
   { key: "parking_tandem", group: "Parking and access", docs: DCP, label: "Tandem parking", ask: "whether one car may park behind another for these dwellings", unit: "", topic: "parking" },
   { key: "parking_excess", group: "Parking and access", docs: DCP, label: "Parking above the rate", ask: "whether parking above the rate counts as gross floor area", unit: "", topic: "parking" },
