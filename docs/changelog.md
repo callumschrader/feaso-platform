@@ -1,5 +1,12 @@
 # Changelog
 
+## Inner West: old Marrickville DCP rules unconfirmed (27 Dec 2026, branch `iw-dcp-superseded`)
+
+Approved by the owner 27 Dec 2026 as an interim change. The new Inner West DCP takes effect on 1 Jan 2027; applications lodged before then stay under the old one. No migration, no `ENGINE_VERSION` or `LIST_VERSION` bump, no recalculation.
+- **Three rules** in the Inner West pack (version 3) come from Marrickville DCP 2011: the street lot pattern for area and for frontage (both were Confirmed) and private open space (already Unconfirmed). All are now Unconfirmed, with the note "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP." The pack has no Leichhardt or Ashfield DCP rules.
+- **Before and after** (read-only, 7 staging and 5 production sites): no verdict, margin, max offer, RLV, ranking or To resolve count moves. A semi-detached DA there was already Marginal at best. Some of its lot tests read "unconfirmed" where they passed.
+- `docs/benchmarks-pathways.json` is unchanged and passes. Inner West sites show "—" on the Sites list until next opened or saved.
+
 ## Package D5b: rule packs from the database (27 Dec 2026, branch `package-d5b-pack-versions`)
 
 Plan in `docs/plans/package-d5b-pack-versions.md`. No screens and no visible change: nothing can be published in the app until D5d. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation; request hashes and all benchmarks unchanged.

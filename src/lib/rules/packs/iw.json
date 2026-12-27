@@ -1,6 +1,6 @@
 {
   "id": "IW",
-  "version": 2,
+  "version": 3,
   "kind": "council",
   "name": "Inner West LEP 2022",
   "checked": "2026-12-14",
@@ -363,8 +363,8 @@
       "instrument": "Marrickville DCP 2011",
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed",
-      "note": "No minimum. Council compares the lots with others in the street: collect a street lot survey.",
+      "status": "VERIFY",
+      "note": "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP. No minimum. Council compares the lots with others in the street: collect a street lot survey.",
       "measure": "lot"
     },
     {
@@ -381,7 +381,8 @@
       "instrument": "Marrickville DCP 2011",
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
-      "status": "Confirmed",
+      "status": "VERIFY",
+      "note": "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP.",
       "measure": "frontage_each"
     },
     {
@@ -398,7 +399,7 @@
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
       "status": "VERIFY",
-      "note": "Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious.",
+      "note": "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP. Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious.",
       "measure": "open_space"
     },
     {
