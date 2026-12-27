@@ -15,8 +15,8 @@ import type { Candidate, combine, PermissionRead } from "./validate.ts";
 export type Known = { slot: string; uses: Use[]; not?: Use[] } | { skip: string };
 export type KnownPack = { rules: Record<string, Known>; permissions: boolean; levy: string | null; majorRoads: boolean };
 
-/** match: the same figures. words: found, a person compares the wording. wrong: different. missed: not found. */
-export type Mark = "match" | "words" | "wrong" | "missed";
+/** match: the same figures. conditional: the same figures, but read as applying only in some cases, so the draft wouldn't test it until a person edits it. words: found, a person compares the wording. wrong: different. missed: not found. */
+export type Mark = "match" | "conditional" | "words" | "wrong" | "missed";
 export type Line = { id: string; label: string; area: "LEP" | "DCP" | "Contributions" | "Permissibility"; hand: string; read: string; mark: Mark; /** Raised by the free checks. */ flags: string[]; page: number | null; clause: string; clauseDiffers: boolean; remark: string | null };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -27,7 +27,7 @@ const edgesOf = (v: RuleValue): number[] => (v.type === "bands" ? [v.from, ...v.
 const at = (v: RuleValue, x: number): number | null => (v.type === "number" ? v.value : v.type === "bands" ? (x < (v.from ?? 0) ? null : bandValue(v.bands, x)) : null);
 
 /** `strict` (an LEP standard): where a table starts is part of the rule. */
-export function compareValues(hand: RuleValue, read: RuleValue, readWords: string, strict: boolean): { mark: Exclude<Mark, "missed"> | null; remark: string | null } {
+export function compareValues(hand: RuleValue, read: RuleValue, readWords: string, strict: boolean): { mark: Exclude<Mark, "missed" | "conditional"> | null; remark: string | null } {
   if (hand.type === "text" || read.type === "text") {
     const wanted = hand.type === "text" ? numbersIn(hand.text) : hand.type === "number" ? [hand.value] : hand.type === "bands" ? hand.bands.map((b) => b.value) : [];
     const have = numbersIn(readWords);
@@ -66,13 +66,15 @@ const wordsOf = (c: Candidate) => [c.value.type === "text" ? c.value.text : rule
 /** "cl 4.4A(3)" → "4.4a": sub-clauses are often cited or left off. */
 const clauseKey = (s: string): string | null => /(\d+(?:\.\d+)+[a-z]*)/i.exec(s.replace(/^ch(apter)?\s*[\d.]+/i, ""))?.[1].toLowerCase() ?? null;
 
-const RANK: Record<Mark, number> = { match: 0, words: 1, wrong: 2, missed: 3 };
+const RANK: Record<Mark, number> = { match: 0, conditional: 1, words: 2, wrong: 3, missed: 4 };
 
 export type Report = { lines: Line[]; skipped: { id: string; label: string; why: string }[]; /** Read, but not in the hand-built pack for that use. `differs`: another figure for something the pack has. */ extras: { candidate: Candidate; differs: string | null }[]; score: Score };
 export type Score = {
   lepWrong: number;
   permissionWrong: number;
   dcpFound: number;
+  /** Of those, the ones carrying a condition a person must clear or keep. */
+  dcpConditional: number;
   dcpTotal: number;
   wrongUnflagged: number;
   /** The owner's pass mark (27 Dec 2026), before the "words" lines are read by a person. */
@@ -100,10 +102,10 @@ export function compareWithPack(hand: RulePack, known: KnownPack, found: ReturnT
         const short = k.uses.filter((u) => !c.uses.includes(u));
         // A rule given only for some land isn't the general one.
         const partial = c.condition || c.areas ? "Read as applying only to some land" : null;
-        const mark: Mark = over.length || (partial && v.mark === "match") ? "wrong" : v.mark;
+        const mark: Mark = over.length ? "wrong" : partial && v.mark === "match" ? "conditional" : v.mark;
         return [{ c, mark, remark: [over.length ? `Also given to ${over.join(", ")}` : null, partial, short.length ? `Not given to ${short.join(", ")}` : null, v.remark].filter(Boolean).join(". ") || null }];
       })
-      .sort((a, b) => RANK[a.mark] - RANK[b.mark] || Number(!!a.c.condition) - Number(!!b.c.condition));
+      .sort((a, b) => RANK[a.mark] - RANK[b.mark] || Number(!!a.remark?.includes("Numbers not in it")) - Number(!!b.remark?.includes("Numbers not in it")) || Number(!!a.c.condition) - Number(!!b.c.condition));
     // Only conditional rules turned up: the general one was missed.
     const best = tries.find((t) => t.mark !== "wrong" || !(t.c.condition || t.c.areas));
     for (const t of tries) if (t !== best && t.mark === "wrong" && !t.c.condition && !t.c.areas) differs.set(t.c, r.id);
@@ -154,7 +156,8 @@ export function compareWithPack(hand: RulePack, known: KnownPack, found: ReturnT
   const score = {
     lepWrong: wrong.filter((l) => l.area === "LEP").length,
     permissionWrong: wrong.filter((l) => l.area === "Permissibility").length,
-    dcpFound: dcp.filter((l) => l.mark === "match" || l.mark === "words").length,
+    dcpFound: dcp.filter((l) => l.mark === "match" || l.mark === "conditional" || l.mark === "words").length,
+    dcpConditional: dcp.filter((l) => l.mark === "conditional").length,
     dcpTotal: dcp.length,
     wrongUnflagged: wrong.filter((l) => !l.flags.length).length + [...differs.keys()].filter((c) => !matched.has(c) && !c.flags.length).length,
   };
@@ -167,14 +170,14 @@ export function compareWithPack(hand: RulePack, known: KnownPack, found: ReturnT
 }
 
 const cell = (s: string) => s.replace(/\|/g, "/").replace(/\s+/g, " ");
-const MARKS: Record<Mark, string> = { match: "✓ match", words: "≈ compare the words", wrong: "✖ differs", missed: "– missed" };
+const MARKS: Record<Mark, string> = { match: "✓ match", conditional: "✓ figures, with a condition", words: "≈ compare the words", wrong: "✖ differs", missed: "– missed" };
 
 /** The comparison as Markdown, for the owner. */
 export function reportText(title: string, r: Report): string {
   const s = r.score;
   const out = [`# ${title}`, ""];
   out.push(`- LEP standards that differ: ${s.lepWrong}. Permissibility answers that differ: ${s.permissionWrong}.`);
-  out.push(`- DCP and contribution rules found: ${s.dcpFound} of ${s.dcpTotal}${s.dcpTotal ? ` (${Math.round((100 * s.dcpFound) / s.dcpTotal)}%)` : ""}.`);
+  out.push(`- DCP and contribution rules found: ${s.dcpFound} of ${s.dcpTotal}${s.dcpTotal ? ` (${Math.round((100 * s.dcpFound) / s.dcpTotal)}%)` : ""}. Leaving out the ${s.dcpConditional} read with a condition: ${s.dcpFound - s.dcpConditional}${s.dcpTotal ? ` (${Math.round((100 * (s.dcpFound - s.dcpConditional)) / s.dcpTotal)}%)` : ""}.`);
   out.push(`- Differences with no flag: ${s.wrongUnflagged}.`);
   out.push(`- Pass mark, before anyone reads the wording: ${s.passes ? "met" : "not met"}.`);
   for (const area of ["Permissibility", "LEP", "DCP", "Contributions"] as const) {

@@ -70,6 +70,18 @@ describe.each(TEST_COUNCILS)("$key", (council) => {
   });
 });
 
+it("the right figure with a condition is counted, but on its own", () => {
+  const c = TEST_COUNCILS[1];
+  const pack = packById(c.pack)!;
+  const found = { rules: [{ slot: "setback_rear", uses: ["dual_attached", "semi"], value: n(6), areas: null, condition: "not corner lots", noVariation: false, note: null, instrument: "", doc: "dcp", clause: "3.5", quotes: [], flags: ["Only where: not corner lots"] } satisfies Candidate], none: [], permissions: [], levies: [], majorRoads: null };
+  const r = compareWithPack(pack, c.known, found);
+  expect(r.lines.find((l) => l.id === "setback_rear")?.mark).toBe("conditional");
+  expect(r.score).toMatchObject({ dcpFound: 1, dcpConditional: 1 });
+  // A different figure under a condition isn't the general rule read wrongly: the general rule was missed.
+  found.rules[0].value = n(7);
+  expect(compareWithPack(pack, c.known, found).lines.find((l) => l.id === "setback_rear")?.mark).toBe("missed");
+});
+
 it("a rule given to a use the LEP leaves out is wrong", () => {
   const c = TEST_COUNCILS[0];
   const pack = packById(c.pack)!;

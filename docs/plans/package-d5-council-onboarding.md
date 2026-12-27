@@ -1,6 +1,6 @@
 # Package D5: council onboarding tool — plan
 
-Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built and waiting for the paid test run; each later phase and every paid run needs its own go-ahead.
+Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built and its paid test has run (`docs/research/council-reader-test/README.md`), waiting for the owner's review; each later phase and every paid run needs its own go-ahead.
 
 ## 1. What the code allows today
 - Packs are six JSON files, loaded once as a fixed list (`PACKS`). About ten modules read that list directly, some of them in the browser. In-app packs mean passing packs in with the site instead.

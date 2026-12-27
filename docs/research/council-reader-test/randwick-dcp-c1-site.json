@@ -1,0 +1,1357 @@
+{
+ "version": "d5a.1",
+ "model": "claude-opus-5-6",
+ "pages": [
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25
+ ],
+ "usd": 0.480552,
+ "answer": {
+  "document": {
+   "title": "Randwick Development Control Plan - Draft C1 Low density residential – Final",
+   "version": null
+  },
+  "rules": [
+   {
+    "slot": "lot_result",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "from",
+     "from": "lot_size_map"
+    },
+    "clause": "2.1",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "The lot size controls for properties in the Randwick Local Government Area (LGA) are contained in the Randwick Local Environment Plan (RLEP) Lot Size Map."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The DCP sets no lot size of its own and refers to the LEP map."
+   },
+   {
+    "slot": "frontage_site",
+    "uses": [
+     "house"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": "subdivision of the lot",
+    "value": {
+     "type": "number",
+     "value": 24
+    },
+    "clause": "2.2 a)",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "The minimum frontage widths for subdivision of lots must meet the following:"
+     },
+     {
+      "page": 1,
+      "quote": "Dwelling houses | R2 | 24m | 12m per dwelling"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Measured at the primary street frontage of the parent lot."
+   },
+   {
+    "slot": "frontage_site",
+    "uses": [
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "subdivision of the lot",
+    "value": {
+     "type": "number",
+     "value": 15
+    },
+    "clause": "2.2 a)",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "The minimum frontage widths for subdivision of lots must meet the following:"
+     },
+     {
+      "page": 1,
+      "quote": "Semi-detached dwellings | R2, R3 and where permissible | 15m | 7.5m per dwelling"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Primary street frontage of the parent lot, in R2, R3 and wherever the use is permissible."
+   },
+   {
+    "slot": "frontage_site",
+    "uses": [
+     "dual_attached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 15
+    },
+    "clause": "2.2 b)",
+    "quotes": [
+     {
+      "page": 2,
+      "quote": "The minimum frontage widths for development of lots where dual occupancy development is proposed must meet the following:"
+     },
+     {
+      "page": 2,
+      "quote": "Dual occupancy (attached) | R2, R3 and where permissible | 15m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Primary street frontage of the parent lot, in R2, R3 and wherever the use is permissible."
+   },
+   {
+    "slot": "frontage_site",
+    "uses": [
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "dual frontages with rear lane or secondary street access (corner lot)",
+    "value": {
+     "type": "number",
+     "value": 9
+    },
+    "clause": "2.2 b)",
+    "quotes": [
+     {
+      "page": 2,
+      "quote": "Dual occupancy (detached), where the allotment has dual frontages with either rear lane or secondary street access (corner lot) | R3 and where permissible | 9m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The table's zone entry is R3 and where permissible, so it reaches R2 land only where detached dual occupancy is permissible."
+   },
+   {
+    "slot": "frontage_site",
+    "uses": [
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "dwellings side by side fronting the primary street",
+    "value": {
+     "type": "number",
+     "value": 18
+    },
+    "clause": "2.2 b)",
+    "quotes": [
+     {
+      "page": 2,
+      "quote": "Dual occupancy (detached), where dwellings front primary street in a side-by-side arrangement | R3 and where permissible | 18m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The table's zone entry is R3 and where permissible, so it reaches R2 land only where detached dual occupancy is permissible."
+   },
+   {
+    "slot": "frontage_each",
+    "uses": [
+     "house"
+    ],
+    "zones": [
+     "R2"
+    ],
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 12
+    },
+    "clause": "2.2 a)",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "Minimum lot primary street frontage widths for subdivision"
+     },
+     {
+      "page": 1,
+      "quote": "Dwelling houses | R2 | 24m | 12m per dwelling"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Primary street frontage of each resulting lot."
+   },
+   {
+    "slot": "frontage_each",
+    "uses": [
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 7.5
+    },
+    "clause": "2.2 a)",
+    "quotes": [
+     {
+      "page": 1,
+      "quote": "Minimum lot primary street frontage widths for subdivision"
+     },
+     {
+      "page": 1,
+      "quote": "Semi-detached dwellings | R2, R3 and where permissible | 15m | 7.5m per dwelling"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Primary street frontage of each resulting lot, in R2, R3 and wherever the use is permissible."
+   },
+   {
+    "slot": "battle_axe",
+    "uses": [
+     "house",
+     "semi",
+     "dual_attached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Subdivision must not create battle-axe or hatchet shaped allotments."
+    },
+    "clause": "2.2 c)",
+    "quotes": [
+     {
+      "page": 2,
+      "quote": "Any subdivision of land must not create battle-axe or hatchet shaped allotments for the purposes of dwelling houses, semi-detached dwellings or dual occupancies (attached)."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Detached dual occupancies are not named in this control."
+   },
+   {
+    "slot": "separation",
+    "uses": [
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "dual frontages with rear lane access, one dwelling fronting the street and the other the lane",
+    "value": {
+     "type": "number",
+     "value": 10
+    },
+    "clause": "2.3 c)",
+    "quotes": [
+     {
+      "page": 3,
+      "quote": "Minimum building separation between the two dwellings in a dual occupancy (detached) must satisfy the following:"
+     },
+     {
+      "page": 3,
+      "quote": "Dual frontages with rear lane access | One dwelling fronting the street, with the other fronting the rear lane | 10m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Measured between the nearest external walls, excluding eaves, gutters, low unroofed decks and minor projections."
+   },
+   {
+    "slot": "separation",
+    "uses": [
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "corner allotment, one dwelling fronting the primary street and the other the secondary street",
+    "value": {
+     "type": "text",
+     "text": "Merit assessment"
+    },
+    "clause": "2.3 c)",
+    "quotes": [
+     {
+      "page": 3,
+      "quote": "Minimum building separation between the two dwellings in a dual occupancy (detached) must satisfy the following:"
+     },
+     {
+      "page": 3,
+      "quote": "Corner allotment | One dwelling fronting the primary street, with the other fronting the secondary street | Merit assessment"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "separation",
+    "uses": [
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "single frontage, both dwellings side by side fronting the street",
+    "value": {
+     "type": "number",
+     "value": 1.8
+    },
+    "clause": "2.3 c)",
+    "quotes": [
+     {
+      "page": 3,
+      "quote": "Minimum building separation between the two dwellings in a dual occupancy (detached) must satisfy the following:"
+     },
+     {
+      "page": 3,
+      "quote": "Single frontage | Both dwellings fronting the street in a side-by-side arrangement | 1.8m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Measured between the nearest external walls, excluding eaves, gutters, low unroofed decks and minor projections."
+   },
+   {
+    "slot": "site_coverage",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "whole_site",
+     "bands": [
+      {
+       "upTo": 300,
+       "value": 60
+      },
+      {
+       "upTo": 450,
+       "value": 55
+      },
+      {
+       "upTo": 600,
+       "value": 50
+      },
+      {
+       "value": 45
+      }
+     ]
+    },
+    "clause": "2.4 a)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "The maximum site coverage of a building must not exceed the following based on site area:"
+     },
+     {
+      "page": 5,
+      "quote": "Up to 300 sqm | 60% | 301 to 450 sqm | 55% | 451 to 600 sqm | 50% | 601 sqm or above | 45%"
+     },
+     {
+      "page": 6,
+      "quote": "It is not measured against any proposed allotments / subdivision"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Basements, eaves, unenclosed decks, driveways, carports, paving and pools are among the items not counted."
+   },
+   {
+    "slot": "deep_soil",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site coverage changes by more than 10%",
+    "value": {
+     "type": "bands",
+     "basis": "whole_site",
+     "bands": [
+      {
+       "upTo": 300,
+       "value": 30
+      },
+      {
+       "upTo": 450,
+       "value": 35
+      },
+      {
+       "upTo": 600,
+       "value": 40
+      },
+      {
+       "value": 45
+      }
+     ]
+    },
+    "clause": "2.5 a), g)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "New development, or alterations and additions that change the existing site coverage by more than 10%, must provide the minimum area of deep soil permeable surfaces as specified in the table below:"
+     },
+     {
+      "page": 7,
+      "quote": "Up to 300 sqm | 30% | 301 to 450 sqm | 35% | 451 to 600 sqm | 40% | 601 sqm or above | 45%"
+     },
+     {
+      "page": 7,
+      "quote": "For new development, deep soil permeable surfaces are calculated on the overall site area and must be evenly distributed between the pair of dwellings."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "For dual occupancies and semi-detached dwellings the area must be shared evenly between the two dwellings."
+   },
+   {
+    "slot": "deep_soil",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site coverage does not change by more than 10%",
+    "value": {
+     "type": "text",
+     "text": "No net loss of deep soil permeable surfaces."
+    },
+    "clause": "2.5 b)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Where new development, or alterations and additions do not change the existing site coverage by more than 10%, there must be no net loss of deep soil permeable surfaces."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "deep_soil",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "At least 25% of the front setback area must be deep soil permeable surfaces."
+    },
+    "clause": "2.5 e)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "A minimum of 25% of the front setback area of a property must comprise deep soil permeable surfaces."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "deep_soil",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Minimum width 900mm. Permeable pavement may make up at most 50% of the deep soil in the front setback and 20% of the overall deep soil required."
+    },
+    "clause": "2.5 c), f)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Deep soil permeable surfaces must have a width of not less than 900mm"
+     },
+     {
+      "page": 7,
+      "quote": "Permeable pavement and the like must not comprise more than 50% of deep soil permeable surfaces of the front setback area and no more than 20% of overall deep soil permeable surfaces required."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Pools, paved areas, artificial turf and planting over slabs do not count as deep soil."
+   },
+   {
+    "slot": "canopy_cover",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site coverage changes by more than 10%",
+    "value": {
+     "type": "number",
+     "value": 25
+    },
+    "clause": "2.6 a), m)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "New ancillary development, or alterations and additions that changes the existing site coverage by more than 10%, must demonstrate that a minimum of 25% canopy coverage as a proportion of the site area can be achieved within 10 years from the completion of development"
+     },
+     {
+      "page": 10,
+      "quote": "The minimum canopy coverage and number of canopy trees are calculated on the overall site area and must be evenly distributed between the pair of dwellings"
+     },
+     {
+      "page": 12,
+      "quote": "Calculating canopy cover for a typical 450sqm dwelling house with 25% canopy cover"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The control's wording is \"New ancillary development\", but control m) and Figures 8 and 9 apply the 25% to these dwelling types; it is to be reached within 10 years of completion."
+   },
+   {
+    "slot": "tree_count",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "whole_site",
+     "bands": [
+      {
+       "upTo": 300,
+       "value": 2
+      },
+      {
+       "upTo": 450,
+       "value": 3
+      },
+      {
+       "value": 4
+      }
+     ]
+    },
+    "clause": "2.6 c), d), m)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "Minimum number of large canopy trees"
+     },
+     {
+      "page": 9,
+      "quote": "Up to 300 sqm | 2 | 301 to 450 sqm | 3 | 451 to 600 sqm | 4 | 601 sqm or above | 4"
+     },
+     {
+      "page": 9,
+      "quote": "Despite c), a combination of canopy tree sizes can be used to achieve the minimum tree canopy cover area"
+     },
+     {
+      "page": 10,
+      "quote": "The minimum canopy coverage and number of canopy trees are calculated on the overall site area and must be evenly distributed between the pair of dwellings"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "These are large canopy trees; a mix of tree sizes may be used instead to reach the canopy cover."
+   },
+   {
+    "slot": "tree_count",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Canopy trees must reach a mature height of at least 5m; 4m may be accepted on allotments with constrained dimensions or site conditions if the 25% canopy cover is achieved."
+    },
+    "clause": "2.6 e)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "Canopy trees must achieve a minimum mature height of 5m."
+     },
+     {
+      "page": 10,
+      "quote": "smaller trees with minimum mature height of 4m may be accepted by Council subject to achieving the minimum 25% canopy cover"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "tree_count",
+    "uses": [
+     "dual_attached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "The front setback must contain at least 1 tree per dwelling."
+    },
+    "clause": "2.6 n)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "For dual occupancies (attached) and semi-detached dwellings the front setback must contain at least one (1) tree per dwelling."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "tree_replacement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Existing mature native trees must be retained whenever possible; where removed, replacement planting of equivalent or larger size must be provided."
+    },
+    "clause": "2.6 i)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "Existing mature native trees on the site must be retained and incorporated in the landscape design whenever possible. Where a development involves removal of such existing trees, suitable replacement planting of equivalent or larger size must be provided"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "tree_replacement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site constraints (such as significant slope) limit achieving 25% canopy cover",
+    "value": {
+     "type": "text",
+     "text": "A street tree planting fee may be considered so Council can plant trees in the public domain."
+    },
+    "clause": "2.6 b)",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "to limit the ability to achieve a 25% tree canopy cover on a site, a street tree planting fee may be considered to enable Council to plant trees in the public domain"
+     },
+     {
+      "page": 11,
+      "quote": "A street tree planting fee may be imposed on sites that cannot meet the tree canopy coverage targets outlined within this DCP due to site constraints."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The amount of the fee is not given on these pages."
+   },
+   {
+    "slot": "tree_distance",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Trunks of canopy trees should be at least 2.5m from any existing or proposed building."
+    },
+    "clause": "2.6 f)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "The trunk of canopy trees should be planted a minimum of 2.5m from any existing or proposed building"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "landscaped",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "At least 25% of the front setback area must be landscaped with trees, shrubs and groundcover planting."
+    },
+    "clause": "2.6 g)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "A minimum of 25% of the front setback area of a property must be landscaped with trees, shrubs and groundcover planting"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "This is a share of the front setback area, not of the whole site."
+   },
+   {
+    "slot": "open_space",
+    "uses": [
+     "house",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "whole_site",
+     "bands": [
+      {
+       "upTo": 300,
+       "value": 25
+      },
+      {
+       "upTo": 450,
+       "value": 36
+      },
+      {
+       "upTo": 600,
+       "value": 49
+      },
+      {
+       "value": 64
+      }
+     ]
+    },
+    "clause": "2.7 a)",
+    "quotes": [
+     {
+      "page": 13,
+      "quote": "Provide at least one (1) contiguous area of private open space satisfying the following dimensions based on site area:"
+     },
+     {
+      "page": 13,
+      "quote": "Dwelling Houses and Semi-detached Dwellings"
+     },
+     {
+      "page": 13,
+      "quote": "Up to 300 sqm | 5m x 5m | 301 to 450 sqm | 6m x 6m | 451 to 600 sqm | 7m x 7m | 601 sqm or above | 8m x 8m"
+     }
+    ],
+    "noVariation": false,
+    "worked": "5 x 5 = 25; 6 x 6 = 36; 7 x 7 = 49; 8 x 8 = 64",
+    "figure": false,
+    "note": "The space must be one contiguous area of at least the printed dimensions, at ground level and directly accessible from the main living or dining room."
+   },
+   {
+    "slot": "open_space",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "whole_site",
+     "from": 451,
+     "bands": [
+      {
+       "upTo": 600,
+       "value": 25
+      },
+      {
+       "value": 36
+      }
+     ]
+    },
+    "clause": "2.7 a)",
+    "quotes": [
+     {
+      "page": 13,
+      "quote": "Provide at least one (1) contiguous area of private open space satisfying the following dimensions based on site area:"
+     },
+     {
+      "page": 13,
+      "quote": "Dual occupancy (attached and detached)"
+     },
+     {
+      "page": 13,
+      "quote": "451 to 600 sqm | 5m x 5m for each dwelling following development | 601sqm or above | 6m x 6m for each dwelling following development"
+     }
+    ],
+    "noVariation": false,
+    "worked": "5 x 5 = 25; 6 x 6 = 36",
+    "figure": false,
+    "note": "The space must be at ground level, except in an attached dual occupancy where one dwelling is above the other."
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "from",
+     "from": "fsr_map"
+    },
+    "clause": "3.1",
+    "quotes": [
+     {
+      "page": 14,
+      "quote": "The maximum permissible FSR for any development is prescribed and defined in the Randwick LEP Floor Space Ratio Map."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The DCP counts non-common lifts at all levels, and non-common stairs at all but the uppermost level, as gross floor area."
+   },
+   {
+    "slot": "height",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "from",
+     "from": "height_map"
+    },
+    "clause": "3.2",
+    "quotes": [
+     {
+      "page": 14,
+      "quote": "The maximum building height control is stipulated in the RLEP Height of Buildings Map (HoB), which varies across different residential zones."
+     },
+     {
+      "page": 14,
+      "quote": "The maximum building height under the Randwick LEP Height of Building Map is 9.5m for low density housing, and is measured from ground level (existing) to the topmost point of a building."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The DCP says the map's height is 9.5m for low density housing."
+   },
+   {
+    "slot": "storeys",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 2
+    },
+    "clause": "3.2 Objective 2, control d)",
+    "quotes": [
+     {
+      "page": 14,
+      "quote": "To ensure low density residential development maintains a two-storey height and street frontage"
+     },
+     {
+      "page": 15,
+      "quote": "An alternative design that varies from the two-storey height and street frontage in the Zone R2 may be acceptable having regard to the following considerations:"
+     },
+     {
+      "page": 16,
+      "quote": "Any basement or semi-basement protruding less than 1.2m above finished ground level is not counted as a building storey."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Set as an objective; R2 designs may vary from it on merit, and a basement protruding less than 1.2m above finished ground is not a storey."
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Any habitable space above the first floor level must be integrated into a pitched roof form."
+    },
+    "clause": "3.2 a)",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "Any habitable space located above the first floor level must be integrated into a pitched roof form"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Floor space within a roof must also meet the National Construction Code's room height requirements."
+   },
+   {
+    "slot": "floor_heights",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Floor to ceiling at least 2.7m for living areas, such as living/lounge, dining and bedrooms; floor to floor at least 3.1m, except storeys above the first floor within the roofline."
+    },
+    "clause": "3.2 b), c)",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "The minimum floor-to-ceiling height for living areas, such as living/lounge, dining and bedrooms is 2.7m"
+     },
+     {
+      "page": 15,
+      "quote": "The minimum floor-to-floor height for building stories, excluding those above the first floor level within the building roofline, is 3.1m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "setback_front",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 6
+    },
+    "clause": "3.3.1 a)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "The front setback must be consistent with the average setbacks of the adjoining dwellings. Where there are no adjoining dwellings, the setback must be no less than 6m."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The setback is the average of the adjoining dwellings; 6m is the minimum only where there are none."
+   },
+   {
+    "slot": "setback_front",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "area identified in the site analysis as undergoing transition",
+    "value": {
+     "type": "text",
+     "text": "Front setback determined on a merit basis."
+    },
+    "clause": "3.3.1 a)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "Where a development is proposed in an area identified in the site analysis as being an area undergoing transition, the front setback will be determined on a merit basis"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "setback_front",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "corner allotments, setback from the secondary street",
+    "value": {
+     "type": "bands",
+     "basis": "lot_width",
+     "bands": [
+      {
+       "under": 7,
+       "value": 0.9
+      },
+      {
+       "value": 1.5
+      }
+     ]
+    },
+    "clause": "3.3.1 b)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "For corner allotments, the setback from the secondary street frontage must be in accordance with the following minimum requirements:"
+     },
+     {
+      "page": 16,
+      "quote": "900mm for allotments with a primary frontage width of less than 7m"
+     },
+     {
+      "page": 16,
+      "quote": "1.5m for all other sites."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The width is the allotment's primary frontage."
+   },
+   {
+    "slot": "setback_side",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "by_height",
+     "text": "Under 6m frontage: merit. 6 to <9m: 0.9m to 7m high, then 0.9m + (height - 7m). 9 to <12m: 0.9m to 4.5m high, 0.9m + (height - 4.5m)/4 to 7m, then 1.5m + 2 x (height - 7m). 12m and above: 1.2m to 4.5m high, 1.2m + (height - 4.5m)/4 to 7m, then 1.8m + 2 x (height - 7m).",
+     "bands": [
+      {
+       "under": 6
+      },
+      {
+       "under": 9,
+       "steps": [
+        {
+         "upTo": 7,
+         "value": 0.9
+        },
+        {
+         "value": 0.9,
+         "per": 1,
+         "above": 7
+        }
+       ]
+      },
+      {
+       "under": 12,
+       "steps": [
+        {
+         "upTo": 4.5,
+         "value": 0.9
+        },
+        {
+         "upTo": 7,
+         "value": 0.9,
+         "per": 0.25,
+         "above": 4.5
+        },
+        {
+         "value": 1.5,
+         "per": 2,
+         "above": 7
+        }
+       ]
+      },
+      {
+       "steps": [
+        {
+         "upTo": 4.5,
+         "value": 1.2
+        },
+        {
+         "upTo": 7,
+         "value": 1.2,
+         "per": 0.25,
+         "above": 4.5
+        },
+        {
+         "value": 1.8,
+         "per": 2,
+         "above": 7
+        }
+       ]
+      }
+     ]
+    },
+    "clause": "3.3.2 a)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "New buildings and alterations and additions must comply with the following minimum side setbacks based on the primary frontage width:"
+     },
+     {
+      "page": 17,
+      "quote": "Less than 6m | Merit assessment | 6m to less than 9m | 0.9m | 0.9m | 0.9𝑚 + (𝑏𝑢𝑖𝑙𝑑𝑖𝑛𝑔 ℎ𝑒𝑖𝑔ℎ𝑡 − 7𝑚)"
+     },
+     {
+      "page": 17,
+      "quote": "9m to less than 12m | 0.9m | 0.9𝑚 + 𝑏𝑢𝑖𝑙𝑑𝑖𝑛𝑔 ℎ𝑒𝑖𝑔ℎ𝑡 − 4.5m 4 | 1.5𝑚 + 2 𝑥 (𝑏𝑢𝑖𝑙𝑑𝑖𝑛𝑔 ℎ𝑒𝑖𝑔ℎ𝑡 − 7𝑚)"
+     },
+     {
+      "page": 17,
+      "quote": "12m and above | 1.2m | 1.2𝑚 + 𝑏𝑢𝑖𝑙𝑑𝑖𝑛𝑔 ℎ𝑒𝑖𝑔ℎ𝑡 − 4.5𝑚 4 | 1.8𝑚 + 2 𝑥 (𝑏𝑢𝑖𝑙𝑑𝑖𝑛𝑔 ℎ𝑒𝑖𝑔ℎ𝑡 − 7𝑚)"
+     }
+    ],
+    "noVariation": false,
+    "worked": "dividing the extra height by 4 is 0.25m for each metre",
+    "figure": false,
+    "note": "Bands use the existing primary frontage width, and heights are measured from existing ground level."
+   },
+   {
+    "slot": "setback_side",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "sites with a significant slope",
+    "value": {
+     "type": "text",
+     "text": "Side setbacks may be subject to a merit assessment of visual bulk, building separation and a consistent rhythm of setbacks."
+    },
+    "clause": "3.3.2 b)",
+    "quotes": [
+     {
+      "page": 17,
+      "quote": "Despite control a), side setbacks on sites with a significant slope may be subject to a merit assessment."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "setback_rear",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "not corner allotments",
+    "value": {
+     "type": "depth_share",
+     "share": 0.25,
+     "max": 8
+    },
+    "clause": "3.3.3 a)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "The minimum rear setback must be 25% of the allotment depth or 8m, whichever is the lesser."
+     },
+     {
+      "page": 18,
+      "quote": "Rear setback controls do not apply to corner allotments."
+     },
+     {
+      "page": 18,
+      "quote": "Retention of the existing predominant rear setback line in the subject urban block"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The proposal must also keep the predominant rear setback line and protect neighbours' views, privacy and solar access."
+   },
+   {
+    "slot": "setback_rear",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "irregularly shaped allotments, or frontage wider than the site depth; not corner allotments",
+    "value": {
+     "type": "text",
+     "text": "Rear setback assessed on merit, having regard to the existing development pattern, adequate private open space and impacts on neighbouring dwellings."
+    },
+    "clause": "3.3.3 d)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "For irregularly shaped allotments, or allotments with the longest boundary abutting the street or the rear adjoining neighbour (that is, the frontage width being longer than the site depth), the rear setback will be assessed on merit"
+     },
+     {
+      "page": 18,
+      "quote": "Rear setback controls do not apply to corner allotments."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   }
+  ],
+  "none": [],
+  "permissions": [],
+  "levies": [],
+  "majorRoads": null,
+  "elsewhere": [
+   "Minimum lot size: Randwick LEP Lot Size Map",
+   "Maximum floor space ratio: Randwick LEP Floor Space Ratio Map",
+   "Maximum building height: Randwick LEP Height of Buildings Map",
+   "Landscape requirements, plans and details: Section B4 of the RDCP",
+   "Tree species and mature dimensions for canopy calculations: Council's Street Tree Master Plan",
+   "Street gardens in residential verges: Council's Street Garden Guidelines",
+   "Building height for secondary dwellings, outbuildings and laneway development: Section 9",
+   "Room heights within a roof: National Construction Code Part 10.3",
+   "Setbacks on classified roads and at signalised intersections: TfNSW requirements",
+   "Side setbacks for parking facilities: Sub-Section 6 Car Parking and Access"
+  ],
+  "unreadable": []
+ },
+ "error": null
+}

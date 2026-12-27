@@ -1,0 +1,426 @@
+{
+ "version": "d5a.1",
+ "model": "claude-opus-5-6",
+ "pages": [
+  51,
+  57,
+  58,
+  59,
+  60,
+  61,
+  62,
+  63,
+  64,
+  65,
+  66,
+  67,
+  68,
+  69,
+  70,
+  71,
+  72
+ ],
+ "usd": 0.286,
+ "answer": {
+  "document": {
+   "title": "Randwick Local Environmental Plan 2012 (2013 EPI 36) [NSW]",
+   "version": "Current version for 4 December 2026 to date (accessed 19 December 2026 at 19:46)"
+  },
+  "rules": [
+   {
+    "slot": "acid_sulfate",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "land shown on the Acid Sulfate Soils Map",
+    "value": {
+     "type": "text",
+     "text": "Class 1 any; 2 works below ground or lowering watertable; 3 same, over 1 m below; 4 same, over 2 m below; 5 within 500 m of Class 1-4 land under 5 m AHD if its watertable drops below 1 m AHD"
+    },
+    "clause": "6.1",
+    "quotes": [
+     {
+      "page": 2,
+      "quote": "Development consent is required for the carrying out of works described in the Table to this subclause on land shown on the Acid Sulfate Soils Map as being of the class specified for those works."
+     },
+     {
+      "page": 2,
+      "quote": "1 | Any works. … 2 | Works below the natural ground surface. … 3 | Works more than 1 metre below the natural ground surface."
+     },
+     {
+      "page": 3,
+      "quote": "4 | Works more than 2 metres below the natural ground surface."
+     },
+     {
+      "page": 3,
+      "quote": "5 | Works within 500 metres of adjacent Class 1, 2, 3 or 4 land that is below 5 metres Australian Height Datum and by which the watertable is likely to be lowered below 1 metre Australian Height Datum on adjacent Class 1, 2, 3 or 4 land."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "A management plan is needed for consent, but no consent is needed under this clause if less than 1 tonne of soil is disturbed and the watertable is unlikely to be lowered, or council confirms a preliminary assessment that no plan is required."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "land in residential and employment zones",
+    "value": {
+     "type": "text",
+     "text": "Stormwater: must maximise permeable surfaces, retain stormwater on site for reuse if practicable, avoid or minimise runoff impacts, and use water sensitive design if practicable."
+    },
+    "clause": "6.4",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "This clause applies to all land in residential and employment zones."
+     },
+     {
+      "page": 5,
+      "quote": "is designed to maximise the use of water permeable surfaces on the land having regard to the soil characteristics affecting on-site infiltration of water"
+     },
+     {
+      "page": 5,
+      "quote": "includes, if practicable, on-site stormwater retention for use as an alternative supply to mains water, groundwater or river water"
+     },
+     {
+      "page": 5,
+      "quote": "avoids any significant adverse impacts of stormwater runoff on adjoining properties, native bushland and receiving waters, or if that impact cannot be reasonably avoided, minimises and mitigates the impact, and (d) incorporates, if practicable, water sensitive design principles."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": {
+     "map": "other",
+     "names": [
+      "Biodiversity"
+     ]
+    },
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Terrestrial biodiversity: must be designed, sited and managed to avoid significant adverse environmental impact, or else minimise it, or else mitigate it."
+    },
+    "clause": "6.5",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "This clause applies to land identified as “Biodiversity” on the Terrestrial Biodiversity"
+     },
+     {
+      "page": 6,
+      "quote": "the development is designed, sited and will be managed to avoid any significant adverse environmental impact"
+     },
+     {
+      "page": 6,
+      "quote": "if that impact cannot be minimised—the development will be managed to mitigate that impact."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The consent authority must also consider effects on flora, fauna, habitat and connectivity before deciding the application."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": {
+     "map": "other",
+     "names": [
+      "foreshore area"
+     ]
+    },
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Foreshore building line: no consent in the foreshore area except to extend, alter or rebuild an existing building, or for a building where levels, depth or other exceptional site features justify it."
+    },
+    "clause": "6.6",
+    "quotes": [
+     {
+      "page": 6,
+      "quote": "Development consent must not be granted for development on land in the foreshore area except for the following purposes—"
+     },
+     {
+      "page": 6,
+      "quote": "the extension, alteration or rebuilding of an existing building wholly or partly in the foreshore area"
+     },
+     {
+      "page": 6,
+      "quote": "the erection of a building in the foreshore area, if the levels, depth or other exceptional features of the site make it appropriate to do so"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Certain ancillary structures such as pools and fences are also allowed, and the matters in subclause (3) must be satisfied."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": {
+     "map": "other",
+     "names": [
+      "Foreshore scenic protection area"
+     ]
+    },
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Foreshore scenic protection: must be located and designed to minimise visual impact on public areas of the coastline, and contribute to the scenic quality of the coastal foreshore."
+    },
+    "clause": "6.7",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "This clause applies to land identified as “Foreshore scenic protection area” on the Foreshore Scenic Protection Area Map."
+     },
+     {
+      "page": 8,
+      "quote": "is located and designed to minimise its visual impact on public areas of the coastline, including views to and from the coast, foreshore reserves, open space and public areas"
+     },
+     {
+      "page": 8,
+      "quote": "contributes to the scenic quality of the coastal foreshore."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "development that will penetrate the Limitation or Operations Surface for Sydney (Kingsford Smith) Airport",
+    "value": {
+     "type": "text",
+     "text": "Airspace: no consent unless the development will not compromise the operation of the airport or cause undue risk to the community."
+    },
+    "clause": "6.8",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "This clause applies to development that will penetrate the Limitation or Operations Surface for Sydney (Kingsford Smith) Airport."
+     },
+     {
+      "page": 8,
+      "quote": "Development consent must not be granted to development to which this clause applies unless the consent authority is satisfied the development will not— (a) compromise the operation of the airport, or (b) cause undue risk to the community."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "aircraft_noise",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "land near Sydney (Kingsford Smith) Airport where the consent authority considers aircraft noise is likely to adversely affect the development",
+    "value": {
+     "type": "text",
+     "text": "Applies in an ANEF contour of 20 or greater; development must meet the indoor design sound levels in Table 3.3 of AS 2021—2000."
+    },
+    "clause": "6.9",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "is in an ANEF contour of 20 or greater"
+     },
+     {
+      "page": 9,
+      "quote": "the consent authority considers is likely to be adversely affected by aircraft noise."
+     },
+     {
+      "page": 9,
+      "quote": "must be satisfied the development will meet the indoor design sound levels shown in Table 3.3 (Indoor Design Sound Levels for Determination of Aircraft Noise Reduction) in AS 2021—2000."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The consent authority must also consider any increase in dwellings or people affected and the site acceptability criteria in Table 2.1 of the standard."
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site of 10,000 square metres or more, land needing a development control plan under clause 6.12, or a building at least 15 metres high",
+    "value": {
+     "type": "text",
+     "text": "Design excellence: no consent for a new building unless the consent authority is satisfied that the development exhibits design excellence."
+    },
+    "clause": "6.11",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "This clause applies to development involving the construction of a new building or external alterations to an existing building—"
+     },
+     {
+      "page": 10,
+      "quote": "on a site that has an area of 10,000 square metres or greater, or (b) on land for which a development control plan is required to be prepared under clause 6.12, or (c) that is, or will be, at least 15 metres in height."
+     },
+     {
+      "page": 10,
+      "quote": "Development consent must not be granted to development to which this clause applies unless the consent authority is satisfied that the proposed development exhibits design excellence."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "other_land",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site area of at least 10,000 square metres, or land identified as “DCP required” on the Key Sites Map",
+    "value": {
+     "type": "text",
+     "text": "No consent unless a site-specific development control plan has been prepared, similar guidelines and controls already apply, or the development is minor and consistent with the zone objectives."
+    },
+    "clause": "6.12",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "that has a site area of at least 10,000 square metres, or (b) identified as “DCP required” on the Key Sites Map."
+     },
+     {
+      "page": 11,
+      "quote": "a development control plan that provides for the matters specified in subclause (4) has been prepared for the land"
+     },
+     {
+      "page": 11,
+      "quote": "guidelines and controls similar to those mentioned in subclause (4) already apply to the land"
+     },
+     {
+      "page": 11,
+      "quote": "the development is of a minor nature and is consistent with the objectives of the zone in which the land is situated."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "fsr",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi",
+     "house"
+    ],
+    "zones": null,
+    "areas": {
+     "map": "other",
+     "names": [
+      "Area 1"
+     ]
+    },
+    "condition": "land at Young Street, Randwick, where a contiguous, suitable part of at least 5,000m2 will be used for recreational purposes",
+    "value": {
+     "type": "number",
+     "value": 1.3
+    },
+    "clause": "6.16",
+    "quotes": [
+     {
+      "page": 14,
+      "quote": "This clause applies to land at Young Street, Randwick, shown as Area 1 on the Key Sites Map."
+     },
+     {
+      "page": 14,
+      "quote": "The consent authority may approve development with a floor space ratio of up to 1.3:1 on the land to which this clause applies but only if the consent authority is satisfied that—"
+     },
+     {
+      "page": 14,
+      "quote": "a part of the land will be used for recreational purposes"
+     },
+     {
+      "page": 14,
+      "quote": "that part will be contiguous and will have an area of at least 5,000m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The land is treated as a single site area for the ratio, and these pages don't state its zone."
+   }
+  ],
+  "none": [],
+  "permissions": [],
+  "levies": [],
+  "majorRoads": null,
+  "elsewhere": [
+   "Acid sulfate soils management plans and preliminary assessments: Acid Sulfate Soils Manual",
+   "Aircraft noise site acceptability and indoor design sound levels: AS 2021—2000, Tables 2.1 and 3.3",
+   "ANEF contours: Noise Exposure Forecast Contour Map for the Sydney (Kingsford Smith) Airport",
+   "Airspace surfaces: Obstacle Limitation Surface Map and Procedures for Air Navigation Services Operations Surface Map"
+  ],
+  "unreadable": []
+ },
+ "error": null
+}

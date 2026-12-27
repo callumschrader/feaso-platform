@@ -1,0 +1,1356 @@
+{
+ "version": "d5a.1",
+ "model": "claude-opus-5-6",
+ "pages": [
+  5,
+  6,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40,
+  41,
+  42,
+  43,
+  44,
+  45,
+  46
+ ],
+ "usd": 0.486464,
+ "answer": {
+  "document": {
+   "title": "DCP 2023–Chapter 5.2",
+   "version": "Amended March 2026"
+  },
+  "rules": [
+   {
+    "slot": "frontage_site",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 15
+    },
+    "clause": "Section 3.1, C2",
+    "quotes": [
+     {
+      "page": 3,
+      "quote": "Minimum 15m width, measured at the street boundary. On corner lots, this means the short boundary."
+     },
+     {
+      "page": 3,
+      "quote": "Dual occupancy and semi-detached dwellings must have a street frontage."
+     },
+     {
+      "page": 3,
+      "quote": "On irregular blocks, the site width is measured at the required front setback."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Measured at the street boundary (the short boundary on corner lots), or at the required front setback on irregular blocks."
+   },
+   {
+    "slot": "frontage_each",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 7.5
+    },
+    "clause": "Section 3.1, C3",
+    "quotes": [
+     {
+      "page": 3,
+      "quote": "Each dwelling is required to have a minimum frontage width of 7.5m."
+     },
+     {
+      "page": 3,
+      "quote": "SECTION 3–DUAL OCCUPANCIES AND SEMI-DETACHED DWELLINGS"
+     },
+     {
+      "page": 3,
+      "quote": "Dual occupancy (detached) is acceptable only where each dwelling can face and have frontage to the street, such as on a corner site."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "A detached dual occupancy is accepted only where each dwelling can face and have frontage to the street."
+   },
+   {
+    "slot": "open_space",
+    "uses": [
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "lot_width",
+     "bands": [
+      {
+       "under": 7.5,
+       "value": 40
+      },
+      {
+       "value": 50
+      }
+     ]
+    },
+    "clause": "Section 3.2, C1 and C2",
+    "quotes": [
+     {
+      "page": 4,
+      "quote": "Semi-detached dwellings with a frontage of less than 7.5m must provide a minimum of 40m2 of private open space."
+     },
+     {
+      "page": 4,
+      "quote": "Dual occupancy and semi-detached dwellings with a frontage of 7.5m or greater must provide a minimum of 50m2 of private open space."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The width is the dwelling's frontage."
+   },
+   {
+    "slot": "open_space",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "frontage of 7.5m or greater",
+    "value": {
+     "type": "number",
+     "value": 50
+    },
+    "clause": "Section 3.2, C2",
+    "quotes": [
+     {
+      "page": 4,
+      "quote": "Dual occupancy and semi-detached dwellings with a frontage of 7.5m or greater must provide a minimum of 50m2 of private open space."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "open_space",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "One area with a minimum dimension of 4m in any direction, and one area at least 2.5m x 2.5m suitable for outdoor dining; maximum gradient 1:50."
+    },
+    "clause": "Section 3.2, C3, C4 and C5",
+    "quotes": [
+     {
+      "page": 4,
+      "quote": "Dual occupancy and semi-detached dwellings must provide one area of private open space with a minimum dimension in any direction of 4m."
+     },
+     {
+      "page": 4,
+      "quote": "Dual occupancy and semi-detached dwellings must provide one area at least 2.5m x 2.5m suitable for outdoor dining facilities."
+     },
+     {
+      "page": 4,
+      "quote": "Have a maximum gradient of 1:50."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The space must also be at ground level at the rear and next to the main living areas."
+   },
+   {
+    "slot": "storeys",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 2
+    },
+    "clause": "Section 3.4, C1(a)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "Development for the purposes of dual occupancy and semi-detached dwellings must not exceed the following numerical requirements:"
+     },
+     {
+      "page": 5,
+      "quote": "A maximum two storey built form."
+     },
+     {
+      "page": 6,
+      "quote": "Attics and mezzanine floors do not comprise a storey."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Attics and mezzanine floors are not counted as a storey."
+   },
+   {
+    "slot": "wall_height",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "bands",
+     "basis": "height_map",
+     "bands": [
+      {
+       "upTo": 8.5,
+       "value": 7
+      },
+      {
+       "value": 8
+      }
+     ]
+    },
+    "clause": "Section 3.4, C1(b) and (c)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "Development for the purposes of dual occupancy and semi-detached dwellings must not exceed the following numerical requirements:"
+     },
+     {
+      "page": 5,
+      "quote": "A maximum external wall height of 7m where the maximum height of buildings"
+     },
+     {
+      "page": 5,
+      "quote": "standard under the LEP is 8.5m."
+     },
+     {
+      "page": 5,
+      "quote": "A maximum external wall height of 8m where the maximum height of building standard under the LEP is 9.5m."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The page gives figures only for LEP height limits of 8.5m (7m wall) and 9.5m (8m wall)."
+   },
+   {
+    "slot": "ground_floor",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 1
+    },
+    "clause": "Section 3.4, C1(d)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "Development for the purposes of dual occupancy and semi-detached dwellings must not exceed the following numerical requirements:"
+     },
+     {
+      "page": 6,
+      "quote": "Finished ground floor level is not to exceed 1m above the natural ground level."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Roof top terraces are not acceptable on any building or outbuilding in any residential zone. Attics and mezzanine floors do not count as a storey."
+    },
+    "clause": "Section 3.4, C2 and C3",
+    "quotes": [
+     {
+      "page": 6,
+      "quote": "Attics and mezzanine floors do not comprise a storey."
+     },
+     {
+      "page": 6,
+      "quote": "Roof top terraces are not acceptable on any building or outbuilding in any residential zone."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Beyond the exterior walls: maximum 1m cut below and 600mm fill above ground level. Within the exterior walls: no limit to cut, but no habitable room substantially below ground."
+    },
+    "clause": "Section 3.4, C6, C7 and C8",
+    "quotes": [
+     {
+      "page": 6,
+      "quote": "Maximum 1m cut below ground level where it will extend beyond an exterior wall of the building."
+     },
+     {
+      "page": 6,
+      "quote": "No limit to cut below ground level where it will be contained entirely within the exterior walls of a building, however, excavated area is not to accommodate any habitable room that would be located substantially below ground level."
+     },
+     {
+      "page": 6,
+      "quote": "Maximum 600mm fill above ground level where it would extend beyond an exterior wall of a building."
+     },
+     {
+      "page": 6,
+      "quote": "If proposed cut and fill, or a retaining wall, would be deeper or higher than 1m, structural viability must be confirmed by suitably qualified engineers’ reports."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Cut, fill or retaining walls of more than 1m need engineers' reports."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Walls enclosing a sub-floor area: maximum 2m on steeply sloping land, 1m elsewhere. Retaining walls at a boundary: maximum 3m on steeply sloping land, only for a street-level garage; 1m elsewhere."
+    },
+    "clause": "Section 3.4, C4 and C5",
+    "quotes": [
+     {
+      "page": 6,
+      "quote": "Walls that would enclose a sub-floor area: (a) Maximum 2m for steeply sloping land; and (b) Maximum 1m for all other land."
+     },
+     {
+      "page": 6,
+      "quote": "Retaining walls that would be located along, or immediately adjacent to, any boundary: (a) Maximum 3m for steeply sloping land, but only to accommodate a garage that would be located at street level; and (b) Maximum 1m for all other land."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "setback_front",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "fronting a major road",
+    "value": {
+     "type": "number",
+     "value": 9
+    },
+    "clause": "Section 3.5, C1",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Development, including basement and sub-floor areas, fronting a major road must have a minimum front setback of 9m."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Also applies to basement and sub-floor areas; the major roads are listed in the chapter's definitions."
+   },
+   {
+    "slot": "setback_front",
+    "uses": [
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "semi-detached dwelling less than 12.5m (Table 7)",
+    "value": {
+     "type": "number",
+     "value": 5.5
+    },
+    "clause": "Section 3.5, C2, Table 7",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Front Setback | • Minimum setback of 5.5m from the front boundary."
+     },
+     {
+      "page": 7,
+      "quote": "Table 7: Semi-detached dwelling less than 12.5m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The main entrance may be recessed up to 2m from the front building line; the table does not say how the 12.5m is measured."
+   },
+   {
+    "slot": "setback_front",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "12.5m or greater (Table 8)",
+    "value": {
+     "type": "number",
+     "value": 6
+    },
+    "clause": "Section 3.5, C2, Table 8",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Front Setback | • Minimum setback of 6m from the front boundary."
+     },
+     {
+      "page": 7,
+      "quote": "Table 8: Dual occupancy and semi-detached 12.5m or greater"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The main entrance may be recessed up to 2m from the front building line; the table does not say how the 12.5m is measured."
+   },
+   {
+    "slot": "setback_side",
+    "uses": [
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "semi-detached dwelling less than 12.5m (Table 7)",
+    "value": {
+     "type": "number",
+     "value": 0.9
+    },
+    "clause": "Section 3.5, C2, Table 7",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Side Setbacks | • Minimum setback of 900mm from side boundaries."
+     },
+     {
+      "page": 7,
+      "quote": "Table 7: Semi-detached dwelling less than 12.5m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Eaves, awnings, pergolas, patios, ground floor stairs or ramps and rainwater tanks may project up to 1m into the side setback (C10)."
+   },
+   {
+    "slot": "setback_side",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "12.5m or greater (Table 8)",
+    "value": {
+     "type": "number",
+     "value": 1.2
+    },
+    "clause": "Section 3.5, C2, Table 8",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Side Setbacks | • Minimum setback of 1.2m from side boundaries."
+     },
+     {
+      "page": 7,
+      "quote": "Table 8: Dual occupancy and semi-detached 12.5m or greater"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Eaves, awnings, pergolas, patios, ground floor stairs or ramps and rainwater tanks may project up to 1m into the side setback (C10)."
+   },
+   {
+    "slot": "setback_side",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "corner lots, to the secondary street frontage; 12.5m or greater (Table 8)",
+    "value": {
+     "type": "number",
+     "value": 3.5
+    },
+    "clause": "Section 3.5, C2, Table 8",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Corner lots: minimum setback of 3.5m from the secondary street frontage (the longer street boundary)."
+     },
+     {
+      "page": 7,
+      "quote": "Table 8: Dual occupancy and semi-detached 12.5m or greater"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The secondary street frontage is the longer street boundary."
+   },
+   {
+    "slot": "setback_rear",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 6
+    },
+    "clause": "Section 3.5, C2, Tables 7 and 8",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Rear Setbacks | • Minimum setback of 6m from the rear boundary."
+     },
+     {
+      "page": 7,
+      "quote": "Table 7: Semi-detached dwelling less than 12.5m"
+     },
+     {
+      "page": 7,
+      "quote": "Table 8: Dual occupancy and semi-detached 12.5m or greater"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The same figure is in both tables; one garage or carport may have a nil rear setback on a rear laneway (C6)."
+   },
+   {
+    "slot": "light_well",
+    "uses": [
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "semi-detached dwelling less than 12.5m (Table 7)",
+    "value": {
+     "type": "text",
+     "text": "Provide an unroofed light well, minimum 1m x 3m, by setting back part of the external side wall at least 2m from the side boundary."
+    },
+    "clause": "Section 3.5, C2, Table 7",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "For semi-detached dwellings, provide an unroofed light well, with minimum dimensions of 1m x 3m, by setting back part of the external side wall a minimum of 2m from the side boundary."
+     },
+     {
+      "page": 7,
+      "quote": "Table 7: Semi-detached dwelling less than 12.5m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "deep_soil",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Front and rear setbacks are to be provided as deep soil areas; driveways and footpaths may cross them."
+    },
+    "clause": "Section 3.5, C3",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "Front and rear setbacks are to be provided as deep soil areas. Driveways and footpaths may cross deep soil areas."
+     },
+     {
+      "page": 4,
+      "quote": "Ensure that balconies, verandas or pergolas do not encroach upon any required deep soil area."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Balconies, verandas and pergolas must not encroach on required deep soil (Section 3.2, C6)."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "sites that adjoin a rear laneway",
+    "value": {
+     "type": "text",
+     "text": "One garage or carport may have a nil rear setback; it must not take up more than 50% of the rear boundary frontage to the lane or be wider than 6m."
+    },
+    "clause": "Section 3.5, C6",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "One garage or carport may be constructed with a nil rear setback for sites that adjoin a rear laneway. The garage or carport must not comprise more than 50% of the rear boundary frontage to a lane and not be wider than 6m."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "land with a mapped height of 9.5m",
+    "value": {
+     "type": "text",
+     "text": "May encroach beyond the minimum front or side setback: one carport up to 6m wide; on sites rising from the street, one garage up to 6m wide and no higher than 3m above street level."
+    },
+    "clause": "Section 3.5, C9",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "On land identified as having a height of 9.5m on the Map, the following parking structures may encroach beyond the minimum front or side setback:"
+     },
+     {
+      "page": 8,
+      "quote": "One carport that is not wider than 6m."
+     },
+     {
+      "page": 8,
+      "quote": "On sites that rise from the street frontage, one garage that is not wider than 6m and no higher than 3m above street level."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "depth",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "number",
+     "value": 25
+    },
+    "clause": "Section 3.6, C1",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "Dual occupancy housing and semi-detached dwellings must not exceed a building depth of 25m."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "A separate limit applies to some attached dual occupancies on corner sites."
+   },
+   {
+    "slot": "depth",
+    "uses": [
+     "dual_attached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "corner site where one dwelling faces the secondary (longest) street frontage",
+    "value": {
+     "type": "number",
+     "value": 35
+    },
+    "clause": "Section 3.6, C2",
+    "quotes": [
+     {
+      "page": 8,
+      "quote": "An exception to C1 above applies where a dual occupancy (attached) is proposed on a corner site and where one of the dwellings face the secondary (longest) street frontage."
+     },
+     {
+      "page": 8,
+      "quote": "a building depth requirement of 35m from the primary street frontage must not be exceeded."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Measured from the primary street frontage."
+   },
+   {
+    "slot": "separation",
+    "uses": [
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "each dwelling has a primary street frontage",
+    "value": {
+     "type": "number",
+     "value": 2.4
+    },
+    "clause": "Section 3.7, C1",
+    "quotes": [
+     {
+      "page": 9,
+      "quote": "Where a detached dual occupancy is proposed and with each dwelling having a primary street frontage, a minimum building separation of 2.4m must be provided between the two dwellings"
+     },
+     {
+      "page": 9,
+      "quote": "Garages or carports may be located in the separation area."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Shared equally, 1.2m for each dwelling, measured from the outer faces of the exterior walls; garages or carports may be in this area."
+   },
+   {
+    "slot": "room_sizes",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Primary living area and principal bedroom: minimum width 3.5m. Secondary bedrooms: minimum width 3m."
+    },
+    "clause": "Section 3.8, C11 and C12",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "The primary living area and principal bedroom must have a minimum width of 3.5m."
+     },
+     {
+      "page": 10,
+      "quote": "Secondary bedrooms must have a minimum width of 3m."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Dormer windows: no wider than 1.5m, at least 2.5m apart, not above the ridgeline, and should not appear as an additional storey."
+    },
+    "clause": "Section 3.8, C34",
+    "quotes": [
+     {
+      "page": 12,
+      "quote": "Dormer windows on buildings in the residential zone must comply with the following design requirements:"
+     },
+     {
+      "page": 12,
+      "quote": "Are no wider than 1.5m in width;"
+     },
+     {
+      "page": 12,
+      "quote": "Provide a minimum 2.5m separation between dormers; and"
+     },
+     {
+      "page": 12,
+      "quote": "Do not extend above the ridgeline of the building."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Simple pitched roof; pitch should not exceed 30 degrees (greater pitches considered on merit). Mansard roofs or similar are not permitted."
+    },
+    "clause": "Section 3.9, C1, C6, C7 and C9",
+    "quotes": [
+     {
+      "page": 12,
+      "quote": "Use a simple pitched roof that accentuates the shape of exterior walls, and minimises bulk and scale."
+     },
+     {
+      "page": 13,
+      "quote": "Mansard roofs (or similar) are not permitted."
+     },
+     {
+      "page": 13,
+      "quote": "Pitched roofs should not exceed a pitch of 30 degrees."
+     },
+     {
+      "page": 13,
+      "quote": "Roofs with greater pitches will be considered on merit taking into account matters such as streetscape, heritage value and design integrity."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Parapet roofs that increase the height of exterior walls are to be minimised."
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Proposed dwellings: 3 hours between 8.00am and 4.00pm on 21 June to primary living areas and to 50% of principal open space. If already overshadowed more, reduce sunlight by no more than 20%."
+    },
+    "clause": "Section 3.12, C1 and C2",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "Where site orientation permits at least primary living areas of dwellings must receive a minimum of 3 hours of sunlight between 8.00am and 4.00pm on 21 June."
+     },
+     {
+      "page": 15,
+      "quote": "Principle areas of private open space must receive a minimum of 3 hours of sunlight between 8.00am and 4.00pm on 21 June to at least 50% of the open space surface area."
+     },
+     {
+      "page": 15,
+      "quote": "Where existing overshadowing by buildings and fences is already greater than this control, sunlight is not to be reduced by more than 20%."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The living area control applies where site orientation permits."
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Neighbours: keep 3 hours between 8.00am and 4.00pm on 21 June to primary living areas and 50% of principal open space. If a neighbour now gets less than 3 hours, no reduction."
+    },
+    "clause": "Section 3.12, C3 and C4",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "Proposed development must retain a minimum of 3 hours of sunlight between 8.00am and 4.00pm on 21 June for existing primary living areas and to 50% of the principal private open space."
+     },
+     {
+      "page": 15,
+      "quote": "If a neighbouring dwelling currently receives less than 3 hours of sunlight, then the proposed development must not reduce the existing level of solar access to that property."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Neighbours' solar systems and clothes drying areas also have 3-hour controls (C5 and C6)."
+   },
+   {
+    "slot": "lot_result",
+    "uses": [
+     "dual_attached",
+     "dual_detached"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "Torrens title subdivision of a dual occupancy approved by the former Canterbury City Council before 1 November 2005",
+    "value": {
+     "type": "number",
+     "value": 230
+    },
+    "clause": "Section 3.15, C1(c)",
+    "quotes": [
+     {
+      "page": 17,
+      "quote": "Torrens Title subdivision of any dual occupancy approved by the former Canterbury City Council prior to 1 November 2005 are to be considered on its individual merits and subject to the following criteria:"
+     },
+     {
+      "page": 17,
+      "quote": "the proposed subdivision complies with a minimum 230m2"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Considered on merit; the subdivision must have been permitted when the original consent was issued, and converted garages, outbuildings and granny flats are excluded."
+   },
+   {
+    "slot": "basement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Allowed only where each dwelling has a lot at least 7.5m wide at the front building line after any subdivision and LEP clause 6.2 is met. Must not extend beyond the perimeter of the floor above."
+    },
+    "clause": "Section 3.16, C1; Section 3.17, C1",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "Development may propose a basement only where: (a) each dwelling has a minimum lot width of 7.5m at the front building line after any proposed subdivision; and"
+     },
+     {
+      "page": 18,
+      "quote": "compliance with the Canterbury-Bankstown Local Environmental Plan 2023 (clause 6.2) can be demonstrated."
+     },
+     {
+      "page": 19,
+      "quote": "The basement must not extend beyond the perimeter of the floor level immediately above. For this clause, the perimeter includes the front porch."
+     },
+     {
+      "page": 18,
+      "quote": "Applications must submit a geotechnical report to assess soil conditions, groundwater impacts and potential effects on adjoining properties"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "A geotechnical report is required, and the perimeter of the floor above includes the front porch."
+   },
+   {
+    "slot": "basement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "basement provides parking",
+    "value": {
+     "type": "text",
+     "text": "Parking, storage, plant and services: maximum 25m² where the lot is up to 10m wide and the dwelling has fewer than three bedrooms; otherwise 50m². Any area beyond counts as gross floor area."
+    },
+    "clause": "Section 3.16, C5(a), (b) and (c)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "the combined area of parking, storage, plant rooms and any areas used for mechanical services or ducting must not be more than 25m² where:"
+     },
+     {
+      "page": 18,
+      "quote": "the lot width is up to 10m at the front building line after any proposed subdivision, and (ii) the dwelling has fewer than three bedrooms; or"
+     },
+     {
+      "page": 18,
+      "quote": "mechanical services or ducting must not be more than 50m² in all other circumstances; and"
+     },
+     {
+      "page": 18,
+      "quote": "any area in the basement beyond the limit specified in subclauses (a) and (b) must be included in the calculation of gross floor area; and"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Council may not support basement parking where vehicles cannot safely enter or exit (C3)."
+   },
+   {
+    "slot": "basement",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "basement does not provide parking",
+    "value": {
+     "type": "text",
+     "text": "Storage, plant and services: maximum 20m²; any area beyond counts as gross floor area. Pedestrian access only internally or from the side or rear, with no stairs or access in the minimum setbacks."
+    },
+    "clause": "Section 3.16, C6",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "Where the basement is not providing parking: (a) the combined area of storage, plant rooms and any areas used for mechanical services or ducting must not be more than 20m²; and"
+     },
+     {
+      "page": 19,
+      "quote": "any area in the basement beyond the limit specified in subclause (a) must be included in the calculation of gross floor area; and"
+     },
+     {
+      "page": 19,
+      "quote": "pedestrian access must only be provided internally or from the side or rear of the dwellings. Pedestrian access from the side or rear of the dwellings must not result in stairs or access encroaching into the minimum setback areas."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "parking_tandem",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "basement parking",
+    "value": {
+     "type": "text",
+     "text": "Parking in a basement must be tandem parking."
+    },
+    "clause": "Section 3.16, C5(d)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "Where the basement is providing parking:"
+     },
+     {
+      "page": 18,
+      "quote": "the parking must be tandem parking."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "driveway_width",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "development with a basement (the control is under the Basements heading)",
+    "value": {
+     "type": "text",
+     "text": "Not more than 3.5m or 40% of the lot width at the front building line after any proposed subdivision, whichever is the lesser."
+    },
+    "clause": "Section 3.18, C1",
+    "quotes": [
+     {
+      "page": 19,
+      "quote": "The width of the driveway must not be more than 3.5m or 40% of the lot width at the front building line after any proposed subdivision, whichever is the lesser."
+     },
+     {
+      "page": 18,
+      "quote": "BASEMENTS"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "This is a maximum; Figure 2 shows an example of a combined driveway 6m wide across two lots."
+   }
+  ],
+  "none": [],
+  "permissions": [],
+  "levies": [],
+  "majorRoads": {
+   "setback": 9,
+   "clause": "Section 3.5, C1",
+   "quotes": [
+    {
+     "page": 7,
+     "quote": "Development, including basement and sub-floor areas, fronting a major road must have a minimum front setback of 9m."
+    },
+    {
+     "page": 1,
+     "quote": "Major road means the following roads in the former Canterbury Local Government Area:"
+    }
+   ],
+   "roads": [
+    {
+     "name": "Albert Street",
+     "section": null
+    },
+    {
+     "name": "Bayview Avenue",
+     "section": null
+    },
+    {
+     "name": "Beamish Street",
+     "section": "between Brighton Avenue and Canterbury Road"
+    },
+    {
+     "name": "Belmore Road",
+     "section": null
+    },
+    {
+     "name": "Bexley Road",
+     "section": null
+    },
+    {
+     "name": "Bonds Road",
+     "section": null
+    },
+    {
+     "name": "Brighton Avenue",
+     "section": null
+    },
+    {
+     "name": "Burlington Avenue",
+     "section": "between Fore Street and Karool Avenue"
+    },
+    {
+     "name": "Burwood Road",
+     "section": null
+    },
+    {
+     "name": "Canterbury Road",
+     "section": null
+    },
+    {
+     "name": "Fore Street",
+     "section": null
+    },
+    {
+     "name": "Fifth Avenue",
+     "section": null
+    },
+    {
+     "name": "Georges River Road",
+     "section": null
+    },
+    {
+     "name": "Hartill-Law Avenue",
+     "section": null
+    },
+    {
+     "name": "Homer Street",
+     "section": "between Bexley Road and the Cooks River"
+    },
+    {
+     "name": "Jeffery Street",
+     "section": "between Canterbury Road and King Street"
+    },
+    {
+     "name": "King Street",
+     "section": null
+    },
+    {
+     "name": "Karool Avenue",
+     "section": "between Permanent Avenue and Burlington Avenue"
+    },
+    {
+     "name": "King Georges Road",
+     "section": null
+    },
+    {
+     "name": "Kingsgrove Road",
+     "section": null
+    },
+    {
+     "name": "Lakemba Street",
+     "section": "between Albert Street and King Georges Road"
+    },
+    {
+     "name": "Loch Street",
+     "section": null
+    },
+    {
+     "name": "Milton Street",
+     "section": null
+    },
+    {
+     "name": "Moorefields Road",
+     "section": null
+    },
+    {
+     "name": "Moxon Road",
+     "section": null
+    },
+    {
+     "name": "New Canterbury Road",
+     "section": null
+    },
+    {
+     "name": "Ninth Avenue",
+     "section": null
+    },
+    {
+     "name": "Orissa Street",
+     "section": null
+    },
+    {
+     "name": "Permanent Avenue",
+     "section": null
+    },
+    {
+     "name": "Punchbowl Road",
+     "section": null
+    },
+    {
+     "name": "Second Avenue",
+     "section": null
+    },
+    {
+     "name": "Thompson Street",
+     "section": "between Burlington Avenue and Permanent Avenue"
+    },
+    {
+     "name": "Viking Street",
+     "section": null
+    },
+    {
+     "name": "Wardell Road",
+     "section": null
+    },
+    {
+     "name": "William Street",
+     "section": null
+    },
+    {
+     "name": "Wiggs Road",
+     "section": null
+    }
+   ]
+  },
+  "elsewhere": [
+   "Maximum height of buildings: the LEP",
+   "Minimum frontage requirements for subdividing lots with an existing dwelling, and clause 4.6 objections: Canterbury-Bankstown Local Environmental Plan 2023",
+   "Basements: clause 6.2 of the Canterbury-Bankstown Local Environmental Plan 2023",
+   "Acoustic privacy near rail and busy roads: Development Near Rail Corridors and Busy Roads - Interim Guideline (2008), NSW Department of Planning",
+   "Car parking structures: Building Code of Australia"
+  ],
+  "unreadable": []
+ },
+ "error": null
+}

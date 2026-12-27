@@ -1,0 +1,1180 @@
+{
+ "version": "d5a.1",
+ "model": "claude-opus-5-6",
+ "pages": [
+  26,
+  27,
+  28,
+  29,
+  33,
+  34,
+  35,
+  36,
+  37,
+  38,
+  39,
+  40,
+  41,
+  42,
+  50,
+  51,
+  52,
+  53,
+  54,
+  55
+ ],
+ "usd": 0.43558,
+ "answer": {
+  "document": {
+   "title": "Randwick Development Control Plan - Draft C1 Low density residential – Final",
+   "version": null
+  },
+  "rules": [
+   {
+    "slot": "room_sizes",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Master bedroom at least 10 m²; other bedrooms at least 9 m²; both with a minimum dimension of 3 m, excluding wardrobe space."
+    },
+    "clause": "4.1 i)",
+    "quotes": [
+     {
+      "page": 2,
+      "quote": "Master bedrooms must have a minimum area of 10m2 and other bedrooms 9m2, both with a minimum dimension of 3m (excluding wardrobe space)."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "roof terrace on the uppermost or main roof",
+    "value": {
+     "type": "text",
+     "text": "Terrace up to 12 m², with no direct views to neighbours, no kitchen or BBQ, within the building height limit, and access from within the building envelope."
+    },
+    "clause": "4.4 a)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "A roof terrace will be considered by Council on the uppermost or main roof of the building"
+     },
+     {
+      "page": 5,
+      "quote": "The terrace does not exceed 12m2 in area"
+     },
+     {
+      "page": 5,
+      "quote": "It is designed as a secondary private open space and does not to include entertainment facilities such as kitchens, BBQs or similar"
+     },
+     {
+      "page": 5,
+      "quote": "The terrace and all elements of roof terraces shall comply with the maximum building height control and access to the terrace is provided within the envelope of the building."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The terrace must also allow for view sharing and use screen planting where applicable."
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "stepped buildings on sloping sites, terrace on a roof other than the uppermost",
+    "value": {
+     "type": "text",
+     "text": "Rooftop terrace allowed if it meets control a), is subservient to the roof form it sits in, is uncovered, and stays within the building height limit."
+    },
+    "clause": "4.4 b)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "For stepped buildings on sloping sites, a rooftop terrace may be provided on the roof other than the uppermost roof above the storeys below, provided the terrace complies with control a)"
+     },
+     {
+      "page": 5,
+      "quote": "The size is to be subservient to the roof form within which it is located"
+     },
+     {
+      "page": 5,
+      "quote": "It is to be uncovered, and all elements of roof terraces shall comply with the maximum building height control"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Control a) includes the 12 m² limit on terrace area."
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "roof terraces above garages",
+    "value": {
+     "type": "text",
+     "text": "Only on sloping sites, where the garage is on the downhill side of the site fronting the street, and subject to the other roof terrace controls."
+    },
+    "clause": "4.4 c)",
+    "quotes": [
+     {
+      "page": 5,
+      "quote": "Roof terraces above garages may only be provided on sloping sites, where the garages are located on the downhill side of the sites fronting the street, and are to comply with the controls outlined in this section"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "roof",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "dormer windows",
+    "value": {
+     "type": "text",
+     "text": "Dormers: max 1.5 m from base to ridge, top below the main ridge, at least 500 mm from the roof sides, front face set back from the wall below, base above the gutter."
+    },
+    "clause": "4.5 b)",
+    "quotes": [
+     {
+      "page": 7,
+      "quote": "A maximum height from base to ridge of not more than 1.5m"
+     },
+     {
+      "page": 7,
+      "quote": "The highest point of a dormer must be situated below the ridge of the roof to which it is attached"
+     },
+     {
+      "page": 7,
+      "quote": "Dormers must be setback from the sides of the roof by a minimum of 500mm"
+     },
+     {
+      "page": 7,
+      "quote": "The front face of a dormer must be setback from the external face of the wall immediately below"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Dormers are only for buildings whose character or style suits them, and those in one roof plane must match and be symmetrical."
+   },
+   {
+    "slot": "basement",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Area only for 1 car space (up to 2 bedrooms) or 2 car spaces (3 or more bedrooms) plus a plant room; max 3 m deep and wholly within the building footprint."
+    },
+    "clause": "4.7 a)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "A maximum of 1 car space for dwellings with up to 2 bedrooms"
+     },
+     {
+      "page": 10,
+      "quote": "A maximum of 2 car spaces for dwellings with 3 or more bedrooms"
+     },
+     {
+      "page": 10,
+      "quote": "The basement does not exceed 3m in depth and is wholly contained within the building footprint"
+     },
+     {
+      "page": 10,
+      "quote": "Excavation for basements associated with dwelling houses, dual occupancies"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Basements are generally not encouraged and may be considered where no reasonable alternative location exists for parking and storage."
+   },
+   {
+    "slot": "basement",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Excavated subterranean spaces must not be used as habitable space."
+    },
+    "clause": "4.7 f)",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "Any excavation undertaken to create subterranean spaces must not be used as habitable space"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "within the building footprint on a flat site",
+    "value": {
+     "type": "text",
+     "text": "Excavation and backfilling limited to a maximum of 1 m at any point on the allotment; does not apply to swimming pools or spa pools."
+    },
+    "clause": "4.7 b)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "Any excavation and backfilling within the building footprint on a flat site must be limited to a maximum 1m at any point on the allotment, these requirements do not apply to swimming pool or spa pool structures"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Basements have their own depth limit in control a)."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "sites with a significant slope",
+    "value": {
+     "type": "text",
+     "text": "Merit assessment may be made where the site is too steep to reasonably construct a dwelling; use a split-level design to minimise excavation and backfilling."
+    },
+    "clause": "4.7 c), d)",
+    "quotes": [
+     {
+      "page": 10,
+      "quote": "For sites with a significant slope where the site gradient is too steep to reasonably construct a dwelling, a merit assessment may be undertaken considering:"
+     },
+     {
+      "page": 11,
+      "quote": "For sites with a significant slope, adopt a split-level design for dwellings to minimise excavation and backfilling"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The merit assessment considers site constraints, impacts on neighbours, and geotechnical and stormwater assessments."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Outer edge of any excavation, piling or sub-surface wall at least 900 mm from the side and rear boundaries."
+    },
+    "clause": "4.7 e)",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "The outer edge of any excavation, piling or sub-surface walls must be setback a minimum of 900mm from the side and rear boundaries"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "This also applies to basement excavation."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "retaining walls that must be less than 900 mm from a side or rear boundary due to site conditions",
+    "value": {
+     "type": "text",
+     "text": "Retaining walls must be stepped to follow the land, each step no more than 2.2 m high measured from ground level (existing)."
+    },
+    "clause": "4.7 i)",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "Where it is necessary to construct retaining walls at less than 900mm from the side or rear boundary due to site conditions, retaining walls must be stepped to follow the topography of the land. Each stepping must not exceed a maximum height of 2.2m, as measured from the ground level (existing)."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "These walls may form part of the boundary fence."
+   },
+   {
+    "slot": "cut_fill",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "outside the building footprint",
+    "value": {
+     "type": "text",
+     "text": "Cut and fill must be terraced to follow the natural landform and not add privacy or amenity impacts; the extent is assessed on merit."
+    },
+    "clause": "4.7 k), l)",
+    "quotes": [
+     {
+      "page": 11,
+      "quote": "must not result in additional privacy and amenity impacts"
+     },
+     {
+      "page": 11,
+      "quote": "Cut and fill outside the building footprint shall take the form of terracing following the natural landform"
+     },
+     {
+      "page": 11,
+      "quote": "The appropriate extent of site modification will be assessed on a merit basis."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Proposed dwellings: part of the north-facing living area windows must get at least 3 hours of direct sun between 9 am and 3 pm on 21 June."
+    },
+    "clause": "5.1 a)",
+    "quotes": [
+     {
+      "page": 13,
+      "quote": "A portion of the north-facing living area windows of proposed development must receive a minimum of 3 hours of direct sunlight between 9 am and 3 pm on 21 June (winter solstice)"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Applies only so far as it does not contradict BASIX; variations are assessed on merit under control g)."
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Proposed dwellings: private open space must get at least 3 hours of direct sun between 9 am and 3 pm on 21 June, over an area able to support passive recreation."
+    },
+    "clause": "5.1 b)",
+    "quotes": [
+     {
+      "page": 13,
+      "quote": "The private open space of proposed development must receive a minimum of 3 hours of direct sunlight between 9 am and 3 pm on 21 June (winter solstice). The area covered by sunlight must be capable of supporting passive recreation activities."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Variations need written justification and are assessed on merit under control g)."
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Neighbours: part of the north-facing living area windows, and the private open space, must each get at least 3 hours of direct sun between 9 am and 3 pm on 21 June."
+    },
+    "clause": "5.1 c), d)",
+    "quotes": [
+     {
+      "page": 13,
+      "quote": "A portion of the north facing living area windows of neighbouring dwellings must receive a minimum of 3 hours of direct sunlight between 9 am and 3 pm on 21 June (winter solstice)"
+     },
+     {
+      "page": 13,
+      "quote": "The private open space of neighbouring dwellings must receive a minimum of 3 hours of direct sunlight between 9 am and 3pm on 21 June (winter solstice)."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The sunlit open space must be able to support passive recreation; variations are assessed on merit under control g)."
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "neighbouring dwelling has solar panels at least 6 m above ground level (existing)",
+    "value": {
+     "type": "text",
+     "text": "Neighbours' existing solar panels must keep at least 3 hours of direct sun between 9 am and 3 pm on 21 June."
+    },
+    "clause": "5.1 e)",
+    "quotes": [
+     {
+      "page": 14,
+      "quote": "Existing solar panels on neighbouring dwellings, which are situated not less than 6m above ground level (existing), must retain a minimum of 3 hours of direct sunlight between 9 am and 3 pm on 21 June (winter solstice)"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Variations are assessed on merit under control g)."
+   },
+   {
+    "slot": "solar",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "neighbouring dwelling has no solar panels",
+    "value": {
+     "type": "text",
+     "text": "Keep sun to neighbours' north, east and/or west roof planes at least 6 m above ground level (existing), so future panels can get 3 or more hours between 9 am and 3 pm on 21 June."
+    },
+    "clause": "5.1 f)",
+    "quotes": [
+     {
+      "page": 14,
+      "quote": "Where the neighbouring dwellings do not contain any solar panels, direct sunlight must be retained to the north, east and/or west roof planes of neighbouring dwellings, which are at least 6m above ground level (existing)"
+     },
+     {
+      "page": 14,
+      "quote": "so that future solar panels are able to capture 3 or more hours of sunlight between 9 am and 3 pm on 21 June"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Variations are assessed on merit under control g)."
+   },
+   {
+    "slot": "vehicle_access",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Maximum of one vehicular access per property."
+    },
+    "clause": "6.1 a)",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "Provide a maximum of one vehicular access per property"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Control j) allows one for each dwelling of a dual occupancy or semi-detached pair in limited cases."
+   },
+   {
+    "slot": "vehicle_access",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "One access per dwelling only if front setback deep soil and tree planting minimums are met, at least one parallel on-street space is kept, and there is no net loss of street trees."
+    },
+    "clause": "6.1 j)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "One vehicular access for each dwelling will only be considered where the following requirements are met:"
+     },
+     {
+      "page": 16,
+      "quote": "The minimum deep soil permeable surfaces area and tree planting requirements within the front setback are achieved; and"
+     },
+     {
+      "page": 16,
+      "quote": "It is demonstrated that at least one parallel on-street parking space is maintained; and"
+     },
+     {
+      "page": 16,
+      "quote": "No net loss of street trees occurs."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Put parking off a rear lane or, on corner lots, the secondary street where available; otherwise behind the front façade alignment, within or beside the dwelling."
+    },
+    "clause": "6.1 b), c)",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "Locate parking facilities off rear lanes, or secondary street frontages in the case of corner allotments, where available"
+     },
+     {
+      "page": 15,
+      "quote": "Where rear lane or secondary street access is not available, parking facilities must be located behind the front façade alignment, either integrated within the dwelling or positioned to the side of the dwelling"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Section 6.5 a) also requires garages to be recessed behind the front façade on both primary and secondary streets."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site frontage less than 12 m",
+    "value": {
+     "type": "text",
+     "text": "Single width garage or carport facing the primary street."
+    },
+    "clause": "6.1 d)",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "Provide a single width garage or carport facing the primary street if the site frontage has a width of less than 12m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "site frontage at least 12 m",
+    "value": {
+     "type": "text",
+     "text": "Double width garage or carport only if consistent with the predominant street pattern and the minimum deep soil area in the front setback is achieved."
+    },
+    "clause": "6.1 e)",
+    "quotes": [
+     {
+      "page": 15,
+      "quote": "A double width garage or carport may only be provided where:"
+     },
+     {
+      "page": 15,
+      "quote": "The frontage width is at least 12m; and"
+     },
+     {
+      "page": 15,
+      "quote": "The development is consistent with the predominant pattern in the street; and"
+     },
+     {
+      "page": 16,
+      "quote": "The minimum deep soil permeable surfaces area in the front setback is achieved."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Dual occupancies and semi-detached dwellings with parking off the primary street are limited to a single width by control h)."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "parking accessed off the primary street",
+    "value": {
+     "type": "text",
+     "text": "Single width garage or carport for the dwelling, with a hardstand space in front measuring 2.4 m wide x 5.4 m deep."
+    },
+    "clause": "6.1 h)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "For semi-detached and dual occupancy dwellings with parking facilities accessed off the primary street, provide a single width garage or carport, including a hard stand parking space in front measuring 2.4m (wide) x 5.4m (deep)"
+     },
+     {
+      "page": 3,
+      "quote": "Where garages face the primary street dwellings must only have a single car width garage"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Section 4.2 e) repeats the single garage limit for attached dual occupancies and semi-detached dwellings."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "parking accessed off a rear laneway, or the secondary street on a corner lot",
+    "value": {
+     "type": "text",
+     "text": "Double width garages may be provided where consistent with the predominant pattern in the street."
+    },
+    "clause": "6.1 i)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "For dual occupancy and semi-detached dwellings with parking facilities accessed off rear laneways, or secondary street frontages in the case of corner allotments, double width garages may be provided where the development is consistent with the predominant pattern in the street"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "parking behind the front façade alignment is not feasible",
+    "value": {
+     "type": "text",
+     "text": "Front setback may hold one uncovered car space, or a single carport up to 3 m wide externally (excluding eaves), with landscaping in the site frontage."
+    },
+    "clause": "6.2 a)",
+    "quotes": [
+     {
+      "page": 17,
+      "quote": "Where the provision of parking facilities behind the front façade alignment is not feasible"
+     },
+     {
+      "page": 17,
+      "quote": "An uncovered single car space; or"
+     },
+     {
+      "page": 17,
+      "quote": "A single carport having an external width of not more than 3m (excluding eaves); and"
+     },
+     {
+      "page": 17,
+      "quote": "Landscaping must be able to be incorporated into the site frontage."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Control b) sets further tests for any garage or carport in the front setback, including no feasible alternative and a significant slope with the dwelling elevated above the street."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "garages and carports entered off a rear laneway",
+    "value": {
+     "type": "text",
+     "text": "Entry set back at least 1 m from the laneway boundary."
+    },
+    "clause": "6.3 b)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "Entry to garages and carports off the rear laneway must be setback a minimum of 1m from the laneway boundary"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "adjoining property has parking or outbuildings built to the common boundary",
+    "value": {
+     "type": "text",
+     "text": "Garage or carport on the side boundary may be considered if it suits the streetscape, keeps sightlines, and seeks to combine the driveway crossing with the neighbour's."
+    },
+    "clause": "6.3 c)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "Garages and carports built to the side boundary may be considered where:"
+     },
+     {
+      "page": 18,
+      "quote": "The adjoining property has its parking facilities or outbuildings constructed to the common boundary"
+     },
+     {
+      "page": 18,
+      "quote": "Appropriate sightlines will be maintained for drivers and pedestrians; and"
+     },
+     {
+      "page": 18,
+      "quote": "Development seeks to amalgamate the driveway crossing with that of the adjoining property."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Otherwise the side setbacks in subsection 3.3 apply to garages and carports."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Garage internal width max 3 m single or 6 m double; internal length min 5.4 m; door width min 2.4 m single or 4.8 m double."
+    },
+    "clause": "6.5 b), c), d)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "The maximum internal width of a garage (including the garage door and the flanking piers or columns) is:"
+     },
+     {
+      "page": 18,
+      "quote": "Single garage – 3m … Double garage – 6m"
+     },
+     {
+      "page": 18,
+      "quote": "The minimum internal length of a garage is 5.4m"
+     },
+     {
+      "page": 18,
+      "quote": "The minimum width of a new garage door is: … Single garage door – 2.4m … Double garage door – 4.8m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The internal width includes the door and its flanking piers or columns."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "detached garages fronting the street",
+    "value": {
+     "type": "text",
+     "text": "Maximum wall height 2.6 m; maximum building height 3 m for a pitched roof."
+    },
+    "clause": "6.5 e)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "The maximum wall height of detached garages fronting the street is 2.6m and maximum building height of 3m for a pitched roof"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Garage door recessed 200 mm to 300 mm behind the front garage walls; parapet or bulkhead above the entry no more than 600 mm high."
+    },
+    "clause": "6.5 f), g)",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "The garage door should be recessed between 200mm and 300mm behind the alignment of the front garage walls, to provide articulation"
+     },
+     {
+      "page": 19,
+      "quote": "The height of any parapet wall or bulkhead above the garage entry must not exceed 600mm"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Carport width max 3 m single or 6 m double; length min 5.4 m; building height max 2.6 m with a flat roof or 3 m with a pitched roof."
+    },
+    "clause": "6.6 c), d), e)",
+    "quotes": [
+     {
+      "page": 19,
+      "quote": "The maximum width of a carport is: … Single carport – 3m … Double carport – 6m"
+     },
+     {
+      "page": 19,
+      "quote": "The minimum length of a carport is 5.4m"
+     },
+     {
+      "page": 19,
+      "quote": "The maximum building height of carports is 2.6m for a flat roof or 3m for a pitched roof"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": null,
+    "value": {
+     "type": "text",
+     "text": "Carports: post-supported with no solid enclosing walls; slat screens and any gate at least 30% open; no solid panel or roller shutter door."
+    },
+    "clause": "6.6 a), f), g)",
+    "quotes": [
+     {
+      "page": 19,
+      "quote": "Carports must have a simple, post-support design and not solid enclosing walls. The carport may only be semi-enclosed with timber or metal slats achieving a minimum 30% of open area"
+     },
+     {
+      "page": 19,
+      "quote": "Carports must not use a solid panel or roller shutter door"
+     },
+     {
+      "page": 19,
+      "quote": "The carport may be secured by a gate having a minimum of 30% open area"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "The carport roof must not be trafficable, and gates must not open over public land."
+   },
+   {
+    "slot": "garage",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "hardstand car spaces",
+    "value": {
+     "type": "text",
+     "text": "Hardstand car space at least 2.4 m wide x 5.4 m deep."
+    },
+    "clause": "6.7 b)",
+    "quotes": [
+     {
+      "page": 20,
+      "quote": "A hardstand car space must have minimum dimensions of 2.4m (wide) x 5.4m (deep)."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "Hardstand spaces should include permeable materials."
+   },
+   {
+    "slot": "parking_tandem",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "two car spaces are required for the dwelling",
+    "value": {
+     "type": "text",
+     "text": "A tandem garage, a single garage and a carport, or a hardstand space in front of a single garage will be considered."
+    },
+    "clause": "6.1 f)",
+    "quotes": [
+     {
+      "page": 16,
+      "quote": "A tandem car parking garage or single garage and a carport, or hardstand space in front of a single garage, will be considered where two car parking spaces are required for a dwelling."
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": null
+   },
+   {
+    "slot": "driveway_width",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "single driveway",
+    "value": {
+     "type": "number",
+     "value": 3
+    },
+    "clause": "6.4 a) i.",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "The maximum width of a driveway is as follows:"
+     },
+     {
+      "page": 18,
+      "quote": "Single driveway – 3m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "This is a maximum width."
+   },
+   {
+    "slot": "driveway_width",
+    "uses": [
+     "house",
+     "dual_attached",
+     "dual_detached",
+     "semi"
+    ],
+    "zones": null,
+    "areas": null,
+    "condition": "double driveway",
+    "value": {
+     "type": "number",
+     "value": 5
+    },
+    "clause": "6.4 a) ii.",
+    "quotes": [
+     {
+      "page": 18,
+      "quote": "The maximum width of a driveway is as follows:"
+     },
+     {
+      "page": 18,
+      "quote": "Double driveway – 5m"
+     }
+    ],
+    "noVariation": false,
+    "worked": null,
+    "figure": false,
+    "note": "This is a maximum width, and the driveway should taper towards the property boundary, preferably to a single width there."
+   }
+  ],
+  "none": [],
+  "permissions": [],
+  "levies": [],
+  "majorRoads": null,
+  "elsewhere": [
+   "Car parking rates: Part B7 Traffic, transport and parking of the Randwick DCP",
+   "Side setbacks for garages and carports: subsection 3.3",
+   "Heritage items and buildings in Heritage Conservation Areas: Section B2 Heritage of the DCP",
+   "Dwellings in the defined coastal area: Part B10 Foreshore Scenic Protection Areas (FSPA)",
+   "Water management for basement excavation: Part B8 Water Management of the Randwick DCP",
+   "Parking forward of the front façade alignment: the note on page 16 refers to Section 5.2",
+   "Energy and water efficiency: BASIX",
+   "Fire separation for open carports: National Construction Code 3.7.2.6"
+  ],
+  "unreadable": []
+ },
+ "error": null
+}

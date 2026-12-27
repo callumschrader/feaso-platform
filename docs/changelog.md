@@ -2,7 +2,7 @@
 
 ## Package D5a: reading a council's documents (27 Dec 2026, branch `package-d5-council-onboarding`)
 
-Plan approved 27 Dec 2026 (`docs/plans/package-d5-council-onboarding.md` §15). Extraction and its test only: no screens, no migration, no change to any site. The paid Randwick and Canterbury-Bankstown run hasn't been done; it needs the owner's go-ahead (A$16 at most for both).
+Plan approved 27 Dec 2026 (`docs/plans/package-d5-council-onboarding.md` §15). Extraction and its test only: no screens, no migration, no change to any site. The paid Randwick and Canterbury-Bankstown test ran on 27 Dec 2026 with the owner's go-ahead: A$3.93, no wrong values, results in `docs/research/council-reader-test/README.md`. They wait for the owner's review.
 - **Reading** (`src/lib/councils/`): Claude fills a fixed list of slots (lot sizes, FSR, setbacks, parking and so on) with a value, clause, page and word-for-word quotes. Code decides how each rule is tested, and every rule arrives VERIFY.
 - **Free checks on every rule:** the quote is on the page, the value's numbers are in the quote, the figure is in a sensible range, and two answers for the same thing are both kept and flagged. A scanned page can't be checked and says so.
 - **Permissibility is worked out twice:** by Claude, and by code from the Land Use Table's own text. If they differ, the answer is "Check".
