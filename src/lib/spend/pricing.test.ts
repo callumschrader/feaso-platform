@@ -13,6 +13,7 @@ const opus = (o: Partial<CallUsage["byModel"][number]> = {}) => ({
 describe("price table (pricing page, 8 Dec 2026)", () => {
   it("holds the published rates", () => {
     expect(MODEL_PRICES_USD_PER_MTOK["claude-opus-5-5"]).toEqual({ input: 4, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20 });
+    expect(MODEL_PRICES_USD_PER_MTOK["claude-opus-5-6"]).toEqual(MODEL_PRICES_USD_PER_MTOK["claude-opus-5-5"]);
     expect(MODEL_PRICES_USD_PER_MTOK["claude-sonnet-5-5"]).toEqual({ input: 2, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10 });
     expect(WEB_SEARCH_USD_PER_SEARCH).toBe(0.01);
   });

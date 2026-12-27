@@ -74,7 +74,10 @@ const shapeOf = (request: ClaudeRequest): ((a: unknown) => string[]) => {
   return [MONEY_PROMPT, APPRAISAL_PROMPT].some((p) => system.includes(JSON.stringify(p).slice(1, 80))) ? moneyShapeProblems : documentShapeProblems;
 };
 
-export async function readDocument(send: ClaudeFn, request: ClaudeRequest): Promise<CallOutcome> {
+export const readDocument = (send: ClaudeFn, request: ClaudeRequest): Promise<CallOutcome> => readWith(send, request, shapeOf(request));
+
+/** Sends the request and checks the answer's shape, with one repair attempt. Council documents (D5) bring their own shape. */
+export async function readWith(send: ClaudeFn, request: ClaudeRequest, shape: (a: unknown) => string[]): Promise<CallOutcome> {
   const messages: ClaudeMessage[] = [];
   let usage = NO_USAGE;
   const ask = async (convo: ClaudeRequest["messages"]) => {
@@ -93,7 +96,6 @@ export async function readDocument(send: ClaudeFn, request: ClaudeRequest): Prom
 
   const first = await ask(request.messages);
   if (first.stop_reason === "refusal") return done(first, { error: "Claude declined to read this document." });
-  const shape = shapeOf(request);
   const one = problemsIn(first, shape);
   if (!one.problems.length) return done(first, { answer: one.answer });
   const second = await ask([

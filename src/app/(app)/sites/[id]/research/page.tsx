@@ -1,3 +1,4 @@
+import { packsOf } from "@/lib/rules/versions";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SpendNotice } from "@/components/spend-notice";
@@ -59,7 +60,7 @@ async function ResearchContent({ params }: Props) {
   return (
     <SiteFrame data={d} current="research">
       <div className="max-w-3xl space-y-8" data-testid="research-page">
-        <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, undefined, siteAreaOf(d.bundle.site), duplexBeds(d.bundle), ruleSiteOf(d.bundle))} editable={d.editable} hasAddress={!!s.address?.trim()} />
+        <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, packsOf(d.bundle), undefined, siteAreaOf(d.bundle.site), duplexBeds(d.bundle), ruleSiteOf(d.bundle))} editable={d.editable} hasAddress={!!s.address?.trim()} />
         <PathwaysPanel evaluation={pathwayEvaluation(d.bundle)} />
         <ResearchRunPanel
           siteId={s.id}

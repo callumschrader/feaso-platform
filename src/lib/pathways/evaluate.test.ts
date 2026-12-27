@@ -28,7 +28,7 @@ async function inputsFor(lookup: FixtureName, price: { priceOverride: number; gf
   const b = benchmarkBundle(0, { inputs: price });
   b.site = { ...b.site, address: FIXTURES[lookup].address, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
   const found = planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b).map((p) => (mapConfirmed || p.pack || p.field === "fact:lmr" ? p : { ...p, confirmed: undefined }));
-  const { patch, proposals } = planFill(b.site, found, "r", AT);
+  const { patch, proposals } = planFill(b.site, found, "r", AT, PACKS);
   b.site = { ...b.site, ...patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: JSON.parse(JSON.stringify(proposals)) } as PlanningRunRow;
   // The case's price is for the floor area it gives (D2: a typed price records it).

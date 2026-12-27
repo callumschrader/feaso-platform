@@ -18,6 +18,7 @@
  * Viewers can't read research runs or licensed sales (RLS), so their bundle
  * has none and they simply get fewer items.
  */
+import { packsOf } from "../rules/versions.ts";
 import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
 import { allowanceOf } from "../engine/core/risk.ts";
 import { PRICE_TEST } from "../engine/duplex/standards.ts";
@@ -152,7 +153,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   };
 
   // --- Differences: values waiting for Accept or Reject ---------------------
-  const planning = readPlanningRun(bundle.planning ?? null);
+  const planning = readPlanningRun(bundle.planning ?? null, packsOf(bundle));
   for (const p of planning?.pending ?? []) {
     add({
       id: `differences:planning:${p.field}`,
@@ -194,7 +195,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     { key: "siteArea", label: "Site area", value: s.site_area_m2, source: s.site_area_source, accepted: s.site_area_accepted !== false },
     { key: "frontage", label: "Frontage", value: s.frontage_m, source: s.frontage_source, accepted: s.frontage_accepted !== false },
   ];
-  const controls = readControls(s.controls);
+  const controls = readControls(s.controls, packsOf(bundle));
   for (const k of controlKeysFor(bundle)) {
     const c = controls[k];
     confirmable.push({

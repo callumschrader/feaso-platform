@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { validateServices } from "../documents/services";
 import { CONTRACT_ANSWER, NONE_BYDA, POWER_BYDA, SEWER_BYDA } from "../documents/test-documents";
@@ -111,7 +112,7 @@ describe("the council's power pole check", () => {
     const l = await lookUpPlanning(replayFetch(["maroubra"]), FIXTURES.maroubra.address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
     const b = sized(benchmarkBundle(0));
     b.site = { ...b.site, address: FIXTURES.maroubra.address, zone: null, council: null, controls: {} };
-    b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch, facts: {} } as SiteRow;
+    b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS).patch, facts: {} } as SiteRow;
     b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
     return b;
   };

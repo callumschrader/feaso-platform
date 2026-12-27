@@ -729,6 +729,57 @@ export type Database = {
           },
         ]
       }
+      rule_pack_versions: {
+        Row: {
+          created_at: string
+          evidence: NonNullable<Json>
+          id: string
+          note: string | null
+          org_id: string
+          pack: Json | null
+          pack_id: string
+          published_by: string | null
+          restored_from: number | null
+          starts_on: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          evidence?: NonNullable<Json>
+          id?: string
+          note?: string | null
+          org_id: string
+          pack?: Json | null
+          pack_id: string
+          published_by?: string | null
+          restored_from?: number | null
+          starts_on: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          evidence?: NonNullable<Json>
+          id?: string
+          note?: string | null
+          org_id?: string
+          pack?: Json | null
+          pack_id?: string
+          published_by?: string | null
+          restored_from?: number | null
+          starts_on?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rule_pack_versions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sales_evidence: {
         Row: {
           accepted: boolean
@@ -1175,6 +1226,25 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "api_usage_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      current_rule_packs: {
+        Row: {
+          org_id: string | null
+          pack: Json | null
+          pack_id: string | null
+          starts_on: string | null
+          version: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "rule_pack_versions_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organisations"

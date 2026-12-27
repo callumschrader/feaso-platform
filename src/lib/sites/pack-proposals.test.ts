@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -42,19 +43,19 @@ describe("packValues on the recorded sites", () => {
 
   it.each(["marrickville", "neville"] as const)("%s: FSR Map Area 8, which says nothing about a dual occupancy", async (name) => {
     const { found } = await lookup(name);
-    expect(jurisdictionOf(found, null)).toMatchObject({ pack: { id: "IW" }, fromMap: true, fsrAreas: ["Area 8"], lotSizeAreas: [] });
+    expect(jurisdictionOf(found, null, PACKS)).toMatchObject({ pack: { id: "IW" }, fromMap: true, fsrAreas: ["Area 8"], lotSizeAreas: [] });
     expect(packValues(found, blank(), 646, TODAY)).toEqual([]);
   });
 
   it("gerringong: no pack", async () => {
     const { found } = await lookup("gerringong");
-    expect(jurisdictionOf(found, null)).toMatchObject({ pack: null });
+    expect(jurisdictionOf(found, null, PACKS)).toMatchObject({ pack: null });
     expect(packValues(found, blank(), 1014, TODAY)).toEqual([]);
   });
 
   it("59 Neville St semi-detached (acceptance test 4): each lot 0.8:1, about 441 m² in all", async () => {
     const { found } = await lookup("neville");
-    const j = jurisdictionOf(found, null);
+    const j = jurisdictionOf(found, null, PACKS);
     expect(j).toMatchObject({ fromMap: true, fsrAreas: ["Area 8"] });
     const rule = ruleOf("IW", "fsr_dwelling_area8");
     const lot = 551.3 / 2;
@@ -142,7 +143,7 @@ describe("into the site", () => {
     const b = blank();
     const ps = planningProposals(l, found, b);
     expect(new Set(ps.map((p) => p.field)).size).toBe(ps.length); // one proposal per field
-    const { patch } = planFill(b.site, ps, "run", AT);
+    const { patch } = planFill(b.site, ps, "run", AT, PACKS);
     const c = patch!.controls as Record<string, { value: number; source: string; accepted: boolean }>;
     expect(c.minSub).toEqual({ value: 300, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026", accepted: true });
     expect(c.maxHt.accepted).toBe(true); // the Planning Portal is the authority for its own maps (D1)
@@ -178,7 +179,7 @@ describe("into the site", () => {
     for (const areaConfirmed of [false, true]) {
       const b = princeEdward(areaConfirmed);
       const before = evaluateSite(b, new Date(AT));
-      const { patch, proposals } = planFill(b.site, planningProposals(l, found, b), "run", AT);
+      const { patch, proposals } = planFill(b.site, planningProposals(l, found, b), "run", AT, PACKS);
       expect(patch).not.toHaveProperty("controls");
       const pending = proposals.filter((p) => p.outcome === "pending" && p.pack);
       expect(pending.map((p) => [p.field, p.current, p.display])).toEqual([
@@ -218,28 +219,28 @@ describe("after it's on the site", () => {
     const b = withLot(SOURCE);
     expect(unconfirmedKeys(b)).toEqual([]);
     vi.setSystemTime(new Date("2027-02-01T02:00:00Z"));
-    expect(readControls(b.site.controls).minLot.accepted).toBe(false);
+    expect(readControls(b.site.controls, PACKS).minLot.accepted).toBe(false);
     expect(unconfirmedKeys(b)).toEqual(["minLot"]);
     const ticked = applyEdit(b, { controls: { minLot: { value: 450, source: SOURCE, accepted: true } } }, { userId: null, at: "2027-02-03T02:00:00Z" });
-    expect(readControls(ticked.bundle.site.controls).minLot).toEqual({ value: 450, source: `${SOURCE}, rechecked 3 Feb 2027`, accepted: true });
+    expect(readControls(ticked.bundle.site.controls, PACKS).minLot).toEqual({ value: 450, source: `${SOURCE}, rechecked 3 Feb 2027`, accepted: true });
   });
 
   it("can be unticked, and changing the value by hand drops the pack's label", () => {
     const b = withLot(SOURCE);
     const un = applyEdit(b, { controls: { minLot: { value: 450, source: SOURCE, accepted: false } } });
-    expect(readControls(un.bundle.site.controls).minLot).toEqual({ value: 450, source: SOURCE, accepted: false });
+    expect(readControls(un.bundle.site.controls, PACKS).minLot).toEqual({ value: 450, source: SOURCE, accepted: false });
     const typed = applyEdit(b, { controls: { minLot: { value: 500, source: SOURCE, accepted: false } } });
-    expect(readControls(typed.bundle.site.controls).minLot).toMatchObject({ value: 500, source: "Entered by hand" });
+    expect(readControls(typed.bundle.site.controls, PACKS).minLot).toMatchObject({ value: 500, source: "Entered by hand" });
     const own = applyEdit(b, { controls: { minLot: { value: 500, source: "s10.7 certificate", accepted: true } } });
-    expect(readControls(own.bundle.site.controls).minLot).toEqual({ value: 500, source: "s10.7 certificate", accepted: true });
+    expect(readControls(own.bundle.site.controls, PACKS).minLot).toEqual({ value: 500, source: "s10.7 certificate", accepted: true });
   });
 });
 
 describe("the Research page", () => {
   async function view(name: FixtureName, today = TODAY, override = {}, area?: SiteArea) {
     const { l, found } = await lookup(name, override);
-    const row = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l, found })), proposals: JSON.parse(JSON.stringify(planFill(blank().site, planningProposals(l, found, blank()), "r", AT).proposals)) } as PlanningRunRow;
-    return Object.assign(readPlanningRun(row, today, area)!, { row });
+    const row = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l, found })), proposals: JSON.parse(JSON.stringify(planFill(blank().site, planningProposals(l, found, blank()), "r", AT, PACKS).proposals)) } as PlanningRunRow;
+    return Object.assign(readPlanningRun(row, PACKS, today, area)!, { row });
   }
   const rule = (v: Awaited<ReturnType<typeof view>>, id: string) => (v.pack!.name === null ? undefined : v.pack!.groups.flatMap((g) => g.rows).find((r) => r.id === id));
 
@@ -256,7 +257,7 @@ describe("the Research page", () => {
   it("parking and landscaping: one open list, with the spaces for the product's bedrooms (information only)", async () => {
     const v = await view("earlwood");
     const at = (beds: number | null) => {
-      const p = readPlanningRun(v.row, TODAY, undefined, beds)!.pack!;
+      const p = readPlanningRun(v.row, PACKS, TODAY, undefined, beds)!.pack!;
       if (p.name === null) throw new Error("no pack");
       return p.groups;
     };
@@ -302,7 +303,7 @@ describe("the Research page", () => {
     expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² · Too close to call: Semi-detached (DA) ");
     expect(overview()).not.toContain("higher yield");
     // Information only: the control and the feasibility keep the dual occupancy's FSR.
-    expect(readControls(b.site.controls).maxFSR.value).toBe(0.6);
+    expect(readControls(b.site.controls, PACKS).maxFSR.value).toBe(0.6);
     b.site = { ...b.site, site_area_accepted: false };
     expect(fsrOptions(b, TODAY).every((o) => fsrText(o).endsWith("(unconfirmed)"))).toBe(true);
     b.site = { ...b.site, zone: "R4 High Density Residential" };

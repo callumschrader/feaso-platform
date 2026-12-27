@@ -4,7 +4,7 @@
  *
  * - Meets it: pass, or unconfirmed when the rule or the measurement is.
  * - Misses a development standard by up to 10%: variation (cl 4.6); by more:
- *   fail.
+ *   fail. One the LEP says cl 4.6 can't vary (noVariation, D5): any miss fails.
  * - Misses a DCP control: variation (argued on merit), however far.
  * - Misses a complying development or non-refusal standard: no variation is
  *   possible, so fail; but "near" when the miss is 10% or less and the
@@ -28,6 +28,8 @@ export type Judge = {
   actualConfirmed: boolean;
   /** The limit comes from precedents or the street, not an instrument. */
   pattern?: boolean;
+  /** cl 4.6 can't vary it. */
+  noVariation?: boolean;
 };
 
 export function marginOf(actual: number, limit: number, bound: "min" | "max"): number {
@@ -43,7 +45,7 @@ export function judge(x: Judge): { result: TestResult; margin: number | null } {
   const close = margin >= -MISS_LIMIT - EPS;
   if (x.pattern) return { result: close ? "unconfirmed" : "fail", margin };
   if (x.kind === "dcp") return { result: "variation", margin };
-  if (x.kind === "standard") return { result: close ? "variation" : "fail", margin };
+  if (x.kind === "standard") return { result: close && !x.noVariation ? "variation" : "fail", margin };
   return { result: close && !x.actualConfirmed ? "near" : "fail", margin };
 }
 

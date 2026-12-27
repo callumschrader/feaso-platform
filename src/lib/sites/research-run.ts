@@ -16,6 +16,7 @@
  * Results reach the site under the 5a rules (planFill): empty fields filled
  * unconfirmed, differences pending, nothing confirmed.
  */
+import { packsOf } from "../rules/versions.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchFn } from "../planning/arcgis.ts";
 import type { Interpreted } from "../planning/interpret.ts";
@@ -316,7 +317,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     for (let attempt = 0; attempt < 2 && !written; attempt++) {
       const now = await loadSiteBundle(db, siteId, { includeResearch: false });
       if (!now) break;
-      planned = planFill(now.site, proposals, runId, at);
+      planned = planFill(now.site, proposals, runId, at, packsOf(now));
       written = !planned.patch || (await guardedUpdate(db, "sites", siteId, now.site.updated_at, planned.patch));
     }
     if (!written) planned = { patch: null, proposals: planned.proposals.map((p) => (p.outcome === "filled" ? { ...p, outcome: "pending" as const } : p)) };

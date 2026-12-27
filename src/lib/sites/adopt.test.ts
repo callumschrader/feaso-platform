@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { priceArea } from "./sale-price";
 import { describe, expect, it } from "vitest";
 import type { PathwayEvaluation } from "../pathways/types";
@@ -25,7 +26,7 @@ async function looked(name: "earlwood" | "neville", inputs: Record<string, unkno
   const l = await lookUpPlanning(replayFetch([name]), FIXTURES[name].address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
   const b = benchmarkBundle(0, { inputs });
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {}, gate_waivers: {} };
-  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
+  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
   return b;
 }
@@ -436,7 +437,7 @@ describe("after adopting", () => {
     expect(buildEngineRequest(second).site.frontageBasis).toBe("width");
     const u = planUndo(second)!.bundle;
     expect(u.scenario).toEqual({ ...b.scenario, dev_pathway: null });
-    expect(readControls(u.site.controls)).toEqual(readControls(b.site.controls));
+    expect(readControls(u.site.controls, PACKS)).toEqual(readControls(b.site.controls, PACKS));
   });
 
   it("complying development: no variations, the floor area formula, and 3 months more to sell", async () => {

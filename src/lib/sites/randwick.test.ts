@@ -1,4 +1,5 @@
 /** The Randwick pack and the major road check through the app's own path: a recorded lookup into a site, then the evaluator, adoption and To resolve. */
+import { PACKS } from "../rules/packs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { levyCost } from "../pathways/evaluate";
 import type { PathwayEvaluation } from "../pathways/types";
@@ -28,7 +29,7 @@ function site(area: number, frontage: number, opts: { type?: string; lookup?: Fi
   const b = sized(benchmarkBundle(0, { inputs: { priceOverride: 3_000_000, gfaEach: 170, ...opts.inputs } }));
   b.site = { ...b.site, address: FIXTURES[name].address, site_area_m2: area, frontage_m: frontage, zone: null, council: null, controls: {} };
   if (opts.type) b.scenario = { ...b.scenario!, product: { ...(b.scenario!.product as object), type: opts.type } as Json };
-  const { patch, proposals } = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT);
+  const { patch, proposals } = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS);
   b.site = { ...b.site, ...patch, facts: {} } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: JSON.parse(JSON.stringify(proposals)) } as PlanningRunRow;
   return b;
@@ -114,7 +115,7 @@ describe("Randwick, R2", () => {
     const b = site(600, 15.5);
     expect(fsrOptions(b, TODAY).map((o) => [o.pathway, o.fsr, o.gfa])).toEqual([["dual_occ_torrens", 0.6, 360], ["semi_torrens", 0.65, 390]]);
     expect(fsrOptions(site(620, 18.5, { type: "Detached side-by-side" }), TODAY)[0]).toMatchObject({ fsr: 0.5, confirmed: false });
-    const p = readPlanningRun(b.planning, TODAY, siteAreaOf(b.site), 4, ruleSiteOf(b))!.pack!;
+    const p = readPlanningRun(b.planning, PACKS, TODAY, siteAreaOf(b.site), 4, ruleSiteOf(b))!.pack!;
     if (p.name === null) throw new Error(p.reason);
     const rows = p.groups.flatMap((g) => g.rows);
     const row = (id: string) => rows.find((r) => r.id === `RANDWICK:${id}`)!;
@@ -188,7 +189,7 @@ describe("44 Bayview Ave: a major road", () => {
   it("shows 9 m and the section to confirm; the floor area is the FSR's, as before", () => {
     const b = site(848, 15.4, { lookup: "bayview" });
     expect([opt(b, DUAL).gfa, opt(b, DUAL).checks[0]]).toEqual([[212, 212], expect.stringMatching(/Bayview Ave is on the council's major road list: 9 m/)]);
-    const p = readPlanningRun(b.planning, TODAY, siteAreaOf(b.site), 4, ruleSiteOf(b))!.pack!;
+    const p = readPlanningRun(b.planning, PACKS, TODAY, siteAreaOf(b.site), 4, ruleSiteOf(b))!.pack!;
     const row = p.name === null ? null : p.groups.flatMap((g) => g.rows).find((r) => r.id === "CB-Area2:setback_front");
     expect(row?.here).toMatch(/Confirm the street section/);
     // The state's code has its own setbacks.

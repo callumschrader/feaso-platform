@@ -12,6 +12,7 @@ import { interpret, type LayerResult } from "../planning/interpret.ts";
 import { LAYERS } from "../planning/layers.ts";
 import { dayText, packExpired, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { packById } from "../rules/packs.ts";
+import { packsOf } from "../rules/versions.ts";
 import type { PathwayId, RouteId, Rule, RulePack } from "../rules/types.ts";
 import { majorRoadAt, siteRoads, type SiteRoads } from "../rules/major-roads.ts";
 import { levyText, ruleText, valueOf } from "../rules/value.ts";
@@ -117,7 +118,7 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
   // Parking and landscaping are the same for every pathway, so they're listed once.
   const topicIds = new Set(Object.values(pack.pathways).flatMap((p) => p.routes.DA?.rules ?? []));
   const building = pack.rules.filter((r) => r.topic === "building" && topicIds.has(r.id));
-  const topics = pack.rules.filter((r) => r.topic && r.topic !== "building" && topicIds.has(r.id));
+  const topics = pack.rules.filter((r) => r.topic && r.topic !== "building" && r.topic !== "land" && topicIds.has(r.id));
   if (topics.length) {
     const spaces = (r: Rule) => (r.value.type === "bands" && r.value.basis === "bedrooms" ? valueOf(r, { bedrooms: beds }) : null);
     const rows = topics.map((r) => {
@@ -127,6 +128,8 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
     groups.push({ title: "Parking and landscaping (DCP, information only)", rows, open: true });
   }
   if (building.length) groups.push({ title: "Building form (DCP, information only)", rows: building.map((r) => row(pack, r, "dual_occ")) });
+  const land = pack.rules.filter((r) => r.topic === "land" && topicIds.has(r.id));
+  if (land.length) groups.push({ title: "Land and subdivision (information only)", rows: land.map((r) => row(pack, r, "dual_occ")) });
   for (const pid of ["dual_occ_torrens", "semi_torrens"] as const) {
     const pathway = pack.pathways[pid];
     for (const [route, def] of Object.entries(pathway?.routes ?? {}) as [RouteId, NonNullable<RulePack["pathways"][PathwayId]>["routes"][RouteId]][]) {
@@ -242,7 +245,7 @@ export function storedLmr(v: unknown): LmrScreen | null {
   return { state, nearestStation: st, townCentre: tc, excluded: typeof v.excluded === "boolean" ? v.excluded : null, note: text(v.note) ?? "" };
 }
 
-export function readPlanningRun(row: PlanningRunRow | null | undefined, today: string = sydneyDay(new Date()), siteArea?: SiteArea, beds: number | null = null, at: RuleSite = {}): PlanningView | null {
+export function readPlanningRun(row: PlanningRunRow | null | undefined, packs: readonly RulePack[], today: string = sydneyDay(new Date()), siteArea?: SiteArea, beds: number | null = null, at: RuleSite = {}): PlanningView | null {
   if (!row) return null;
   const step = isObj(row.step_planning) ? row.step_planning : {};
   const lookup = isObj(step.lookup) ? step.lookup : {};
@@ -269,7 +272,7 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined, today: s
     const outcome = new Map(proposals.map((x) => [x.field, onSite(x)]));
     const mapped = interpret(layers, (checkedAt ?? "").slice(0, 10), lmr?.screen ?? null);
     const area = siteArea?.m2 != null ? siteArea : { m2: property?.areaM2 ?? null, confirmed: false };
-    pack = packView(jurisdictionOf(mapped, text(address.matched)), today, area, mapped.maxFSR?.value ?? null, beds, { ...at, roads: siteRoads(site?.analysis, text(address.matched)) });
+    pack = packView(jurisdictionOf(mapped, text(address.matched), packs), today, area, mapped.maxFSR?.value ?? null, beds, { ...at, roads: siteRoads(site?.analysis, text(address.matched)) });
     findings = mapFindings({ layers, lot, property, site, lmr }, mapped).map((f) => ({
       ...f,
       url: f.url || null,
@@ -302,8 +305,8 @@ export function readPlanningRun(row: PlanningRunRow | null | undefined, today: s
  */
 export function fsrOptions(bundle: SiteBundle, today?: string): FsrOption[] {
   if (devTypeOf(bundle) !== "duplex") return [];
-  const pack = readPlanningRun(bundle.planning, today, siteAreaOf(bundle.site), null, ruleSiteOf(bundle))?.pack;
+  const pack = readPlanningRun(bundle.planning, packsOf(bundle), today, siteAreaOf(bundle.site), null, ruleSiteOf(bundle))?.pack;
   if (!pack || pack.name === null) return [];
-  const zones = packById(pack.id)?.applies?.zones ?? [];
+  const zones = packsOf(bundle).find((p) => p.id === pack.id)?.applies?.zones ?? [];
   return zones.includes(zoneCode(bundle.site.zone)) ? pack.fsr : [];
 }

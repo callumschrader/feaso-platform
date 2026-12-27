@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { CERTIFICATE_ANSWER } from "../documents/test-documents";
 import { validateDocument } from "../documents/validate";
@@ -109,7 +110,7 @@ describe("a site cleared before the fix", () => {
   it("the next lookup offers the map's finding as a difference", async () => {
     const { bundle, lookup } = await siteWith("found");
     const b = clearedBefore(bundle);
-    const fill = planFill(b.site, planningProposals(lookup, interpret(lookup.layers, "2026-12-27", null), b), "later", AT);
+    const fill = planFill(b.site, planningProposals(lookup, interpret(lookup.layers, "2026-12-27", null), b), "later", AT, PACKS);
     expect(fill.proposals.find((p) => p.field === `check:${ACID}`)).toMatchObject({ outcome: "pending" });
     expect(fill.proposals.find((p) => p.field === `check:${NOISE}`)?.outcome).not.toBe("pending");
   });

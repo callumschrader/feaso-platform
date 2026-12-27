@@ -21,6 +21,8 @@ import { DEFAULT_PROPOSED_HEIGHT } from "../engine/duplex/standards.ts";
 import type { ChecklistEntry, Checks } from "../engine/core/checklist.ts";
 import { riskAllowances, type RiskAllowance } from "../engine/core/risk.ts";
 import { sourceExpired } from "../rules/label.ts";
+import type { RulePack } from "../rules/types.ts";
+import { packsOf } from "../rules/versions.ts";
 import { adoptedRequest, controlKeysOf } from "./adopted.ts";
 import { isNotKnownLater } from "./check-later.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
@@ -89,7 +91,7 @@ export function targetMarginPct(defaults: Json, devType: AppDevType | null = "du
  * pack past its recheck-by date reads as unconfirmed, whatever is stored (P2).
  * "No minimum" (`none`) is kept only on a minimum without a value.
  */
-export function readControls(controls: Json): Record<string, ControlEntry> {
+export function readControls(controls: Json, packs: readonly RulePack[]): Record<string, ControlEntry> {
   const out: Record<string, ControlEntry> = {};
   if (!isObj(controls)) return out;
   for (const k of ALL_CONTROL_KEYS) {
@@ -98,7 +100,7 @@ export function readControls(controls: Json): Record<string, ControlEntry> {
       out[k] = {
         value: num(e.value) ?? null,
         source: typeof e.source === "string" ? e.source : null,
-        accepted: e.accepted !== false && typeof e.source === "string" && sourceExpired(e.source) ? false : typeof e.accepted === "boolean" ? e.accepted : null,
+        accepted: e.accepted !== false && typeof e.source === "string" && sourceExpired(e.source, packs) ? false : typeof e.accepted === "boolean" ? e.accepted : null,
         ...(e.none === true && num(e.value) === undefined && NO_MINIMUM_KEYS.includes(k) ? { none: true as const } : {}),
       };
     }
@@ -112,7 +114,7 @@ export function readControls(controls: Json): Record<string, ControlEntry> {
  * convention), so a site with everything confirmed adds nothing to the request.
  */
 export function unconfirmedKeys(bundle: SiteBundle): string[] {
-  const c = readControls(bundle.site.controls);
+  const c = readControls(bundle.site.controls, packsOf(bundle));
   const out: string[] = [];
   if (bundle.site.site_area_accepted === false) out.push("siteArea");
   // A pathway tested on the width at the building line relies on that measurement instead.
@@ -132,7 +134,7 @@ export function controlKeysFor(bundle: SiteBundle): readonly ControlKey[] {
  * a site area per dwelling, nor a subdivision minimum unless Torrens.
  */
 export function blankControls(bundle: SiteBundle): ControlKey[] {
-  const c = readControls(bundle.site.controls);
+  const c = readControls(bundle.site.controls, packsOf(bundle));
   const townhouses = devTypeOf(bundle) === "townhouses";
   const torrens = townhouses && productFromJson(bundle.scenario?.product, "townhouses").stored.title === "Torrens";
   const optional = (k: ControlKey) => townhouses && (k === "sitePerDwelling" || (k === "minSub" && !torrens));
@@ -211,7 +213,7 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
     ? configFor("townhouses").withDefaults({ ...raw, comps, target }, org)
     : (duplexWithDefaults({ ...raw, comps, target: org.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT }, org) as Record<string, unknown>);
 
-  const controls = readControls(site.controls);
+  const controls = readControls(site.controls, packsOf(bundle));
   const siteInput: Record<string, unknown> = {
     siteArea: site.site_area_m2 ?? undefined,
     frontage: site.frontage_m ?? undefined,

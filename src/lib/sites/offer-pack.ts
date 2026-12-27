@@ -7,6 +7,7 @@
  * Internal: it has the walk-away price. It never holds a user's name, a sale's
  * address (count, dates and median only), a quote from a document or a file name.
  */
+import { packsOf } from "../rules/versions.ts";
 import { calc } from "../engine/core/calc.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
@@ -91,7 +92,7 @@ function assumptions(bundle: SiteBundle): Assumption[] {
   if (s.site_area_m2 !== null) add("Site area", quantity(s.site_area_m2, "m²"), mark(s.site_area_source, s.site_area_accepted !== false));
   if (s.frontage_m !== null) add("Frontage", quantity(s.frontage_m, "m"), mark(s.frontage_source, s.frontage_accepted !== false));
   if (s.zone) add("Zone", s.zone);
-  const controls = readControls(s.controls);
+  const controls = readControls(s.controls, packsOf(bundle));
   for (const k of controlKeysFor(bundle)) {
     const c = controls[k];
     if (c?.none) add(cfg.controlLabels[k] ?? k, "No minimum", mark(c.source, c.accepted !== false));

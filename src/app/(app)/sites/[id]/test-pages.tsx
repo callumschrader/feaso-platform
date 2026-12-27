@@ -3,6 +3,7 @@
  * and whether a "Go to it" lands on them. The test file using it mocks
  * next/navigation with ./test-nav, and ./actions (never called while rendering).
  */
+import { packsOf } from "@/lib/rules/versions";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -78,7 +79,7 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
   }
   if (path === `/sites/${id}/quick`) {
     // As quick/page.tsx: the planning lookup's panel comes with it, for the editor and the read-only view alike.
-    const planning = (editable: boolean) => <PlanningPanel siteId={id} token="t" view={readPlanningRun(b.planning, undefined, siteAreaOf(b.site), duplexBeds(b), ruleSiteOf(b))} editable={editable} hasAddress={!!b.site.address?.trim()} />;
+    const planning = (editable: boolean) => <PlanningPanel siteId={id} token="t" view={readPlanningRun(b.planning, packsOf(b), undefined, siteAreaOf(b.site), duplexBeds(b), ruleSiteOf(b))} editable={editable} hasAddress={!!b.site.address?.trim()} />;
     return [
       withLive(b, <SiteWorkspace bundle={b} token="t" view="quick" step="site" results={results} source="saved" stale={false} planning={planning(true)} />),
       withLive(b, <>{planning(false)}<QuickInputs bundle={b} inputs={inputs} proposedHeight={8.5} results={results} /><aside id="results" /></>),
@@ -90,7 +91,7 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
       withLive(
         b,
         <>
-          <PlanningPanel siteId={id} token="t" view={readPlanningRun(b.planning, undefined, siteAreaOf(b.site), duplexBeds(b), ruleSiteOf(b))} editable={editable} hasAddress={!!b.site.address?.trim()} />
+          <PlanningPanel siteId={id} token="t" view={readPlanningRun(b.planning, packsOf(b), undefined, siteAreaOf(b.site), duplexBeds(b), ruleSiteOf(b))} editable={editable} hasAddress={!!b.site.address?.trim()} />
           <PathwaysPanel evaluation={stageOf(b).evaluation} />
           <ResearchRunPanel siteId={id} token="t" view={readResearchRun(b.researchRun ?? null, b.sales)} editable={editable} hasAddress={!!b.site.address?.trim()} council={councilChecks(b)} available lookupAgeDays={null} notice={undefined} legacy={null} />
         </>,

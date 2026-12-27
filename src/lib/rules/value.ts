@@ -88,7 +88,7 @@ const BAND_WORDS: Record<Exclude<BandBasis, "bedrooms">, { unit: string; rest: s
 };
 
 /** The rule in words, e.g. "600 m²" or "Up to 150 m²: 1.1:1; …". */
-export function ruleText(rule: Rule): string {
+export function ruleText(rule: Pick<Rule, "value" | "unit">): string {
   const v = rule.value;
   const u = rule.unit;
   if (v.type === "number") return show(v.value, u);

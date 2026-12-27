@@ -14,7 +14,8 @@ import { compStats } from "../engine/core/comps.ts";
 import { evaluatePathways } from "../pathways/evaluate.ts";
 import type { PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
-import { PACKS } from "../rules/packs.ts";
+import type { RulePack } from "../rules/types.ts";
+import { packsOf } from "../rules/versions.ts";
 import { moneyShort } from "./format.ts";
 import { pathwayInputs } from "./pathways.ts";
 import { HISTORY_LIMIT, type PathwayHistoryRow, type SiteBundle } from "./types.ts";
@@ -60,9 +61,9 @@ export function basisOf(x: { site: PathwaySite; money: PathwayMoney }, ev: Pathw
 }
 
 /** Evaluates recorded inputs with today's rules; null when they can't be (an old shape, or a pack that has gone). */
-function evaluateBasis(b: Pick<HistoryBasis, "site" | "money">, today: string): PathwayEvaluation | null {
+function evaluateBasis(b: Pick<HistoryBasis, "site" | "money">, packs: readonly RulePack[], today: string): PathwayEvaluation | null {
   const j = isObj(b.site.jurisdiction) ? b.site.jurisdiction : {};
-  const pack = PACKS.find((p) => p.id === j.pack) ?? null;
+  const pack = packs.find((p) => p.id === j.pack) ?? null;
   if (!pack) return null;
   try {
     return evaluatePathways({ ...b.site, jurisdiction: { ...j, pack } } as unknown as PathwaySite, b.money as unknown as PathwayMoney, today);
@@ -175,11 +176,11 @@ export const RULES_CAUSE: Cause = { field: "rules", label: "The planning rules o
  * set found that together is. If the recorded inputs no longer give the
  * recorded answer, the rules moved it.
  */
-export function causesOf(before: HistoryBasis, after: HistoryBasis, was: string, today: string): Cause[] {
-  const old = evaluateBasis(before, today);
+export function causesOf(before: HistoryBasis, after: HistoryBasis, was: string, packs: readonly RulePack[], today: string): Cause[] {
+  const old = evaluateBasis(before, packs, today);
   if (!old || moves(old, was) || topOf(old) === null) return [RULES_CAUSE];
   const all = changes(before, after);
-  const enough = (cs: readonly Change[]) => moves(evaluateBasis(apply(before, cs), today), was);
+  const enough = (cs: readonly Change[]) => moves(evaluateBasis(apply(before, cs), packs, today), was);
   const alone = all.filter((c) => enough([c]));
   if (alone.length) return alone.map((c) => causeOf(c, true));
   if (!enough(all)) return [RULES_CAUSE];
@@ -216,7 +217,7 @@ export function planHistory(bundle: SiteBundle, ev: PathwayEvaluation | null, to
     previous: last.recommended,
     recommended: top,
     detail: {
-      causes: (was ? causesOf(was, basis, last.recommended, today) : [RULES_CAUSE]).slice(0, 12),
+      causes: (was ? causesOf(was, basis, last.recommended, packsOf(bundle), today) : [RULES_CAUSE]).slice(0, 12),
       labels: labelsOf(ev, keys),
       rlv: Object.fromEntries(keys.map((k) => [k, { before: was?.rlv[k] ?? null, after: basis.rlv[k] ?? null }])),
     },

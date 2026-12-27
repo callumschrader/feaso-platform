@@ -1,4 +1,5 @@
 /** Package D3: permissibility and lot sizes worked out by the lookup, on recorded sites. */
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -27,14 +28,14 @@ async function looked(name: FixtureName, site: Partial<SiteRow> = {}): Promise<S
   const l = await lookup(name);
   const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, address: FIXTURES[name].address, zone: null, council: null, permissibility: "Check", controls: Object.fromEntries(["minLot", "minFront", "maxFSR", "maxHt", "minSub"].map((k) => [k, BLANK])), field_meta: {}, facts: {}, ...site };
-  const fill = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT);
+  const fill = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS);
   b.site = { ...b.site, ...fill.patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: JSON.parse(JSON.stringify(fill.proposals)) } as PlanningRunRow;
   return b;
 }
 const again = async (b: SiteBundle, name: FixtureName) => {
   const l = await lookup(name);
-  const fill = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r2", AT);
+  const fill = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r2", AT, PACKS);
   return { site: { ...b.site, ...(fill.patch ?? {}) } as SiteRow, fill };
 };
 const meta = (b: Pick<SiteBundle, "site">) => readFieldMeta(b.site.field_meta).fields.permissibility;

@@ -17,6 +17,7 @@
  *   (pathway engine P2, pack-proposals.ts). Everything else, and all research,
  *   arrives unconfirmed.
  */
+import type { RulePack } from "../rules/types.ts";
 import { addressPointSource } from "./location.ts";
 import { SITE_TYPE_TEXT } from "../planning/boundaries.ts";
 import { WIDTH_SHOWN_AT_M } from "../planning/findings.ts";
@@ -77,7 +78,7 @@ const showControl = (k: string, v: number) => (CONTROL_UNITS[k] === ":1" ? `${v}
 const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
 
 /** The values a planning lookup proposes, for the site's development type. */
-export function planningProposals(lookup: PlanningLookup, found: Interpreted, bundle: Pick<SiteBundle, "scenario" | "site">): Proposal[] {
+export function planningProposals(lookup: PlanningLookup, found: Interpreted, bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">): Proposal[] {
   const cfg = configForSite(bundle);
   // An adopted pathway set these controls (P4): a lookup doesn't offer the dual occupancy's back.
   const setByPathway = new Set(Object.keys(adoptedOf(bundle)?.decision.wrote.rules.values ?? {}));
@@ -166,7 +167,7 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
   if (found.zone) add({ field: "zone", label: "Zoning", value: found.zone.value, display: found.zone.value, source: `${found.zone.source}, ${on}`, sourceUrl: found.zone.sourceUrl, confirmed: true });
   // Permissibility is worked out, not typed (D3): the LEP's table, Housing SEPP s 166 and any applied s10.7.
   const looked = { id: "", status: "ok", started_at: lookup.checkedAt, finished_at: lookup.checkedAt, updated_at: lookup.checkedAt, step_planning: { lookup } as unknown as Json, proposals: [] } as unknown as SiteBundle["planning"];
-  const answer = permissibilityOf({ site: bundle.site, scenario: bundle.scenario, planning: looked }, sydneyDay(new Date(lookup.checkedAt)));
+  const answer = permissibilityOf({ ...bundle, planning: looked }, sydneyDay(new Date(lookup.checkedAt)));
   if (answer && (answer.value !== "Check" || answerKind(bundle.site) !== "none")) {
     add({ field: "permissibility", label: `${cfg.useName} permitted`, value: answer.value, display: answer.detail, source: answer.source, sourceUrl: null, output: true, ...(answer.note ? { note: answer.note } : {}), ...(answer.confirmed ? { confirmed: true } : {}) });
   }
@@ -223,7 +224,7 @@ const undatedSource = (s: string | null | undefined) => (s ?? "").replace(/, che
 /** A finding's note without the day it was checked: the same finding on another day is no difference. */
 const undated = (note: string) => note.replace(/ ?\(checked \d{4}-\d{2}-\d{2}\)/g, "");
 
-function currentOf(site: SiteRow, p: Proposal): Current {
+function currentOf(site: SiteRow, p: Proposal, packs: readonly RulePack[]): Current {
   if (p.field.startsWith(FACT_FIELD)) {
     const e = readFacts(site.facts)[p.field.slice(FACT_FIELD.length) as FactKey];
     if (!e) return { empty: true, same: false, display: "" };
@@ -233,7 +234,7 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     return { empty: false, same: sameJson(e.value, p.value), display: `${typeof e.value === "string" || typeof e.value === "number" ? String(e.value) : "set"} (${AUTHORITY_TEXT[e.authority]})`, settled: userConfirmed || settled(e.authority, incoming) };
   }
   if ((p.field === "siteArea" || p.field === "frontage") && p.authority) {
-    const c = currentOf(site, { ...p, authority: undefined });
+    const c = currentOf(site, { ...p, authority: undefined }, packs);
     const auth = columnAuthority(site, p.field);
     return { ...c, settled: settled(auth, p.authority), display: c.display && auth ? `${c.display} (${AUTHORITY_TEXT[auth]})` : c.display };
   }
@@ -281,7 +282,7 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     const overcleared = isPolicyItem(p.field.slice(6)) && s === "Clear / complies" && !!q.s;
     return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": "), settled: !overcleared && settled(readFieldMeta(site.field_meta).checks[p.field.slice(6)]?.authority ?? null, p.authority ?? "map") };
   }
-  const c = readControls(site.controls)[p.field as ControlKey];
+  const c = readControls(site.controls, packs)[p.field as ControlKey];
   const v = c?.value ?? null;
   // "No minimum" is an answer, not a blank: a value found later waits as a difference.
   if (c?.none) return { empty: false, same: p.none === true, display: "No minimum" };
@@ -289,10 +290,10 @@ function currentOf(site: SiteRow, p: Proposal): Current {
 }
 
 /** The site holds this value but nobody has confirmed it. */
-function unticked(site: SiteRow, field: string): boolean {
+function unticked(site: SiteRow, field: string, packs: readonly RulePack[]): boolean {
   if (field.startsWith(FACT_FIELD)) return readFacts(site.facts)[field.slice(FACT_FIELD.length) as FactKey]?.accepted === false;
   if (field === "zone" || field === "council" || field === "lotDp" || field === "permissibility") return readFieldMeta(site.field_meta).fields[field]?.accepted === false;
-  return readControls(site.controls)[field as ControlKey]?.accepted === false;
+  return readControls(site.controls, packs)[field as ControlKey]?.accepted === false;
 }
 
 /** Writes one proposal's value into a site patch (unconfirmed unless it arrives confirmed, with its source). */
@@ -351,12 +352,12 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
  * marks the rest "same" or "pending". Returns the site patch (null if nothing
  * to write) and the proposals with their outcomes.
  */
-export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at: string): { patch: Record<string, unknown> | null; proposals: Proposal[] } {
+export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at: string, packs: readonly RulePack[]): { patch: Record<string, unknown> | null; proposals: Proposal[] } {
   const meta = readFieldMeta(site.field_meta);
   const patch: Record<string, unknown> = {};
   let s = site;
   const out = proposals.map((p): Proposal => {
-    const c = currentOf(s, p);
+    const c = currentOf(s, p, packs);
     // An applied certificate or plan settles it, even against research that differs from the Portal.
     if (p.hold && !(c.settled && !c.empty && !c.same)) return { ...p, outcome: "pending", current: c.display };
     if (c.empty) {
@@ -365,7 +366,7 @@ export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at
     }
     if (c.same) {
       // The official source agrees with a value nobody had ticked: that confirms it.
-      if (p.confirmed && !p.pack && !p.hold && unticked(s, p.field)) s = write(s, meta, patch, p, runId, at);
+      if (p.confirmed && !p.pack && !p.hold && unticked(s, p.field, packs)) s = write(s, meta, patch, p, runId, at);
       return { ...p, outcome: "same" };
     }
     if (c.settled) return { ...p, outcome: "outranked", current: c.display };
