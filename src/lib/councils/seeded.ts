@@ -4,6 +4,7 @@
  * tests. "nearby": 10% down, 10% up and half as much again. "swapped": every
  * other number printed in the same quotes, which is how a table is misread.
  */
+import { passes } from "./review.ts";
 import { numbersIn } from "./text.ts";
 import { validateCouncil } from "./validate.ts";
 
@@ -37,7 +38,7 @@ export function seedErrors(answer: { rules: Obj[] }, ctx: Parameters<typeof vali
         out.tried += 1;
         const name = `${rule.slot} ${path} ${was} → ${n}`;
         if (!after || after.flags.some((f) => !before.flags.includes(f))) out.caught += 1;
-        else if (!after.flags.length) out.published.push(name);
+        else if (passes(after)) out.published.push(name);
         else out.unnamed.push(name);
       }
       at[key] = was;

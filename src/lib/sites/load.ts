@@ -4,6 +4,8 @@
  * secret-key client in the recalc:results script. No secrets are read here.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { RulePack } from "../rules/types.ts";
+import { PACK_VERSION_COLUMNS, storedPacks, type PackVersionRow } from "../rules/versions.ts";
 import {
   DOCUMENT_RUN_COLUMNS,
   PLANNING_RUN_COLUMNS,
@@ -40,6 +42,20 @@ export function isUuid(v: string): boolean {
 
 export class LoadError extends Error {}
 
+/** Each organisation's published rule packs in force today (D5b). One that fails its checks is logged and left out. */
+export async function loadRulePacks(db: SupabaseClient, orgIds: readonly string[]): Promise<Map<string, RulePack[]>> {
+  const r = await db.from("current_rule_packs").select(PACK_VERSION_COLUMNS).in("org_id", orgIds).order("pack_id");
+  if (r.error) throw new LoadError(`rule packs: ${r.error.code}`);
+  const rows = (r.data ?? []) as unknown as PackVersionRow[];
+  return new Map(
+    orgIds.map((id) => {
+      const { packs, problems } = storedPacks(rows.filter((x) => x.org_id === id));
+      for (const p of problems) console.error("rule pack:", p);
+      return [id, packs];
+    }),
+  );
+}
+
 /**
  * The site and its active scenario (or its first, if none is marked active),
  * sales, latest finished research and the org defaults. Returns null when the
@@ -57,7 +73,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs, history] = await Promise.all([
+  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs, history, rulePacks] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -102,6 +118,7 @@ export async function loadSiteBundle(
     db.from("reports").select(PACK_COLUMNS).eq("site_id", site.id).eq("kind", "offer_pack").order("version", { ascending: false }),
     // Why the recommended pathway changed (D3): RLS gives Viewers none.
     opts.includeResearch ? db.from("pathway_history").select(HISTORY_COLUMNS).eq("site_id", site.id).order("seq", { ascending: false }).limit(HISTORY_LIMIT) : Promise.resolve({ data: null, error: null }),
+    loadRulePacks(db, [site.org_id]),
   ]);
   for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs], ["pathway history", history]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
@@ -122,5 +139,6 @@ export async function loadSiteBundle(
     packs: (packs.data as unknown as PackRow[] | null) ?? [],
     ...(opts.includeResearch ? { pathwayHistory: ((history.data as unknown as PathwayHistoryRow[] | null) ?? []).map((r, i) => (i ? { ...r, basis: null } : r)) } : {}),
     orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
+    ...(rulePacks.get(site.org_id)?.length ? { rulePacks: rulePacks.get(site.org_id)! } : {}),
   };
 }

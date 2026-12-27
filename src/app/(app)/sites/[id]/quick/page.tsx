@@ -1,3 +1,4 @@
+import { packsOf } from "@/lib/rules/versions";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PhoneSummary, QuickResults } from "@/components/feaso/results";
@@ -39,7 +40,7 @@ async function QuickContent({ params }: Props) {
   const s = d.bundle.site;
   // Viewers can't read research runs (RLS), so they get no lookup panel.
   const planning = d.author ? (
-    <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, undefined, siteAreaOf(d.bundle.site), duplexBeds(d.bundle), ruleSiteOf(d.bundle))} editable={d.editable} hasAddress={!!s.address?.trim()} />
+    <PlanningPanel siteId={s.id} token={d.token} view={readPlanningRun(d.bundle.planning, packsOf(d.bundle), undefined, siteAreaOf(d.bundle.site), duplexBeds(d.bundle), ruleSiteOf(d.bundle))} editable={d.editable} hasAddress={!!s.address?.trim()} />
   ) : null;
   const flags = stillToResolve(s.research_status, d.results, d.inputs);
   return (

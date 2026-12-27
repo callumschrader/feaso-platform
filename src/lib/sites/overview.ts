@@ -2,6 +2,7 @@
  * One-line summaries for the site overview's collapsed sections, and the
  * summary card's "why" line (Package A1). Pure, tested.
  */
+import { packsOf } from "../rules/versions.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readControls, siteAllowances } from "./engine-request.ts";
@@ -31,7 +32,7 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
   const s = bundle.site;
   const devType = devTypeOf(bundle);
   const cfg = configForSite(bundle);
-  const c = readControls(s.controls);
+  const c = readControls(s.controls, packsOf(bundle));
   const ctl = (k: string, show: (v: number) => string) => {
     const e = c[k];
     if (e?.none) return k === "minLot" ? "no min lot" : null;

@@ -50,6 +50,15 @@ const PATTERNS: [RegExp, (m: RegExpExecArray, f: Figure[]) => Omit<Range, "at" |
 
 const figuresIn = (t: string): Figure[] => [...t.matchAll(new RegExp(FIG, "g"))].map((m) => figure(m[1], m[2], m[3], m.index + m[1].length));
 
+/** The figures in some words, by unit, leaving out ranges ("3 m or more in height") and figures with no unit. */
+export function figuresByUnit(text: string): Map<Unit, number[]> {
+  const t = plain(text);
+  const ranges = rangesOf(t);
+  const out = new Map<Unit, number[]>();
+  for (const x of figuresIn(t)) if (x.unit !== null && !ranges.some((r) => x.at >= r.at && x.at < r.end)) out.set(x.unit, [...(out.get(x.unit) ?? []), x.n]);
+  return out;
+}
+
 /** The ranges printed in a cell, longest forms first, none counted twice. Text must be `plain`. */
 function rangesOf(t: string): Range[] {
   const out: Range[] = [];

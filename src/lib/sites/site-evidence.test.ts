@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -36,7 +37,7 @@ async function neville(): Promise<SiteBundle> {
   const l = await lookUpPlanning(replayFetch(["neville"]), FIXTURES.neville.address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
   const b = benchmarkBundle(0);
   b.site = { ...b.site, address: "59 Neville St, Marrickville", lot_dp: null, zone: null, controls: {}, site_area_m2: null, frontage_m: null };
-  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
+  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS).patch } as SiteRow;
   b.site = { ...b.site, site_area_m2: 551.3, site_area_accepted: true, frontage_m: 11.53, frontage_accepted: true };
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
   return b;

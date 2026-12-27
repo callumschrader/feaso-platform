@@ -14,6 +14,7 @@
  * Text from a document stays in the run, which Viewers can't read. Site
  * columns get the value, the source line and the person's own note.
  */
+import { packsOf } from "../rules/versions.ts";
 import { CHECKLIST_ITEMS, type ChecklistEntry } from "../engine/core/checklist.ts";
 import { allowanceOf, defaultPhase, defaultSeverity, ISSUE_NOTE_MIN, MAX_RISK_MONTHS, RISK_PHASES, type Severity } from "../engine/core/risk.ts";
 import { KIND_LABELS, type DocumentKind } from "../documents/files.ts";
@@ -160,7 +161,7 @@ function currentValue(bundle: SiteBundle, t: Target): { value: string | number |
     const v = t.key === "siteArea" ? s.site_area_m2 : s.frontage_m;
     return { value: v, display: v === null ? "" : `${v.toLocaleString("en-AU")} ${t.key === "siteArea" ? "m²" : "m"}` };
   }
-  const c = readControls(s.controls)[t.key];
+  const c = readControls(s.controls, packsOf(bundle))[t.key];
   // An answer, not a blank: a certificate's figure is then a difference to decide.
   if (c?.none) return { value: "No minimum", display: "No minimum" };
   const v = c?.value ?? null;

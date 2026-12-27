@@ -255,6 +255,20 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 ### api_spend (view)
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
 
+### rule_pack_versions (Package D5b)
+Migration `20261228090000_d5_rule_pack_versions`: applied to staging (27 Dec 2026, with the owner's approval), not to production. An organisation's published council rule packs, over the built-in files. Add-only: nobody changes or deletes a row.
+
+| Column | Notes |
+| --- | --- |
+| `org_id`, `published_by`, `created_at` | who published it and when |
+| `pack_id`, `version` | as in the pack; unique for the organisation, and each version must be higher than the last. State packs are refused |
+| `starts_on` | in force from this day in Sydney |
+| `pack` | the rule pack (`src/lib/rules/types.ts`), at most 512 KB; null = withdrawn |
+| `evidence` | page and quote for each rule, from public documents |
+| `note`, `restored_from` | why; the earlier version this one repeats |
+
+RLS: members read; Admins (2FA) add, as themselves. The view `current_rule_packs` (reads as the caller) gives the highest version that has started for each pack, without the evidence.
+
 ### pathway_history (Package D3)
 Migration `20261227180000_d3_pathway_history`: applied to staging and production (27 Dec 2026, both with the owner's approval). Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
 | Column | Type | Notes |

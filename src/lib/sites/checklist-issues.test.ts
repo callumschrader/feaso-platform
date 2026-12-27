@@ -1,4 +1,5 @@
 /** Checklist issues across the site screens: saving, To resolve, gates, differences, pathways, the Sites list. */
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -31,7 +32,7 @@ async function earlwood(): Promise<SiteBundle> {
   const l = await lookUpPlanning(replayFetch(["earlwood"]), FIXTURES.earlwood.address, { now: NOW, backoffMs: 0, attempts: 1 });
   const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
-  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
+  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
   return b;
 }
@@ -128,7 +129,7 @@ describe("accepting a lookup or research difference", () => {
   it("adds the finding to the note and keeps the choice, cost, months and phase", () => {
     const site = accept(ACID_OK);
     expect(site.checks).toEqual({ [ACID]: { ...ACID_OK, n: "Management plan Class 4 on the map." } });
-    expect(planFill(site, [found], "r3", AT).proposals[0].outcome).toBe("same");
+    expect(planFill(site, [found], "r3", AT, PACKS).proposals[0].outcome).toBe("same");
   });
   it("a deal-breaker stays one", () => expect(accept({ ...FLOOD_STOP }).checks).toMatchObject({ [ACID]: { sev: "stop", n: "Floodway Class 4 on the map." } }));
   it("any other status is replaced, as before", () => expect(accept({ s: "Clear / complies", n: "No" }).checks).toEqual({ [ACID]: { s: "Needs review", n: "Class 4 on the map." } }));

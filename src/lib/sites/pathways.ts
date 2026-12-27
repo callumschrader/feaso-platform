@@ -16,7 +16,7 @@ import { permissionOf, type PermissionAnswer } from "../pathways/permission.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { siteRoads } from "../rules/major-roads.ts";
-import { PACKS } from "../rules/packs.ts";
+import { packsOf } from "../rules/versions.ts";
 import type { RulePack } from "../rules/types.ts";
 import { adoptedOf, EVIDENCE_SALES, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
@@ -69,7 +69,7 @@ function certified(c: CertificateFinding, map: MapLand | undefined, byClass: boo
   return map?.status === "found" ? map : { status: "failed", classes: [] };
 }
 
-type Looked = Pick<SiteBundle, "site" | "scenario" | "planning">;
+type Looked = Pick<SiteBundle, "site" | "scenario" | "planning" | "rulePacks">;
 
 /** What the stored lookup and any applied certificate say about the land: where the site is, and what's on it. Null before a lookup has found it, for other development types and for Viewers. */
 function landRead(bundle: Looked) {
@@ -97,7 +97,7 @@ function landRead(bundle: Looked) {
   const floodMap = flood ? floodLand(flood.value) : null;
   if (floodMap && (flood!.entry.authority === "flood_certificate" || !land.flood?.certificate)) land.flood = floodMap;
   const at = {
-    jurisdiction: jurisdictionOf(mapped, s.address),
+    jurisdiction: jurisdictionOf(mapped, s.address, packsOf(bundle)),
     zone: zoneCode(s.zone ?? mapped.zone?.value),
     land,
     lga: text(layers.find((l) => l.key === "zoning")?.features[0]?.LGA_NAME) || mapped.council?.value.replace(/ LEP \d{4}$/, "") || null,
@@ -147,7 +147,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       fsrMap: mapped.maxFSR?.value ?? null,
       heightMap: mapped.maxHt?.value ?? null,
       proposedHeight: num(engineSite.proposedHeight) ?? 8.5,
-      controls: readControls(s.controls),
+      controls: readControls(s.controls, packsOf(bundle)),
       lmr,
       lmrConfirmed: recorded ? recorded.entry.accepted : lmr === "outside",
       cars: Math.max(1, Number(product.cars) || 1),
@@ -186,8 +186,8 @@ function storedFound(bundle: SiteBundle) {
 function noPackIsFinal(bundle: SiteBundle): boolean {
   const found = storedFound(bundle)?.found;
   if (!found?.council) return false;
-  if (jurisdictionOf(found, bundle.site.address).pack) return true;
-  return !!found.localProvisions || !PACKS.some((p) => p.applies?.lep === found.council!.value);
+  if (jurisdictionOf(found, bundle.site.address, packsOf(bundle)).pack) return true;
+  return !!found.localProvisions || !packsOf(bundle).some((p) => p.applies?.lep === found.council!.value);
 }
 
 /**

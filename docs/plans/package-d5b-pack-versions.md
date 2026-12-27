@@ -1,6 +1,6 @@
 # Package D5b: rule packs from the database — plan
 
-Status: **waiting for the owner's approval** (27 Dec 2026). The migration is written and dry-run on staging, not applied anywhere.
+Status: **built** (27 Dec 2026). The migration is applied to staging with the owner's approval, not to production. Production needs its own dry run and approval, and **must have the migration before this is merged**: every site page reads the new view.
 
 **What it does:** a site uses its organisation's published version of a council's pack where there is one, and the built-in file otherwise. No screens and no visible change: nothing can be published until D5d.
 
@@ -37,3 +37,10 @@ Status: **waiting for the owner's approval** (27 Dec 2026). The migration is wri
 1. Owner approves → apply the migration to staging → types → database tests.
 2. Build and test the code; push for preview.
 3. Production dry run shown to the owner → apply only once approved.
+
+## 5. Results (27 Dec 2026)
+- **Old and new code on the same staging data** (`scripts/check-pack-versions.mts`, read only): all 7 sites identical, compared with live code (`main`, 3ab9576). Compared: request hash, results, pathway comparison, permissibility, pack values offered, gates, To resolve, list value and whether the saved values are current.
+- **With a stored copy of every built-in council pack** on each site (in memory): also identical.
+- **One leak the type checker didn't catch,** found by hand: permissibility during a lookup was worked out from the built-in pack. Fixed.
+- **A published pack covering the same land as another pack** isn't used: which one a site got would have depended on their order.
+- The packs a site uses come from `packsOf(bundle)`.

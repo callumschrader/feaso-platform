@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { blankControls, buildEngineRequest, orgSettingsFrom, readChecks, readControls, readVariations, targetMarginPct, unconfirmedKeys } from "./engine-request";
 import { evaluateSite, isCurrent } from "./results";
@@ -22,11 +23,11 @@ describe("orgSettingsFrom", () => {
 
 describe("readControls / readChecks", () => {
   it("reads values, sources and accepted flags", () => {
-    expect(readControls({ maxHt: { value: 9, source: "LEP", accepted: false }, other: { value: 1 } })).toEqual({
+    expect(readControls({ maxHt: { value: 9, source: "LEP", accepted: false }, other: { value: 1 } }, PACKS)).toEqual({
       maxHt: { value: 9, source: "LEP", accepted: false },
     });
-    expect(readControls({ minLot: { value: "450" } })).toEqual({ minLot: { value: null, source: null, accepted: null } });
-    expect(readControls(null)).toEqual({});
+    expect(readControls({ minLot: { value: "450" } }, PACKS)).toEqual({ minLot: { value: null, source: null, accepted: null } });
+    expect(readControls(null, PACKS)).toEqual({});
   });
 
   it("reads checklist entries", () => {
@@ -132,8 +133,8 @@ describe("no minimum (council has none)", () => {
   const none = (source = "LEP cl 4.1A") => ({ value: null, source, accepted: true, none: true });
 
   it("is read only on the lot and frontage minimums, without a value", () => {
-    expect(readControls({ minLot: none() }).minLot).toEqual(none());
-    expect(readControls({ minLot: { ...none(), value: 450 }, maxFSR: none() })).toEqual({ minLot: { value: 450, source: "LEP cl 4.1A", accepted: true }, maxFSR: { value: null, source: "LEP cl 4.1A", accepted: true } });
+    expect(readControls({ minLot: none() }, PACKS).minLot).toEqual(none());
+    expect(readControls({ minLot: { ...none(), value: 450 }, maxFSR: none() }, PACKS)).toEqual({ minLot: { value: 450, source: "LEP cl 4.1A", accepted: true }, maxFSR: { value: null, source: "LEP cl 4.1A", accepted: true } });
   });
 
   it("leaves the test out instead of testing against 0; the rest and the figures are the same", () => {

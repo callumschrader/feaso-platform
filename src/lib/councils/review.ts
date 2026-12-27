@@ -2,15 +2,21 @@
  * What a person is shown before a council's rules are published (owner, 27
  * Dec 2026): only the exceptions. A rule that passes every free check is
  * published as Confirmed, sourced to its document, clause and page; one with
- * any flag, and anything expected but not found, waits for a person. Pure,
+ * any other flag, and anything expected but not found, waits for a person. Pure,
  * tested.
  */
 import { SLOTS, slotOf, USE_LABELS, type DocType, type Use } from "./slots.ts";
-import type { combine } from "./validate.ts";
+import type { Candidate, combine } from "./validate.ts";
 
 export type Found = ReturnType<typeof combine>;
-/** The one test for publishing without a person. */
-export const passes = (r: { flags: readonly string[] }): boolean => r.flags.length === 0;
+/** A site is never tested on it: it's shown in words. */
+export const informationOnly = (r: Pick<Candidate, "slot" | "value">): boolean => {
+  const s = slotOf(r.slot)!;
+  return r.value.type === "text" || !(s.control || s.measure || s.envelope);
+};
+/** The one test for publishing without a person. An information-only rule may carry its condition, which is shown with it (owner, 27 Dec 2026). */
+export const passes = (r: { flags: readonly string[]; slot?: string; value?: Candidate["value"] | string }): boolean =>
+  r.flags.length === 0 || (r.slot !== undefined && typeof r.value === "object" && informationOnly({ slot: r.slot, value: r.value }) && r.flags.every((f) => f.startsWith("Only where: ")));
 
 export type Why = "condition" | "scanned" | "mismatch" | "gap";
 export type Exception = { why: Why; what: string; clause: string; page: number | null; flags: string[]; /** A site could be tested on it once cleared; otherwise it's information only. */ tested: boolean };
@@ -21,19 +27,20 @@ const whyOf = (flags: readonly string[]): Why => (flags.some((f) => f.includes("
 
 /** `read`: the kinds of document read. A rule usually in an LEP isn't missing when no LEP was read. */
 export function reviewOf(found: Found, read: readonly DocType[]): Review {
-  const all: { flags: string[]; clause: string; quotes: { page: number }[]; what: string; tested?: boolean }[] = [
+  const all: { flags: string[]; clause: string; quotes: { page: number }[]; what: string; tested?: boolean; ok?: boolean }[] = [
     ...found.permissions.map((p) => ({ ...p, what: `Permissibility, ${USE_LABELS[p.use]}` })),
-    ...found.rules.map((r) => ({ ...r, what: slotOf(r.slot)!.label, tested: !!(slotOf(r.slot)!.control || slotOf(r.slot)!.measure || slotOf(r.slot)!.envelope) && r.value.type !== "text" })),
+    ...found.rules.map((r) => ({ ...r, what: slotOf(r.slot)!.label, tested: !informationOnly(r), ok: passes(r) })),
     ...found.none.map((n) => ({ ...n, what: `${slotOf(n.slot)!.label}: the document says none` })),
     ...found.levies.map((l) => ({ ...l, what: "Contribution" })),
     ...(found.majorRoads ? [{ ...found.majorRoads, what: "Major roads" }] : []),
   ];
+  const ok = (r: (typeof all)[number]) => r.ok ?? passes({ flags: r.flags });
   const has = (slot: string, u: Use) => [...found.rules, ...found.none].some((r) => r.slot === slot && r.uses.includes(u));
   const gap = (what: string): Exception => ({ why: "gap", what, clause: "", page: null, flags: ["Expected, but not found in the pages read"], tested: true });
   return {
-    confirmed: all.filter(passes).length,
+    confirmed: all.filter(ok).length,
     exceptions: [
-      ...all.filter((r) => !passes(r)).map((r) => ({ why: whyOf(r.flags), what: r.what, clause: r.clause, page: r.quotes[0]?.page ?? null, flags: r.flags, tested: r.tested ?? true })),
+      ...all.filter((r) => !ok(r)).map((r) => ({ why: whyOf(r.flags), what: r.what, clause: r.clause, page: r.quotes[0]?.page ?? null, flags: r.flags, tested: r.tested ?? true })),
       ...(read.includes("lep") ? (["dual_attached", "semi"] as const).filter((u) => !found.permissions.some((p) => p.use === u)).map((u) => gap(`Permissibility, ${USE_LABELS[u]}`)) : []),
       ...SLOTS.filter((s) => s.docs.every((d) => read.includes(d))).flatMap((s) => {
         const missing = (s.expect ?? []).filter((u) => !has(s.key, u));

@@ -10,7 +10,8 @@ import { stripContacts } from "../documents/money.ts";
 import { valueIssues } from "../rules/validate.ts";
 import type { Band, BandBasis, HeightBand, LevyBand, RuleValue } from "../rules/types.ts";
 import { MAX_QUOTE, MAX_QUOTES, type CouncilRead } from "./prompt.ts";
-import { levyRowFlags, placesOf, rangesIn, rowFlags, sameRange, stepOf } from "./rows.ts";
+import { ruleText } from "../rules/value.ts";
+import { figuresByUnit, levyRowFlags, placesOf, rangesIn, rowFlags, sameRange, stepOf } from "./rows.ts";
 import { slotOf, USES, type DocType, type Slot, type Use, USE_LABELS } from "./slots.ts";
 import { checkQuote, listOf, missingNumbers, numbersIn, zoneTable, type PageTexts, type QuoteCheck, type ZoneTable } from "./text.ts";
 
@@ -389,6 +390,14 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
 }
 
 const overlap = <T,>(a: readonly T[], b: readonly T[]) => a.some((x) => b.includes(x));
+const TWO = "Another document gives a different figure";
+const wordsOf = (c: Candidate) => ruleText({ value: c.value, unit: slotOf(c.slot)!.unit });
+/** Two documents on the same control with figures of one kind and none in common (2.5 m and 3.5 m): a person sees both, information only or not. */
+function differ(a: Candidate, b: Candidate): boolean {
+  if (a === b || a.slot !== b.slot || a.instrument === b.instrument || !overlap(a.uses, b.uses)) return false;
+  const [x, y] = [figuresByUnit(wordsOf(a)), figuresByUnit(wordsOf(b))];
+  return [...x].some(([unit, ns]) => y.has(unit) && !overlap(ns, y.get(unit)!));
+}
 const where = (c: Candidate) => JSON.stringify([c.areas, c.condition]);
 
 /**
@@ -412,6 +421,9 @@ export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]
   for (const r of rules) {
     const other = rules.find((x) => clashes(r, x));
     if (other) r.flags.push(`Another answer was found for the same thing (${other.instrument} ${other.clause}): choose one`);
+  }
+  for (const [r, other] of rules.flatMap((a) => rules.filter((b) => differ(a, b)).map((b) => [a, b] as const))) {
+    if (!r.flags.some((f) => f.startsWith(TWO))) r.flags.push(`${TWO}: ${other.instrument} ${other.clause} says "${wordsOf(other).slice(0, 160)}"`);
   }
   return {
     rules,

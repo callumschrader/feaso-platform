@@ -9,6 +9,7 @@
  *
  * Nothing here reads the database or any secret.
  */
+import { packsOf } from "../rules/versions.ts";
 import { adoptedOf } from "./adopted.ts";
 import { CHECKLIST_ITEMS, type ChecklistEntry } from "../engine/core/checklist.ts";
 import { defaultPhase, ISSUE_NOTE_MIN, MAX_RISK_MONTHS, RISK_PHASES } from "../engine/core/risk.ts";
@@ -654,7 +655,7 @@ export function productLines(product: DuplexProduct, siteArea: number | null, ma
 /** The cost lines a product sets for the site's development type (for the Product tab and saving). */
 export function productLinesFor(bundle: SiteBundle, stored: Record<string, string>, siteArea: number | null): Record<string, number> {
   const devType = devTypeOf(bundle) ?? "duplex";
-  const c = readControls(bundle.site.controls);
+  const c = readControls(bundle.site.controls, packsOf(bundle));
   return configFor(devType).productLines(productFromJson(stored, devType).typed, siteArea, c.maxFSR?.value ?? null, bundle.orgDefaults);
 }
 
@@ -717,7 +718,7 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
   if (edit.controls) {
     const current = isObj(site.controls) ? (site.controls as Record<string, Json>) : {};
     const next: Record<string, Json> = { ...current };
-    const before = readControls(site.controls);
+    const before = readControls(site.controls, packsOf(bundle));
     for (const [k, c] of Object.entries(edit.controls)) {
       if (c.none) {
         next[k] = { value: null, source: c.source, accepted: true, none: true };
@@ -727,7 +728,7 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
       // A pack value changed by hand no longer comes from the pack.
       if (isPackSource(source) && source === before[k]?.source && c.value !== before[k]?.value) source = BY_HAND;
       // Ticking one past the pack's recheck-by date records the new check.
-      else if (c.accepted && source && sourceExpired(source)) source = recheckedSource(source, sydneyDay(ctx.at ? new Date(ctx.at) : new Date()));
+      else if (c.accepted && source && sourceExpired(source, packsOf(bundle))) source = recheckedSource(source, sydneyDay(ctx.at ? new Date(ctx.at) : new Date()));
       next[k] = { value: c.value, source, accepted: c.accepted };
     }
     patchSite("controls", next);

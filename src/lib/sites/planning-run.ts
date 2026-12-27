@@ -16,6 +16,7 @@
  *  5. stores the run's result, proposals and status, recalculates the stored
  *     results, and records a "research" audit event.
  */
+import { packsOf } from "../rules/versions.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchFn } from "../planning/arcgis.ts";
 import { interpret } from "../planning/interpret.ts";
@@ -84,7 +85,7 @@ export async function runPlanningLookup(
     for (let attempt = 0; attempt < 2 && !written; attempt++) {
       const fresh = await loadSiteBundle(db, siteId, { includeResearch: false });
       if (!fresh) break;
-      planned = planFill(fresh.site, proposals, runId, at);
+      planned = planFill(fresh.site, proposals, runId, at, packsOf(fresh));
       written = !planned.patch || (await guardedUpdate(db, "sites", siteId, fresh.site.updated_at, planned.patch));
     }
     if (!written) {

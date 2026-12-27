@@ -71,7 +71,7 @@
 
 ## If published under the exceptions-only rule
 
-- 19 would publish as Confirmed; 19 are shown as exceptions: 10 a site could be tested on or charged by, 9 information only.
+- 27 would publish as Confirmed; 11 are shown as exceptions: 10 a site could be tested on or charged by, 1 information only.
 
 | Why | What | Page | Clause | Detail |
 |---|---|---|---|---|
@@ -81,16 +81,8 @@
 | Has a condition to edit | Private open space, each dwelling | 29 | Section 3.2, C2 | Only where: frontage of 7.5m or greater |
 | Has a condition to edit | Front setback | 32 | Section 3.5, C1 | Only where: fronting a major road |
 | Has a condition to edit | Side setback | 32 | Section 3.5, C2, Table 8 | Only where: corner lots, to the secondary street frontage; 12.5m or greater (Table 8) |
-| Has a condition to edit | Light wells and side courtyards (information) | 32 | Section 3.5, C2, Table 7 | Only where: semi-detached dwelling less than 12.5m (Table 7) |
-| Has a condition to edit | Garages and carports (information) | 33 | Section 3.5, C6 | Only where: sites that adjoin a rear laneway |
-| Has a condition to edit | Garages and carports (information) | 33 | Section 3.5, C9 | Only where: land with a mapped height of 9.5m |
 | Has a condition to edit | Max building depth | 33 | Section 3.6, C2 | Only where: corner site where one dwelling faces the secondary (longest) street frontage |
-| Has a condition to edit | Separation between the two dwellings (information) | 34 | Section 3.7, C1 | Only where: each dwelling has a primary street frontage |
 | Has a condition to edit | Min lot size after Torrens subdivision | 42 | Section 3.15, C1(c) | Only where: Torrens title subdivision of a dual occupancy approved by the former Canterbury City Council before 1 November 2005 |
-| Has a condition to edit | Basements (information) | 43 | Section 3.16, C5(a), (b) and (c) | Only where: basement provides parking |
-| Has a condition to edit | Basements (information) | 43 | Section 3.16, C6 | Only where: basement does not provide parking |
-| Has a condition to edit | Tandem parking (information) | 43 | Section 3.16, C5(d) | Only where: basement parking |
-| Has a condition to edit | Driveway width (information) | 44 | Section 3.18, C1 | Only where: development with a basement (the control is under the Basements heading) |
 | Has a condition to edit | Front setback | 32 | Section 3.5, C2, Table 8 | Only where: 12.5m or greater (Table 8) |
 | Has a condition to edit | Side setback | 32 | Section 3.5, C2, Table 8 | Only where: 12.5m or greater (Table 8) |
 | Expected, not found | Car spaces, each dwelling, dual occupancy (attached) and semi-detached |  |  | Expected, but not found in the pages read |

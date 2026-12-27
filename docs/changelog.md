@@ -1,5 +1,16 @@
 # Changelog
 
+## Package D5b: rule packs from the database (27 Dec 2026, branch `package-d5b-pack-versions`)
+
+Plan in `docs/plans/package-d5b-pack-versions.md`. No screens and no visible change: nothing can be published in the app until D5d. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation; request hashes and all benchmarks unchanged.
+- **A site uses its organisation's published version** of a council's pack where there is one, and the built-in file otherwise. Two organisations never see each other's packs.
+- **Checked again on every read:** a stored pack that fails the pack checks, or covers the same land as another, isn't used and is logged. The built-in one stays.
+- **Add-only:** withdrawing and rolling back are new versions. A version waits for its start day, in Sydney.
+- **The Sites list** shows "—" for a site whose council has a newly published version, until it's next opened.
+- **Migration** `20261228090000_d5_rule_pack_versions`: applied to staging (27 Dec 2026, with the owner's approval), not to production. Apply it there before merging.
+- **Before and after** (live and new code on the same data, read only): all 7 staging sites identical, also with stored copies of the built-in packs.
+- **Council reader:** an information-only rule is published with its condition showing; two documents that disagree on a figure are both exceptions. Randwick has 99 Confirmed and 19 exceptions, Canterbury-Bankstown 27 and 11 (free re-check of the saved answers).
+
 ## Package D5a: reading a council's documents (27 Dec 2026, branch `package-d5-council-onboarding`)
 
 Plan approved 27 Dec 2026 (`docs/plans/package-d5-council-onboarding.md` §15). Extraction and its test only: no screens, no migration, no change to any site. The paid Randwick and Canterbury-Bankstown test ran on 27 Dec 2026 with the owner's go-ahead: A$3.93, no wrong values, results in `docs/research/council-reader-test/README.md`, accepted by the owner. Two checks were added after it: each figure must be in its own table row, and a table split in two becomes one stepped rule. Rules that pass every check will be published as Confirmed; a person sees only the exceptions.

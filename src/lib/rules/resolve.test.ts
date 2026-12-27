@@ -1,8 +1,9 @@
+import { PACKS } from "./packs";
 import { describe, expect, it } from "vitest";
 import { ruleOf } from "./packs";
 import { resolvePack, ruleApplies, type Where } from "./resolve";
 
-const at = (w: Partial<Where>) => resolvePack({ lep: null, localProvisions: null, fsrAreas: [], lotSizeAreas: [], address: null, ...w });
+const at = (w: Partial<Where>) => resolvePack({ lep: null, localProvisions: null, fsrAreas: [], lotSizeAreas: [], address: null, ...w }, PACKS);
 const CB = "Canterbury-Bankstown LEP 2023";
 const IW = "Inner West LEP 2022";
 

@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PathwayEvaluation } from "../pathways/types";
 import { interpret } from "../planning/interpret";
@@ -27,7 +28,7 @@ beforeAll(async () => {
   const l = await lookUpPlanning(replayFetch(["neville"]), FIXTURES.neville.address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
   const b = benchmarkBundle(0, { inputs: { gfaEach: 156, buildRate: 4200, priceOverride: 2_900_000 } });
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, zone: null, controls: {} };
-  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
+  b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, PACKS).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
   b.scenario = { ...b.scenario!, sale_price: { choice: "typed", price: 2_900_000, gfa: 156, reason: "Agent", by: "u0", at: AT, history: [] } };
   start = { ...b, pathwayHistory: [] };
@@ -95,7 +96,7 @@ describe("causes", () => {
   it("when the recorded inputs no longer give the recorded answer, the rules moved it", () => {
     const x = pathwayInputs(start)!;
     const basis = basisOf(x, evalOf(start));
-    expect(causesOf(basis, basis, "kdr:DA", TODAY)).toEqual([RULES_CAUSE]);
+    expect(causesOf(basis, basis, "kdr:DA", PACKS, TODAY)).toEqual([RULES_CAUSE]);
   });
 
   it("inputs that only matter together are named together, without the ones that don't matter", () => {
@@ -107,7 +108,7 @@ describe("causes", () => {
       return { ...b, scenario: { ...b.scenario!, sale_price: { choice: "typed", price, gfa: 156, reason: "Agent", by: "u0", at: AT, history: [] } } };
     };
     const both = site(5000, 1_700_000);
-    const c = causesOf(before, basisOf(pathwayInputs(both)!, evalOf(both)), was, TODAY);
+    const c = causesOf(before, basisOf(pathwayInputs(both)!, evalOf(both)), was, PACKS, TODAY);
     expect(c.map((x) => [x.label, x.alone]).sort()).toEqual([["Build rate", false], ["Sale price", false]]);
   });
 
@@ -117,7 +118,7 @@ describe("causes", () => {
     expect(JSON.parse(text).money.core.comps).toEqual([]);
     for (const s of b.sales) expect(text).not.toContain(s.address);
     const basis = JSON.parse(text);
-    expect(causesOf(basis, basis, evalOf(b).ranking[0] ?? "none", TODAY)).toEqual([RULES_CAUSE]); // nothing differs, so no input is ever blamed
+    expect(causesOf(basis, basis, evalOf(b).ranking[0] ?? "none", PACKS, TODAY)).toEqual([RULES_CAUSE]); // nothing differs, so no input is ever blamed
   });
 });
 

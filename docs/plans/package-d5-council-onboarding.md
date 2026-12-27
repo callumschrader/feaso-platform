@@ -83,6 +83,7 @@ For each slot Claude returns: found, "the document says none", or not in these p
 - **Accept, Edit or Reject.** Editing keeps Claude's original beside it. A rejected rule needs a reason only if it replaces a live one.
 - **Only exceptions are shown** (owner, 27 Dec 2026, replacing "accepted rules stay VERIFY until ticked"). A rule that passes every automatic check is published as Confirmed, sourced to its document, clause and page. The checks: quote on the page given; each figure in its own table row; no condition, stated or left unsaid; the quote names the use; permissibility agreeing both ways.
 - **Exceptions:** a condition to edit, a scanned page, a quote or figure mismatch (including one worked out or read from a drawing), and anything expected but not found. Those a site is tested on come first, information-only ones after. One accepted as it stands is published as VERIFY.
+- **Information only** (owner, 27 Dec 2026): a rule no site is tested on, whose only flag is its condition, is published with the condition showing. Two documents that give different figures for the same control are both exceptions, even when information only.
 - The rules confirmed automatically are listed, closed, with their pages: to look at, not to tick.
 - **Gaps** come from the same slots: "No dual occupancy lot size clause found (pages 29–39 read)". Each can be answered by reading more pages, typing a rule with clause and page, "The council has none", or left as a published gap.
 

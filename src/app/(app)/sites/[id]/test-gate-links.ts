@@ -4,6 +4,7 @@
  * stage or an earlier one, and every "Go to it" lands. Recorded lookups, one
  * per rule pack; the test files split the cases so they run side by side.
  */
+import { packsOf } from "@/lib/rules/versions";
 import { describe, expect, it } from "vitest";
 import { interpret } from "@/lib/planning/interpret";
 import { lookUpPlanning } from "@/lib/planning/lookup";
@@ -50,7 +51,7 @@ export async function siteFor(c: Case, mode: "quick" | "full", values: Values): 
   const keys = controlKeysFor(b);
   b.scenario = { ...b.scenario!, mode };
   b.site = { ...b.site, status: mode === "quick" ? "screening" : "full", address: FIXTURES[c.lookup].address, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, council: null, permissibility: "Check", controls: Object.fromEntries(keys.map((k) => [k, BLANK])), field_meta: {}, facts: {} };
-  const { patch } = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT);
+  const { patch } = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT, packsOf(b));
   b.site = { ...b.site, ...patch } as SiteRow;
   // "blank": the site was looked up before its pack was written, so nothing filled the controls.
   if (values === "blank") b.site.controls = Object.fromEntries(keys.map((k) => [k, BLANK]));
@@ -98,7 +99,7 @@ export function gateLinkSuite(cases: readonly Case[]) {
         const ev = pathwayEvaluation(b, TODAY);
         if (!c.townhouses) {
           expect(ev?.state).toBe(c.pack ? "evaluated" : "no-pack");
-          if (c.pack) expect(readPlanningRun(b.planning, undefined, siteAreaOf(b.site), 4, ruleSiteOf(b))?.pack).toMatchObject({ id: c.pack });
+          if (c.pack) expect(readPlanningRun(b.planning, packsOf(b), undefined, siteAreaOf(b.site), 4, ruleSiteOf(b))?.pack).toMatchObject({ id: c.pack });
         }
         expect(problems(b, mode)).toEqual([]);
         // At Prior to offer, everything holding Offer made is fixed there or earlier (C3).

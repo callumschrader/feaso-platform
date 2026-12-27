@@ -1,3 +1,4 @@
+import { PACKS } from "../rules/packs";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -49,7 +50,7 @@ describe("planningProposals", () => {
 describe("planFill", () => {
   it("fills every empty field with its source: the Portal's and cadastre's own values confirmed, the rest not (D1)", async () => {
     const site = blankSite();
-    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
+    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT, PACKS);
     expect(proposals.every((x) => x.outcome === "filled")).toBe(true);
     expect(patch).toMatchObject({ zone: "R2 Low Density Residential", council: "Canterbury-Bankstown LEP 2023", lot_dp: "Lot 15 DP 13843", site_area_accepted: false });
     expect(patch!.site_area_m2).toBeGreaterThan(600);
@@ -72,7 +73,7 @@ describe("planFill", () => {
       controls: { maxHt: { value: 9, source: "Survey of LEP", accepted: true } },
       checks: { "Flood planning area": { s: "Clear / complies", n: "s10.7 says no" } },
     };
-    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
+    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT, PACKS);
     const by = Object.fromEntries(proposals.map((x) => [x.field, x]));
     expect(by.siteArea).toMatchObject({ outcome: "pending", current: "619 m² (Entered by hand)" });
     expect(by.zone.outcome).toBe("same");
@@ -97,18 +98,18 @@ describe("planFill", () => {
     const zone = { source: "Agent", sourceUrl: null, accepted: false, runId: null, at: null };
     const site = { ...blankSite(), zone: "R2 Low Density Residential", field_meta: { zone }, controls: { maxHt: { value: 8.5, source: "Agent", accepted: false } } } as unknown as SiteRow;
     const ps = await earlwoodProposals();
-    const { patch, proposals } = planFill(site, ps, "run-1", AT);
+    const { patch, proposals } = planFill(site, ps, "run-1", AT, PACKS);
     expect(proposals.find((x) => x.field === "zone")!.outcome).toBe("same");
     expect(readFieldMeta(patch!.field_meta as never).fields.zone).toMatchObject({ accepted: true, source: expect.stringContaining("NSW Planning Portal") });
     expect((patch!.controls as Record<string, unknown>).maxHt).toMatchObject({ value: 8.5, accepted: true, source: expect.stringContaining("NSW Planning Portal") });
-    const held = planFill(site, ps.filter((x) => x.field === "zone").map((x) => ({ ...x, hold: true })), "run-1", AT);
+    const held = planFill(site, ps.filter((x) => x.field === "zone").map((x) => ({ ...x, hold: true })), "run-1", AT, PACKS);
     expect([held.patch, held.proposals[0].outcome]).toEqual([null, "pending"]);
   });
 
   it("writes nothing when every value is already there", async () => {
-    const first = planFill(blankSite(), await earlwoodProposals(), "run-1", AT);
+    const first = planFill(blankSite(), await earlwoodProposals(), "run-1", AT, PACKS);
     const filled = { ...blankSite(), ...first.patch } as SiteRow;
-    const again = planFill(filled, await earlwoodProposals(), "run-2", AT);
+    const again = planFill(filled, await earlwoodProposals(), "run-2", AT, PACKS);
     expect(again.patch).toBeNull();
     expect(again.proposals.every((x) => x.outcome === "same")).toBe(true);
   });
@@ -128,7 +129,7 @@ describe("pathway engine P1: frontage, facts and authority", () => {
   });
 
   it("fills the facts unconfirmed, with source and authority", async () => {
-    const { patch } = planFill(blankSite(), await earlwoodProposals(), "run-1", AT);
+    const { patch } = planFill(blankSite(), await earlwoodProposals(), "run-1", AT, PACKS);
     const facts = readFacts(patch!.facts as never);
     expect(facts.localProvisions).toMatchObject({ value: "Area 2", authority: "map", accepted: false, runId: "run-1", at: AT });
     expect(facts.siteArea).toMatchObject({ value: 624, authority: "cadastre" });
@@ -137,18 +138,18 @@ describe("pathway engine P1: frontage, facts and authority", () => {
   });
 
   it("the LMR screen's Outside arrives confirmed (it can be relied on); Couldn't check doesn't", async () => {
-    const { patch } = planFill(blankSite(), await earlwoodProposals(), "run-1", AT);
+    const { patch } = planFill(blankSite(), await earlwoodProposals(), "run-1", AT, PACKS);
     expect(readFacts(patch!.facts as never).lmr).toMatchObject({ value: "outside", accepted: true });
     const p = (await earlwoodProposals()).map((x) => (x.field === "fact:lmr" ? { ...x, value: "check", confirmed: undefined } : x));
-    expect(readFacts(planFill(blankSite(), p, "run-1", AT).patch!.facts as never).lmr).toMatchObject({ value: "check", accepted: false });
+    expect(readFacts(planFill(blankSite(), p, "run-1", AT, PACKS).patch!.facts as never).lmr).toMatchObject({ value: "check", accepted: false });
   });
 
   it("a deposited plan settles a cadastre difference (outranked); a hand entry still waits as a difference", async () => {
     const plan: SiteRow = { ...blankSite(), site_area_m2: 619, site_area_source: "Deposited plan", facts: { siteArea: { value: 619, authority: "plan", accepted: true } } };
-    const byPlan = Object.fromEntries(planFill(plan, await earlwoodProposals(), "run-1", AT).proposals.map((x) => [x.field, x]));
+    const byPlan = Object.fromEntries(planFill(plan, await earlwoodProposals(), "run-1", AT, PACKS).proposals.map((x) => [x.field, x]));
     expect(byPlan.siteArea).toMatchObject({ outcome: "outranked", current: "619 m² (Deposited plan or survey)" });
     const hand: SiteRow = { ...blankSite(), site_area_m2: 619, site_area_source: "Entered by hand" };
-    const byHand = Object.fromEntries(planFill(hand, await earlwoodProposals(), "run-1", AT).proposals.map((x) => [x.field, x]));
+    const byHand = Object.fromEntries(planFill(hand, await earlwoodProposals(), "run-1", AT, PACKS).proposals.map((x) => [x.field, x]));
     expect(byHand.siteArea.outcome).toBe("pending");
   });
 
@@ -157,7 +158,7 @@ describe("pathway engine P1: frontage, facts and authority", () => {
     const props = planningProposals(lookup, interpret(lookup.layers, "2026-12-07", lookup.lmr?.screen ?? null), benchmarkBundle(0));
     expect(props.find((x) => x.field === "siteArea")).toMatchObject({ value: 540, authority: "cadastre" });
     const site: SiteRow = { ...blankSite(), site_area_m2: 551.3, site_area_source: "DP plan", facts: { siteArea: { value: 551.3, authority: "plan", accepted: true } } };
-    const { patch, proposals } = planFill(site, props, "run-1", AT);
+    const { patch, proposals } = planFill(site, props, "run-1", AT, PACKS);
     expect(proposals.find((x) => x.field === "siteArea")).toMatchObject({ outcome: "outranked", current: "551.3 m² (Deposited plan or survey)" });
     expect(patch?.site_area_m2).toBeUndefined();
   });
@@ -165,7 +166,7 @@ describe("pathway engine P1: frontage, facts and authority", () => {
   it("the user's confirmed LMR viewer answer outranks the screen", async () => {
     const site: SiteRow = { ...blankSite(), facts: { lmr: { value: "inside", authority: "user", accepted: true, at: "2026-12-12", by: "u" } } };
     const p = (await earlwoodProposals()).map((x) => (x.field === "fact:lmr" ? { ...x, value: "check", confirmed: undefined } : x));
-    const by = Object.fromEntries(planFill(site, p, "run-1", AT).proposals.map((x) => [x.field, x]));
+    const by = Object.fromEntries(planFill(site, p, "run-1", AT, PACKS).proposals.map((x) => [x.field, x]));
     expect(by["fact:lmr"].outcome).toBe("outranked");
   });
 
@@ -199,25 +200,25 @@ describe("false differences (24 Dec 2026)", () => {
 
   it("looking up again on another day, with nothing changed, offers no differences", async () => {
     const site = blankSite();
-    const filled = { ...site, ...planFill(site, await earlwoodProposals(), "run-1", AT).patch } as SiteRow;
+    const filled = { ...site, ...planFill(site, await earlwoodProposals(), "run-1", AT, PACKS).patch } as SiteRow;
     const stored = { ...filled, facts: reorder(filled.facts), checks: reorder(filled.checks), field_meta: reorder(filled.field_meta) } as SiteRow;
     const later = await lookUpPlanning(replayFetch(["earlwood"]), "43 Prince Edward Ave, Earlwood", { now: new Date("2026-12-22T10:00:00.000Z"), backoffMs: 0, attempts: 1 });
-    const again = planFill(stored, planningProposals(later, interpret(later.layers, "2026-12-22", later.lmr?.screen ?? null), { ...benchmarkBundle(0), site: stored }), "run-2", "2026-12-22T10:00:00.000Z");
+    const again = planFill(stored, planningProposals(later, interpret(later.layers, "2026-12-22", later.lmr?.screen ?? null), { ...benchmarkBundle(0), site: stored }), "run-2", "2026-12-22T10:00:00.000Z", PACKS);
     expect(again.proposals.filter((p) => p.outcome === "pending").map((p) => p.field)).toEqual([]);
   });
 
   it("a hazard finding that says something else is still a difference", async () => {
     const site = blankSite();
-    const filled = { ...site, ...planFill(site, await earlwoodProposals(), "run-1", AT).patch } as SiteRow;
+    const filled = { ...site, ...planFill(site, await earlwoodProposals(), "run-1", AT, PACKS).patch } as SiteRow;
     const checks = filled.checks as Record<string, { s: string; n: string }>;
     const other = { ...filled, checks: { ...checks, "Acid sulfate soils": { s: "Needs review", n: "Class 2 (checked 2026-12-07)" } } } as SiteRow;
-    const p = planFill(other, await earlwoodProposals(), "run-2", AT).proposals.find((x) => x.field === "check:Acid sulfate soils");
+    const p = planFill(other, await earlwoodProposals(), "run-2", AT, PACKS).proposals.find((x) => x.field === "check:Acid sulfate soils");
     expect(p?.outcome).toBe("pending");
   });
 
   it("no minimum is an answer: a value found later waits as a difference", async () => {
     const site = { ...blankSite(), controls: { minLot: { value: null, source: "Council, 1 Dec 2026", accepted: true, none: true } } } as SiteRow;
-    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
+    const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT, PACKS);
     expect(proposals.find((p) => p.field === "minLot")).toMatchObject({ outcome: "pending", current: "No minimum" });
     expect((patch!.controls as Record<string, unknown>).minLot).toMatchObject({ none: true, value: null });
   });
