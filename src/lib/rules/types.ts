@@ -181,6 +181,6 @@ export type RulePack = {
   /** DCP chapters and plans the pack already holds, so research doesn't look for them. */
   covered?: string[];
   /** Council-specific checks before an offer, and what answers them. */
-  priorChecks?: { item: string; answeredBy: string }[];
+  priorChecks?: { item: string; answeredBy: string; /** A BYDA plan can help answer it (D4). */ byda?: { asset: "pole"; withinM: number } }[];
   precedents: string[];
 };

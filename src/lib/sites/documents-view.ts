@@ -50,11 +50,11 @@ export function documentView(d: DocumentRow, run: DocumentRunRow | undefined, no
           ? ["done", applied.length ? `${read}. Applied: ${applied.map((i) => i.label).join(", ")}` : `${read}. Nothing applied`]
           : open
             ? ["review", step.money ? "Read: review it, then apply it or set it aside" : `${open} finding${open === 1 ? "" : "s"} to review`]
-            : ["done", `${read}. Nothing found to review`];
-  return { id: d.id, kind: d.kind as DocumentKind, label: KIND_LABELS[d.kind as DocumentKind], pages: d.page_count ?? 1, image: d.mime_type !== "application/pdf", uploaded: d.created_at, file: d.status === "stored", state, runId: run?.id ?? null, open, text, scope: step?.money?.quote?.scope ?? null };
+            : ["done", d.kind === "byda" ? `${read}. Nothing shown in the site or on its boundary` : `${read}. Nothing found to review`];
+  return { id: d.id, kind: d.kind as DocumentKind, label: `${KIND_LABELS[d.kind as DocumentKind]}${d.kind === "byda" && step?.output?.owner ? `: ${step.output.owner}` : ""}`, pages: d.page_count ?? 1, image: d.mime_type !== "application/pdf", uploaded: d.created_at, file: d.status === "stored", state, runId: run?.id ?? null, open, text, scope: step?.money?.quote?.scope ?? null };
 }
 
-export type DocumentGroup = { key: "certificate" | "contract" | "terms" | "build" | "demolition" | "allowance" | "flood" | "appraisal"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
+export type DocumentGroup = { key: "certificate" | "contract" | "terms" | "build" | "demolition" | "allowance" | "flood" | "appraisal" | "byda"; title: string; intro: string; kinds: DocumentKind[]; word: string; documents: DocumentView[] };
 
 function viewsOf(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentView[] {
   const latest = latestRuns(runs);
@@ -100,6 +100,11 @@ export function moneyGroups(docs: readonly DocumentRow[], runs: readonly Documen
 /** Appraisals and valuations, on the Sales step (D2). */
 export function appraisalGroup(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentGroup {
   return groupOf(viewsOf(docs, runs, now), "appraisal", "Appraisals and valuations", "", ["appraisal"]);
+}
+
+/** BYDA responses, inside the Services and easements section (D4). */
+export function bydaGroup(docs: readonly DocumentRow[], runs: readonly DocumentRunRow[], now: Date): DocumentGroup {
+  return groupOf(viewsOf(docs, runs, now), "byda", "BYDA responses", "", ["byda"]);
 }
 
 /** Council flood certificates, inside the Flood and overland flow section (C2b). */

@@ -20,6 +20,7 @@ import { BUCKET, isKind, isMime, MAX_FILES, OPEN_SECONDS, parsePages, sniff, sto
 import { keepPages, pdfPages } from "../documents/pdf.ts";
 import { isMoneyKind, moneyPromptVersion, validateMoney } from "../documents/money.ts";
 import { DOCUMENT_PROMPT_VERSION } from "../documents/prompt.ts";
+import { SERVICES_PROMPT_VERSION, validateServices } from "../documents/services.ts";
 import { validateDocument } from "../documents/validate.ts";
 import { CallError, type ClaudeFn } from "../research/call.ts";
 import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
@@ -177,12 +178,16 @@ const orgRate = async (secret: SupabaseClient, orgId: string): Promise<number | 
   return r.error || !(n > 0) ? null : n;
 };
 
+const versionOf = (kind: DocumentKind): string => (kind === "byda" ? SERVICES_PROMPT_VERSION : isMoneyKind(kind) ? moneyPromptVersion(kind) : DOCUMENT_PROMPT_VERSION);
+
 async function requestFor(db: SupabaseClient, doc: DocumentRow, pages: readonly number[]) {
   const bytes = await download(db, doc.storage_path);
   if (!bytes) return null;
   const mime = doc.mime_type as DocumentMime;
   const send = mime === "application/pdf" ? await keepPages(bytes, pages) : bytes;
-  return documentRequest(doc.kind as DocumentKind, mime, Buffer.from(send).toString("base64"), pages.length);
+  // Loaded only for a BYDA response, so nothing else carries the renderer. A plan that can't be drawn is still read as a PDF.
+  const plans = doc.kind === "byda" && mime === "application/pdf" ? await import("../documents/render.ts").then((r) => r.planImages(send)).catch((e) => (console.error("plan pages not drawn:", e instanceof Error ? e.name : "unknown"), [])) : [];
+  return documentRequest(doc.kind as DocumentKind, mime, Buffer.from(send).toString("base64"), pages.length, plans);
 }
 
 /** Counts the tokens (free), reserves the worst case, and records the run. Nothing is spent here. */
@@ -202,7 +207,7 @@ export async function startRead(db: SupabaseClient, secret: SupabaseClient, coun
     const [request, rate] = await Promise.all([requestFor(db, doc, chosen.pages), orgRate(secret, actor.orgId)]);
     if (!request) return fail(NO_FILE);
     if (!rate) return fail(AGAIN);
-    amount = worstCaseAud(await count(request), rate);
+    amount = worstCaseAud(await count(request), rate, doc.kind as DocumentKind);
   } catch (e) {
     // The message could quote the request: only the kind of error is logged.
     console.error("document count failed:", e instanceof Error ? e.name : "unknown");
@@ -210,7 +215,7 @@ export async function startRead(db: SupabaseClient, secret: SupabaseClient, coun
   }
   const run = await db
     .from("research_runs")
-    .insert({ org_id: actor.orgId, site_id: siteId, kind: "document", document_id: doc.id, started_at: now.toISOString(), status: "running", model: DOCUMENT_MODEL, inputs: { kind: "document", promptVersion: isMoneyKind(doc.kind) ? moneyPromptVersion(doc.kind) : DOCUMENT_PROMPT_VERSION, pages: chosen.pages } })
+    .insert({ org_id: actor.orgId, site_id: siteId, kind: "document", document_id: doc.id, started_at: now.toISOString(), status: "running", model: DOCUMENT_MODEL, inputs: { kind: "document", promptVersion: versionOf(doc.kind as DocumentKind), pages: chosen.pages } })
     .select("id")
     .single();
   if (run.error) {
@@ -252,9 +257,9 @@ export async function executeRead(db: SupabaseClient, secret: SupabaseClient, se
         issues = checked?.issues ?? null;
         step = { ...base, promptVersion: moneyPromptVersion(kind), output: null, money: checked?.output ?? null, issues: checked?.issues ?? [] };
       } else {
-        const checked = r.answer ? validateDocument(r.answer, pages) : null;
+        const checked = r.answer ? (kind === "byda" ? validateServices : validateDocument)(r.answer, pages) : null;
         issues = checked?.issues ?? null;
-        step = { ...base, promptVersion: DOCUMENT_PROMPT_VERSION, output: checked?.output ?? null, issues: checked?.issues ?? [] };
+        step = { ...base, promptVersion: versionOf(kind), output: checked?.output ?? null, issues: checked?.issues ?? [] };
       }
       end = { status: !issues ? "failed" : issues.length ? "partial" : "ok", error: r.error, step };
     }

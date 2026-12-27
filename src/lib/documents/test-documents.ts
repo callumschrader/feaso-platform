@@ -124,3 +124,30 @@ export const FLOOD_CERTIFICATE_ANSWER = {
   ],
   unreadable: [],
 };
+
+/** Made-up BYDA responses (D4), one per asset owner. The enquirer and their numbers must never come back. */
+export const SEWER_BYDA = {
+  owner: "Sydney Water",
+  planDate: "2026-12-01",
+  property: [{ lotDp: "Lot 12 DP 34567", address: "43 Prince Edward Avenue, Earlwood", page: 1 }],
+  siteShown: true,
+  noAssets: null,
+  assets: [
+    { owner: "Sydney Water", kind: "sewer", position: "in site", side: "rear", size: "225 VC", major: false, distance: null, sameSide: null, page: 2, quote: "225 VC sewer. Enquirer: Alex Testperson" },
+    { owner: "Sydney Water", kind: "water", position: "in street", side: "front", size: "100 CICL", major: false, distance: 4.5, sameSide: null, page: 2, quote: "100 CICL, Job No 123456789" },
+  ],
+  unreadable: [],
+};
+export const POWER_BYDA = {
+  owner: "Ausgrid",
+  planDate: "2026-12-02",
+  property: [{ lotDp: "12/34567", address: null, page: 1 }],
+  siteShown: true,
+  noAssets: null,
+  assets: [
+    { owner: "Ausgrid", kind: "electricity", position: "along boundary", side: "front", size: "11 kV", major: false, distance: null, sameSide: null, page: 1, quote: "11 kV underground" },
+    { owner: "Ausgrid", kind: "pole", position: "in street", side: "front", size: null, major: false, distance: 11.5, sameSide: true, page: 1, quote: "Pole 11.5 m from boundary" },
+  ],
+  unreadable: [],
+};
+export const NONE_BYDA = { owner: "Jemena", planDate: null, property: [], siteShown: false, noAssets: { page: 1, quote: "Jemena has no gas assets in the area of your enquiry" }, assets: [], unreadable: [] };

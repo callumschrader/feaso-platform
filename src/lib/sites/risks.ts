@@ -7,7 +7,8 @@
  *           results that can't be calculated
  *   MEDIUM  an unconfirmed value a standards test relies on; a variation
  *           sought; a hazard found on the map; no sales evidence; an
- *           allowance to firm up; possible duplicate sales
+ *           checklist allowance not firmed up (on the Check later list, D4);
+ *           possible duplicate sales
  *   LOW     everything else still to resolve (differences, other unconfirmed
  *           values, gaps, research not run)
  */
@@ -45,6 +46,8 @@ export function topRisks(bundle: SiteBundle, results: StoredResults | null, open
     if (i.status === "Couldn't check") text = `${i.text}: hazard unknown`;
     push(sev, text, i.href);
   }
+  // Allowed for, so nothing to resolve, but still a risk until a quote or report firms it up.
+  for (const i of open.checkLater) if (i.id.startsWith(ALLOWANCE_ITEM)) push("MEDIUM", i.text, i.href);
   // Hazards found on the map are risks without being "to resolve".
   for (const f of readPlanningRun(bundle.planning ?? null)?.findings ?? []) {
     if (f.group === "hazards" && f.state === "found") push("MEDIUM", `${f.label}: found on the map`, researchHref(bundle.site.id, "planning-findings"));
@@ -99,8 +102,6 @@ export function nextActions(bundle: SiteBundle, results: StoredResults | null, o
     } else if (i.id.startsWith("flags:Purchase price")) {
       const rlv = results?.summary?.residualLandValue;
       out.push({ label: rlv ? `Review the price against ${money(rlv)}` : "Review the purchase price", href: i.href });
-    } else if (i.id.startsWith(ALLOWANCE_ITEM)) {
-      out.push({ label: `Firm up ${shortLabel(i.text)}`, href: i.href });
     } else {
       out.push({ label: `Review ${shortLabel(i.text)}`, href: i.href });
     }

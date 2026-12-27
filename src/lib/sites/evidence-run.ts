@@ -36,6 +36,7 @@ import {
   type PatternLine,
   type StreetLots,
 } from "./site-evidence.ts";
+import { planBydaDone, planPole, type ServicesPlan } from "./services.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 type Fail = Extract<SaveResult, { ok: false }>;
@@ -207,5 +208,40 @@ export function saveFloodMap(db: SupabaseClient, actor: Actor, siteId: string, t
     const p = planMap(f.bundle, raw, actor, now);
     if (!p.ok) return p;
     return write(db, f.bundle, p.patch, now);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Services (D4): the council's pole check, and Before You Dig done     */
+/* ------------------------------------------------------------------ */
+
+const checked = (p: ServicesPlan): Extract<ServicesPlan, { ok: true }> | Fail => (p.ok ? p : fail(p.errors.join(". "), p.errors));
+const planOf = (bundle: SiteBundle, raw: unknown, actor: Actor, now: Date) => checked(planPole(bundle, raw, { userId: actor.userId, at: now.toISOString(), today: sydneyDay(now) }));
+
+export function previewPole(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<EvidencePreview | Fail> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const p = planOf(f.bundle, raw, actor, now);
+    if (!p.ok) return p;
+    return { ok: true as const, before: evidenceFigures(f.bundle, now), after: evidenceFigures(p.bundle, now), notes: p.notes };
+  });
+}
+
+export function savePole(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const p = planOf(f.bundle, raw, actor, now);
+    return p.ok ? write(db, f.bundle, p.patch, now) : p;
+  });
+}
+
+export function saveBydaDone(db: SupabaseClient, actor: Actor, siteId: string, token: string, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const p = checked(planBydaDone(f.bundle, sydneyDay(now)));
+    return p.ok ? write(db, f.bundle, p.patch, now) : p;
   });
 }

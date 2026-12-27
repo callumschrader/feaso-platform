@@ -30,7 +30,7 @@ vi.mock("next/navigation", () => import("./test-nav"));
 vi.mock("./actions", () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({ ok: true })) }));
 
 const { CASES, quickDone, siteFor } = await import("./test-gate-links");
-const { CheckLaterButton, CheckLaterPanel } = await import("./check-later");
+const { CheckLaterBlank, CheckLaterButton, CheckLaterPanel } = await import("./check-later");
 const { LiveStage } = await import("./live-stage");
 const { landing, pageHtml, sourceIds, stageOf } = await import("./test-pages");
 
@@ -230,6 +230,29 @@ describe("To resolve: every Go to it lands on a row", () => {
     expect(panel({ siteId: b.site.id, token: "t" })).toContain("Take off the list");
   });
 
+  it("an allowance not firmed up lands on its row, and comes off the list only with its quote or report (D4)", () => {
+    const b = site("flags");
+    const { resolve, gates } = stageOf(b);
+    const later = resolve.checkLater.filter((i) => i.id.startsWith(ALLOWANCE_ITEM));
+    expect(later).toHaveLength(1);
+    expect(landing(b)(later[0].href)).toBeNull();
+    const panel = renderToStaticMarkup(<LiveStage resolve={{ ...resolve, checkLater: later }} gates={gates} edit={{ siteId: b.site.id, token: "t" }}><CheckLaterPanel /></LiveStage>);
+    expect(panel).toContain("firm up the allowance");
+    expect(panel).not.toContain("Take off the list");
+  });
+
+  it("the services item links to BYDA in a new tab, and a blank item can be checked later (D4)", () => {
+    const b = site("flags");
+    const [editor] = pageHtml(b, `/sites/${b.site.id}/full/site`);
+    const row = editor.slice(editor.indexOf('id="field-check-easements'));
+    expect(row.slice(0, row.indexOf("</details>"))).toMatch(/href="https:\/\/www\.byda\.com\.au\/?" target="_blank"/);
+    expect(editor).toContain("Before You Dig (BYDA)");
+    const { resolve, gates } = stageOf(b);
+    const button = (edit: StageEdit | null) => renderToStaticMarkup(<LiveStage resolve={resolve} gates={gates} edit={edit}><CheckLaterBlank bundle={b} item="Dial Before You Dig" /></LiveStage>);
+    expect(button({ siteId: "s", token: "t" })).toContain('data-check-later="unconfirmed:check:Dial Before You Dig"');
+    expect(button(null)).not.toContain("data-check-later");
+  });
+
   it("Accept, check later shows only to someone who can edit, and only beside values that can wait", () => {
     const { resolve, gates } = stageOf(site("flags"));
     const all = [...resolve.items, ...itemsOf(site("unconfirmed, full"))];
@@ -274,7 +297,8 @@ describe("To resolve: every Go to it lands on a row", () => {
     // Each `id:` in the source, up to its first variable, and the two named by constants.
     const kinds = [...source.matchAll(/\bid: (?:"([^"]+)"|`([^`$]+))/g)].map((m) => m[1] ?? m[2]).concat(PRICE_EVIDENCE_ITEM, ALLOWANCE_ITEM);
     expect(kinds.length).toBeGreaterThan(25);
-    const ids = SITES.flatMap(([, b]) => itemsOf(b).map((i) => i.id));
+    // An allowance not firmed up is listed under Check later (D4).
+    const ids = SITES.flatMap(([, b]) => [...itemsOf(b), ...stageOf(b).resolve.checkLater].map((i) => i.id));
     expect([...new Set(kinds)].filter((k) => !ids.some((i) => i.startsWith(k)))).toEqual([]);
     // Kinds that share a prefix with others.
     for (const k of ["unconfirmed:siteArea", "unconfirmed:maxFSR", "unconfirmed:zone", "unconfirmed:location", "flags:Address not yet", "flags:No sales evidence", "flags:Retained dwelling"]) expect(ids.some((i) => i.startsWith(k)), k).toBe(true);

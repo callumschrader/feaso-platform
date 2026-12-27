@@ -12,7 +12,7 @@
  */
 import type { Json, SiteRow } from "./types.ts";
 
-export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title", "streetLots", "proposedLots", "flood"] as const;
+export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title", "streetLots", "proposedLots", "flood", "services"] as const;
 export type FactKey = (typeof FACT_KEYS)[number];
 
 export const AUTHORITIES = ["map", "cadastre", "user", "plan", "s10.7", "flood_certificate"] as const;
@@ -139,6 +139,17 @@ export function readCertificate(facts: Json | undefined): Certificate | null {
     if (isObj(f) && (f.status === "affected" || f.status === "not affected")) findings[topic] = { status: f.status, class: str(f.class) };
   }
   return { date: str(v.date), findings };
+}
+
+export const POLE_ANSWERS = ["yes", "no", "unknown"] as const;
+export type PoleAnswer = (typeof POLE_ANSWERS)[number];
+
+/** A person's answer to a council's power pole check (D4). `allowed`: its cost or time is on the services checklist item. */
+export function readPole(site: Pick<SiteRow, "facts">): { answer: PoleAnswer; date: string | null; allowed: boolean } | null {
+  const v = readFacts(site.facts).services?.value;
+  const p = isObj(v) && isObj(v.pole) ? v.pole : null;
+  const answer = POLE_ANSWERS.find((a) => a === p?.answer);
+  return p && answer ? { answer, date: str(p.date), allowed: p.allowed === true } : null;
 }
 
 /** The low and mid-rise housing answer the site holds (null when the lookup hasn't run). */

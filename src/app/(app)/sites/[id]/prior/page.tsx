@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Section } from "@/components/feaso/bits";
 import { Notice } from "@/components/ui";
 import { claudeConfigured } from "@/lib/research/client.server";
-import { documentGroups, floodGroup, moneyGroups } from "@/lib/sites/documents-view";
+import { bydaGroup, documentGroups, floodGroup, moneyGroups } from "@/lib/sites/documents-view";
 import { DOCUMENT_COLUMNS, type DocumentRow } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DOCUMENT_CHECKS, pathwayChecks, PRIOR_ITEMS } from "@/lib/sites/prior";
@@ -14,6 +14,7 @@ import { DocumentRows } from "./documents";
 import { EvidenceSections } from "./evidence-sections";
 import { MoneySections } from "./money-sections";
 import { OfferSection } from "./offer-section";
+import { ServicesSection } from "./services-section";
 
 export const metadata: Metadata = { title: "Prior to offer · JACulator" };
 
@@ -53,6 +54,7 @@ async function PriorContent({ params }: Props) {
   const groups = rows ? documentGroups(rows, d.bundle.documentRuns ?? [], new Date()) : null;
   const money = rows ? moneyGroups(rows, d.bundle.documentRuns ?? [], new Date()) : null;
   const flood = rows ? floodGroup(rows, d.bundle.documentRuns ?? [], new Date()) : null;
+  const byda = rows ? bydaGroup(rows, d.bundle.documentRuns ?? [], new Date()) : null;
   const ev = d.stage.evaluation;
   const usesPattern = ev?.state === "evaluated" && ev.options.some((o) => o.tests.some((t) => t.pattern));
   return (
@@ -63,6 +65,7 @@ async function PriorContent({ params }: Props) {
             {groups ? <DocumentRows siteId={id} groups={groups} editable={d.editable} available={claudeConfigured()} /> : <Notice tone="error">Couldn&apos;t load the documents. Reload to try again.</Notice>}
           </Section>
         )}
+        <ServicesSection siteId={id} token={d.token} bundle={d.bundle} editable={d.editable} author={d.author} byda={byda} available={claudeConfigured()} />
         <MoneySections siteId={id} token={d.token} bundle={d.bundle} editable={d.editable} author={d.author} groups={money} available={claudeConfigured()} />
         <EvidenceSections siteId={id} token={d.token} bundle={d.bundle} editable={d.editable} author={d.author} flood={flood} available={claudeConfigured()} usesPattern={usesPattern} />
         {d.author && <OfferSection data={d} />}
@@ -79,7 +82,7 @@ async function PriorContent({ params }: Props) {
           <Section title={`${council.council}: council checks`} intro="From the council's rule pack.">
             <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="council-checks">
               {council.checks.map((c) => (
-                <Row key={c.item} text={`${c.item}. Answered by: ${c.answeredBy}.`} />
+                <Row key={c.item} text={`${c.item}. ${c.byda ? `${c.answer ?? "Record the answer under Services and easements"}.` : `Answered by: ${c.answeredBy}.`}`} done={c.done} />
               ))}
             </ul>
           </Section>
@@ -103,11 +106,11 @@ async function PriorContent({ params }: Props) {
   );
 }
 
-function Row({ text }: { text: string }) {
+function Row({ text, done = false }: { text: string; done?: boolean }) {
   return (
     <li className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">
       <span className="min-w-0 break-words">{text}</span>
-      <span className="shrink-0 rounded border border-olive/40 px-1.5 text-xs">To do</span>
+      <span className="shrink-0 rounded border border-olive/40 px-1.5 text-xs">{done ? "Done" : "To do"}</span>
     </li>
   );
 }

@@ -17,6 +17,7 @@ import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { CONTROL_UNITS } from "./control-units";
 import { RiskAllowanceRows } from "./risk-rows";
+import { checkLabel } from "./services-hint";
 import { RowGroup, RowNote, RowSource, ValueRow } from "./value-row";
 import { AppAnswer, PermissionAnswer, permissionText } from "./permission-answer";
 import { NOT_KNOWN } from "@/lib/engine/core/standards-marks";
@@ -293,7 +294,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                 key={item}
                 id={checkAnchor(item)}
                 fields={[`check:${item}`]}
-                label={item}
+                label={checkLabel(item)}
                 value={checkText(c) || notSet("Not checked")}
                 confirmed={m ? m.accepted !== false : undefined}
               >
@@ -303,7 +304,7 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
                     {c?.n && <RowNote>{c.n}</RowNote>}
                     {a && (
                       <RowNote>
-                        Allowed for: {allowanceText(a)}. {a.firm ? "Quote or report received." : "Not yet firmed up by a quote or report."}
+                        Allowed for: {allowanceText(a)}. {a.firm ? "Quote or report received." : "On the Check later list until a quote or report firms it up."}
                       </RowNote>
                     )}
                   </>

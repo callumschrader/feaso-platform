@@ -21,6 +21,7 @@ import { executeResearch, startResearch } from "@/lib/sites/research-run";
 import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
+import { SEWER_BYDA } from "@/lib/documents/test-documents";
 import { seedReadDocument } from "./document-fixtures";
 import { applyQuote } from "@/lib/sites/money-run";
 import { QUOTE_ANSWER } from "@/lib/documents/test-documents";
@@ -845,6 +846,25 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(viewer).not.toMatch(/walk-away|Walk-away|offer\.verdict/);
     });
 
+    it("Services and easements (D4): the owner uploads several files, a reader sees findings, a Viewer only the item", async () => {
+      const me = w.users.aAnalyst1;
+      const made = await createSite(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A services", address: "43 Prince Edward Avenue, Earlwood", share: true });
+      if (!made.ok) throw new Error(made.error);
+      const runId = await seedReadDocument(w, made.siteId, SEWER_BYDA, "byda");
+      const prior = `/sites/${made.siteId}/prior`;
+      const [owner, reader, viewer] = await Promise.all([me, w.users.aAnalyst2, w.users.aViewer].map(async (u) => (await get(prior, await cookieFor(u))).body));
+      for (const page of [owner, reader, viewer]) expect(page).toContain('data-testid="services-item"');
+      expect(owner).toMatch(/href="https:\/\/www\.byda\.com\.au\/?" target="_blank"/);
+      expect(owner).toMatch(/<input[^>]*id="upload-byda"[^>]*multiple/);
+      for (const page of [owner, reader]) expect(text(page)).toContain("Sydney Water: Sewer (225 VC) in the site (rear)");
+      expect(reader).not.toContain('id="upload-byda"');
+      expect(viewer).not.toContain('data-testid="service-rows"');
+      expect(viewer).not.toMatch(/225 VC|BYDA response: /);
+      const review = (await get(`${prior}/${runId}`, await cookieFor(me))).body;
+      expect(review).toContain('data-review="check:Easements / Sydney Water sewer or stormwater assets"');
+      expect(review).not.toMatch(/Testperson|123456789/);
+    });
+
     it("Prior to offer: site evidence (C2b) and the checklist, for every role", async () => {
       for (const u of [w.users.aAnalyst1, w.users.aViewer]) {
         const page = await get(`/sites/${w.a.sharedSite}/prior`, await cookieFor(u));
@@ -863,6 +883,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const admin = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));
       expect(admin.body).toContain(FORM);
       expect(admin.body).toContain("Save and recalculate");
+      expect(admin.body).toContain('data-testid="default-allowances"');
       expect(admin.body).toContain('href="/admin/settings"');
       expect((await get("/admin/users", await cookieFor(w.users.aAdmin, { mfa: true }))).body).toContain('href="/admin/settings"');
 

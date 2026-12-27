@@ -6,7 +6,8 @@ import { isOwnApproval, lotsText, OUTCOME_LABELS, PATHWAY_LABELS, ROUTE_LABELS, 
 import { precedentsInStreet } from "@/lib/precedents/store";
 import { sydneyDay } from "@/lib/rules/label";
 import type { DocumentGroup } from "@/lib/sites/documents-view";
-import { floodLayerStatus, floodLines, readProposedLots, readStreetLots, siteStreetKey } from "@/lib/sites/site-evidence";
+import { prefillFor, readDefaultAllowances } from "@/lib/sites/default-allowances";
+import { FLOOD_ITEM, floodLayerStatus, floodLines, readProposedLots, readStreetLots, siteStreetKey } from "@/lib/sites/site-evidence";
 import type { SiteBundle } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DocumentRows } from "./documents";
@@ -70,7 +71,7 @@ export async function EvidenceSections({ siteId, token, bundle, editable, author
         <FloodLines lines={fl.lines} />
         {!fl.done && <p className="text-sm font-medium">To do before an offer.</p>}
         {author && flood && <DocumentRows siteId={siteId} groups={[flood]} editable={editable} available={available} />}
-        {editable && <FloodMapForm siteId={siteId} token={token} today={sydneyDay(new Date())} />}
+        {editable && <FloodMapForm siteId={siteId} token={token} today={sydneyDay(new Date())} prefill={prefillFor(readDefaultAllowances(bundle.orgDefaults), FLOOD_ITEM)} />}
       </Section>
     </>
   );

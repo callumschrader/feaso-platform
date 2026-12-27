@@ -6,7 +6,7 @@ import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.se
 import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, startRead, startUpload, undoReview, type UploadStart } from "@/lib/sites/document-run";
 import { applyAppraisal, applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, removeAppraisal, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import { serverFetch } from "@/lib/planning/server-fetch";
-import { previewFloodMap, previewProposedLots, previewStreetLots, removeEvidence, saveFloodMap, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
+import { previewFloodMap, previewPole, previewProposedLots, previewStreetLots, removeEvidence, saveBydaDone, saveFloodMap, savePole, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
 import { openPack, saveOffer, savePack } from "@/lib/sites/offer-run";
 import type { SaveResult } from "@/lib/sites/save";
 import type { StreetLots } from "@/lib/sites/site-evidence";
@@ -192,4 +192,21 @@ export async function previewFloodMapAction(siteId: string, token: string, reque
 export async function saveFloodMapAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return saveFloodMap(db, actor, str(siteId), str(token), request);
+}
+
+/* ---------------- Services and easements (D4) ---------------- */
+
+export async function previewPoleAction(siteId: string, token: string, request: unknown): Promise<EvidencePreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewPole(db, actor, str(siteId), str(token), request);
+}
+
+export async function savePoleAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return savePole(db, actor, str(siteId), str(token), request);
+}
+
+export async function bydaDoneAction(siteId: string, token: string): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveBydaDone(db, actor, str(siteId), str(token));
 }

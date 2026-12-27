@@ -337,12 +337,16 @@ function parseIssue(item: string, note: string, v: Record<string, unknown>, erro
     errors.push(`${item}: choose "Allow for it" or "Deal-breaker"`);
     return {};
   }
-  if (note.length < ISSUE_NOTE_MIN) errors.push(v.sev === "stop" ? `${item}: give the reason it's a deal-breaker in the note` : `${item}: say what the allowance is for in the note`);
-  if (v.sev === "stop") return { sev: "stop" };
+  if (v.sev === "stop") {
+    if (note.length < ISSUE_NOTE_MIN) errors.push(`${item}: give the reason it's a deal-breaker in the note`);
+    return { sev: "stop" };
+  }
   const before = errors.length;
   const cost = number(v.cost, `${item} cost allowance`, errors, { int: true }) ?? 0;
   const months = number(v.months, `${item} time allowance`, errors, { max: MAX_RISK_MONTHS, int: true }) ?? 0;
-  if (errors.length === before && cost === 0 && months === 0) errors.push(`${item}: enter a cost allowance, a time allowance or both`);
+  // No figures yet: it waits as "Needs review" (owner, 27 Dec 2026), never as half an allowance.
+  if (errors.length === before && cost === 0 && months === 0) return { s: "Needs review" };
+  if (note.length < ISSUE_NOTE_MIN) errors.push(`${item}: say what the allowance is for in the note`);
   const phase = v.phase ?? defaultPhase(item);
   if (!(RISK_PHASES as readonly unknown[]).includes(phase)) errors.push(`${item}: choose Approval or Construction`);
   return { sev: "allow", cost, months, phase: String(phase), ...(v.firm === true ? { firm: true } : {}) };

@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { buttonClass } from "@/components/ui";
 import { canCheckLater } from "@/lib/sites/check-later";
-import type { ResolveItem } from "@/lib/sites/to-resolve";
+import { readChecks } from "@/lib/sites/engine-request";
+import { blankCheckItem, type ResolveItem } from "@/lib/sites/to-resolve";
+import type { SiteBundle } from "@/lib/sites/types";
 import { checkLaterAction } from "./actions";
 import { useLiveStage, useOpenRow, useStageEdit } from "./live-stage";
 
@@ -55,7 +57,24 @@ export function CheckLaterButton({ item }: { item: Pick<ResolveItem, "id" | "gro
   );
 }
 
-/** Everything accepted to check later, at every stage until it's confirmed (Offer made too). */
+/**
+ * "Accept, check later" on a checklist item nobody has answered, or that needs
+ * review (D4). It's blank on the list, so the verdict stays Marginal.
+ */
+export function CheckLaterBlank({ bundle, item }: { bundle: SiteBundle; item: string }) {
+  const live = useLiveStage()?.resolve;
+  const checks = readChecks(bundle.site.checks);
+  const review = checks[item]?.s === "Needs review";
+  const i = blankCheckItem(review ? { ...bundle, site: { ...bundle.site, checks: {} } } : bundle, item);
+  if (!i || [...(live?.items ?? []), ...(live?.checkLater ?? [])].some((x) => x.id === i.id)) return null;
+  return (
+    <p className="flex flex-wrap justify-end">
+      <CheckLaterButton item={i} />
+    </p>
+  );
+}
+
+/** Everything accepted to check later, and every allowance not yet firmed up, at every stage until it's confirmed (Offer made too). */
 export function CheckLaterPanel() {
   const items = useLiveStage()?.resolve.checkLater ?? [];
   const open = useOpenRow();
@@ -70,14 +89,14 @@ export function CheckLaterPanel() {
         </span>
       </summary>
       <div className="space-y-2 pb-3 text-sm">
-        <p className="text-olive/80">Used for now, not confirmed: the verdict is Marginal at best while any are here. Each becomes a condition in the offer pack. Tick Confirmed on its row when you&apos;ve checked it.</p>
+        <p className="text-olive/80">Used for now. Unconfirmed and unchecked values hold the verdict at Marginal at best: confirm each on its row when you&apos;ve checked it. Allowances are already in the figures and come off with a quote or report. Each is a condition in the offer pack.</p>
         {error && <p role="alert">{error}</p>}
         <ul className="divide-y divide-olive/10">
           {items.map((i) => (
             <li key={i.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1" data-item={i.id}>
               <span className="min-w-0 break-words">{i.text}</span>
               <span className="ml-auto flex flex-wrap justify-end gap-x-1">
-                {can && (
+                {can && canCheckLater(i) && (
                   <button type="button" className={buttonClass.quiet} disabled={unsaved || pending} title={unsaved ? SAVE_FIRST : undefined} onClick={() => save(i.id, false)} aria-label={`Take off the list: ${i.short}`}>
                     Take off the list
                   </button>

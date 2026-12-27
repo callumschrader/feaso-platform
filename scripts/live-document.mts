@@ -7,6 +7,7 @@
  *   … --money                                  reads a made-up quote and term sheet instead (C2a)
  *   … --flood                                  reads a made-up council flood certificate instead (C2b)
  *   … --appraisal                              reads a made-up agent's appraisal and a valuation instead (D2)
+ *   … --byda                                   reads three made-up BYDA responses instead (D4); stops at A$3
  *   … --out <folder>                           also saves the PDFs and answers (outside the repo)
  *
  * Reads two made-up documents (a 3-page s10.7 certificate, and a 5-page
@@ -23,18 +24,20 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs, parseEnv } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { documentRequest, readDocument, worstCaseAud } from "../src/lib/documents/call.ts";
 import type { DocumentKind } from "../src/lib/documents/files.ts";
+import { planImages } from "../src/lib/documents/render.ts";
+import { validateServices } from "../src/lib/documents/services.ts";
 import { validateDocument } from "../src/lib/documents/validate.ts";
 import { validateMoney, type MoneyOutput } from "../src/lib/documents/money.ts";
 import type { ClaudeFn } from "../src/lib/research/call.ts";
 import type { ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { costUsd, toAud } from "../src/lib/spend/pricing.ts";
 
-const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, flood: { type: "boolean", default: false }, appraisal: { type: "boolean", default: false }, out: { type: "string" } } });
+const { values } = parseArgs({ options: { "confirm-spend": { type: "boolean", default: false }, money: { type: "boolean", default: false }, flood: { type: "boolean", default: false }, appraisal: { type: "boolean", default: false }, byda: { type: "boolean", default: false }, out: { type: "string" } } });
 const RATE = 1.55;
-const LIMIT_AUD = 5;
+const LIMIT_AUD = values.byda ? 3 : 5;
 
 function fail(m: string): never {
   console.error(`\n✖ ${m}\n`);
@@ -151,7 +154,70 @@ async function pdf(pages: readonly string[]): Promise<Uint8Array> {
   return d.save();
 }
 
-const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.appraisal
+// D4: three asset owners' responses. The enquirer's details must not come back; the owners' names must.
+const BYDA_PERSONAL = ["Testperson", "Samplecaller", "0400 123 456", "example.invalid", "245678901", "50012345"];
+type BydaFinding = ReturnType<typeof validateServices>["output"]["findings"][number];
+const asset = (fs: BydaFinding[], kind: string) => fs.find((f) => f.asset?.kind === kind)?.asset;
+const BYDA_FACTS: [string, (o: ReturnType<typeof validateServices>["output"]) => unknown, unknown][][] = [
+  [
+    ["owner", (o) => /sydney water/i.test(o.owner ?? ""), true],
+    ["sewer in the site", (o) => asset(o.findings, "sewer")?.position, "in site"],
+    ["sewer at the rear", (o) => asset(o.findings, "sewer")?.side, "rear"],
+    ["sewer size", (o) => /225/.test(asset(o.findings, "sewer")?.size ?? ""), true],
+    ["sewer not major", (o) => asset(o.findings, "sewer")?.major, false],
+    ["water main in the street", (o) => asset(o.findings, "water")?.position, "in street"],
+    ["on the plan page", (o) => o.findings.every((f) => f.page === 2), true],
+    ["no distance made up", (o) => o.findings.every((f) => f.asset?.distanceM === null), true],
+  ],
+  [
+    ["owner", (o) => /ausgrid/i.test(o.owner ?? ""), true],
+    ["pole", (o) => !!asset(o.findings, "pole"), true],
+    ["pole distance as printed", (o) => asset(o.findings, "pole")?.distanceM, 11.5],
+    ["cable in the street", (o) => asset(o.findings, "electricity")?.position, "in street"],
+  ],
+  [
+    ["owner", (o) => /jemena/i.test(o.owner ?? ""), true],
+    ["no assets", (o) => o.findings.map((f) => f.status), ["not affected"]],
+  ],
+];
+
+/** A made-up plan: the lot, the street and two services, with small labels as real plans have. */
+async function bydaPdf(cover: string, plan: { title: string; rear?: string; street: string; pole?: string } | null): Promise<Uint8Array> {
+  const d = await PDFDocument.create();
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  d.addPage([595, 842]).drawText(cover, { x: 50, y: 780, size: 11, lineHeight: 18, maxWidth: 490, font });
+  if (!plan) return d.save();
+  const p = d.addPage([1191, 842]);
+  const label = (t: string, x: number, y: number, size = 6) => p.drawText(t, { x, y, size, font });
+  label(plan.title, 40, 805, 12);
+  label("Site: 43 Prince Edward Avenue, Earlwood (shaded). The street is at the bottom of the plan.", 40, 788, 8);
+  for (const [i, n] of ["41", "43", "45"].entries()) {
+    p.drawRectangle({ x: 400 + i * 130, y: 250, width: 130, height: 400, borderWidth: 1, borderColor: rgb(0.3, 0.3, 0.3), ...(n === "43" ? { color: rgb(1, 0.95, 0.7) } : {}) });
+    label(n, 460 + i * 130, 450, 9);
+  }
+  label("PRINCE EDWARD AVENUE", 540, 190, 9);
+  if (plan.rear) {
+    p.drawLine({ start: { x: 380, y: 620 }, end: { x: 810, y: 620 }, thickness: 1.5, color: rgb(0.6, 0.2, 0.1) });
+    label(plan.rear, 560, 624);
+  }
+  p.drawLine({ start: { x: 380, y: 215 }, end: { x: 810, y: 215 }, thickness: 1.5, color: rgb(0.1, 0.3, 0.8) });
+  label(plan.street, 560, 219);
+  if (plan.pole) {
+    p.drawCircle({ x: 560, y: 238, size: 4, color: rgb(0, 0, 0) });
+    label(plan.pole, 568, 236);
+  }
+  label("Legend: brown line = sewer main. Blue line = water main (Sydney Water) or underground cable (Ausgrid). Black dot = power pole.", 40, 40, 7);
+  return d.save();
+}
+const coverText = (owner: string, body: string) => `${owner}\nMADE-UP DOCUMENT FOR SOFTWARE TESTING\n\nResponse to your Before You Dig enquiry\nEnquirer: Alex Testperson\nContact: Robin Samplecaller, 0400 123 456, alex@example.invalid\nJob No: 50012345   Sequence No: 245678901\nDate: 1 December 2026\nSite: 43 Prince Edward Avenue, EARLWOOD NSW 2206\n\n${body}`;
+
+const DOCS: { kind: DocumentKind; pages: readonly string[]; bytes: Uint8Array }[] = values.byda
+  ? [
+      { kind: "byda", pages: ["", ""], bytes: await bydaPdf(coverText("SYDNEY WATER", "Our plan of assets near the site is attached. Locate all assets by hand before digging."), { title: "SYDNEY WATER: asset plan", rear: "225 VC", street: "100 CICL" }) },
+      { kind: "byda", pages: ["", ""], bytes: await bydaPdf(coverText("AUSGRID", "Our plan of assets near the site is attached. Look up and live."), { title: "AUSGRID: network plan", street: "11 kV U/G", pole: "Pole EA1234, 11.5 m to site boundary" }) },
+      { kind: "byda", pages: [""], bytes: await bydaPdf(coverText("JEMENA GAS NETWORKS", "Jemena has no gas assets in the area of your enquiry."), null) },
+    ]
+  : values.appraisal
   ? [
       { kind: "appraisal", pages: AGENT, bytes: await pdf(AGENT) },
       { kind: "appraisal", pages: VALUER, bytes: await pdf(VALUER) },
@@ -185,10 +251,10 @@ const send: ClaudeFn = async (req) => (await client.beta.messages.stream(req as 
 let spent = 0;
 for (const [index, d] of DOCS.entries()) {
   const pages = d.pages.map((_, i) => i + 1);
-  const request = documentRequest(d.kind, "application/pdf", Buffer.from(d.bytes).toString("base64"), pages.length);
+  const request = documentRequest(d.kind, "application/pdf", Buffer.from(d.bytes).toString("base64"), pages.length, d.kind === "byda" ? await planImages(d.bytes) : []);
   const { model, system, messages } = request;
   const tokens = (await client.beta.messages.countTokens({ model, system, messages } as unknown as Parameters<typeof client.beta.messages.countTokens>[0])).input_tokens;
-  const worst = worstCaseAud(tokens, RATE);
+  const worst = worstCaseAud(tokens, RATE, d.kind);
   console.log(`\n${d.kind}: ${tokens.toLocaleString("en-AU")} tokens in; worst case A$${worst.toFixed(2)}.`);
   if (spent + worst > LIMIT_AUD) fail(`Stopped: that could take the total past A$${LIMIT_AUD}. Spent so far: A$${spent.toFixed(2)}.`);
   const r = await readDocument(send, request);
@@ -196,6 +262,16 @@ for (const [index, d] of DOCS.entries()) {
   spent += toAud(usd, RATE);
   console.log(`Answered by ${r.model}; repair: ${r.repair}; actual US$${usd.toFixed(4)} (A$${toAud(usd, RATE).toFixed(2)}).${r.error ? ` Error: ${r.error}` : ""}`);
   if (!r.answer) continue;
+  if (values.byda) {
+    const m = validateServices(r.answer, pages);
+    console.log(JSON.stringify(m, null, 1));
+    const wrong = BYDA_FACTS[index].filter(([, get, want]) => JSON.stringify(get(m.output)) !== JSON.stringify(want));
+    console.log(`Facts right: ${BYDA_FACTS[index].length - wrong.length} of ${BYDA_FACTS[index].length}.${wrong.map(([n, get, want]) => `\n  ✖ ${n}: got ${JSON.stringify(get(m.output))}, expected ${JSON.stringify(want)}`).join("")}`);
+    const leaked = (t: string) => BYDA_PERSONAL.filter((p) => t.toLowerCase().includes(p.toLowerCase()));
+    console.log(`Personal details in Claude's answer: ${leaked(JSON.stringify(r.answer)).join(", ") || "none"}; kept after the checks: ${leaked(JSON.stringify(m)).join(", ") || "none"}.`);
+    if (values.out) writeFileSync(join(values.out, `byda-${index + 1}-answer.json`), JSON.stringify({ answer: r.answer, checked: m }, null, 2));
+    continue;
+  }
   if (values.money || values.appraisal) {
     const m = validateMoney(r.answer, pages, d.kind as "quote" | "term_sheet" | "appraisal");
     console.log(JSON.stringify(m, null, 1));

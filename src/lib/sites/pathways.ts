@@ -21,7 +21,7 @@ import type { RulePack } from "../rules/types.ts";
 import { adoptedOf, EVIDENCE_SALES, evaluationBasis, type Adopted } from "./adopted.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
-import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
+import { lmrOf, readCertificate, readFacts, readPole, type CertificateFinding } from "./facts.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
 import { appraisalSupports, elasticityFrom, priceBase } from "./sale-price.ts";
@@ -216,11 +216,23 @@ export function openMeasures(bundle: SiteBundle): { item: string; check: string 
 }
 
 /** The council's own checks before an offer, anything to measure first. */
-export function councilChecks(bundle: SiteBundle): { council: string; checks: { item: string; answeredBy: string }[] } | null {
+export type CouncilCheck = { item: string; answeredBy: string; byda?: { asset: "pole"; withinM: number }; answer?: string; done?: boolean };
+
+/** What a person recorded for a check a BYDA plan can help with (D4). A pole that's there is settled once it's allowed for. */
+function poleAnswer(bundle: SiteBundle): Pick<CouncilCheck, "answer" | "done"> {
+  const p = readPole(bundle.site);
+  if (!p) return {};
+  const when = p.date ? `, checked ${p.date}` : "";
+  if (p.answer === "no") return { answer: `No pole${when}`, done: true };
+  if (p.answer === "yes") return { answer: `Pole there${when}${p.allowed ? ": allowed for" : ": not allowed for yet"}`, done: p.allowed };
+  return { answer: `Not known${when}` };
+}
+
+export function councilChecks(bundle: SiteBundle): { council: string; checks: CouncilCheck[] } | null {
   const pack = coveringPack(pathwayInputs(bundle));
   if (!pack?.priorChecks?.length) return null;
   const measures = openMeasures(bundle).map((m) => ({ item: m.item, answeredBy: `A survey or site measure. Record it under "${m.check}" on Site and planning` }));
-  return { council: pack.name, checks: [...measures, ...pack.priorChecks] };
+  return { council: pack.name, checks: [...measures, ...pack.priorChecks.map((c): CouncilCheck => (c.byda ? { ...c, ...poleAnswer(bundle) } : c))] };
 }
 
 /** Below this, a difference in the levy isn't worth a flag (A$). */

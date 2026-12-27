@@ -51,7 +51,7 @@ export function DocumentRows({ siteId, groups, editable, available }: { siteId: 
  * One money section's uploads (C2a): its documents and an upload, with no
  * heading of its own. Reading a document shows its review and Apply.
  */
-export function DocumentList({ siteId, group, editable, available }: { siteId: string; group: DocumentGroup; editable: boolean; available: boolean }) {
+export function DocumentList({ siteId, group, editable, available, multiple = false }: { siteId: string; group: DocumentGroup; editable: boolean; available: boolean; /** Several files at once, and one button to read them all (D4). */ multiple?: boolean }) {
   const router = useRouter();
   const reading = group.documents.some((d) => d.state === "reading");
   useEffect(() => {
@@ -68,10 +68,58 @@ export function DocumentList({ siteId, group, editable, available }: { siteId: s
           ))}
         </ul>
       )}
+      {multiple && editable && available && <ReadAll siteId={siteId} documents={group.documents} />}
       {group.kinds.includes("quote") && group.documents.some((d) => d.kind === "quote" && d.state === "unread") && (
         <p className="text-sm text-olive/75">A quote not read yet shows under each kind of quote; once read, it shows under the one it&apos;s for.</p>
       )}
-      {editable && <Upload siteId={siteId} kinds={group.kinds} idSuffix={group.key} />}
+      {editable && <Upload siteId={siteId} kinds={group.kinds} idSuffix={group.key} multiple={multiple} />}
+    </div>
+  );
+}
+
+/** Reads run side by side, two at most, so one enquiry doesn't hold the whole month's budget at once. */
+const AT_ONCE = 2;
+
+function ReadAll({ siteId, documents }: { siteId: string; documents: DocumentView[] }) {
+  const router = useRouter();
+  const [queue, setQueue] = useState<string[] | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const starting = useRef(false);
+  const waiting = documents.filter((d) => d.state === "unread" && d.file);
+  const reading = documents.filter((d) => d.state === "reading").length;
+  const next = queue?.find((id) => waiting.some((d) => d.id === id));
+  useEffect(() => {
+    if (!next || reading >= AT_ONCE || starting.current) return;
+    starting.current = true;
+    void readDocumentAction(siteId, next, "")
+      .catch(() => ({ ok: false as const, error: "Something went wrong. Try again." }))
+      .then((r) => {
+        starting.current = false;
+        setQueue((q) => q?.filter((id) => id !== next) ?? null);
+        if (!r.ok) setProblems((p) => [...p, r.error]);
+        router.refresh();
+      });
+  }, [next, reading, siteId, router]);
+  const left = queue?.filter((id) => waiting.some((d) => d.id === id)).length ?? 0;
+  if (waiting.length < 2 && !left && !problems.length) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      {left > 0 ? (
+        <p role="status">{left} still to start. Keep this page open until they have.</p>
+      ) : (
+        waiting.length > 1 && (
+          <button type="button" className={buttonClass.primary} onClick={() => (setProblems([]), setQueue(waiting.map((d) => d.id)))}>
+            Read all {waiting.length} with Claude
+          </button>
+        )
+      )}
+      {problems.length > 0 && (
+        <Notice tone="error">
+          <p>
+            {problems.length === 1 ? "One file wasn't read" : `${problems.length} files weren't read`}: {[...new Set(problems)].join(" ")}
+          </p>
+        </Notice>
+      )}
     </div>
   );
 }
@@ -122,7 +170,7 @@ function Document({ siteId, d, editable, available }: { siteId: string; d: Docum
           </button>
           <p className="basis-full text-olive/75">
             {available
-              ? "Uses this month's research budget: an estimated A$1 or less for a certificate, A$2–3 for a contract. Leave out pages with personal details you don't need read."
+              ? `Uses this month's research budget: ${d.kind === "byda" ? "an estimated A$0.20–0.40 a file. Plan pages are also read as sharper images" : "an estimated A$1 or less for a certificate, A$2–3 for a contract"}. Leave out pages with personal details you don't need read.`
               : "Reading documents isn't set up on this server."}
           </p>
         </div>
@@ -178,7 +226,7 @@ function Document({ siteId, d, editable, available }: { siteId: string; d: Docum
   );
 }
 
-function Upload({ siteId, kinds, idSuffix }: { siteId: string; kinds: DocumentKind[]; idSuffix?: string }) {
+function Upload({ siteId, kinds, idSuffix, multiple = false }: { siteId: string; kinds: DocumentKind[]; idSuffix?: string; multiple?: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<DocumentKind>(kinds[0]);
@@ -197,14 +245,21 @@ function Upload({ siteId, kinds, idSuffix }: { siteId: string; kinds: DocumentKi
     return end.ok ? null : put?.ok ? end.error : "The upload didn't finish. Try again.";
   };
 
-  const choose = async (file: File | undefined) => {
-    if (!file) return;
+  // One file failing doesn't stop the rest. The person picked them, so their names can be shown here; they're never sent or kept.
+  const choose = async (files: File[]) => {
+    if (!files.length) return;
     setBusy(true);
     setMessage(null);
-    const error = await send(file).catch(() => "The upload didn't finish. Try again.");
+    const failed: string[] = [];
+    for (const file of files) {
+      const error = await send(file).catch(() => "The upload didn't finish. Try again.");
+      if (error) failed.push(files.length > 1 ? `${file.name}: ${error}` : error);
+    }
     if (input.current) input.current.value = "";
     setBusy(false);
-    setMessage(error ? { tone: "error", text: error } : { tone: "success", text: "Uploaded. Nothing has been read yet." });
+    const sent = files.length - failed.length;
+    const done = files.length > 1 ? `${sent} of ${files.length} uploaded.` : "Uploaded.";
+    setMessage(failed.length ? { tone: "error", text: [...(files.length > 1 ? [done] : []), ...failed].join(" ") } : { tone: "success", text: `${done} Nothing has been read yet.` });
     router.refresh();
   };
 
@@ -224,15 +279,16 @@ function Upload({ siteId, kinds, idSuffix }: { siteId: string; kinds: DocumentKi
           </label>
         )}
         <label htmlFor={id} className="space-y-1 text-sm">
-          <span className="block font-medium">Upload a PDF (up to 20 MB) or PNG/JPG (up to 7 MB)</span>
+          <span className="block font-medium">{multiple ? "Upload the PDFs (up to 20 MB each) or PNG/JPGs (up to 7 MB each), all at once" : "Upload a PDF (up to 20 MB) or PNG/JPG (up to 7 MB)"}</span>
           <input
             ref={input}
             id={id}
             type="file"
+            multiple={multiple}
             accept="application/pdf,image/png,image/jpeg"
             disabled={busy}
             className="min-h-11 max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border-2 file:border-olive file:bg-transparent file:px-4 file:font-medium"
-            onChange={(e) => void choose(e.target.files?.[0])}
+            onChange={(e) => void choose([...(e.target.files ?? [])])}
           />
         </label>
       </div>

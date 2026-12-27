@@ -89,7 +89,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      distance, flags, sale plans), dedupe (same-sale matching, merges), locate (placing a sale), suburbs (nearby suburbs).
 │     │                      client.server.ts (server-only: the SDK and ANTHROPIC_API_KEY); test-claude.ts (replay)
 │     ├─ documents/          Reading uploaded documents (C1). Pure + tested: files (limits, real type, pages), pdf (pdf-lib),
-│     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate, money (C2a: quotes, term sheets, reports);
+│     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate, money (C2a: quotes, term sheets, reports), services (D4: BYDA responses), render (D4: plan pages as images);
 │     │                      test-documents.ts (made-up answers)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
@@ -119,7 +119,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…"), pathway-history and permission-meta (D3);
 │     │                      document-review (findings against the site, what Apply writes), documents-view; document-run.ts,
 │     │                      document-files.ts (C1, tested against staging); pure + tested: contributions, quotes, lender (C2a);
-│     │                      money-run.ts (C2a and appraisal saves, tested against staging); sale-price (D2, pure + tested); offer, offer-conditions, offer-risks, offer-pack, pack-pdf (C3, pure + tested), offer-run.ts;
+│     │                      money-run.ts (C2a and appraisal saves, tested against staging); sale-price (D2, pure + tested); default-allowances and services (D4, pure + tested); offer, offer-conditions, offer-risks, offer-pack, pack-pdf (C3, pure + tested), offer-run.ts;
 │     │                      backfill-distances.ts (research sales' distances, tested against staging)
 │     └─ supabase/
 │        ├─ config.ts        reads public URL + publishable key (pure, tested)
@@ -164,7 +164,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
   - Read them with `siteAllowances(bundle)`; pass them to the engine only through `withRisk(inputs, checks)`. Never write them into `mApprove`, `mBuild` or a cost input: adopting a pathway would overwrite them.
   - Defaults, phases and hints are in `risk.ts`. Planning exclusions (acid sulfate Class 1–2 and CDC) stay in the rule packs.
   - A lookup or research finding never replaces an Issue: accepting it adds to the note.
-  - To resolve items `flags:allowance:<item>` (`ALLOWANCE_ITEM`) never block a gate. **Package C:** the offer pack lists every allowance not yet firmed up as a due-diligence condition.
+  - **An allowance closes its item** (owner, 27 Dec 2026): `flags:allowance:<item>` (`ALLOWANCE_ITEM`) is always in `resolve.checkLater`, never `resolve.items`, blocks no gate, and is a due-diligence condition in the offer pack. It has no `check_later` entry and comes off only with `firm`. "Allow for it" with no figures is saved as "Needs review".
 - **Site area and frontage** have their own Confirmed flags (`sites.site_area_accepted` / `frontage_accepted`, 4b-3), fed into `site.unconfirmed` by `unconfirmedKeys`. Changing any confirmable value in the app (site area, frontage, a control) unticks its box; the user re-ticks it. Both start unconfirmed on a new site.
 - **Confirmed on arrival (D1):** the lookup's own zone, LEP, Lot/DP, Lot Size Map, height and FSR arrive confirmed (`planningProposals`, `confirmed`), and confirm an unticked value that agrees. A number whose proposal carries a note about another clause stays unconfirmed (owner, 27 Dec 2026). Site area, frontage, location, site type, hazards and anything from research never do.
 - **Site name (D1):** no separate field on New site. `sites.name` is the address, and follows it, unless a nickname was set (`nicknameOf`). `lot_dp` is never typed or ticked in the app: only a lookup or an applied document writes it.
@@ -327,6 +327,16 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Deleting a site** removes its files first (`removeSiteFiles`); if that fails the site stays. Never delete `sites` rows any other way once files exist. Files on sites Not proceeding for 90 days are offered for removal, never removed automatically.
 - **Storage:** Supabase's 1 GB is shared across the Supabase organisation (production, staging and `reo-portal-dev`). The Admin line counts this project only; the total is in the Supabase dashboard under Usage.
 
+## Services and easements (Package D4)
+
+- **Default allowances** (`default-allowances.ts`, `organisations.defaults.allowances`, Admin → Settings) only pre-fill a choice a person saves. Never hard-code an allowance figure, and never pre-fill where the cost is the decision (`needsCost`: medium flood hazard, a major asset in the site).
+- **BYDA files** (kind `byda`) are read one run per file with `SERVICES_PROMPT` (bump `SERVICES_PROMPT_VERSION`), checked by `validateServices` into ordinary findings (topic `utility`, with `asset`), and applied through `applyReview` like any document. `affectsSite` decides which bear on the checklist; the rest are information. Nothing found never clears the item, and a BYDA response never fills the Lot/DP.
+- **Never a measured distance**, only one printed in the quote. **Never a person or a reference number** (`stripEnquirer`); asset owners' business names stay.
+- **Plan pages** are drawn by `render.ts` (`@hyzyla/pdfium`, WebAssembly), loaded only for `byda`. `next.config.ts` keeps it out of the bundle and traces its `.wasm` for the Prior to offer page: a new page that reads BYDA files needs adding there.
+- **A blank checklist item** can be checked later (`blankCheckItem`, D4): stored as no status plus a `check_later` entry. The engine counts "Needs review" as answered, so accepting one blanks it and keeps the note.
+- **The council's pole check:** `priorChecks[].byda` in a pack; the answer is `facts.services` (`planPole`), written only by `savePole`. A reading suggests Yes only from a printed distance and never suggests No. `councilChecks` marks it `done`, which drops its offer condition.
+- The checklist key stays `"Dial Before You Dig"`; show it through `checkLabel`.
+
 ## Money on Prior to offer (Package C2a)
 
 - **Contributions** (`contributions.ts`): `scenarios.contributions` holds the itemised list; saving writes its total (bonds left out) to `inputs.contrib`, the only thing the engine reads. HPC numbers live in `src/lib/rules/data/hpc.json`, never in code. The list's HPC follows the pathway (`hpcBasis`): the lot rate for any Torrens subdivision (adopted pathway or Torrens product), the medium-density rate only for a dual occupancy without subdivision; strata and community take the lot rate until the owner decides. Always VERIFY, with the other rate a click away. The packs' `hpc` stays $13,000 until the owner approves a change (it moves RLVs and the pathway benchmark).
@@ -389,7 +399,7 @@ npm run dev                    # http://localhost:3000
 | `npm run bootstrap:admin -- --env <file> --project <ref> --email <addr>` | first Admin only (done on staging and production); refuses once the org has an Admin |
 | `npm run import:sites -- --env <file> --project <ref> --owner-email <addr> [--apply]` | one-off import from git-ignored `docs/import/`; dry run unless `--apply`; skips sites already imported |
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
-| `npm run live:document -- --confirm-spend [--money \| --flood \| --appraisal]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate; with `--appraisal`, an appraisal and a valuation) with Claude, using the staging key; only with the owner's go-ahead |
+| `npm run live:document -- --confirm-spend [--money \| --flood \| --appraisal \| --byda]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate; with `--appraisal`, an appraisal and a valuation; with `--byda`, three BYDA responses) with Claude, using the staging key; only with the owner's go-ahead |
 | `npm run seed:precedents -- --env <file> --project <ref> [--apply]` | adds the reviewed precedents in `docs/research/precedents/seed.json` to the JAC Projects org, skipping DA numbers on file; dry run unless `--apply`. Apply only with the owner's approval |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
@@ -413,6 +423,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package D4 (branch `package-d4-services`):** migration `20261227220000_d4_services` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 8; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --byda`, stops at A$3) ran on 27 Dec 2026 with the owner's go-ahead: A$0.29, 14 of 14 facts right on made-up plans, no personal details back. Running it again needs the owner's go-ahead.
 - **Package D3 (branch `package-d3-planning-outputs`):** migration `20261227180000_d3_pathway_history` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 7; no recalculation or backfill. Schedule 11's text is needed to confirm the light rail stations in `lmr-stations.json`, and Schedule 12's to check s 164(k).
 - **Package D2 (branch `package-d2-sale-price`):** migration `20261227140000_d2_sale_price` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). `LIST_VERSION` 5; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --appraisal`) ran on 27 Dec 2026 with the owner's go-ahead: A$0.06, 12 of 13 facts right, the miss fixed in our check (13 of 13 on the saved answer). Running it again needs the owner's go-ahead.
 - **Package D1 (branch `package-d1-flow`):** migration `20261227100000_d1_check_later` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). Merged and live (PR #36). `LIST_VERSION` 4; no recalculation or backfill.

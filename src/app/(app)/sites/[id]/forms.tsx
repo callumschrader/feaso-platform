@@ -38,6 +38,10 @@ import Link from "next/link";
 import { draftValue, saleItemIds } from "@/lib/sites/rows";
 import { CONTROL_UNITS } from "./control-units";
 import { IssueFields } from "./issue-fields";
+import { CheckLaterBlank } from "./check-later";
+import { BydaHint, checkLabel } from "./services-hint";
+import { prefillFor, readDefaultAllowances, SERVICES_ITEM } from "@/lib/sites/default-allowances";
+import { BYDA_ITEM } from "@/lib/sites/services";
 import { RiskAllowanceRows } from "./risk-rows";
 import { RowConfirm, RowGroup, RowNote, RowNumber, RowSelect, RowSource, RowText, ValueRow } from "./value-row";
 
@@ -825,6 +829,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const scen = useFields({ proposedHeight: str(inputs.proposedHeight ?? (bundle.scenario?.inputs as Record<string, unknown> | null)?.proposedHeight ?? 8.5), gfaEach: str(inputs.gfaEach) });
   const startChecks = readChecks(s.checks);
   const [checks, setChecks] = useState(startChecks);
+  const allowanceDefaults = readDefaultAllowances(bundle.orgDefaults);
   // Site facts (pathway engine P1): Confirmed ticks, the LMR viewer's answer, where site area and frontage came from.
   const facts = readFacts(s.facts);
   const lmr = lmrOf(s);
@@ -1170,12 +1175,15 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
             const c = checks[item];
             const id = `check-${group.length}-${i}`;
             const m = meta.checks[item];
+            const prefill = prefillFor(allowanceDefaults, item);
             const setItem = (patch: Partial<ChecklistEntry>) => {
               const was = { s: c?.s ?? "", n: c?.n ?? "" };
               let entry: ChecklistEntry = { ...c, ...was, ...patch };
               if (entry.s !== "Issue") entry = { s: entry.s, n: entry.n };
               // A newly marked Issue starts at the item's usual choice; changing one from before the two choices makes it a deal-breaker.
               else if (!entry.sev) entry.sev = was.s === "Issue" ? "stop" : defaultSeverity(item);
+              // A new allowance starts from the organisation's default (D4); a person still saves it.
+              if (was.s !== "Issue" && entry.sev === "allow" && prefill) entry = { ...entry, n: entry.n || prefill.from, cost: prefill.cost, months: prefill.months, phase: prefill.phase };
               if (entry.sev === "allow") entry.phase ??= defaultPhase(item);
               else entry = { s: entry.s, n: entry.n, ...(entry.sev ? { sev: entry.sev } : {}) };
               const next = { ...checks, [item]: entry };
@@ -1188,18 +1196,20 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
                 key={item}
                 id={checkAnchor(item)}
                 fields={[`check:${item}`]}
-                label={item}
+                label={checkLabel(item)}
                 value={checkText(c) || <span className="font-normal text-olive/60">Not checked</span>}
                 changed={JSON.stringify(c ?? null) !== JSON.stringify(startChecks[item] ?? null) || (!!m && ticks.changed(`c.${item}`))}
                 confirmed={m ? ticks.values[`c.${item}`] === "yes" : undefined}
               >
                 {m && <RowSource source={m.source} url={m.sourceUrl} />}
+                {(item === SERVICES_ITEM || item === BYDA_ITEM) && <BydaHint siteId={s.id} />}
                 <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
                   <RowSelect id={id} label="Status" value={c?.s ?? ""} options={CHECK_STATUSES.map((st) => [st, st || "Not checked"] as const)} onChange={(v) => setItem({ s: v })} />
                   <RowText id={`${id}-note`} label="Note" value={c?.n ?? ""} onChange={(v) => setItem({ n: v })} />
                 </div>
-                {c?.s === "Issue" && <IssueFields id={id} item={item} entry={c} onChange={setItem} />}
+                {c?.s === "Issue" && <IssueFields id={id} item={item} entry={c} prefill={prefill} onChange={setItem} />}
                 {m && <RowConfirm id={`${id}-ok`} checked={ticks.values[`c.${item}`] === "yes"} onChange={(on) => tick(`c.${item}`, on)} />}
+                <CheckLaterBlank bundle={bundle} item={item} />
               </ValueRow>
             );
           })}
