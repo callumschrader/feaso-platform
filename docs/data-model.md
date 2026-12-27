@@ -256,7 +256,7 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
 
 ### pathway_history (Package D3)
-Migration `20261227180000_d3_pathway_history`: applied to **staging only** (27 Dec 2026, with the owner's approval); production waits for approval. Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
+Migration `20261227180000_d3_pathway_history`: applied to staging and production (27 Dec 2026, both with the owner's approval). Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
 | Column | Type | Notes |
 | --- | --- | --- |
 | id, org_id, site_id, created_at, created_by | | deleted with the site |

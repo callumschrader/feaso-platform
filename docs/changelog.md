@@ -19,7 +19,7 @@ Plan approved 27 Dec 2026 with the owner's corrections from the Housing SEPP Cha
   - **Options table:** total and per-dwelling floor area beside each RLV, the largest marked. Still ranked by RLV.
   - **Saved permissibility answers** from before D3, and overrides, show the app's own beside them: "App: Permitted via s 166, unconfirmed – agrees". Nothing is overwritten.
   - **On existing sites** (old and new code on the same data, read-only): no verdict, margin or To resolve count moves. 6 Brook Street (both), 59 Neville and 107 Malakoff Streets (staging) are now ranked. 10 Cary Street (production): its two closest options swap places, still too close to call; the comparison now scales from its own price.
-- **Migration** `20261227180000_d3_pathway_history` (`pathway_history`): applied to staging only (27 Dec 2026, with the owner's approval). **It must be on production before this is merged:** every site page reads the table.
+- **Migration** `20261227180000_d3_pathway_history` (`pathway_history`): applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's).
 
 ## Package D2: sale price (27 Dec 2026, branch `package-d2-sale-price`)
 
