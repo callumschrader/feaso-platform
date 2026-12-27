@@ -14,7 +14,7 @@ Plan approved 27 Dec 2026 with two answers from the owner (`docs/plans/package-d
 - **Randwick's power pole check** can be answered Yes, No or Not known. The plans suggest; a person answers. No, or Yes with an allowance, settles the check and its offer condition.
 - **Before and after** (old and new code on the same data, read-only; 7 staging and 4 production sites): no verdict, margin, max offer, request hash, ranking or gate moves. To resolve falls at 10 Cary Street only: 5 → 3 on production, 3 → 2 on staging.
 - **Migration** `20261227220000_d4_services` (document kind `byda`, 40 files per site, `sites.facts` key `services`): applied to staging (27 Dec 2026, with the owner's approval). Production waits for approval.
-- **Live check** `live:document -- --confirm-spend --byda` (three made-up files, stops at A$3): not run; needs the owner's go-ahead.
+- **Live check** `live:document -- --confirm-spend --byda` (three made-up files, stops at A$3) ran on 27 Dec 2026 with the owner's go-ahead: A$0.29 (US$0.184), Opus 5.5, no repair, 14 of 14 facts right, no personal details or reference numbers back. The plans were simple drawings; no real BYDA plan has been read yet. Running it again needs the owner's go-ahead.
 
 ## Package D3: planning outputs (27 Dec 2026, branch `package-d3-planning-outputs`)
 
