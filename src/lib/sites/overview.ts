@@ -10,6 +10,7 @@ import { money, monthsText } from "./format.ts";
 import { pathwayEvaluation, pathwayLines } from "./pathways.ts";
 import { fsrOptions, fsrText } from "./planning-view.ts";
 import type { StoredResults } from "./results.ts";
+import { priceOverrideOf, requestPrice } from "./sale-price.ts";
 import type { SiteBundle } from "./types.ts";
 
 export type SectionKey = "planning" | "product" | "sales" | "costs" | "finance" | "research";
@@ -66,11 +67,12 @@ export function sectionSummaries(bundle: SiteBundle, inputs: Record<string, unkn
       : join([str("beds") && `2 × ${str("beds")} bed`, str("type"), str("title"), str("quality")]);
 
   const included = bundle.sales.filter((x) => x.included).length;
-  const override = num(inputs.priceOverride);
+  const override = priceOverrideOf(bundle.scenario);
+  const scaled = requestPrice(bundle);
   const sales = join([
     `${bundle.sales.length} ${bundle.sales.length === 1 ? "comparable" : "comparables"}`,
     `${included} used in price`,
-    override ? `price set at ${money(override)} each` : null,
+    override ? `price set at ${money(override)} each` : scaled ? `median-adjusted price ${money(scaled)} each` : null,
   ]);
 
   const allowances = siteAllowances(bundle);

@@ -14,6 +14,7 @@ import { allowanceText, money, monthsText, pct } from "./format.ts";
 import { appliedTerms, coreOf, termsFlags } from "./lender.ts";
 import { cleanText, offerPrices, readOffer } from "./offer.ts";
 import { documentReviewed, isDealBreaker, NEEDS_REVIEW, titleFindings } from "./offer-conditions.ts";
+import { appraisalSupports } from "./sale-price.ts";
 import { confirmedSalesInPrice, hasPriceOverride } from "./price-evidence.ts";
 import type { StoredResults } from "./results.ts";
 import type { Severity } from "./risks.ts";
@@ -114,15 +115,16 @@ export function offerRisks(bundle: SiteBundle, results: StoredResults | null, re
     );
     const n = confirmedSalesInPrice(bundle);
     const low = calc(core, { pf: 1 - PRICE_FALL });
+    const appraised = appraisalSupports(bundle);
     const thin = priceNeedsEvidence(bundle) !== null;
     add(
       {
         key: "price",
-        severity: n === 0 ? "HIGH" : n < MIN_EVIDENCE || thin ? "MEDIUM" : "LOW",
+        severity: appraised ? "LOW" : n === 0 ? "HIGH" : n < MIN_EVIDENCE || thin ? "MEDIUM" : "LOW",
         title: "Sale prices lower than modelled",
-        detail: `${n} confirmed ${n === 1 ? "sale" : "sales"} in the price${hasPriceOverride(bundle) ? "; the price is set by hand" : ""}${thin ? "; too few are close to the adopted floor area" : ""}`,
+        detail: `${n} confirmed ${n === 1 ? "sale" : "sales"} in the price${hasPriceOverride(bundle) ? "; the price is set by hand" : ""}${thin ? "; too few are close to the adopted floor area" : ""}${appraised ? "; an appraisal supports it" : ""}`,
         effect: `Prices ${PRICE_FALL * 100}% lower: profit down ${money(base.profit - low.profit)}, margin ${pct(low.marginOnCost)}`,
-        mitigation: n < MIN_EVIDENCE || thin ? "Confirm more recent sales of similar new homes, or get an agent's appraisal" : "Check new sales again before exchange",
+        mitigation: !appraised && (n < MIN_EVIDENCE || thin) ? "Confirm more recent sales of similar new homes, or get an agent's appraisal" : "Check new sales again before exchange",
       },
       base.profit - low.profit,
     );

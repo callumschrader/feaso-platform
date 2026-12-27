@@ -21,10 +21,12 @@
 import { allowanceOf } from "../engine/core/risk.ts";
 import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
-import { assumedGfa, configForSite, priceNeedsEvidence } from "./adopted.ts";
+import { adoptedOf, assumedGfa, configForSite } from "./adopted.ts";
 import { isPolicyItem, mapAnswer, notCleared, POLICY_TOPICS, type PolicyTopic } from "./certificate-policy.ts";
-import { canCheckLater, isCheckLater } from "./check-later.ts";
+import { canCheckLater, isCheckLater, PRICE_EVIDENCE_ITEM } from "./check-later.ts";
 import { devTypeOf } from "./dev-types.ts";
+import { evidenceNeeded } from "./price-evidence.ts";
+import { APPRAISAL_LABELS, appraisalStale, readAppraisal } from "./sale-price.ts";
 import { blankControls, controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readCertificate, readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
@@ -41,7 +43,7 @@ import { KIND_LABELS } from "../documents/files.ts";
 import { contributionFlags, readContributions } from "./contributions.ts";
 import { termsFlags } from "./lender.ts";
 import { quoteFlags } from "./quotes.ts";
-import { sydneyDay } from "../rules/label.ts";
+import { dayText, sydneyDay } from "../rules/label.ts";
 import { documentHref, fieldHref, fullHref, planningHref, priorHref, quickHref, researchHref } from "./routes.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -82,8 +84,9 @@ export type ToResolve = {
 /** The To resolve field of the pathway assessment (not "pathway", which is the approval pathway). */
 export const PATHWAY_FIELD = "pathwayOptions";
 
-/** The adopted product's price has no sales behind it (P4): holds the `full.sales` gate item. */
-export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
+export { PRICE_EVIDENCE_ITEM };
+/** The appraisal behind the price is over 3 months old (D2). Never blocks a gate (owner, 27 Dec 2026). */
+export const STALE_APPRAISAL_ITEM = "flags:appraisal:stale";
 
 /** The field of document findings waiting for review (C1): on Prior to offer, not a full feasibility step or gate. */
 export const DOCUMENTS_FIELD = "documents";
@@ -303,9 +306,11 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   }
   // Viewers can't see licensed sales, so the saved result's own test answers for them.
   const tested = results?.standards?.find((t) => t.id === PRICE_TEST);
-  const needs = results?.standards && !bundle.planning ? (tested ? gfaOf(bundle) : null) : priceNeedsEvidence(bundle);
-  if (needs !== null) {
-    const text = `Price for the adopted product (≈${Math.round(needs)} m²) needs sales evidence`;
+  const unseen = bundle.limited === true && !!results?.standards;
+  const gfaNow = gfaOf(bundle);
+  // Without an adopted pathway, only once Full feasibility has started: the Quick screen has nowhere to add sales.
+  const text = unseen ? (tested && gfaNow !== null ? `Price for the adopted product (≈${Math.round(gfaNow)} m²) needs sales evidence` : null) : adoptedOf(bundle) || (mode === "full" && !bundle.limited) ? evidenceNeeded(bundle) : null;
+  if (text !== null) {
     add({ id: PRICE_EVIDENCE_ITEM, group: "unconfirmed", field: "sales", text, status: "Unconfirmed", href: fullHref(id, "sales", "exit-priceOverride") });
   }
 
@@ -345,6 +350,12 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
           ? { field: "purchase", href: fieldHref(id, mode, "purchase") }
           : { field: "sales", href: fullHref(id, "sales", "exit-scenario") };
     add({ id: `flags:${f.slice(0, 24)}`, group: "flags", ...where, text: f, status: "Flag" });
+  }
+
+  const appraisal = readAppraisal(bundle.scenario?.appraisal);
+  if (appraisal && appraisalStale(appraisal, opts.today ?? sydneyDay(new Date()))) {
+    const what = APPRAISAL_LABELS[appraisal.kind];
+    add({ id: STALE_APPRAISAL_ITEM, group: "flags", field: "sales", text: `${what} issued ${dayText(appraisal.issued)}: over 3 months old, ask for an update`, short: `${what} — over 3 months old`, status: "Flag", href: fullHref(id, "sales", "appraisal") });
   }
 
   // An itemised list (C2a) has its own flags, so the adopted pathway's levy check stands aside.

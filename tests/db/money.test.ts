@@ -4,12 +4,12 @@
  * and who may read or change them.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { QUOTE_ANSWER, TERMS_ANSWER } from "@/lib/documents/test-documents";
+import { APPRAISAL_ANSWER, QUOTE_ANSWER, TERMS_ANSWER } from "@/lib/documents/test-documents";
 import type { StepDocument } from "@/lib/sites/document-review";
 import { executeRead, startRead } from "@/lib/sites/document-run";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
-import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms } from "@/lib/sites/money-run";
+import { applyAppraisal, applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, removeAppraisal, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms } from "@/lib/sites/money-run";
 import { draftOfQuote, readApplied } from "@/lib/sites/quotes";
 import { draftOf } from "@/lib/sites/lender";
 import { readContributions } from "@/lib/sites/contributions";
@@ -121,7 +121,7 @@ describe("lender terms", () => {
 });
 
 describe("readings", () => {
-  const read = async (answer: unknown, kind: "quote" | "term_sheet") => {
+  const read = async (answer: unknown, kind: "quote" | "term_sheet" | "appraisal") => {
     const u = await upload(db(), me(), site, await blankPdf(2), kind);
     if (!u.ok) throw new Error(u.error);
     const r = await startRead(db(), w.admin, count, me(), site, u.documentId!, "");
@@ -147,6 +147,22 @@ describe("readings", () => {
     expect(s.money?.quote?.contractor).toBe("Made-Up Demolitions Pty Ltd [removed]");
     // A reading is applied once.
     expect((await applyQuote(db(), me(), site, await token(), { draft, runId })).ok).toBe(false);
+  });
+
+  it("an appraisal is applied as evidence: the price and the request stay, Viewers see figures only, and it comes off again (D2)", async () => {
+    const start = await hash();
+    const runId = await read(APPRAISAL_ANSWER, "appraisal");
+    expect(JSON.stringify(await step(runId))).not.toMatch(/Testperson|0400 111 222|Made-Up Realty/);
+    const request = { runId, kind: "agent", value: 2_600_000, low: 2_500_000, high: 2_700_000, gfa: 190, issued: "2026-12-01" };
+    expect(await applyAppraisal(db(), me(), site, await token(), { ...request, issued: null })).toMatchObject({ ok: false, errors: [expect.stringMatching(/^Date/)] });
+    expect((await applyAppraisal(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), site, await token(), request)).ok).toBe(false);
+    expect(await applyAppraisal(db(), me(), site, await token(), request)).toEqual({ ok: true });
+    expect(await hash()).toBe(start);
+    expect((await bundle()).scenario!.appraisal).toMatchObject({ kind: "agent", value: 2_600_000, productGfa: 180, runId, by: w.users.aAnalyst1.id });
+    expect((await step(runId)).review?.items[0].decision).toBe("applied");
+    expect((await applyAppraisal(db(), me(), site, await token(), request)).ok).toBe(false);
+    expect(await removeAppraisal(db(), me(), site, await token())).toEqual({ ok: true });
+    expect((await bundle()).scenario!.appraisal).toBeNull();
   });
 
   it("a term sheet keeps the lender's name; setting it aside changes nothing", async () => {

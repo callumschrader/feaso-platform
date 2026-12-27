@@ -1,3 +1,7 @@
+import { withCheckLater } from "./check-later";
+import { buildEngineRequest } from "./engine-request";
+import { requestHash } from "./results";
+import { PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM } from "./to-resolve";
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
@@ -42,6 +46,7 @@ const evaluated = (options: PathwayOption[], ranking: string[] = [], unranked: s
   state: "evaluated",
   options,
   ranking,
+  close: [],
   unlocks: [],
   unranked,
   priceBasis: "",
@@ -277,13 +282,39 @@ describe("the full gate", () => {
     b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 0 } as never };
     expect(confirmedSalesInPrice(b)).toBe(2);
     let s = item(gatesOf(b), "full", "full.sales");
-    expect(s).toMatchObject({ state: "open", detail: "2 confirmed sales in the price", waiveBlocked: expect.stringMatching(/price override/) });
+    expect(s).toMatchObject({ state: "open", waiveBlocked: expect.stringMatching(/enter your own price/) });
     b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 1_900_000 } as never };
     s = item(gatesOf(b), "full", "full.sales");
     expect(s).toMatchObject({ state: "open", waiveBlocked: null });
     expect(s.detail).toMatch(/a price override is set/);
     b.site = { ...b.site, gate_waivers: { "full.sales": { reason: "Agent's appraisal", by: "u", at: AT } } };
     expect(item(gatesOf(b), "full", "full.sales").state).toBe("waived");
+  });
+
+  it("sales evidence closes three ways (D2): 3 confirmed sales, an appraisal, or check later", () => {
+    const b = ready();
+    expect(item(gatesOf(b), "full", "full.sales").state).toBe("done");
+    b.sales = b.sales.slice(0, 1);
+    b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 1_900_000 } as never };
+    const open = gatesOf(b);
+    expect(item(open, "full", "full.sales").state).toBe("open");
+    const evidence = open.resolve.items.find((i) => i.id === PRICE_EVIDENCE_ITEM)!;
+    expect(evidence.text).toBe("Sale price needs evidence: 1 of 3 confirmed sales, and no appraisal that supports it");
+
+    const gfa = (b.scenario!.inputs as Record<string, number>).gfaEach;
+    const appraised = { ...b, scenario: { ...b.scenario!, appraisal: { kind: "agent", value: 1_950_000, low: null, high: null, gfa, productGfa: gfa, issued: "2020-01-01", runId: null, by: "u", at: AT } } } as typeof b;
+    const g = gatesOf(appraised);
+    expect(item(g, "full", "full.sales")).toMatchObject({ state: "done", detail: "An appraisal supports the price" });
+    // Old: flagged, holding nothing.
+    expect(g.resolve.items.find((i) => i.id === STALE_APPRAISAL_ITEM)).toMatchObject({ group: "flags" });
+    for (const k of ["quick", "full", "offer"] as const) expect(g.gates[k].items.flatMap((i) => i.items.map((x) => x.id))).not.toContain(STALE_APPRAISAL_ITEM);
+
+    const parked = { ...b, site: { ...b.site, check_later: withCheckLater(b, [], evidence, { by: "u", at: AT }) as never } };
+    expect(item(gatesOf(parked), "full", "full.sales")).toMatchObject({ state: "done", detail: "Accepted, to check later" });
+    expect(requestHash(buildEngineRequest(parked))).toBe(requestHash(buildEngineRequest(b)));
+    // Another price opens it again.
+    const moved = { ...parked, scenario: { ...parked.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 2_000_000 } as never } };
+    expect(item(gatesOf(moved), "full", "full.sales").state).toBe("open");
   });
 
   it("a possible duplicate among sales in the price is open", () => {

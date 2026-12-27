@@ -21,6 +21,18 @@ export function rankOptions(options: readonly PathwayOption[]): string[] {
   return out;
 }
 
+/** RLVs this close to the best one's are too close to call (owner, 27 Dec 2026). */
+export const CLOSE_BAND = 0.02;
+
+/** The best option and the ranked ones within 2% of its RLV; empty when nothing is that close. */
+export function closeCalls(options: readonly PathwayOption[], ranking: readonly string[]): string[] {
+  const of = (k: string) => rlv(options.find((o) => o.key === k)!);
+  if (!ranking.length) return [];
+  const top = of(ranking[0]);
+  const near = ranking.filter((k) => Math.abs(of(k) - top) <= Math.abs(top) * CLOSE_BAND);
+  return near.length > 1 ? near : [];
+}
+
 const total = (o: PathwayOption) => o.gfa.reduce((a, b) => a + b, 0);
 
 /** Options that would beat the best one if an unconfirmed measurement, or the LMR answer, came out right. */

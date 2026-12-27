@@ -93,10 +93,14 @@ export type ScenarioRow = {
   contributions?: Json;
   /** The term sheet the finance inputs came from (C2a); null = none applied. */
   lender_terms_id?: string | null;
+  /** Who chose the sale price, for what floor area and why (D2); see sale-price.ts. Null = never recorded. */
+  sale_price?: Json;
+  /** The appraisal or valuation applied as sales evidence (D2); null = none. */
+  appraisal?: Json;
   updated_at: string;
 };
 
-export const SCENARIO_COLUMNS = "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, results, contributions, lender_terms_id, updated_at";
+export const SCENARIO_COLUMNS = "id, site_id, name, dev_type, dev_pathway, mode, product, inputs, results, contributions, lender_terms_id, sale_price, appraisal, updated_at";
 
 export type SaleRow = {
   id: string;
@@ -292,6 +296,8 @@ export type SiteBundle = {
   research: ResearchRow | null;
   /** Latest finished planning lookup; null if none or not readable (Viewers). Optional so older fixtures still type-check. */
   planning?: PlanningRunRow | null;
+  /** Loaded for someone who can't read research or licensed sales (a Viewer): counts of sales can't be trusted. */
+  limited?: true;
   /** Latest Claude research run (5c-2), any state; null if none or not readable (Viewers). */
   researchRun?: ResearchRunRow | null;
   /** Every read of the site's documents (C1), newest first; missing or empty if none or not readable (Viewers). */

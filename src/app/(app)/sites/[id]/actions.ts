@@ -79,10 +79,10 @@ export async function setWaiverAction(siteId: string, token: string, item: strin
   return setWaiver(db, actor, str(siteId), str(token), str(item), reason === null ? null : str(reason));
 }
 
-/** Adopts a pathway option (P4). `reason`: null for the recommended one; required for any other. */
-export async function adoptPathwayAction(siteId: string, token: string, key: string, reason: string | null): Promise<SaveResult> {
+/** Adopts a pathway option (P4). `reason`: null for the recommended one or one too close to call; required for any other. The price stays unless `useAssumed` (D2). */
+export async function adoptPathwayAction(siteId: string, token: string, key: string, reason: string | null, useAssumed = false): Promise<SaveResult> {
   const { actor, db } = await context();
-  return adoptPathway(db, actor, str(siteId), str(token), str(key), reason === null ? null : str(reason));
+  return adoptPathway(db, actor, str(siteId), str(token), str(key), reason === null ? null : str(reason), new Date(), useAssumed === true);
 }
 
 /** Takes the adopted pathway back. */

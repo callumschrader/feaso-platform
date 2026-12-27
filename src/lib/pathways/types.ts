@@ -2,6 +2,7 @@
 import type { CoreInputs } from "../engine/core/types.ts";
 import type { SiteRoads } from "../rules/major-roads.ts";
 import type { Jurisdiction } from "../rules/resolve.ts";
+import type { PriceBase } from "./price.ts";
 import type { Measure, PathwayId, RouteId, RuleKind } from "../rules/types.ts";
 
 /** A measurement of the site, and whether someone has confirmed it. */
@@ -79,6 +80,8 @@ export type PathwayMoney = {
   core: CoreInputs | null;
   /** How price changes with floor area: price ∝ area^e. An assumption, never confirmed. */
   elasticity: number;
+  /** The price the comparison scales from, at the floor area it's really for (D2); null when none is known. */
+  base: PriceBase | null;
 };
 
 /**
@@ -127,7 +130,8 @@ export type OptionRules = {
 
 export type OptionState = "go" | "marginal" | "no-go" | "not-checked" | "not-available";
 
-export type OptionMoney = { price: number; pricePerM2: number; rlv: number; priceConfirmed: boolean };
+/** `price` and `rlv` are at the assumed price, scaled to the option's floor area for comparison only; `current` is the same option at the site's own price (D2). */
+export type OptionMoney = { price: number; pricePerM2: number; rlv: number; priceConfirmed: boolean; current: { price: number; rlv: number } | null };
 
 export type PathwayOption = {
   key: string;
@@ -163,6 +167,8 @@ export type PathwayEvaluation =
       options: PathwayOption[];
       /** Keys in order, best first. Empty when nothing can be ranked. */
       ranking: string[];
+      /** The best option and any within 2% of its RLV (D2): too close to call. Empty when none is. */
+      close: string[];
       unlocks: Unlock[];
       /** Why nothing is ranked, or null. */
       unranked: string | null;

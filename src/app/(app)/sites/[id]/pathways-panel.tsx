@@ -2,7 +2,7 @@ import { patternText } from "@/lib/sites/site-evidence";
 import { Note, Section } from "@/components/feaso/bits";
 import type { PathwayEvaluation, PathwayOption, TestResult } from "@/lib/pathways/types";
 import { money, moneyShort } from "@/lib/sites/format";
-import { bindingText, pathwayLines, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/pathways";
+import { bindingText, currentMoney, pathwayLines, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/pathways";
 
 /**
  * Every pathway and approval route, tested (pathway engine P3). The site
@@ -58,6 +58,7 @@ const ATTENTION: readonly TestResult[] = ["fail", "near", "variation"];
 
 function Option({ o, rank }: { o: PathwayOption; rank: number }) {
   const open = o.state !== "not-available";
+  const own = currentMoney(o);
   return (
     <details className="rounded-lg border-2 border-olive/10 bg-white/50 px-3 text-sm" data-option={o.key} data-state={o.state} data-rank={rank || undefined}>
       <summary className="min-h-11 cursor-pointer space-y-1 py-2">
@@ -71,7 +72,8 @@ function Option({ o, rank }: { o: PathwayOption; rank: number }) {
         {open && (
           <span className="block tabular-nums">
             {o.gfa.length ? `${o.gfa.length === 2 && o.gfa[0] === o.gfa[1] ? `2 × ${o.gfa[0]}` : o.gfa.join(" + ")} m²` : "Floor area not known"}
-            {o.money && ` · ${moneyShort(o.money.price)} each (${money(o.money.pricePerM2)}/m²) · RLV ~${moneyShort(o.money.rlv)} (unconfirmed)`}
+            {o.money && ` · RLV ~${moneyShort(o.money.rlv)} at the assumed price, ${moneyShort(o.money.price)} each (${money(o.money.pricePerM2)}/m²; for comparison only, unconfirmed)`}
+            {own && <span data-testid="rlv-current">{` · RLV ~${moneyShort(own.rlv)} at your current price, ${moneyShort(own.price)} each`}</span>}
             {o.pathway === "dual_occ" && " · no RLV: one title can't be priced from single-dwelling sales"}
           </span>
         )}

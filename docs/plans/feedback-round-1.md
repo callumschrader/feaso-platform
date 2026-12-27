@@ -35,7 +35,9 @@ Findings (10 Cary): adopting a pathway rescales the price by (new floor area ÷ 
 Investigation (done 27 Dec) → D1 → D2 → D3 → D4 → D5. Later: feedback tab; HPC rate; floodway CDC exclusion; semi-detached extras.
 
 ## Status and owner's answers (27 Dec 2026)
-- D1 built on `package-d1-flow` (see the changelog). D2 next.
+- D1 merged and live (PR #36).
+- D2 built on `package-d2-sale-price` (see the changelog), waiting for the preview check and the production migration. D3 next.
+- D2, option A (owner, 27 Dec 2026): scaling for ranking only, labelled "assumed, for comparison only", from the floor area the price really refers to and never the default product size; on adopting, the scaled price is only offered (Use / Keep my price); where they differ, both RLVs are shown. `benchmarks-pathways.json` unchanged.
 - At the Offer made gate a check-later item clears if it's a ticked offer condition; it stays on the list after Offer made.
 - FSR stays Unconfirmed when the map flags another clause that may change it.
 - D2: appraisals flag as stale after 3 months, blocking nothing.

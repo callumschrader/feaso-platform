@@ -15,6 +15,7 @@ import type { SiteBundle } from "@/lib/sites/types";
 import { LiveStage } from "./live-stage";
 import { CostsPanel, FinancePanel, ProductPanel, QuickInputs, SalesPanel, SitePanel } from "./panels";
 import { PlanningPanel } from "./planning-panel";
+import { AppraisalRow } from "./price-breakdown";
 import { nav } from "./test-nav";
 import { SiteWorkspace } from "./workspace";
 
@@ -48,12 +49,14 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
   if (full?.[1] === "pathway") return [readFileSync(join(process.cwd(), "src/app/(app)/sites/[id]/pathway-step.tsx"), "utf8")];
   if (full) {
     const step = full[1] as FullStep;
-    const editor = withLive(b, <SiteWorkspace bundle={b} token="t" view="full" step={step} results={results} source="saved" stale={false} planning={null} pathway={<div id="pathway-options" />} />);
+    // As full/[step]/page.tsx: the Sales step's appraisal section.
+    const appraisal = <AppraisalRow bundle={b} people={{}} />;
+    const editor = withLive(b, <SiteWorkspace bundle={b} token="t" view="full" step={step} results={results} source="saved" stale={false} planning={null} pathway={<div id="pathway-options" />} appraisal={appraisal} />);
     const panel = { bundle: b, inputs, proposedHeight: 8.5, results };
     const Panel = { site: SitePanel, product: ProductPanel, costs: CostsPanel, finance: FinancePanel, pathway: null, sales: null }[step];
     // As full/[step]/page.tsx: the read-only Finance step has the results section after the panel.
     const readOnly =
-      step === "sales" ? withLive(b, <SalesPanel {...panel} canSeeLicensed />) : step === "finance" ? withLive(b, <><FinancePanel {...panel} /><section id="results" /></>) : Panel ? withLive(b, <Panel {...panel} />) : "";
+      step === "sales" ? withLive(b, <><SalesPanel {...panel} canSeeLicensed />{appraisal}</>) : step === "finance" ? withLive(b, <><FinancePanel {...panel} /><section id="results" /></>) : Panel ? withLive(b, <Panel {...panel} />) : "";
     return readOnly ? [editor, readOnly] : [editor];
   }
   if (path === `/sites/${id}/quick`) {

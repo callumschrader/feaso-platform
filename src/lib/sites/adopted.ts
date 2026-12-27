@@ -10,6 +10,8 @@ import type { OptionControlKey, OptionRules } from "../pathways/types.ts";
 import type { PathwayId, RouteId } from "../rules/types.ts";
 import { configFor, devTypeOf, productFromJson, type DevTypeConfig } from "./dev-types.ts";
 import { readFacts } from "./facts.ts";
+import { appraisalSupports } from "./sale-price.ts";
+import { SIMILAR_BAND } from "../pathways/price.ts";
 import { CONTROL_KEYS, type ControlKey, type Json, type SiteBundle } from "./types.ts";
 
 export type AdoptablePathway = Extract<PathwayId, "dual_occ_torrens" | "semi_torrens">;
@@ -133,19 +135,20 @@ export function assumedGfa(bundle: Pick<SiteBundle, "site" | "scenario">): numbe
 }
 
 export const EVIDENCE_SALES = 3;
-export const EVIDENCE_GFA_BAND = 0.25;
+export const EVIDENCE_GFA_BAND = SIMILAR_BAND;
 
 /**
  * The adopted product's floor area, while its price has no sales behind it:
  * fewer than 3 confirmed sales in the price with a floor area within 25% of
- * it. Holds whoever set the price, until the sales are there.
+ * it, and no applied appraisal that supports it (D2). Holds whoever set the
+ * price, until the evidence is there.
  */
-export function priceNeedsEvidence(bundle: Pick<SiteBundle, "site" | "scenario" | "sales">): number | null {
+export function priceNeedsEvidence(bundle: Pick<SiteBundle, "site" | "scenario" | "sales" | "orgDefaults">): number | null {
   if (!adoptedOf(bundle)) return null;
   const gfa = num(inputsOf(bundle).gfaEach);
   if (gfa === null || gfa <= 0) return null;
   const like = bundle.sales.filter((s) => s.included && s.accepted !== false && (s.price ?? 0) > 0 && s.gfa_m2 !== null && Math.abs(s.gfa_m2 - gfa) <= gfa * EVIDENCE_GFA_BAND + 1e-9);
-  return like.length >= EVIDENCE_SALES ? null : gfa;
+  return like.length >= EVIDENCE_SALES || appraisalSupports(bundle) ? null : gfa;
 }
 
 /** The engine's extra site keys for the adopted pathway, and what they leave unconfirmed. Null when none is adopted. */

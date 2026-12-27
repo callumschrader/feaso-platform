@@ -8,7 +8,7 @@ import { CHECKLIST, type ChecklistEntry } from "@/lib/engine/core/checklist";
 import { defaultPhase, defaultSeverity } from "@/lib/engine/core/risk";
 import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
-import { CHECK_STATUSES, keepsAdoptedGfa, nicknameOf, numberFromField, PRODUCT_OPTIONS, type CheckDraft, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
+import { applyEdit, CHECK_STATUSES, keepsAdoptedGfa, nicknameOf, numberFromField, PRODUCT_OPTIONS, type CheckDraft, type PriceEdit, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
@@ -21,6 +21,8 @@ import { bedDifference, distanceText, linkWasDropped, priceEnteredByHand, produc
 import { compFlags, FLAG_TEXT } from "@/lib/research/comps";
 import { adoptedOf, configForSite } from "@/lib/sites/adopted";
 import { PRICE_EVIDENCE_ITEM } from "@/lib/sites/to-resolve";
+import { isAssumed, priceInUse, priceOverrideOf, productGfa, readSalePrice, suggestPrice } from "@/lib/sites/sale-price";
+import { PriceBreakdown, type People } from "./price-breakdown";
 import { useAdoption } from "./pathway-adopt";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
@@ -50,6 +52,8 @@ export type FormProps = {
   onDraft: (edit: SiteEdit | null) => void;
   /** The results on show (the preview while editing), for figures a row explains (the duty used). */
   results?: StoredResults | null;
+  /** Names for who set the price (D2). */
+  people?: People;
 };
 
 const str = (v: unknown): string => (typeof v === "number" && Number.isFinite(v) ? String(v) : typeof v === "string" ? v : "");
@@ -326,7 +330,7 @@ type SaleRowState = {
 /** Research and paste sales start unconfirmed and carry their Confirmed box (5c-2). */
 const confirmable = (r: SaleRowState) => r.source === "claude" || r.source === "paste";
 
-const EXIT_KEYS = ["scenario", "priceOverride", "agentPct", "marketing", "saleLegal"];
+const EXIT_KEYS = ["scenario", "agentPct", "marketing", "saleLegal"];
 /** Townhouses also choose how many to keep and when sales settle (4c). */
 const TOWNHOUSE_EXIT_KEYS = [...EXIT_KEYS, "keep", "salesTiming"];
 const KEEP_EXIT = "Sell all but N, keep N";
@@ -415,7 +419,86 @@ function draftFrom(r: SaleRowState): SaleDraft {
   };
 }
 
-export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
+type PriceState = { choice: "median" | "typed"; price: string; gfa: string; reason: string; /** The median chosen again, for today's product. */ again?: true };
+
+function priceStateOf(bundle: SiteBundle): PriceState {
+  const r = readSalePrice(bundle.scenario);
+  const set = priceOverrideOf(bundle.scenario);
+  // An assumed price's wording is the app's own: typing over it needs a reason of their own.
+  return { choice: set !== null ? "typed" : "median", price: set === null ? "" : String(set), gfa: r?.choice === "typed" && r.gfa ? String(Math.round(r.gfa * 10) / 10) : "", reason: isAssumed(r) ? "" : (r?.reason ?? "") };
+}
+
+function priceEditOf(p: PriceState, start: PriceState): PriceEdit | undefined {
+  if (p === start || JSON.stringify(p) === JSON.stringify(start)) return undefined;
+  if (p.choice === "median") return { choice: "median" };
+  return { choice: "typed", price: numberFromField(p.price) ?? 0, gfa: numberFromField(p.gfa), reason: p.reason.trim() || null };
+}
+
+/** The price's choices (D2); "Accept, check later" follows from the row itself. */
+function PriceChoice({ live, state, onChange, onUse, suggested }: { live: SiteBundle; state: PriceState; onChange: (p: PriceState) => void; onUse: () => void; suggested: boolean }) {
+  const s = suggestPrice(live);
+  const gfa = productGfa(live.scenario);
+  const record = readSalePrice(live.scenario);
+  const typed = state.choice === "typed" && !suggested;
+  // Chosen again, the median is scaled to today's product.
+  const again = !typed && !suggested && gfa !== null && (record?.choice !== "median" || record.gfa !== gfa);
+  return (
+    <div className="space-y-3">
+      {/* With no floor area recorded, nobody knows whether the price is for another size: ask for it, below. */}
+      {s && !s.unsized && !suggested && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-tan/60 px-3 py-2" data-testid="price-suggestion">
+          <p className="min-w-0">
+            For {Math.round(s.gfa)} m²: <strong>{money(s.price)}</strong>. {s.text}. Unconfirmed.
+            {s.far && " The floor areas are more than 25% apart, so treat it as rough."}
+          </p>
+          <span className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass.secondary} onClick={onUse}>
+              Use
+            </button>
+          </span>
+          <p className="basis-full text-olive/75">Your price stays as it is unless you choose Use.</p>
+        </div>
+      )}
+      {suggested && (
+        <div className="flex flex-wrap items-center justify-between gap-2" data-testid="price-suggested">
+          <p>Using the suggested price once you save.</p>
+          <button type="button" className={buttonClass.quiet} onClick={() => onChange(state)}>
+            Keep my price
+          </button>
+        </div>
+      )}
+      <fieldset className="space-y-1">
+        <legend className="font-medium">How is the price set?</legend>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="radio" name="price-choice" className="size-5 accent-olive" checked={!typed && !suggested} onChange={() => onChange({ ...state, choice: "median" })} />
+          Use median-adjusted price
+        </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="radio" name="price-choice" className="size-5 accent-olive" checked={typed} onChange={() => onChange({ price: state.price, gfa: state.gfa, reason: state.reason, choice: "typed" })} />
+          Enter my own
+        </label>
+      </fieldset>
+      {!typed && !suggested && (
+        <RowNote>The median of the sales used, scaled by floor area only when 3 or more are within 25% of the product&apos;s size. Otherwise it&apos;s the plain median.</RowNote>
+      )}
+      {again && (
+        <button type="button" className={buttonClass.secondary} onClick={() => onChange({ ...state, choice: "median", again: true })} data-testid="price-median-again">
+          Work out the median for {Math.round(gfa!)} m²
+        </button>
+      )}
+      {typed && (
+        <>
+          <RowNumber id="price-own" label="Price per dwelling" unit="$" value={state.price} onChange={(v) => onChange({ ...state, price: v })} />
+          {!state.gfa.trim() && <RowNote>Its floor area isn&apos;t recorded. Add it, so pathways of other sizes can be compared from your price.</RowNote>}
+          <RowNumber id="price-gfa" label="Floor area that price is for" unit="m²" hint={gfa ? `The product is ${Math.round(gfa)} m² each` : undefined} value={state.gfa} onChange={(v) => onChange({ ...state, gfa: v })} />
+          <RowText id="price-reason" label="Reason" hint="Where it comes from. Everyone who can see the site can read this, so don't name people or licensed sales" value={state.reason} onChange={(v) => onChange({ ...state, reason: v })} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function SalesForm({ bundle, inputs, onDraft, results, people = {} }: FormProps) {
   const cfg = configFor(devTypeOf(bundle));
   const exitKeys = cfg.devType === "townhouses" ? TOWNHOUSE_EXIT_KEYS : EXIT_KEYS;
   const startRows = rowsFrom(bundle);
@@ -424,13 +507,30 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
   const f = useFields(Object.fromEntries(exitKeys.map((k) => [k, k === "keep" ? str(inputs.keep ?? 1) : str(inputs[k])])));
   const salesChanged = (rs: SaleRowState[]) => JSON.stringify(rs.map(draftFrom)) !== JSON.stringify(startRows.map(draftFrom));
 
-  const report = (rs: SaleRowState[], values: Record<string, string>) => {
-    const edit: SiteEdit = {
-      inputs: changedInputs(values, f.initial, exitKeys, ["scenario", "salesTiming"]),
-      sales: salesChanged(rs) ? rs.map(draftFrom) : undefined,
-    };
-    onDraft(isEmpty(edit) ? null : edit);
+  const [startPrice] = useState(() => priceStateOf(bundle));
+  const [price, setPrice] = useState<PriceState>(startPrice);
+  const [suggested, setSuggested] = useState(false);
+
+  const editOf = (rs: SaleRowState[], values: Record<string, string>, p: PriceState, useIt: boolean): SiteEdit => ({
+    inputs: changedInputs(values, f.initial, exitKeys, ["scenario", "salesTiming"]),
+    sales: salesChanged(rs) ? rs.map(draftFrom) : undefined,
+    price: useIt ? { choice: "assumed" } : priceEditOf(p, startPrice),
+  });
+  const send = (edit: SiteEdit) => onDraft(isEmpty(edit) ? null : edit);
+  const report = (rs: SaleRowState[], values: Record<string, string>) => send(editOf(rs, values, price, suggested));
+  const setPriceState = (p: PriceState) => {
+    setPrice(p);
+    setSuggested(false);
+    send(editOf(rows, f.values, p, false));
   };
+  const useSuggestion = () => {
+    setSuggested(true);
+    send(editOf(rows, f.values, price, true));
+  };
+  const current = editOf(rows, f.values, price, suggested);
+  const priceEdit = current.price;
+  // The site as edited, so the breakdown follows each change.
+  const live = isEmpty(current) ? bundle : applyEdit(bundle, current).bundle;
   const updateRow = (key: string, patch: Partial<SaleRowState>) => {
     const next = rows.map((r) => (r.key === key ? { ...r, ...patch } : r));
     setRows(next);
@@ -457,12 +557,10 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
   const gfaEach = typeof inputs.gfaEach === "number" ? inputs.gfaEach : null;
   const exitValue = (k: string, unit: string) => (f.values[k]?.trim() ? draftValue(f.values[k], unit) : <span className="font-normal text-olive/60">Default</span>);
   const exitRow = (k: string, label: string, unit: string, hint?: string, value?: ReactNode) => (
-    <ValueRow key={k} ids={k === "priceOverride" ? [PRICE_EVIDENCE_ITEM] : []} label={label} value={value ?? exitValue(k, unit)} changed={f.changed(k)}>
+    <ValueRow key={k} label={label} value={value ?? exitValue(k, unit)} changed={f.changed(k)}>
       <RowNumber id={`exit-${k}`} label={label} unit={unit} hint={hint} value={f.values[k] ?? ""} onChange={(v) => report(rows, f.set(k, v))} />
     </ValueRow>
   );
-  const override = numberFromField(f.values.priceOverride ?? "") ?? 0;
-
   return (
     <div id="sales" className="scroll-mt-4 space-y-8">
       <p className="text-olive/80">{cfg.salesIntro}</p>
@@ -585,12 +683,14 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
         </button>
       </div>
 
-      <RowGroup title="What the sales give">
-        <ValueRow label="Sales used" value={String(stats?.n ?? 0)} />
-        <ValueRow label="Median adjusted price" value={money(stats?.med)} />
+      <RowGroup title="Sale price">
+        <ValueRow id="exit-priceOverride" ids={[PRICE_EVIDENCE_ITEM]} label="Sale price per dwelling" value={money(priceInUse(live))} changed={priceEdit !== undefined}>
+          <PriceChoice live={live} state={price} onChange={setPriceState} onUse={useSuggestion} suggested={priceEdit?.choice === "assumed"} />
+        </ValueRow>
         <ValueRow label="Average adjusted $/m² GFA" value={money(stats?.rate)} />
         <ValueRow label="Implied by $/m² × your GFA" value={stats?.rate && gfaEach ? money(stats.rate * gfaEach) : "—"} />
       </RowGroup>
+      <PriceBreakdown bundle={live} people={people} unsaved={priceEdit !== undefined} />
 
       <div className="space-y-2">
         <RowGroup title="Exit">
@@ -614,13 +714,6 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
                 onChange={(v) => report(rows, f.set("salesTiming", v))}
               />
             </ValueRow>
-          )}
-          {exitRow(
-            "priceOverride",
-            "Sale price per dwelling (override)",
-            "$",
-            "0 = use the median of the sales",
-            f.values.priceOverride?.trim() && override === 0 ? <span className="font-normal">None: median of the sales</span> : undefined,
           )}
           {exitRow("agentPct", "Agent commission", "%")}
           {exitRow("marketing", "Marketing & styling", "$")}
@@ -1129,13 +1222,16 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
   const startTotal = String(totalMonths({ approve: Number(inputs.mApprove) || 0, build: Number(inputs.mBuild) || 0, sell: Number(inputs.mSell) || 0 }));
   const meta = readFieldMeta(bundle.site.field_meta).fields;
   const tickOf = (k: "zone" | "permissibility") => (meta[k]?.accepted === false ? "no" : "yes");
+  const startPrice = priceStateOf(bundle);
   const f = useFields({
     address: bundle.site.address ?? "",
     zone: bundle.site.zone ?? "",
     zone_ok: tickOf("zone"),
     permissibility_ok: tickOf("permissibility"),
     purchase: str(inputs.purchase),
-    priceOverride: str(inputs.priceOverride),
+    // The site's own input: a scaled median isn't a typed price (D2).
+    priceOverride: String(priceOverrideOf(bundle.scenario) ?? 0),
+    priceGfa: startPrice.gfa,
     site_area_m2: str(bundle.site.site_area_m2),
     frontage_m: str(bundle.site.frontage_m),
     site_area_accepted: bundle.site.site_area_accepted === false ? "no" : "yes",
@@ -1150,7 +1246,11 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     // Q2 (4b-3): changing site area or frontage unticks its Confirmed box.
     const n =
       k === "site_area_m2" ? f.setMany({ [k]: v, site_area_accepted: "no" }) : k === "frontage_m" ? f.setMany({ [k]: v, frontage_accepted: "no" }) : (k === "zone" || k === "permissibility") && meta[k] ? f.setMany({ [k]: v, [`${k}_ok`]: "no" }) : f.set(k, v);
-    const inputsEdit = changedInputs(n, f.initial, ["purchase", "priceOverride"]) ?? {};
+    const inputsEdit = changedInputs(n, f.initial, ["purchase"]) ?? {};
+    const own = numberFromField(n.priceOverride) ?? 0;
+    const priceChanged = n.priceOverride !== f.initial.priceOverride;
+    const price: PriceEdit | undefined =
+      !priceChanged && (n.priceGfa === f.initial.priceGfa || own === 0) ? undefined : own === 0 ? { choice: "median" } : { choice: "typed", price: own, gfa: numberFromField(n.priceGfa), reason: priceChanged ? null : startPrice.reason || null };
     if (n.total !== f.initial.total) {
       const t = numberFromField(n.total);
       if (t !== null && Number.isFinite(t)) {
@@ -1168,6 +1268,7 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     const productChanged = n.quality !== product.quality || n.beds !== product.beds || (devType === "townhouses" && n.dwellings !== product.dwellings);
     const edit: SiteEdit = {
       inputs: Object.keys(inputsEdit).length ? inputsEdit : undefined,
+      price,
       site: Object.keys(site).length ? site : undefined,
       fieldMeta: Object.keys(ticks).length ? { fields: ticks } : undefined,
       product: productChanged ? { ...product, quality: n.quality, beds: n.beds, ...(devType === "townhouses" ? { dwellings: n.dwellings } : {}) } : undefined,
@@ -1184,12 +1285,13 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
         <NumberInput
           id="q-price"
           label="Expected sale price per dwelling"
-          hint="0 = use the median of the sales on file"
+          hint="0 = use the median-adjusted price of the sales on file"
           unit="$"
           value={f.values.priceOverride}
           changed={f.changed("priceOverride")}
           onChange={(v) => change("priceOverride", v)}
         />
+        <NumberInput id="q-price-gfa" label="Floor area that price is for" hint="If you know it: pathways of other sizes are compared from it" unit="m²" value={f.values.priceGfa} changed={f.changed("priceGfa")} onChange={(v) => change("priceGfa", v)} />
         <NumberInput id="q-area" label="Site area" unit="m²" value={f.values.site_area_m2} changed={f.changed("site_area_m2")} onChange={(v) => change("site_area_m2", v)} />
         <ConfirmedBox id="q-area-ok" label="Site area confirmed" checked={f.values.site_area_accepted === "yes"} onChange={(on) => change("site_area_accepted", on ? "yes" : "no")} />
         <NumberInput id="q-frontage" label="Frontage" unit="m" value={f.values.frontage_m} changed={f.changed("frontage_m")} onChange={(v) => change("frontage_m", v)} />

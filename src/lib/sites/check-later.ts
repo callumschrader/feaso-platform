@@ -8,20 +8,25 @@
  * request doesn't move.
  *
  * Only unconfirmed values. Never a deal-breaker, a failed test, a blank, an
- * undecided difference or a duplicate; nor a sale or the price, which are
- * settled on the Sales step.
+ * undecided difference or a duplicate; nor a single sale, which is settled on
+ * the Sales step. The price itself can be (D2): the item opens again when the
+ * price or the product's floor area changes.
  *
  * `sites.check_later`: {"<item id>": {basis, label, note, by, at}}. `basis`
  * hashes the value accepted: when the value changes, the item opens again.
  * Viewers can read it, so it never holds a sale or anything from a document.
  */
 import { canonicalJson, hash53 } from "./results.ts";
+import { priceInUse, productGfa } from "./sale-price.ts";
 import type { ResolveItem } from "./to-resolve.ts";
 import type { SiteBundle } from "./types.ts";
 
 export type CheckLaterEntry = { basis: string; label: string; note: string | null; by: string | null; at: string | null };
 
 const LABEL_MAX = 120;
+
+/** The sale price has too little evidence behind it (P4, D2): holds the `full.sales` gate item. */
+export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const at = (json: unknown, key: string): unknown => (isObj(json) ? json[key] : undefined);
@@ -38,7 +43,7 @@ export function readCheckLater(json: unknown): Record<string, CheckLaterEntry> {
 }
 
 export function canCheckLater(i: Pick<ResolveItem, "id" | "group" | "field">): boolean {
-  return i.group === "unconfirmed" && i.id.startsWith("unconfirmed:") && i.field !== "sales";
+  return i.group === "unconfirmed" && i.id.startsWith("unconfirmed:") && (i.field !== "sales" || i.id === PRICE_EVIDENCE_ITEM);
 }
 
 /** The value an item is about, whatever its source says. */
@@ -66,6 +71,8 @@ function valueOf(bundle: SiteBundle, field: string): unknown {
     case "permissibility":
     case "pathway":
       return s[field];
+    case "sales":
+      return [priceInUse(bundle), productGfa(bundle.scenario)];
     case "gfaEach":
       return at(bundle.scenario?.inputs, "gfaEach") ?? null;
     default:

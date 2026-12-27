@@ -11,7 +11,7 @@ import { CallError, FALLBACK_BETA, type CallOutcome, type ClaudeFn, type ClaudeR
 import { answerText, extractJson, usageOf, usedFallback, type ClaudeMessage } from "../research/transcript.ts";
 import { addUsage, MODEL_PRICES_USD_PER_MTOK, NO_USAGE, toAud } from "../spend/pricing.ts";
 import type { DocumentKind, DocumentMime } from "./files.ts";
-import { isMoneyKind, MONEY_PROMPT, moneyShapeProblems, moneyUserText } from "./money.ts";
+import { APPRAISAL_PROMPT, isMoneyKind, MONEY_PROMPT, moneyPrompt, moneyShapeProblems, moneyUserText } from "./money.ts";
 import { DOCUMENT_PROMPT, userText } from "./prompt.ts";
 import { documentShapeProblems } from "./validate.ts";
 
@@ -30,7 +30,7 @@ export function documentRequest(kind: DocumentKind, mime: DocumentMime, base64: 
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     // Quotes, term sheets and reports (C2a) have their own prompt; certificates and contracts keep C1's.
-    system: [{ type: "text", text: isMoneyKind(kind) ? MONEY_PROMPT : DOCUMENT_PROMPT }],
+    system: [{ type: "text", text: isMoneyKind(kind) ? moneyPrompt(kind) : DOCUMENT_PROMPT }],
     output_config: { effort: "medium" },
     messages: [{ role: "user", content: [{ type: mime === "application/pdf" ? "document" : "image", source }, { type: "text", text: isMoneyKind(kind) ? moneyUserText(kind, pages) : userText(kind, pages) }] }],
   };
@@ -50,7 +50,10 @@ function problemsIn(msg: ClaudeMessage, shape: (a: unknown) => string[]): { answ
 }
 
 /** The format the request asked for: told apart by its system prompt. */
-const shapeOf = (request: ClaudeRequest): ((a: unknown) => string[]) => (JSON.stringify(request.system ?? null).includes(JSON.stringify(MONEY_PROMPT).slice(1, 80)) ? moneyShapeProblems : documentShapeProblems);
+const shapeOf = (request: ClaudeRequest): ((a: unknown) => string[]) => {
+  const system = JSON.stringify(request.system ?? null);
+  return [MONEY_PROMPT, APPRAISAL_PROMPT].some((p) => system.includes(JSON.stringify(p).slice(1, 80))) ? moneyShapeProblems : documentShapeProblems;
+};
 
 export async function readDocument(send: ClaudeFn, request: ClaudeRequest): Promise<CallOutcome> {
   const messages: ClaudeMessage[] = [];

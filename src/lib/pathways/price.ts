@@ -1,20 +1,35 @@
 /**
- * What an option's dwelling would sell for (P3; owner's decisions, 12 and
- * 14 Dec 2026): a known price, scaled by floor area to the power e (0.75).
- * Pure, tested.
+ * What a dwelling of another size would sell for. Pure, tested.
  *
- * The known price is the median of the comparables that have a floor area, at
- * their median floor area, when there are at least 3. Otherwise it's the
- * site's own price at its modelled floor area, always Unconfirmed.
+ * Two uses, kept apart (Package D2; owner, 27 Dec 2026):
+ * - the median-adjusted price the feasibility may use: scaled only from 3 or
+ *   more sales whose floor areas are within 25% of the dwelling
+ *   (`similarMedian`), else the plain median;
+ * - the comparison between pathway options, which have different floor areas:
+ *   a price scaled by floor area to the power e (0.75), "assumed, for
+ *   comparison only". It scales from the floor area a price really refers to
+ *   (`PriceBase`), never from the product's default size.
  */
 import { compStats } from "../engine/core/comps.ts";
-import type { CoreInputs } from "../engine/core/types.ts";
+import type { Comp } from "../engine/core/types.ts";
 
 /** Used unless the organisation's defaults hold `pathways.priceElasticity`. */
 export const DEFAULT_ELASTICITY = 0.75;
 export const MIN_COMPS = 3;
+/** How far a sale's floor area may be from the dwelling's to count as similar. */
+export const SIMILAR_BAND = 0.25;
 
-export type Anchor = { price: number; gfa: number; confirmed: boolean; basis: string };
+/** A price and the floor area it's really for. */
+export type PriceBase = {
+  from: "typed" | "sales";
+  price: number;
+  gfa: number;
+  /** Sales behind it (0 for a typed price). */
+  sales: number;
+  confirmed: boolean;
+  /** The site's own price has no floor area recorded, so the sales stand in for it. */
+  unsized?: true;
+};
 
 const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
@@ -22,21 +37,37 @@ const median = (xs: number[]): number => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-export function priceAnchor(core: Pick<CoreInputs, "comps" | "priceOverride" | "gfaEach">): Anchor | null {
-  const usable = core.comps.filter((c) => c.p > 0 && (c.g ?? 0) > 0);
-  if (usable.length >= MIN_COMPS) {
-    return { price: compStats(usable).med, gfa: median(usable.map((c) => c.g!)), confirmed: true, basis: `the median of ${usable.length} comparables with a floor area` };
-  }
-  const price = core.priceOverride > 0 ? core.priceOverride : compStats(core.comps).med;
-  if (!(price > 0) || !(core.gfaEach > 0)) return null;
-  return {
-    price,
-    gfa: core.gfaEach,
-    confirmed: false,
-    basis: `the site's own price for a ${core.gfaEach} m² dwelling (${usable.length} of the ${MIN_COMPS} comparables needed have a floor area)`,
-  };
+const measured = (comps: readonly Comp[]) => comps.filter((c) => c.p > 0 && (c.g ?? 0) > 0);
+
+export const similarSize = (area: number, gfa: number): boolean => Math.abs(area - gfa) <= gfa * SIMILAR_BAND + 1e-9;
+
+export function scaledPrice(base: Pick<PriceBase, "price" | "gfa">, gfa: number, elasticity: number): number {
+  return base.price * Math.pow(gfa / base.gfa, elasticity);
 }
 
-export function scaledPrice(a: Anchor, gfa: number, elasticity: number): number {
-  return a.price * Math.pow(gfa / a.gfa, elasticity);
+/** The sales with a floor area, as a base: their median adjusted price at their median floor area. */
+export function salesBase(comps: readonly Comp[]): PriceBase | null {
+  const usable = measured(comps);
+  return usable.length ? { from: "sales", price: compStats(usable).med, gfa: median(usable.map((c) => c.g!)), sales: usable.length, confirmed: usable.length >= MIN_COMPS } : null;
 }
+
+export type SimilarMedian = { price: number; median: number; medianGfa: number; count: number };
+
+/** The median of the similar-size sales scaled to `gfa`; null with fewer than 3 of them. */
+export function similarMedian(comps: readonly Comp[], gfa: number | null, elasticity: number): SimilarMedian | null {
+  if (!gfa || gfa <= 0) return null;
+  const near = measured(comps).filter((c) => similarSize(c.g!, gfa));
+  if (near.length < MIN_COMPS) return null;
+  const base = salesBase(near)!;
+  return { price: Math.round(scaledPrice(base, gfa, elasticity)), median: base.price, medianGfa: base.gfa, count: near.length };
+}
+
+const dollars = (v: number) => `$${Math.round(v).toLocaleString("en-AU")}`;
+
+/** "$2,650,000 at 154 m²". One or two sales are only counted: the text is kept where Viewers can read it. */
+export function baseText(b: PriceBase): string {
+  return b.from === "sales" && b.sales < MIN_COMPS ? `${b.sales} ${b.sales === 1 ? "sale" : "sales"} with a floor area` : `${dollars(b.price)} at ${Math.round(b.gfa)} m²`;
+}
+
+export const ASSUMED_PREFIX = "Assumed, from ";
+export const assumedText = (b: PriceBase): string => `${ASSUMED_PREFIX}${baseText(b)}`;

@@ -144,11 +144,18 @@ async function adoptedSite(): Promise<SiteBundle> {
   return { ...adopted, scenario: { ...adopted.scenario!, inputs: { ...inputs, buildRate: 6000 } as Json } };
 }
 
+/** One sale, a typed price, and an appraisal over 3 months old for another size (D2). */
+function staleAppraisalSite(): SiteBundle {
+  const b = benchmarkBundle(1, { inputs: { priceOverride: 2_900_000, gfaEach: 190 } });
+  return { ...b, sales: b.sales.slice(0, 1), scenario: { ...b.scenario!, appraisal: { kind: "agent", value: 2_900_000, low: null, high: null, gfa: 100, productGfa: 190, issued: "2026-06-01", runId: null, by: "u1", at: AT } } };
+}
+
 const SITES: [string, SiteBundle][] = [
   ["unconfirmed, full", unconfirmedSite("full")],
   ["unconfirmed, quick screen", unconfirmedSite("screening")],
   ["gaps", gapSite()],
   ["flags", flagSite()],
+  ["price with an old appraisal", staleAppraisalSite()],
   ["no sales", benchmarkBundle(1, { sales: [], inputs: { priceOverride: 0 } })],
   ["engine, full", engineSite("full")],
   ["engine, quick screen", engineSite("screening")],
@@ -205,6 +212,14 @@ describe("To resolve: every Go to it lands on a row", () => {
     expect(shown(null)).toEqual([]);
     expect(shown({ siteId: "s", token: "t" }).map((i) => i.id)).toEqual(all.filter(canCheckLater).map((i) => i.id));
     expect(all.length).toBeGreaterThan(shown({ siteId: "s", token: "t" }).length);
+  });
+
+  it("the price breakdown always shows, for editors and readers, with the choices for editors only (D2)", () => {
+    const b = SITES.find(([n]) => n === "price with an old appraisal")![1];
+    const [editor, reader] = pageHtml(b, `/sites/${b.site.id}/full/sales`);
+    for (const page of [editor, reader]) for (const line of ["price", "sales", "median", "scaling", "gfa", "by"]) expect(page).toContain(`data-price-line="${line}"`);
+    for (const t of ["Use median-adjusted price", "Enter my own", "Accept, check later"]) expect(reader).not.toContain(t);
+    for (const t of ["Use median-adjusted price", "Enter my own"]) expect(editor).toContain(t);
   });
 
   it("Lot / DP is read-only in the editor, and the site is called by its address or a nickname (D1)", () => {

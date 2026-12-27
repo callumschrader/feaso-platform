@@ -87,6 +87,22 @@ export const TERMS_ANSWER = {
   unreadable: [],
 };
 
+/** A made-up agent's appraisal of one new duplex half (D2): a range, no name or contact kept. */
+export const APPRAISAL_ANSWER = {
+  kind: "appraisal",
+  appraisal: {
+    basis: "agent",
+    value: null,
+    low: { value: 2500000, page: 1, quote: "Each dwelling: $2,500,000 to $2,700,000. Call Mr John Testperson on 0400 111 222" },
+    high: { value: 2700000, page: 1, quote: "Each dwelling: $2,500,000 to $2,700,000" },
+    perDwelling: true,
+    floorArea: { value: 190, page: 1, quote: "New 4 bedroom duplex half of 190 m²" },
+    subject: "New 4 bedroom duplex half, per Made-Up Realty Pty Ltd",
+    issued: "2026-12-01",
+  },
+  unreadable: [],
+};
+
 /** A made-up hazmat survey with a removal cost. */
 export const REPORT_ANSWER = {
   kind: "report",

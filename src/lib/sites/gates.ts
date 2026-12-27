@@ -14,7 +14,7 @@
  * such a waiver: `sites_gate_waivers_shape`).
  *
  * Waivers live in `sites.gate_waivers`: {"full.sales": {reason, by, at}}. The
- * price override in place of 3 confirmed sales is the `full.sales` waiver, so
+ * price override in place of sales evidence is the `full.sales` waiver, so
  * it can only be recorded when an override is set, or while an adopted
  * product's price needs sales evidence (P4), which the same waiver covers.
  *
@@ -35,7 +35,8 @@ import { appliedTerms, termsFlags } from "./lender.ts";
 import { offerPrices, readOffer } from "./offer.ts";
 import { carried, documentReviewed, isDealBreaker, offerConditions } from "./offer-conditions.ts";
 import { packCurrent } from "./offer-pack.ts";
-import { confirmedSalesInPrice, hasPriceOverride } from "./price-evidence.ts";
+import { confirmedSalesInPrice, evidenceNeeded, hasPriceOverride } from "./price-evidence.ts";
+import { appraisalSupports } from "./sale-price.ts";
 import { appliedQuotes, buildBasis, quoteFlags } from "./quotes.ts";
 import { floodLayerStatus, floodLines, readStreetLots } from "./site-evidence.ts";
 import { pathwayAssessment, pathwayEvaluation, type PathwayAssessment } from "./pathways.ts";
@@ -44,7 +45,7 @@ import { blankControls } from "./engine-request.ts";
 import { fieldHref, fullHref, planningHref, priorHref, quickHref, researchHref } from "./routes.ts";
 import { gatesCrossed, type GateKey, type SiteStatus } from "./stages.ts";
 import { adoptedOf, priceNeedsEvidence } from "./adopted.ts";
-import { ALLOWANCE_ITEM, CONTRIBUTIONS_FIELD, DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, TERMS_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
+import { ALLOWANCE_ITEM, CONTRIBUTIONS_FIELD, DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM, TERMS_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const WAIVABLE_ITEMS = [
@@ -249,6 +250,10 @@ export function gateFor(key: Exclude<GateKey, "offer">, bundle: SiteBundle, resu
   const dupMap = possibleDuplicates(bundle.sales);
   const dups = bundle.sales.filter((x) => x.included && dupMap.get(x.id)?.length);
   const evidence = by((i) => i.id === PRICE_EVIDENCE_ITEM)[0];
+  const later = resolve.checkLater.some((i) => i.id === PRICE_EVIDENCE_ITEM);
+  // Closed on the Sales step by any one of three (D2): the sales, an appraisal, or checking later.
+  const supported = appraisalSupports(bundle);
+  const salesDone = later || (!evidence && evidenceNeeded(bundle) === null && (sales >= MIN_SALES || supported));
   const pathwayItem = by((i) => i.field === PATHWAY_FIELD)[0];
   return finish(
     "full",
@@ -264,12 +269,12 @@ export function gateFor(key: Exclude<GateKey, "offer">, bundle: SiteBundle, resu
       },
       {
         id: "full.sales",
-        label: evidence ? "Sales evidence for the adopted product's price" : `${MIN_SALES} confirmed sales in the price, or a price override`,
-        done: sales >= MIN_SALES && !evidence,
-        detail: evidence ? evidence.text : sales >= MIN_SALES ? `${plural(sales, "confirmed sale")} in the price` : override ? `${plural(sales, "confirmed sale")} in the price; a price override is set: waive this to record why` : `${plural(sales, "confirmed sale")} in the price`,
+        label: adoptedOf(bundle) && evidence ? "Sales evidence for the adopted product's price" : `${MIN_SALES} confirmed sales in the price, or an appraisal`,
+        done: salesDone,
+        detail: later ? "Accepted, to check later" : salesDone && supported ? "An appraisal supports the price" : evidence && (adoptedOf(bundle) || !override) ? evidence.text : sales >= MIN_SALES ? `${plural(sales, "confirmed sale")} in the price` : override ? `${plural(sales, "confirmed sale")} in the price; a price override is set: waive this to record why` : `${plural(sales, "confirmed sale")} in the price`,
         href: fullHref(id, "sales", "sales"),
         items: evidence ? [evidence] : [],
-        waiveBlocked: canWaiveSales(bundle) ? null : "Set a sale price override on Sales first, or use 3 confirmed sales.",
+        waiveBlocked: canWaiveSales(bundle) ? null : "Use 3 confirmed sales, an appraisal or \"Accept, check later\" on Sales, or enter your own price there first.",
       },
       {
         id: "full.duplicates",
@@ -351,7 +356,7 @@ export function offerGate(bundle: SiteBundle, results: StoredResults | null, res
   const ownRow = new Set(flags.filter((f) => appliedQuotes(bundle).some((q) => q.id === f.quoteId && q.scope !== "allowance")).map((f) => `flags:quote:${f.quoteId}:${f.kind}`));
   const inOffer = carried(offerConditions(bundle, resolve, ev, today));
   // Checked later means before the offer binds: confirmed, or a ticked condition like anything else (owner, 27 Dec 2026).
-  const others = [...resolve.items, ...resolve.checkLater].filter((i) => !isDealBreaker(i.id) && !i.id.startsWith(ALLOWANCE_ITEM) && ![DOCUMENTS_FIELD, CONTRIBUTIONS_FIELD, TERMS_FIELD].includes(i.field) && !ownRow.has(i.id) && !(i.field === PATHWAY_FIELD && pathway.noPack));
+  const others = [...resolve.items, ...resolve.checkLater].filter((i) => !isDealBreaker(i.id) && !i.id.startsWith(ALLOWANCE_ITEM) && i.id !== STALE_APPRAISAL_ITEM && !(i.id === PRICE_EVIDENCE_ITEM && !adopted && waivers["full.sales"]) && ![DOCUMENTS_FIELD, CONTRIBUTIONS_FIELD, TERMS_FIELD].includes(i.field) && !ownRow.has(i.id) && !(i.field === PATHWAY_FIELD && pathway.noPack));
   const open = others.filter((i) => !inOffer.has(i.id));
   const pack = bundle.packs?.[0];
   const packed = !!pack && packCurrent(bundle, results, resolve, ev, today);

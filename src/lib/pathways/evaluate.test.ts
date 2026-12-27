@@ -10,7 +10,7 @@ import { pathwayInputs } from "../sites/pathways";
 import { planFill, planningProposals } from "../sites/proposals";
 import { benchmarkBundle } from "../sites/test-bundle";
 import type { PlanningRunRow, SiteRow } from "../sites/types";
-import { contributionsOf, evaluatePathways, onLand } from "./evaluate";
+import { contributionsOf, evaluatePathways, NO_BASE, onLand } from "./evaluate";
 import type { PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite } from "./types";
 
 const AT = "2026-12-14T02:00:00.000Z";
@@ -31,6 +31,8 @@ async function inputsFor(lookup: FixtureName, price: { priceOverride: number; gf
   const { patch, proposals } = planFill(b.site, found, "r", AT);
   b.site = { ...b.site, ...patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: JSON.parse(JSON.stringify(proposals)) } as PlanningRunRow;
+  // The case's price is for the floor area it gives (D2: a typed price records it).
+  b.scenario = { ...b.scenario!, sale_price: { choice: "typed", price: price.priceOverride, gfa: price.gfaEach, reason: "Benchmark", by: null, at: AT, history: [] } };
   return pathwayInputs(b)!;
 }
 
@@ -114,9 +116,28 @@ describe("programme, contributions and price", () => {
     expect(rlv(0)).toBeCloseTo(rlv(2_100_000), 0);
   });
 
+  it("each option also carries its RLV at the site's own price (D2)", () => {
+    const x = inputs.earlwood;
+    const o = opt(run(x), "dual_occ_torrens:CDC");
+    const core = { ...x.money.core!, gfaEach: 228, priceOverride: 2650000, mApprove: 2, mSell: x.money.core!.mSell + 3, contrib: 33000 };
+    expect(o.money!.current!.price).toBe(2650000);
+    expect(o.money!.current!.rlv).toBeCloseTo(residualLandValue(core, calc(core)), 4);
+    expect(o.money!.current!.rlv).toBeLessThan(o.money!.rlv);
+  });
+
+  it("scales only from a real floor area: with none known, nothing is ranked; the default product size is never used", () => {
+    const x = inputs.neville;
+    const none = run(x, {}, { base: null });
+    expect([none.ranking, none.close, none.unranked]).toEqual([[], [], NO_BASE]);
+    expect(none.priceBasis).toBe(`Prices aren't scaled: ${NO_BASE}.`);
+    const other = run(x, {}, { core: { ...x.money.core!, gfaEach: 90 } });
+    expect(other.options.map((o) => o.money?.price)).toEqual(run(x).options.map((o) => o.money?.price));
+    expect(run(x).priceBasis).toMatch(/^Assumed, for comparison only: prices scale from your price, \$2,900,000 at 156 m²/);
+  });
+
   it("without a price or complete costs, nothing is ranked, and it says what's missing", () => {
     const x = inputs.neville;
-    const noPrice = run(x, {}, { core: { ...x.money.core!, priceOverride: 0, comps: [] } });
+    const noPrice = run(x, {}, { core: { ...x.money.core!, priceOverride: 0, comps: [] }, base: null });
     expect([noPrice.ranking, noPrice.unranked, noPrice.unlocks]).toEqual([[], "add a sale price", []]);
     expect(run(x, {}, { core: null }).unranked).toBe("complete the cost and finance inputs");
   });

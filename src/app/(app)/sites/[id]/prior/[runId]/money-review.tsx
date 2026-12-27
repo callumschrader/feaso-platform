@@ -1,13 +1,22 @@
 import { CHECKLIST_ITEMS } from "@/lib/engine/core/checklist";
 import type { Figure, MoneyOutput } from "@/lib/documents/money";
 import { siteAllowances } from "@/lib/sites/engine-request";
-import { quoteDraftFrom, termsDraftFrom } from "@/lib/sites/money-run";
+import { appraisalDraftFrom, quoteDraftFrom, termsDraftFrom } from "@/lib/sites/money-run";
 import type { SiteBundle } from "@/lib/sites/types";
+import { AppraisalForm } from "../../appraisal-section";
+import { setAsideAction } from "../actions";
 import { QuoteForm, TermsForm } from "../money";
 
 /** What Claude read from a quote, term sheet or report, then the form to apply it (C2a). */
 export function MoneyReview({ siteId, token, runId, money, bundle, editable }: { siteId: string; token: string; runId: string; money: MoneyOutput; bundle: SiteBundle; editable: boolean }) {
-  const evidence: [string, Figure | null | undefined][] = money.terms
+  const evidence: [string, Figure | null | undefined][] = money.appraisal
+    ? [
+        ["Value", money.appraisal.value],
+        ["Bottom of the range", money.appraisal.low],
+        ["Top of the range", money.appraisal.high],
+        ["Floor area", money.appraisal.floorArea],
+      ]
+    : money.terms
     ? [
         ["Facility limit", money.terms.facilityLimit],
         ["Loan to cost", money.terms.lcr],
@@ -28,6 +37,11 @@ export function MoneyReview({ siteId, token, runId, money, bundle, editable }: {
       {money.quote?.contractor && (
         <p className="text-sm" data-testid="money-contractor">
           <span className="font-medium">From:</span> {money.quote.contractor}
+        </p>
+      )}
+      {money.appraisal?.subject && (
+        <p className="text-sm">
+          <span className="font-medium">It values:</span> {money.appraisal.subject}
         </p>
       )}
       {money.report && (
@@ -58,7 +72,9 @@ export function MoneyReview({ siteId, token, runId, money, bundle, editable }: {
         </div>
       )}
       {editable &&
-        (money.kind === "term_sheet" ? (
+        (money.kind === "appraisal" ? (
+          <AppraisalForm siteId={siteId} token={token} runId={runId} start={appraisalDraftFrom(money)} setAside={setAsideAction} />
+        ) : money.kind === "term_sheet" ? (
           <TermsForm siteId={siteId} token={token} runId={runId} start={termsDraftFrom(money)} />
         ) : (
           <QuoteForm siteId={siteId} token={token} runId={runId} start={quoteDraftFrom(money)} items={CHECKLIST_ITEMS} allowances={siteAllowances(bundle).map((a) => a.item)} />

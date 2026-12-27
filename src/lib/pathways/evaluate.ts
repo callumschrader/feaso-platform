@@ -11,6 +11,7 @@
  * - The residual land value uses the feasibility engine unchanged.
  */
 import { calc } from "../engine/core/calc.ts";
+import { compStats } from "../engine/core/comps.ts";
 import { costs } from "../engine/core/costs.ts";
 import { residualLandValue } from "../engine/core/solvers.ts";
 import type { CoreInputs } from "../engine/core/types.ts";
@@ -21,8 +22,8 @@ import { permissionFor, routeRules, ruleApplies } from "../rules/resolve.ts";
 import type { EnvelopeRole, Exclusion, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
 import { levyOn, levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts";
 import { bindingTests, judge, stateOf } from "./judge.ts";
-import { priceAnchor, scaledPrice, type Anchor } from "./price.ts";
-import { rankOptions, unlocks } from "./rank.ts";
+import { baseText, scaledPrice } from "./price.ts";
+import { closeCalls, rankOptions, unlocks } from "./rank.ts";
 import { atOrBelow, patternStats, reliesOnOutliers } from "./street-pattern.ts";
 import type { Fact, LmrAnswer, MapLand, OptionMoney, OptionControlKey, OptionRules, OptionState, PatternBasis, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
 
@@ -433,25 +434,31 @@ type Draft = Omit<PathwayOption, "money">;
 /** The site's costs for an option's dwellings, before its price, programme and contributions. */
 const builtCore = (core: CoreInputs, gfa: readonly number[]): CoreInputs => ({ ...core, dwellings: gfa.length, gfaEach: sum(gfa) / gfa.length });
 
-function moneyOf(o: Draft, m: PathwayMoney, anchor: Anchor | null): OptionMoney | null {
-  if (!m.core || !anchor || !o.gfa.length || o.gfa.some((g) => g <= 0)) return null;
+function moneyOf(o: Draft, m: PathwayMoney): OptionMoney | null {
+  const { base } = m;
+  if (!m.core || !base || !o.gfa.length || o.gfa.some((g) => g <= 0)) return null;
   const dwellings = o.gfa.length;
   const gfaEach = sum(o.gfa) / dwellings;
-  const price = sum(o.gfa.map((g) => scaledPrice(anchor, g, m.elasticity))) / dwellings;
-  const core = {
+  const price = sum(o.gfa.map((g) => scaledPrice(base, g, m.elasticity))) / dwellings;
+  const built = {
     ...builtCore(m.core, o.gfa),
     sold: Math.min(dwellings, m.core.sold),
-    priceOverride: price,
     mApprove: o.months.approve,
     mSell: m.core.mSell + o.months.subdivision,
     contrib: o.contributions,
     subdiv: o.pathway === "kdr" ? 0 : m.core.subdiv,
   };
-  const rlv = residualLandValue(core, calc(core));
-  return Number.isFinite(rlv) ? { price, pricePerM2: price / gfaEach, rlv, priceConfirmed: anchor.confirmed } : null;
+  const at = (priceOverride: number) => {
+    const core = { ...built, priceOverride };
+    return residualLandValue(core, calc(core));
+  };
+  const rlv = at(price);
+  const own = m.core.priceOverride > 0 ? m.core.priceOverride : compStats(m.core.comps).med;
+  const ownRlv = own > 0 ? at(own) : NaN;
+  return Number.isFinite(rlv) ? { price, pricePerM2: price / gfaEach, rlv, priceConfirmed: base.confirmed, current: Number.isFinite(ownRlv) ? { price: own, rlv: ownRlv } : null } : null;
 }
 
-function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: RouteId, money: PathwayMoney, anchor: Anchor | null, today: string): PathwayOption | null {
+function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: RouteId, money: PathwayMoney, today: string): PathwayOption | null {
   const p = prepare(site, pack, pathway, route);
   if (!p) return null;
   const y = yieldOf(p, site, pathway, today);
@@ -508,16 +515,20 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     rules: rulesOf(p, site, pathway, tests, y, today),
   };
   // Two dwellings on one title can't be priced from single-dwelling sales.
-  return { ...draft, money: pathway === "dual_occ" || state === "not-available" ? null : moneyOf(draft, money, anchor) };
+  return { ...draft, money: pathway === "dual_occ" || state === "not-available" ? null : moneyOf(draft, money) };
 }
+
+/** Without a real floor area, options of different sizes can't be compared (never the default product size: owner, 27 Dec 2026). */
+export const NO_BASE = "say what floor area the sale price is for, or add a sale's floor area, on the Sales step";
 
 export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: string = sydneyDay(new Date())): PathwayEvaluation {
   const j = site.jurisdiction;
   if (!j.pack) return { state: "no-pack", reason: j.reason };
   const { pack } = j;
   if (!pack.applies!.zones.includes(site.zone)) return { state: "no-pack", reason: `The ${pack.name} rule pack covers ${pack.applies!.zones.join(", ")} only.` };
-  const anchor = money.core ? priceAnchor(money.core) : null;
-  const options = OPTIONS.flatMap(([pathway, route]) => evaluateOption(site, pack, pathway, route, money, anchor, today) ?? []);
+  const { base } = money;
+  const priced = !!money.core && (money.core.priceOverride > 0 || compStats(money.core.comps).n > 0);
+  const options = OPTIONS.flatMap(([pathway, route]) => evaluateOption(site, pack, pathway, route, money, today) ?? []);
   const ranking = rankOptions(options);
   const best = options.find((o) => o.key === ranking[0]) ?? null;
   const passes = options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
@@ -527,9 +538,14 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
     state: "evaluated",
     options,
     ranking,
+    close: closeCalls(options, ranking),
     unlocks: unlocks(options, best),
-    unranked: best ? null : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !anchor ? "add a sale price" : "no option has a residual land value",
-    priceBasis: anchor ? `Prices scale from ${anchor.basis}, by floor area to the power of ${money.elasticity} (an assumption, not confirmed).` : "There's no sale price to scale from.",
+    unranked: best ? null : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !priced ? "add a sale price" : !base ? NO_BASE : "no option has a residual land value",
+    priceBasis: base
+      ? `Assumed, for comparison only: prices scale from ${base.from === "typed" ? `your price, ${baseText(base)}` : `the median of ${base.sales === 1 ? "the 1 sale" : `the ${base.sales} sales`} with a floor area${base.confirmed ? `, ${baseText(base)}` : ""}`}, by floor area to the power of ${money.elasticity}. ${base.unsized ? "Your own price has no floor area recorded: add it on the Sales step to compare from it instead. " : ""}The feasibility keeps your own price unless you choose another.`
+      : priced
+        ? `Prices aren't scaled: ${NO_BASE}.`
+        : "There's no sale price to scale from.",
     assumptions: [
       "Each option is built to the largest floor area allowed, over two storeys.",
       site.lots ? `Lots of ${n2(site.lots[0])} and ${n2(site.lots[1])} m².` : "Two equal lots.",

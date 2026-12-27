@@ -3,13 +3,16 @@
  * writes are in save.ts (`adoptPathway`, `undoPathway`).
  *
  * Adopting an option makes the feasibility model it: its planning controls,
- * route, months, contributions, largest floor area and the price scaled to
- * that floor area (owner's decision, 19 Dec 2026: both unconfirmed), plus a
+ * route, months, contributions and largest floor area (unconfirmed), plus a
  * pre-filled variation note for each test it misses. What it replaced is kept
  * in the decision, so Undo puts it back, except values edited since.
+ *
+ * The sale price never changes by itself (D2; owner, 27 Dec 2026): the scaled
+ * price is offered as a suggestion, and used only when the person says so.
+ * Undo takes a suggestion that was used back to the latest price before it.
+ * Adoptions from before D2 wrote a scaled price: it stays in their `wrote`, so
+ * their Undo still puts the price they replaced back.
  */
-import { compStats } from "../engine/core/comps.ts";
-import type { Comp } from "../engine/core/types.ts";
 import { SUBDIV_COST } from "../engine/duplex/product.ts";
 import type { PathwayEvaluation, PathwayOption } from "../pathways/types.ts";
 import type { RouteId } from "../rules/types.ts";
@@ -19,6 +22,7 @@ import { productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readControls } from "./engine-request.ts";
 import { bindingText, pathwayDrift, pathwayEvaluation, pathwayLines, rulesChanged, unlockText } from "./pathways.ts";
 import { evaluateSite, verdictFor } from "./results.ts";
+import { choosePrice, priceInUse, productGfa, readSalePrice, suggestPrice, withoutAssumed, type Suggestion } from "./sale-price.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const ROUTE_TEXT: Record<RouteId, string> = {
@@ -60,7 +64,7 @@ function planOf(bundle: SiteBundle, pathwayEval: Json): AdoptPlan {
       gate_waivers: s.gate_waivers ?? {},
       pathway_decision: s.pathway_decision ?? null,
     },
-    scenarioPatch: { inputs: c.inputs, product: c.product, dev_pathway: c.dev_pathway ?? null, pathway_eval: pathwayEval },
+    scenarioPatch: { inputs: c.inputs, product: c.product, dev_pathway: c.dev_pathway ?? null, pathway_eval: pathwayEval, sale_price: c.sale_price ?? null },
   };
 }
 
@@ -74,8 +78,10 @@ function reverted(bundle: SiteBundle, all = false): SiteBundle {
   if (!a) return bundle;
   const { before, wrote } = a.decision;
   const inputs = rec(bundle.scenario!.inputs);
-  // Floor area and price go together: one without the other would misprice the dwelling.
-  const pair = ["gfaEach", "priceOverride"];
+  // An adoption from before D2 wrote both: one without the other would misprice the dwelling.
+  // A price chosen since (D2) has its own record, so the floor area goes back by itself.
+  const chosen = !all && !!readSalePrice(bundle.scenario);
+  const pair = chosen ? ["gfaEach"] : ["gfaEach", "priceOverride"];
   const pairEdited = !all && pair.some((k) => k in wrote.inputs && num(inputs[k]) !== wrote.inputs[k]);
   for (const [k, w] of Object.entries(wrote.inputs)) {
     if ((!all && num(inputs[k]) !== w) || (pair.includes(k) && pairEdited)) continue;
@@ -116,7 +122,11 @@ function reverted(bundle: SiteBundle, all = false): SiteBundle {
 }
 
 export function planUndo(bundle: SiteBundle): AdoptPlan | null {
-  return adoptedOf(bundle) ? planOf(reverted(bundle), null) : null;
+  const adopted = adoptedOf(bundle);
+  if (!adopted) return null;
+  // An assumed price taken with the adoption, or for its floor area, goes with it.
+  const back = withoutAssumed(bundle, productGfa(reverted(bundle).scenario), adopted.decision.at);
+  return planOf(reverted(back ? { ...bundle, scenario: { ...bundle.scenario!, ...back } } : bundle), null);
 }
 
 const optionOf = (ev: PathwayEvaluation, key: string): PathwayOption | null => (ev.state === "evaluated" && ev.ranking.includes(key) ? (ev.options.find((o) => o.key === key) ?? null) : null);
@@ -158,27 +168,42 @@ function variationsFor(o: PathwayOption, at: { userId: string | null; at: string
   return out;
 }
 
+/** The plan with the price the suggestion gives for its floor area. */
+function withSuggestion(p: AdoptPlan, pathwayEval: Json, ctx: { userId: string | null; at: string }): AdoptPlan {
+  const s = suggestPrice(p.bundle);
+  if (!s) return p;
+  const next = choosePrice(p.bundle, { choice: "typed", price: s.price, gfa: s.gfa, reason: s.text, by: ctx.userId, at: ctx.at });
+  return planOf({ ...p.bundle, scenario: { ...p.bundle.scenario!, ...next } }, pathwayEval);
+}
+
 /**
- * Adopts an option that passes. Adopting over an earlier adoption starts from
+ * Adopts an option that passes, keeping the sale price unless `useAssumed`
+ * says to take the suggested one. Adopting over an earlier adoption starts from
  * the values before it, so Undo always goes back to the site's own.
  */
-export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: string, reason: string | null, ctx: { userId: string | null; at: string }): AdoptPlan | null {
+export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: string, reason: string | null, ctx: { userId: string | null; at: string }, useAssumed = false): AdoptPlan | null {
   const o = optionOf(ev, key);
   if (ev.state !== "evaluated" || !o?.money || !current.scenario) return null;
   const prior = adoptedOf(current);
   // Keeping the adopted option though another is now recommended: only the choice is recorded, so later edits stand.
   if (prior?.key === key && !rulesChanged(prior, o)) {
     const kept: PathwayDecision = { ...prior.decision, recommended: ev.ranking[0] ?? null, reason, by: ctx.userId, at: ctx.at };
-    return planOf({ ...current, site: { ...current.site, pathway_decision: kept as unknown as Json } }, snapshotOf(ev, ctx.at));
+    const plan = planOf({ ...current, site: { ...current.site, pathway_decision: kept as unknown as Json } }, snapshotOf(ev, ctx.at));
+    return useAssumed ? withSuggestion(plan, snapshotOf(ev, ctx.at), ctx) : plan;
   }
   const base = reverted(current, true);
   const was = rec(base.scenario!.inputs);
+  // The price in use stays, whoever set it.
+  const price = rec(current.scenario.inputs).priceOverride;
+  put(was, "priceOverride", price);
+  // One an adoption before D2 wrote still goes back on Undo to what that adoption replaced.
+  const carried = prior && "priceOverride" in prior.decision.wrote.inputs && !readSalePrice(current.scenario) && num(price) === prior.decision.wrote.inputs.priceOverride ? prior.decision : null;
   const resolved = buildEngineRequest(base).inputs;
   const pathway = o.pathway as AdoptablePathway;
 
   const inputs: Record<string, number> = {
     gfaEach: o.gfa.reduce((a, b) => a + b, 0) / o.gfa.length,
-    priceOverride: Math.round(o.money.price),
+    ...(carried ? { priceOverride: num(price)! } : {}),
     mApprove: o.months.approve,
     mSell: (num(resolved.mSell) ?? 0) + o.months.subdivision,
     contrib: o.contributions,
@@ -239,7 +264,7 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   const { controls: ruleControls, permission: _permission, ...rules } = o.rules;
   void _permission;
   const before: Snapshot = {
-    inputs: Object.fromEntries(Object.keys(inputs).map((k) => [k, num(was[k])])),
+    inputs: { ...Object.fromEntries(Object.keys(inputs).map((k) => [k, num(was[k])])), ...(carried ? { priceOverride: carried.before.inputs.priceOverride ?? null } : {}) },
     controls: Object.fromEntries(Object.keys(wroteControls).map((k) => [k, rec(base.site.controls)[k] ?? null])),
     variations: Object.fromEntries(Object.keys(wroteVariations).map((k) => [k, hadVariations[k] ?? null])),
     route: base.site.pathway,
@@ -277,7 +302,8 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
     site: { ...base.site, controls, variations, field_meta: meta, permissibility, pathway: route, gate_waivers: waivers, pathway_decision: JSON.parse(JSON.stringify(decision)) as Json },
     scenario: { ...base.scenario!, inputs: { ...was, ...inputs } as Json, product, dev_pathway: pathway },
   };
-  return planOf(bundle, snapshotOf(ev, ctx.at));
+  const plan = planOf(bundle, snapshotOf(ev, ctx.at));
+  return useAssumed ? withSuggestion(plan, snapshotOf(ev, ctx.at), ctx) : plan;
 }
 
 export type AdoptFigures = { gfa: number | null; price: number | null; profit: number | null; margin: number | null; verdict: string | null };
@@ -286,26 +312,19 @@ export type AdoptPreview = {
   label: string;
   recommended: boolean;
   now: AdoptFigures;
-  /** With the price scaled to the larger floor area: what adopting writes. */
-  scaled: AdoptFigures;
-  /** The same product at the price the site uses today. */
-  today: AdoptFigures;
+  /** Adopted, with the price kept as it is: what adopting does unless the suggestion is chosen. */
+  keep: AdoptFigures;
+  /** Adopted, with the suggested price; null when there's nothing to suggest. */
+  assumed: AdoptFigures | null;
+  suggestion: Suggestion | null;
 };
-
-/** The price the site uses, known even while the rest can't be calculated (no purchase price yet, say). */
-function priceOf(inputs: Record<string, unknown>): number | null {
-  const set = num(inputs.priceOverride);
-  if (set) return set;
-  const comps = Array.isArray(inputs.comps) ? (inputs.comps as Comp[]) : [];
-  return comps.length ? compStats(comps).med || null : null;
-}
 
 function figuresOf(bundle: SiteBundle): AdoptFigures {
   const r = evaluateSite(bundle);
   const { inputs } = buildEngineRequest(bundle);
   return {
     gfa: num(inputs.gfaEach),
-    price: r.analysis?.pricePerDwelling ?? priceOf(inputs),
+    price: r.analysis?.pricePerDwelling ?? priceInUse(bundle),
     profit: r.summary?.profit ?? null,
     margin: r.summary?.marginOnCost ?? null,
     verdict: verdictFor(r.summary, bundle.scenario?.mode ?? "quick"),
@@ -321,10 +340,9 @@ export function adoptPreviews(bundle: SiteBundle, ev: PathwayEvaluation | null =
     .flatMap((key): AdoptPreview[] => {
       const p = planAdopt(bundle, ev, key, null, { userId: null, at: "" });
       if (!p) return [];
-      const scaled = figuresOf(p.bundle);
-      const inputs = { ...rec(p.bundle.scenario!.inputs), ...(now.price !== null ? { priceOverride: now.price } : {}) };
-      const today = now.price !== null && scaled.price !== null && Math.abs(now.price - scaled.price) < 1 ? scaled : figuresOf({ ...p.bundle, scenario: { ...p.bundle.scenario!, inputs: inputs as Json } });
-      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], now, scaled, today }];
+      const suggestion = suggestPrice(p.bundle);
+      const assumed = suggestion ? figuresOf(withSuggestion(p, null, { userId: null, at: "" }).bundle) : null;
+      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], now, keep: figuresOf(p.bundle), assumed, suggestion }];
     });
 }
 
@@ -334,6 +352,8 @@ export type AdoptionView = {
   unlocks: string[];
   /** The recommended option's key, when there is one to adopt. */
   recommended: string | null;
+  /** Options too close to the best to call (D2): choosing one needs no reason. */
+  close: string[];
   adopted: { key: string; label: string; reason: string | null; by: string | null; at: string | null; drift: string | null } | null;
   editable: boolean;
   /** Empty unless the person can edit the site. */
@@ -348,6 +368,7 @@ export function adoptionView(bundle: SiteBundle, ev: PathwayEvaluation | null, o
     best: lines?.best ?? null,
     unlocks: lines?.unlocks ?? [],
     recommended: lines?.recommended ?? null,
+    close: ev?.state === "evaluated" ? ev.close : [],
     adopted: a ? { key: a.key, label: a.label, reason: a.decision.reason, by: opts.by ?? null, at: a.decision.at, drift: pathwayDrift(bundle, ev) } : null,
     editable: opts.editable,
     previews: opts.editable ? adoptPreviews(bundle, ev) : [],

@@ -55,7 +55,7 @@ async function earlwood(): Promise<string> {
   const run = await runPlanningLookup(db, actor(u, "analyst"), r.siteId, replayFetch(["earlwood"]), { backoffMs: 0, attempts: 1 });
   expect(run).toMatchObject({ ok: true });
   const { scen } = await rows(r.siteId);
-  ok(await w.admin.from("scenarios").update({ mode: "full", inputs: { ...(scen.inputs as object), priceOverride: 2_000_000 } }).eq("id", scen.id), "price");
+  ok(await w.admin.from("scenarios").update({ mode: "full", inputs: { ...(scen.inputs as object), priceOverride: 2_000_000 }, sale_price: { choice: "typed", price: 2_000_000, gfa: 154, reason: "Agent's advice", by: null, at: null } }).eq("id", scen.id), "price");
   ok(await w.admin.from("sites").update({ status: "full" }).eq("id", r.siteId), "stage");
   expect(await setWaiver(db, actor(u, "analyst"), r.siteId, await token(r.siteId), "full.sales", "Agent's appraisal")).toEqual({ ok: true });
   return r.siteId;
@@ -98,6 +98,32 @@ describe("adopt and undo", () => {
     expect(undone.scen).toMatchObject({ dev_pathway: null, pathway_eval: null, inputs: before.scen.inputs, product: before.scen.product });
     for (const k of ["controls", "variations", "pathway", "permissibility", "field_meta", "gate_waivers", "pathway_decision"]) expect(undone.site[k], k).toEqual(before.site[k]);
     expect(await undoPathway(db, actor(u, "analyst"), id, await token(id))).toEqual({ ok: false, error: NOTHING_ADOPTED });
+  });
+
+  it("the price stays when adopting; the assumed one only when chosen, and Undo goes back to the typed one (D2)", async () => {
+    const id = await earlwood();
+    const a = actor(u, "analyst");
+    expect(await adoptPathway(db, a, id, await token(id), DA, null)).toEqual({ ok: true });
+    expect((await rows(id)).scen.inputs).toMatchObject({ priceOverride: 2_000_000 });
+    expect(await undoPathway(db, a, id, await token(id))).toEqual({ ok: true });
+    expect(await saveEdit(db, a, id, await token(id), "sales", { price: { choice: "typed", price: 2_100_000, gfa: 140, reason: "Second agent" } })).toEqual({ ok: true });
+    expect(await adoptPathway(db, a, id, await token(id), DA, null, new Date(), true)).toEqual({ ok: true });
+    const used = (await rows(id)).scen;
+    expect(used.sale_price).toMatchObject({ choice: "typed", reason: "Assumed, from $2,100,000 at 140 m²", by: u.id, history: [{ price: 2_100_000 }, { price: 2_000_000 }] });
+    expect((used.inputs as Record<string, number>).priceOverride).toBeGreaterThan(2_100_000);
+    expect(await undoPathway(db, a, id, await token(id))).toEqual({ ok: true });
+    const back = (await rows(id)).scen;
+    expect(back.inputs).toMatchObject({ priceOverride: 2_100_000 });
+    expect(back.sale_price).toMatchObject({ price: 2_100_000, reason: "Second agent", by: u.id });
+  });
+
+  it("the database refuses a malformed price record or appraisal", async () => {
+    const id = await earlwood();
+    const { scen } = await rows(id);
+    const price = { choice: "typed", price: 1, gfa: null, reason: null, by: null, at: null };
+    for (const patch of [{ sale_price: { ...price, choice: "x" } }, { sale_price: { ...price, sale: "1 Test St" } }, { sale_price: [] }, { appraisal: { kind: "agent" } }, { appraisal: { kind: "friend", value: 1, gfa: null, productGfa: null, issued: "2026-12-01", runId: null, by: null, at: null } }]) {
+      expect((await w.admin.from("scenarios").update(patch).eq("id", scen.id).select("id")).error, JSON.stringify(patch)).not.toBeNull();
+    }
   });
 
   it("a page loaded before another save is refused, and nothing is written", async () => {

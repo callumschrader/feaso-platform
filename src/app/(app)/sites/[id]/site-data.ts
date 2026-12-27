@@ -11,6 +11,7 @@ import { sinceArchived, type SinceArchived } from "@/lib/sites/list-block";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
 import { canEdit, refreshListBlock } from "@/lib/sites/save";
+import { readAppraisal, readSalePrice } from "@/lib/sites/sale-price";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import type { SiteBundle } from "@/lib/sites/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -33,6 +34,8 @@ export type SitePageData = {
   stage: SiteGates;
   /** The recommended and the adopted pathway (P4); null when there is neither. */
   adoption: AdoptionView | null;
+  /** Names of whoever set the sale price or applied the appraisal (D2). */
+  people: Record<string, string>;
   /** Not proceeding (A3): why, who, the stage to restore to, and (editors) what has come up since. */
   archive: ArchiveView | null;
 };
@@ -100,6 +103,9 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
     return (m.data?.display_name as string | null | undefined) ?? null;
   };
   const archived = bundle.site.status === "not_proceeding" ? readArchive(bundle.site.not_proceeding) : null;
+  const price = readSalePrice(bundle.scenario);
+  const ids = [...new Set([price?.by, ...(price?.history ?? []).map((h) => h.by), readAppraisal(bundle.scenario?.appraisal)?.by].filter((x): x is string => !!x))];
+  const people = Object.fromEntries((await Promise.all(ids.map(async (x) => [x, await nameOf(x)] as const))).flatMap(([x, n]) => (n ? [[x, n]] : []))) as Record<string, string>;
   const [by, archivedBy] = await Promise.all([nameOf(adoptedOf(bundle)?.decision.by ?? null), nameOf(archived?.by ?? null)]);
   return {
     kind: "ok",
@@ -117,6 +123,7 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
       proposedHeight: req.site.proposedHeight as number,
       mode: bundle.scenario?.mode === "full" ? "full" : "quick",
       stage,
+      people,
       adoption: adoptionView(bundle, stage.evaluation, { editable, by }),
       archive: archived && { reason: archived.reason, from: archived.from, at: archived.at, by: archivedBy, since: editable && results ? sinceArchived(bundle, results, stage) : null },
     },

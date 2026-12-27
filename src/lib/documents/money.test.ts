@@ -3,9 +3,9 @@ import type { ClaudeRequest } from "../research/call.ts";
 import { answerMessage } from "../research/test-claude.ts";
 import type { ClaudeMessage } from "../research/transcript.ts";
 import { documentRequest, readDocument } from "./call.ts";
-import { isMoneyKind, MONEY_PROMPT, MONEY_PROMPT_VERSION, moneyShapeProblems, stripContacts, validateMoney } from "./money.ts";
+import { APPRAISAL_PROMPT, isMoneyKind, MONEY_PROMPT, MONEY_PROMPT_VERSION, moneyShapeProblems, stripContacts, validateMoney } from "./money.ts";
 import { DOCUMENT_PROMPT, DOCUMENT_PROMPT_VERSION } from "./prompt.ts";
-import { CERTIFICATE_ANSWER, QUOTE_ANSWER, REPORT_ANSWER, TERMS_ANSWER } from "./test-documents.ts";
+import { APPRAISAL_ANSWER, CERTIFICATE_ANSWER, QUOTE_ANSWER, REPORT_ANSWER, TERMS_ANSWER } from "./test-documents.ts";
 
 const replay = (...list: ClaudeMessage[]) => {
   const requests: ClaudeRequest[] = [];
@@ -32,6 +32,30 @@ describe("the request (C2a)", () => {
     const t = await readDocument(bad.send, documentRequest("term_sheet", "application/pdf", "AAAA", 2));
     expect(t).toMatchObject({ error: null, repair: "ok" });
     expect(moneyShapeProblems(CERTIFICATE_ANSWER).length).toBeGreaterThan(0);
+  });
+});
+
+describe("an appraisal (D2)", () => {
+  it("has its own prompt, and is checked against the money format", async () => {
+    const r = documentRequest("appraisal", "application/pdf", "AAAA", 1);
+    expect(r.system).toEqual([{ type: "text", text: APPRAISAL_PROMPT }]);
+    expect(await readDocument(replay(answerMessage(APPRAISAL_ANSWER)).send, r)).toMatchObject({ error: null, repair: "none" });
+    expect(APPRAISAL_PROMPT).toMatch(/never write a person's name, a business's name/);
+  });
+  it("keeps the range, floor area and date, and no name or contact", () => {
+    const { output, issues } = validateMoney(APPRAISAL_ANSWER, [1], "appraisal");
+    expect(output.appraisal).toMatchObject({ basis: "agent", value: null, low: { value: 2_500_000 }, high: { value: 2_700_000 }, floorArea: { value: 190 }, issued: "2026-12-01" });
+    expect(issues).toEqual([]);
+    expect(JSON.stringify(output)).not.toMatch(PRIVATE);
+    expect(JSON.stringify(output)).not.toMatch(/Made-Up Realty/);
+  });
+  it("a total for both dwellings is never divided: the person enters the value", () => {
+    const { output, issues } = validateMoney({ ...APPRAISAL_ANSWER, appraisal: { ...APPRAISAL_ANSWER.appraisal, perDwelling: false } }, [1], "appraisal");
+    expect(output.appraisal).toMatchObject({ value: null, low: null, high: null });
+    expect(issues).toContain("Its figures aren't for one dwelling: enter the value per dwelling by hand.");
+  });
+  it("other kinds' stored answers don't change shape", () => {
+    expect(validateMoney(QUOTE_ANSWER, [1, 2], "quote").output).not.toHaveProperty("appraisal");
   });
 });
 
