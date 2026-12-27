@@ -6,6 +6,7 @@ import { Fields, Note, Section, UnconfirmedPill } from "@/components/feaso/bits"
 import { configFor, devTypeOf, type DevTypeConfig } from "@/lib/sites/dev-types";
 import { ruleNumber } from "@/lib/rules/packs";
 import { readChecks, readControls, readVariations, targetMarginPct } from "@/lib/sites/engine-request";
+import { nicknameOf } from "@/lib/sites/edit";
 import { readFieldMeta, type MetaEntry } from "@/lib/sites/field-meta";
 import { adoptedOf, configForSite } from "@/lib/sites/adopted";
 import { pathwayEvaluation, pathwayLines } from "@/lib/sites/pathways";
@@ -157,8 +158,8 @@ export function SitePanel({ bundle, inputs, proposedHeight, results }: PanelProp
   return (
     <div className="space-y-8">
       <RowGroup title="Site">
-        <ValueRow label="Site name" value={s.name} />
         <ValueRow id={fieldAnchor("address")} fields={["address"]} label="Address" value={s.address ?? notSet()} />
+        {nicknameOf(s) && <ValueRow label="Nickname" value={s.name} />}
         {sourced("Council / LEP", s.council, "council", meta.fields.council)}
         {sourced("Lot / DP", s.lot_dp, "lotDp", meta.fields.lotDp)}
         {(() => {

@@ -177,7 +177,7 @@ export function PlanningPanel({ siteId, token, view, editable, hasAddress }: Pro
     <Section
       id="planning"
       title="Planning lookup"
-      intro="Reads the NSW Planning Portal and the NSW cadastre at the site's address (free). What it fills in is marked Unconfirmed until you tick Confirmed on Site & planning, except council rules already checked (marked From rule pack). It never changes a value already there: differences wait below for you to accept or reject."
+      intro="Reads the NSW Planning Portal and the NSW cadastre at the site's address (free). Zone, council, Lot/DP and the mapped height, FSR and lot size arrive Confirmed with their source, unless the map says another clause may change the number. Site area, frontage, location and hazards stay Unconfirmed until you check them. It never changes a value already there: differences wait below for you to accept or reject."
     >
       <div data-testid="planning-panel" className="space-y-4">
         {editable && (

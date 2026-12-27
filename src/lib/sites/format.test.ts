@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heatColour, money, moneyShort, monthYear, pct, pctValue, quantity, safeUrl, sourceLabel, sourceText } from "./format";
+import { heatColour, money, moneyShort, monthYear, pct, pctValue, quantity, readerUrl, safeUrl, sourceLabel, sourceText } from "./format";
 
 describe("format", () => {
   it("money rounds to the dollar", () => {
@@ -80,5 +80,17 @@ describe("sourceText", () => {
     expect(sourceText("See https://example.com/a?b=1 for more", null)).toBe("See for more");
     expect(sourceText("Planning Portal, Height of Building map, 9 Dec 2026", "https://mapprod3.environment.nsw.gov.au/x")).toBe("Planning Portal, Height of Building map, 9 Dec 2026");
     expect(sourceText(null)).toBe("");
+  });
+});
+
+describe("readerUrl (D1)", () => {
+  it("the lookup's raw map queries open the viewer a person can read; other links are left alone", () => {
+    const portal = "https://mapprod3.environment.nsw.gov.au/arcgis/rest/services/Planning/EPI_Primary_Planning_Layers/MapServer/2/query?geometry=1&f=json";
+    const cadastre = "https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Land_Parcel_Property_Theme/FeatureServer/8/query?f=json";
+    expect(sourceLabel(readerUrl(portal))).toBe("NSW Planning Portal");
+    expect(sourceLabel(readerUrl(cadastre))).toBe("SIX Maps (NSW land parcels)");
+    for (const u of [portal, cadastre]) expect(readerUrl(u)).not.toContain("/rest/services/");
+    expect(readerUrl("https://www.domain.com.au/x")).toBe("https://www.domain.com.au/x");
+    expect(readerUrl("javascript:alert(1)")).toBeNull();
   });
 });

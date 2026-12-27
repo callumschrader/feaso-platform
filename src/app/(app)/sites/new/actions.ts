@@ -23,7 +23,6 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     return typeof v === "string" ? v : "";
   };
   const values = {
-    name: field("name"),
     address: field("address"),
     siteArea: field("siteArea"),
     frontage: field("frontage"),
@@ -38,7 +37,6 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     db,
     { userId: user.id, orgId: user.membership.orgId, role: user.membership.role },
     {
-      name: values.name,
       address: values.address,
       siteArea: numberFromField(values.siteArea),
       frontage: numberFromField(values.frontage),
@@ -52,7 +50,7 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     (siteId) => removeHalfMadeSite(createSupabaseAdminClient(), { userId: user.id, orgId: user.membership.orgId }, siteId),
   );
   if (!res.ok) return { error: res.error, errors: res.errors, values };
-  // Planning lookup (5a): free; whatever it finds arrives unconfirmed. The site
+  // Planning lookup (5a): free; what it finds arrives with its source (proposals.ts). The site
   // exists either way, and its page shows how the lookup went.
   if (values.lookup === "on" && values.address.trim()) {
     try {

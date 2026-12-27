@@ -19,18 +19,19 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
 import { adoptedOf } from "./adopted.ts";
+import { canCheckLater, withCheckLater } from "./check-later.ts";
 import { pathwayDrift, pathwayEvaluation } from "./pathways.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { applyEdit, parseEdit, parseNewSite, parseVariation, versionToken } from "./edit.ts";
 import { blockingItems, canWaiveSales, GATE_OPEN, isWaivable, noGoKeys, parseWaiverReason, siteGates } from "./gates.ts";
 import { movesFrom } from "./archive.ts";
 import { listBlock, listBlockCurrent, readListBlock, resultsToStore, sinceArchived, type SinceArchived } from "./list-block.ts";
-import { loadSiteBundle } from "./load.ts";
+import { isUuid, loadSiteBundle } from "./load.ts";
 import { parseKeepBothRequest, parseMergeRequest, planKeepBoth, planMerge } from "./merge-sales.ts";
 import { evaluateSite, readStoredResults, type StoredResults } from "./results.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { gatesCrossed, isSiteStatus, modeFor } from "./stages.ts";
-import { nearMissOnFile, nearMissRow, parseNearMissAdd, readNearMisses } from "./near-misses.ts";
+import { nearMissKey, nearMissOnFile, nearMissRow, parseNearMissAdd, readNearMisses } from "./near-misses.ts";
 import type { FetchFn } from "../planning/arcgis.ts";
 import { distanceM } from "../research/comps.ts";
 import { propertyKey } from "../research/dedupe.ts";
@@ -330,6 +331,28 @@ export function addNearMissSale(db: SupabaseClient, actor: Actor, siteId: string
   });
 }
 
+export const MAX_IGNORED = 200;
+
+/** Ignores a near miss, or restores it (D1). Stored as a hashed property, so a later run's find of the same one stays ignored too. */
+export function setNearMissIgnored(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, ignored: boolean): Promise<SaveResult> {
+  return runSave(async () => {
+    const r = (raw && typeof raw === "object" ? raw : {}) as { runId?: unknown; index?: unknown; address?: unknown };
+    const loaded = await loadForEdit(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { site } = loaded.bundle;
+    if (typeof r.runId !== "string" || !isUuid(r.runId) || typeof r.index !== "number") return { ok: false, error: NEAR_MISS_GONE };
+    const run = await db.from("research_runs").select("id, step_claude").eq("id", r.runId).eq("site_id", siteId).eq("kind", "research").maybeSingle();
+    if (run.error) throw new SaveError(FAILED, run.error.code);
+    const nm = run.data ? readNearMisses(run.data.step_claude as Json)[r.index] : undefined;
+    if (!nm || nm.address !== r.address) return { ok: false, error: NEAR_MISS_GONE };
+    const key = nearMissKey(siteId, nm.address);
+    const was = site.ignored_near_misses ?? [];
+    if (was.includes(key) === ignored) return { ok: true };
+    const next = ignored ? [...was, key].slice(-MAX_IGNORED) : was.filter((k) => k !== key);
+    return (await guardedUpdate(db, "sites", siteId, site.updated_at, { ignored_near_misses: next })) ? { ok: true } : { ok: false, error: CONFLICT };
+  });
+}
+
 /** Loads the site with its lookup and research (the gates read them), then the usual edit checks. */
 async function loadForGate(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: true });
@@ -420,6 +443,29 @@ export function setWaiver(db: SupabaseClient, actor: Actor, siteId: string, toke
     }
     else delete current[item];
     if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { gate_waivers: current }))) return { ok: false, error: CONFLICT };
+    return { ok: true };
+  });
+}
+
+export const NOT_CHECK_LATER = "Only an unconfirmed value can be left to check later. Reload the page to see what it needs now.";
+
+/**
+ * "Accept and check later" (D1), or taking it off the list (`on` false). The
+ * item is worked out again here, so nothing that must be settled now (a
+ * deal-breaker, a failed test, a blank, a difference, a duplicate) can be put
+ * off. The value stays unconfirmed: no figure or request changes.
+ */
+export function setCheckLater(db: SupabaseClient, actor: Actor, siteId: string, token: string, itemId: string, on: boolean, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const loaded = await loadForGate(db, actor, siteId, token);
+    if (!loaded.ok) return loaded.result;
+    const { bundle } = loaded;
+    const { resolve } = siteGates(bundle, evaluateSite(bundle, now), sydneyDay(now));
+    const item = (on ? resolve.items : resolve.checkLater).find((i) => i.id === itemId);
+    if (!item || !canCheckLater(item)) return { ok: false, error: NOT_CHECK_LATER };
+    const next = withCheckLater(bundle, resolve.checkLater, item, on ? { by: actor.userId, at: now.toISOString() } : null);
+    if (!(await guardedUpdate(db, "sites", siteId, bundle.site.updated_at, { check_later: next }))) return { ok: false, error: CONFLICT };
+    await refreshResults(db, siteId, now);
     return { ok: true };
   });
 }

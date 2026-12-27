@@ -18,6 +18,9 @@
  * it can only be recorded when an override is set, or while an adopted
  * product's price needs sales evidence (P4), which the same waiver covers.
  *
+ * A value accepted to check later (D1) holds no gate until Offer made, where
+ * it needs confirming, a ticked condition or a waiver.
+ *
  * Prior to offer → Offer made (C3): an open item carried as a saved, ticked
  * condition counts as done, except a deal-breaker (owner, 24 Dec 2026). A
  * No-go needs the `offer.verdict` waiver, which records what it was given for
@@ -347,7 +350,8 @@ export function offerGate(bundle: SiteBundle, results: StoredResults | null, res
 
   const ownRow = new Set(flags.filter((f) => appliedQuotes(bundle).some((q) => q.id === f.quoteId && q.scope !== "allowance")).map((f) => `flags:quote:${f.quoteId}:${f.kind}`));
   const inOffer = carried(offerConditions(bundle, resolve, ev, today));
-  const others = by((i) => !isDealBreaker(i.id) && !i.id.startsWith(ALLOWANCE_ITEM) && ![DOCUMENTS_FIELD, CONTRIBUTIONS_FIELD, TERMS_FIELD].includes(i.field) && !ownRow.has(i.id) && !(i.field === PATHWAY_FIELD && pathway.noPack));
+  // Checked later means before the offer binds: confirmed, or a ticked condition like anything else (owner, 27 Dec 2026).
+  const others = [...resolve.items, ...resolve.checkLater].filter((i) => !isDealBreaker(i.id) && !i.id.startsWith(ALLOWANCE_ITEM) && ![DOCUMENTS_FIELD, CONTRIBUTIONS_FIELD, TERMS_FIELD].includes(i.field) && !ownRow.has(i.id) && !(i.field === PATHWAY_FIELD && pathway.noPack));
   const open = others.filter((i) => !inOffer.has(i.id));
   const pack = bundle.packs?.[0];
   const packed = !!pack && packCurrent(bundle, results, resolve, ev, today);

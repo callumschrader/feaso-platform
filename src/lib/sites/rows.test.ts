@@ -77,3 +77,11 @@ describe("draftValue", () => {
     expect(draftValue("10", "months")).toBe("10 months");
   });
 });
+
+describe("a row accepted to check later (D1)", () => {
+  it("says so, unless something more pressing is open on it", () => {
+    expect(rowStatus({ items: [], later: 1, confirmed: false })).toBe("Check later");
+    expect(rowStatus({ items: [{ status: "Differs" }], later: 1 })).toBe("Differs");
+    expect(rowTone("Check later")).toBe("warn");
+  });
+});

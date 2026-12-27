@@ -984,6 +984,7 @@ export type Database = {
         Row: {
           active_scenario_id: string | null
           address: string | null
+          check_later: NonNullable<Json>
           checks: NonNullable<Json>
           controls: NonNullable<Json>
           council: string | null
@@ -996,6 +997,7 @@ export type Database = {
           frontage_source: string | null
           gate_waivers: NonNullable<Json>
           id: string
+          ignored_near_misses: string[]
           lat: number | null
           lng: number | null
           lot_dp: string | null
@@ -1019,6 +1021,7 @@ export type Database = {
         Insert: {
           active_scenario_id?: string | null
           address?: string | null
+          check_later?: NonNullable<Json>
           checks?: NonNullable<Json>
           controls?: NonNullable<Json>
           council?: string | null
@@ -1031,6 +1034,7 @@ export type Database = {
           frontage_source?: string | null
           gate_waivers?: NonNullable<Json>
           id?: string
+          ignored_near_misses?: string[]
           lat?: number | null
           lng?: number | null
           lot_dp?: string | null
@@ -1053,6 +1057,7 @@ export type Database = {
         Update: {
           active_scenario_id?: string | null
           address?: string | null
+          check_later?: NonNullable<Json>
           checks?: NonNullable<Json>
           controls?: NonNullable<Json>
           council?: string | null
@@ -1065,6 +1070,7 @@ export type Database = {
           frontage_source?: string | null
           gate_waivers?: NonNullable<Json>
           id?: string
+          ignored_near_misses?: string[]
           lat?: number | null
           lng?: number | null
           lot_dp?: string | null

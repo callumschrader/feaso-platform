@@ -17,12 +17,18 @@ const AT = "2026-12-14T02:00:00.000Z";
 const TODAY = "2026-12-14";
 type Inputs = { site: PathwaySite; money: PathwayMoney };
 
-/** A recorded lookup filled into an empty site, as the app would, then the evaluator's inputs. */
-async function inputsFor(lookup: FixtureName, price: { priceOverride: number; gfaEach: number; buildRate: number }): Promise<Inputs> {
+/**
+ * A recorded lookup filled into an empty site, as the app would, then the
+ * evaluator's inputs. The benchmark was signed off while the map's own values
+ * still arrived unconfirmed, so its cases keep that; since D1 the app confirms
+ * them (`mapConfirmed`).
+ */
+async function inputsFor(lookup: FixtureName, price: { priceOverride: number; gfaEach: number; buildRate: number }, mapConfirmed = false): Promise<Inputs> {
   const l = await lookUpPlanning(replayFetch([lookup]), FIXTURES[lookup].address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
   const b = benchmarkBundle(0, { inputs: price });
   b.site = { ...b.site, address: FIXTURES[lookup].address, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
-  const { patch, proposals } = planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT);
+  const found = planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b).map((p) => (mapConfirmed || p.pack || p.field === "fact:lmr" ? p : { ...p, confirmed: undefined }));
+  const { patch, proposals } = planFill(b.site, found, "r", AT);
   b.site = { ...b.site, ...patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: JSON.parse(JSON.stringify(proposals)) } as PlanningRunRow;
   return pathwayInputs(b)!;
@@ -60,6 +66,16 @@ describe("docs/benchmarks-pathways.json", () => {
     // The Randwick case pins no ranking: it rests on prices.
     if (s.ranking) expect(ev.ranking).toEqual(s.ranking);
     if (s.unlocks) expect(Object.fromEntries(ev.unlocks.map((u) => [u.key, u.addsGfa]))).toEqual(s.unlocks);
+  });
+
+  it("the map's height and lot size arrive confirmed since D1: those tests pass, and no figure moves", async () => {
+    const s = benchmarks.sites.find((x) => x.lookup === "maroubra")!;
+    const x = await inputsFor("maroubra", s.price, true);
+    const now = opt(run({ ...x, site: { ...x.site, ...(s.site as unknown as Partial<PathwaySite>) } }), "dual_occ_torrens:DA");
+    const was = opt(run(inputs.maroubra), "dual_occ_torrens:DA");
+    expect([result(was, "height_max"), result(was, "lot_min")]).toEqual(["unconfirmed", "unconfirmed"]);
+    expect([result(now, "height_max"), result(now, "lot_min")]).toEqual(["pass", "pass"]);
+    expect([now.gfa, now.money, now.state]).toEqual([was.gfa, was.money, was.state]);
   });
 
   it("pins no residual land value", () => {

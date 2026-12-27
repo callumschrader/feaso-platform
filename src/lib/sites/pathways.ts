@@ -58,6 +58,8 @@ const NEEDS_CLASS = ["acidSulfate", "airportNoise"];
 
 /** "Affected" with no class keeps the map's class; with neither it can't be judged, so it's never read as clear. */
 function certified(c: CertificateFinding, map: MapLand | undefined, byClass: boolean): MapLand {
+  // For these layers the certificate only says the council has no policy: the map still decides (D1).
+  if (c.status === "not affected" && byClass && map?.status !== "not found") return map ?? { status: "failed", classes: [] };
   if (c.status === "not affected") return { status: "not found", classes: [], certificate: true };
   if (c.class) return { status: "found", classes: [c.class], certificate: true };
   if (!byClass) return { status: "found", classes: map?.status === "found" ? map.classes : [], certificate: true };

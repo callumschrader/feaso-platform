@@ -34,8 +34,14 @@ export const CASES: Case[] = [
 const BLANK = { value: null, source: "Not yet entered", accepted: false };
 type Values = "blank" | "accepted blank" | "looked up" | "filled";
 
+const lookups = new Map<FixtureName, ReturnType<typeof lookUpPlanning>>();
+/** The recorded lookup, read once per file. Never changed by a test: each site gets its own copy. */
+function read(name: FixtureName) {
+  if (!lookups.has(name)) lookups.set(name, lookUpPlanning(replayFetch([name]), FIXTURES[name].address, { now: new Date(AT), backoffMs: 0, attempts: 1 }));
+  return lookups.get(name)!;
+}
+
 export async function siteFor(c: Case, mode: "quick" | "full", values: Values): Promise<SiteBundle> {
-  const read = (name: FixtureName) => lookUpPlanning(replayFetch([name]), FIXTURES[name].address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
   const raw = await read(c.lookup);
   // Area 1's FSR comes from the map, which the borrowed site has none on: it takes another site's.
   const fsr = c.area1 ? (await read("marrickville")).layers.find((x) => x.key === "fsr")! : null;
@@ -57,10 +63,14 @@ export async function siteFor(c: Case, mode: "quick" | "full", values: Values): 
 /** What the person can do on the quick screen: confirm the measurements and answer permissibility. */
 export const quickDone = (b: SiteBundle): SiteBundle => ({ ...b, site: { ...b.site, site_area_m2: b.site.site_area_m2 ?? 600, frontage_m: b.site.frontage_m ?? 15, site_area_accepted: true, frontage_accepted: true, zone: b.site.zone ?? "R2", permissibility: "Permitted" } });
 
+/** Every option of a pack, each with all its pages rendered: allow for a busy machine. */
+const SLOW = 30_000;
+const seen = new WeakMap<SiteBundle, ReturnType<typeof stageOf> & { lands: ReturnType<typeof landing> }>();
+
 /** Problems with a site's links and gates; [] when all is well. */
 function problems(b: SiteBundle, mode: "quick" | "full", key: "quick" | "full" | "offer" = mode): string[] {
-  const { resolve, gates } = stageOf(b);
-  const lands = landing(b);
+  if (!seen.has(b)) seen.set(b, { ...stageOf(b), lands: landing(b) });
+  const { resolve, gates, lands } = seen.get(b)!;
   const out: string[] = [];
   const check = (what: string, href: string | null) => {
     const why = href ? lands(href) : null;
@@ -119,10 +129,13 @@ export function gateLinkSuite(cases: readonly Case[]) {
           const plans = keys.map((k) => planAdopt(b, ev, k, "Test", { userId: "u1", at: AT })).filter((p) => p !== null);
           expect(plans.length).toBeGreaterThan(0);
           for (const p of plans) {
-            for (const mode of ["full", "quick"] as const) expect(problems({ ...p.bundle, scenario: { ...p.bundle.scenario!, mode } }, mode)).toEqual([]);
-            expect(problems({ ...p.bundle, scenario: { ...p.bundle.scenario!, mode: "full" } }, "full", "offer")).toEqual([]);
+            expect(problems({ ...p.bundle, scenario: { ...p.bundle.scenario!, mode: "quick" } }, "quick")).toEqual([]);
+            // One site, two gates: its pages are rendered once.
+            const full: SiteBundle = { ...p.bundle, scenario: { ...p.bundle.scenario!, mode: "full" } };
+            expect(problems(full, "full")).toEqual([]);
+            expect(problems(full, "full", "offer")).toEqual([]);
           }
-        });
+        }, SLOW);
       }
     });
   }

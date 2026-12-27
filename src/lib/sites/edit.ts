@@ -173,7 +173,8 @@ export const TAB_INPUTS: Record<EditTab, readonly string[]> = {
 };
 
 const TAB_SITE_FIELDS: Record<EditTab, readonly SiteField[]> = {
-  site: [...SITE_TEXT_FIELDS, ...SITE_NUMBER_FIELDS, ...SITE_FLAG_FIELDS, ...SITE_SOURCE_FIELDS, "permissibility"],
+  // Lot / DP comes from the lookup or an applied document, never by hand (D1).
+  site: [...SITE_TEXT_FIELDS.filter((k) => k !== "lot_dp"), ...SITE_NUMBER_FIELDS, ...SITE_FLAG_FIELDS, ...SITE_SOURCE_FIELDS, "permissibility"],
   product: [],
   sales: [],
   costs: [],
@@ -191,7 +192,7 @@ const TAB_PARTS: Record<EditTab, { controls: boolean; checks: boolean; product: 
 };
 
 const SITE_LABELS: Record<Exclude<SiteField, "permissibility">, string> = {
-  name: "Site name",
+  name: "Nickname",
   address: "Address",
   council: "Council / LEP",
   lot_dp: "Lot / DP",
@@ -386,7 +387,6 @@ export function parseEdit(tab: string, raw: unknown, devType: AppDevType = "dupl
           site[f] = (v as string | null) ?? null;
         } else {
           site[f] = text(v, label, errors);
-          if (f === "name" && !site[f]) errors.push("Site name: enter a name");
         }
       }
       out.site = site;
@@ -618,7 +618,13 @@ export function applyEdit(bundle: SiteBundle, edit: SiteEdit, ctx: EditContext =
     site = { ...site, [k]: v };
   };
 
-  for (const [k, v] of Object.entries(edit.site ?? {})) patchSite(k, v);
+  for (const [k, v] of Object.entries(edit.site ?? {})) if (k !== "name") patchSite(k, v);
+  if (edit.site && ("name" in edit.site || "address" in edit.site)) {
+    const nickname = "name" in edit.site ? edit.site.name : nicknameOf(bundle.site);
+    const name = nickname || site.address?.trim() || null;
+    if (!name) issues.push("Address: enter the address, or give the site a nickname");
+    else if (name !== bundle.site.name) patchSite("name", name);
+  }
   if (edit.controls) {
     const current = isObj(site.controls) ? (site.controls as Record<string, Json>) : {};
     const next: Record<string, Json> = { ...current };
@@ -797,6 +803,11 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /** Changes whenever the site, its scenario or any of its sales is saved. */
+/** A site is called by its address unless someone gave it a nickname (D1). */
+export function nicknameOf(site: Pick<SiteBundle["site"], "name" | "address">): string | null {
+  return site.name.trim() && site.name.trim() !== site.address?.trim() ? site.name : null;
+}
+
 export function versionToken(bundle: SiteBundle): string {
   const sales = bundle.sales.map((s) => `${s.id}:${s.updated_at}`).sort();
   return hash53([bundle.site.updated_at, bundle.scenario?.id ?? "", bundle.scenario?.updated_at ?? "", ...sales].join("|"));
@@ -823,6 +834,7 @@ export function parseVariation(raw: unknown): Parsed<{ clause: string; note: str
 /* ------------------------------------------------------------------ */
 
 export type NewSite = {
+  /** The address, unless a nickname was given (D1). */
   name: string;
   address: string | null;
   siteArea: number | null;
@@ -837,11 +849,12 @@ export type NewSite = {
 export function parseNewSite(raw: unknown): Parsed<NewSite> {
   const errors: string[] = [];
   if (!isObj(raw)) return { ok: false, errors: ["Nothing to create"] };
-  const name = text(raw.name, "Site name", errors);
-  if (!name) errors.push("Site name: enter a name");
+  const address = text(raw.address, "Address", errors);
+  const name = text(raw.name ?? null, "Nickname", errors) ?? address;
+  if (!name && !errors.length) errors.push("Address: enter the address");
   const value: NewSite = {
     name: name ?? "",
-    address: text(raw.address, "Address", errors),
+    address,
     siteArea: number(raw.siteArea, "Site area", errors, { max: 1e6 }),
     frontage: number(raw.frontage, "Frontage", errors, { max: 1e6 }),
     share: raw.share === true,

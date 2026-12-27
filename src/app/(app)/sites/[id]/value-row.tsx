@@ -6,6 +6,8 @@ import { buttonClass, inputClass } from "@/components/ui";
 import { SourceLink } from "@/components/source-link";
 import { sourceText } from "@/lib/sites/format";
 import { rowItems, rowStatus, rowTone, type RowWord } from "@/lib/sites/rows";
+import { canCheckLater } from "@/lib/sites/check-later";
+import { CheckLaterButton } from "./check-later";
 import { useLiveStage, useOpenRow } from "./live-stage";
 
 /**
@@ -59,7 +61,7 @@ export function ValueRow({ id, fields = [], ids = [], label, value, confirmed, c
   const pathname = usePathname();
   const open = useOpenRow();
   const items = rowItems(live?.resolve.items ?? [], fields, ids);
-  const shown = word !== undefined ? word : (rowStatus({ items, confirmed }) ?? fallback ?? null);
+  const shown = word !== undefined ? word : (rowStatus({ items, later: rowItems(live?.resolve.checkLater ?? [], fields, ids).length, confirmed }) ?? fallback ?? null);
   // Items whose place is another page (a difference to review on the Research page, say).
   const elsewhere = items.filter((i) => i.href && i.href.split("#")[0] !== pathname);
   const head = (chevron: boolean) => (
@@ -109,6 +111,11 @@ export function ValueRow({ id, fields = [], ids = [], label, value, confirmed, c
           </p>
         ))}
         {children}
+        {items.filter(canCheckLater).map((i) => (
+          <p key={i.id} className="flex flex-wrap justify-end">
+            <CheckLaterButton item={i} />
+          </p>
+        ))}
       </div>
     </details>
   );

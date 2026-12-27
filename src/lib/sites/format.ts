@@ -94,6 +94,22 @@ export function safeUrl(u: unknown): string | null {
   }
 }
 
+const PLANNING_VIEWER = "https://www.planningportal.nsw.gov.au/spatialviewer/#/find-a-property/address";
+const LAND_VIEWER = "https://maps.six.nsw.gov.au/";
+
+/**
+ * The page a person can read for a source link (D1). The lookup records the
+ * exact query it made, which opens as raw data; the same layers are on the
+ * Planning Portal's map viewer, and the cadastre's on SIX Maps (neither has a
+ * link to one property, so the address is searched there). Other links stay.
+ */
+export function readerUrl(u: unknown): string | null {
+  const url = safeUrl(u);
+  if (!url || !/\/rest\/services\//.test(url)) return url;
+  const host = new URL(url).hostname;
+  return host === "mapprod3.environment.nsw.gov.au" ? PLANNING_VIEWER : host === "portal.spatial.nsw.gov.au" ? LAND_VIEWER : url;
+}
+
 /** Readable names for sites research and sales often come from. */
 const SITE_NAMES: Record<string, string> = {
   "domain.com.au": "Domain",
@@ -114,6 +130,7 @@ const SITE_NAMES: Record<string, string> = {
   "cbcity.nsw.gov.au": "Canterbury-Bankstown Council",
   "innerwest.nsw.gov.au": "Inner West Council",
   "spatial.nsw.gov.au": "NSW Spatial Services",
+  "six.nsw.gov.au": "SIX Maps (NSW land parcels)",
 };
 
 /**

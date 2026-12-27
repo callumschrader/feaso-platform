@@ -47,7 +47,7 @@ afterAll(async () => {
 });
 
 describe("running the lookup", () => {
-  it("fills an empty site, unconfirmed, with sources; stores the run; audits it", async () => {
+  it("fills an empty site with sources, the Portal's and cadastre's own values confirmed (D1); stores the run; audits it", async () => {
     const u = w.users.aAnalyst1;
     const siteId = await newSite(u);
     const r = await runPlanningLookup(u.client, actor(u, "analyst"), siteId, replayFetch(["earlwood"]), fast);
@@ -58,14 +58,14 @@ describe("running the lookup", () => {
     expect(s).toMatchObject({ zone: "R2 Low Density Residential", council: "Canterbury-Bankstown LEP 2023", lot_dp: "Lot 15 DP 13843", site_area_accepted: false });
     expect(s.site_area_m2 as number).toBeGreaterThan(600);
     expect(s.lat as number).toBeCloseTo(-33.9178, 3);
-    expect((s.controls as Record<string, unknown>).maxHt).toMatchObject({ value: 8.5, accepted: false, source: expect.stringContaining("Height of Building") });
+    expect((s.controls as Record<string, unknown>).maxHt).toMatchObject({ value: 8.5, accepted: true, source: expect.stringContaining("Height of Building") });
     // Not mapped: set by clause, from the rule pack, so it arrives confirmed (P2). The same for the subdivision minimum, despite the Lot Size Map's 460.
     expect((s.controls as Record<string, unknown>).maxFSR).toEqual({ value: 0.5, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.4(2B)(c), checked 12 Dec 2026", accepted: true });
     expect((s.controls as Record<string, unknown>).minSub).toMatchObject({ value: 300, accepted: true });
     expect((s.controls as Record<string, unknown>).minLot).toMatchObject({ value: 600, accepted: true });
     expect(s.permissibility).toBe("Check"); // never filled by a pack
     const meta = readFieldMeta(s.field_meta as never);
-    expect(meta.fields.zone).toMatchObject({ accepted: false, runId, sourceUrl: expect.stringMatching(/^https:\/\/mapprod3\./) });
+    expect(meta.fields.zone).toMatchObject({ accepted: true, runId, sourceUrl: expect.stringMatching(/^https:\/\/mapprod3\./) });
     expect(meta.checks["Acid sulfate soils"].accepted).toBe(false);
     expect(s.research_status).toBe("none"); // Claude research (5c) hasn't run
 
@@ -158,7 +158,7 @@ describe("deciding differences", () => {
     return { siteId, runId: (r as { runId: string }).runId };
   }
 
-  it("Accept writes the researched value, unconfirmed; Reject leaves the site alone; neither twice", async () => {
+  it("Accept writes the Portal's value, confirmed; Reject leaves the site alone; neither twice", async () => {
     const u = w.users.aAnalyst1;
     const a = actor(u, "analyst");
     const { siteId, runId } = await siteWithDifferences(u);
@@ -166,7 +166,7 @@ describe("deciding differences", () => {
     expect(await decideProposal(u.client, a, siteId, await token(u.client, siteId), runId, "zone", "accept")).toEqual({ ok: true });
     const s = await siteRow(siteId);
     expect(s.zone).toBe("R2 Low Density Residential");
-    expect(readFieldMeta(s.field_meta as never).fields.zone).toMatchObject({ accepted: false, runId });
+    expect(readFieldMeta(s.field_meta as never).fields.zone).toMatchObject({ accepted: true, runId });
 
     expect(await decideProposal(u.client, a, siteId, await token(u.client, siteId), runId, "siteArea", "reject")).toEqual({ ok: true });
     expect((await siteRow(siteId)).site_area_m2).toBe(619);
@@ -235,14 +235,14 @@ describe("Confirmed ticks on researched fields", () => {
 });
 
 describe("site facts (pathway engine P1)", () => {
-  it("the lookup fills the facts, unconfirmed except an LMR 'Outside'", async () => {
+  it("the lookup fills the facts, unconfirmed except the Lot Size Map and an LMR 'Outside'", async () => {
     const u = w.users.aAnalyst1;
     const siteId = await newSite(u);
     const r = await runPlanningLookup(u.client, actor(u, "analyst"), siteId, replayFetch(["earlwood"]), fast);
     const facts = readFacts((await siteRow(siteId)).facts as never);
     const runId = (r as { runId: string }).runId;
     expect(facts.localProvisions).toMatchObject({ value: "Area 2", authority: "map", accepted: false, runId });
-    expect(facts.lotSizeMap).toMatchObject({ value: 460, authority: "map", accepted: false });
+    expect(facts.lotSizeMap).toMatchObject({ value: 460, authority: "map", accepted: true });
     expect(facts.siteType).toMatchObject({ value: "mid_block", authority: "cadastre", accepted: false });
     expect(facts.siteArea).toMatchObject({ value: 624, authority: "cadastre" });
     expect(facts.frontage).toMatchObject({ value: 14.02, authority: "cadastre" });

@@ -1,5 +1,19 @@
 # Changelog
 
+## Package D1: flow and confirmations (27 Dec 2026, branch `package-d1-flow`)
+
+From the owner's end-to-end test (`docs/plans/feedback-round-1.md`; plan approved 27 Dec 2026, D1 then D2). No `ENGINE_VERSION` bump, no recalculation or backfill; request hashes and benchmarks unchanged. No paid calls. `LIST_VERSION` 4: a site's list values show "—" until it's next opened or saved.
+- **Certificate bug (fixed first):** an s10.7's "no council policy restriction" answer (its question 10) cleared Acid sulfate soils and Aircraft noise even where the Planning Portal maps the land. It now never clears either when the map says otherwise or couldn't be read, in the review, the checklist, the pathway tests and To resolve. A site already cleared that way shows it as Unconfirmed until someone looks. Affected: 10 Cary Street on production (acid sulfate soils); none on staging.
+- **Add property:** no separate name. The site is called by its address, and follows a corrected address; an optional nickname can be added on Site and planning.
+- **Confirmed on arrival:** the zone, LEP, Lot/DP, Lot Size Map, height and FSR the lookup reads from the Planning Portal and cadastre arrive Confirmed with a dated source. A value already there that agrees is confirmed too; one that differs still waits for a decision. A number stays Unconfirmed where the map flags another clause that may change it (owner, 27 Dec 2026). Site area, frontage, location, site type and hazards stay Unconfirmed, as does anything research proposes.
+- **Lot/DP** is read-only with no tick, and says what it's for. It comes from the lookup or an applied document.
+- **Source chips** from the lookup open the Planning Portal's or SIX Maps' own viewer, not the raw data. Neither viewer has a link to one property, so the address is searched there.
+- **"Accept, check later"** beside every unconfirmed value (To resolve, step lists, the gate, the row): it stops holding the current gate and moves to a Check later panel on every page of the site. The value stays Unconfirmed, so the verdict is Marginal at best. It opens again if the value changes, and becomes a ticked condition in the offer pack. At the Offer made gate it clears like any other item, once its condition is saved ticked; otherwise it needs confirming or waiving. It stays on the list after Offer made. Not for deal-breakers, failed tests, blanks, undecided differences, duplicates, or sales and the price.
+- **Near misses** are last on the Sales step, closed and compact, with Add as sale…, Ignore and Restore. An ignored one stays ignored when a later run finds it again.
+- **Document review:** Accept or leave out on each row saves at once, with the before and after figures and Undo beside it. Undo puts back what was there, unless the value has been edited since. "Accept all" skips differences and anything needing a cost.
+- **Migration** `20261227100000_d1_check_later` (`sites.check_later`, `sites.ignored_near_misses`): applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's).
+- **Tests:** the slow Inner West gate-link test reads each recorded lookup once and renders each site's pages once (about 2 s under load, was 9 s), with a 30 s limit.
+
 ## Package C3: the offer pack (24 Dec 2026, branch `package-c3`)
 
 Plan approved 24 Dec 2026 with one change (`docs/plans/package-c3-offer-pack.md` §11). No `ENGINE_VERSION` or `LIST_VERSION` bump, no recalculation or backfill; request hashes, benchmarks, verdicts and To resolve counts unchanged. No paid calls.

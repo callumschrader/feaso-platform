@@ -8,6 +8,7 @@ import { nextActions, topRisks, type Severity } from "@/lib/sites/risks";
 import { fullHref, researchHref, type FullStep } from "@/lib/sites/routes";
 import { GATE_INTO, nextStage, STAGE_LABELS } from "@/lib/sites/stages";
 import type { ToResolve } from "@/lib/sites/to-resolve";
+import { CheckLaterButton } from "./check-later";
 import { CostsPanel, FinancePanel, ProductPanel, SalesPanel, SitePanel, type PanelProps } from "./panels";
 import { PathwayRecommendation } from "./pathway-adopt";
 import { PathwaySwitch } from "./pathway-switch";
@@ -197,11 +198,14 @@ function ToResolveBox({ open, unlock }: { open: ToResolve; unlock: { stage: stri
             </h3>
             <ul>
               {g.items.map((i) => (
-                <li key={i.id} className="border-b border-olive/10 last:border-b-0">
+                <li key={i.id} className="border-b border-olive/10 text-sm last:border-b-0">
                   <Link href={i.href} className="flex min-h-11 items-center justify-between gap-2 py-1 text-sm hover:bg-olive/5">
                     <span className="min-w-0 break-words">{i.text}</span>
                     <span aria-hidden>›</span>
                   </Link>
+                  <span className="flex flex-wrap justify-end">
+                    <CheckLaterButton item={i} />
+                  </span>
                 </li>
               ))}
             </ul>

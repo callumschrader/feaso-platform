@@ -65,6 +65,10 @@ export type SiteRow = {
   pathway_decision?: Json;
   /** Why the site is Not proceeding (A3); see archive.ts. Optional so older fixtures still type-check. */
   not_proceeding?: Json;
+  /** Unconfirmed values accepted to check later (D1); see check-later.ts. Optional so older fixtures still type-check. */
+  check_later?: Json;
+  /** Near misses someone chose to ignore (D1): hashed properties, never an address (near-misses.ts). */
+  ignored_near_misses?: string[];
   research_status: string;
   visibility: string;
   active_scenario_id: string | null;
@@ -72,7 +76,7 @@ export type SiteRow = {
 };
 
 export const SITE_COLUMNS =
-  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, gate_waivers, pathway_decision, not_proceeding, research_status, visibility, active_scenario_id, updated_at";
+  "id, org_id, created_by, name, address, lot_dp, council, site_area_m2, frontage_m, site_area_accepted, site_area_source, frontage_accepted, frontage_source, zone, permissibility, pathway, controls, checks, variations, lat, lng, field_meta, facts, status, gate_waivers, pathway_decision, not_proceeding, check_later, ignored_near_misses, research_status, visibility, active_scenario_id, updated_at";
 
 export type ScenarioRow = {
   id: string;

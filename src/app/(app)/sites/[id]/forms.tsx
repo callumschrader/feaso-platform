@@ -8,7 +8,7 @@ import { CHECKLIST, type ChecklistEntry } from "@/lib/engine/core/checklist";
 import { defaultPhase, defaultSeverity } from "@/lib/engine/core/risk";
 import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
-import { CHECK_STATUSES, keepsAdoptedGfa, numberFromField, PRODUCT_OPTIONS, type CheckDraft, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
+import { CHECK_STATUSES, keepsAdoptedGfa, nicknameOf, numberFromField, PRODUCT_OPTIONS, type CheckDraft, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
 import { readFieldMeta, type FieldMetaKey } from "@/lib/sites/field-meta";
 import { AUTHORITY_TEXT, columnAuthority, LMR_TEXT, lmrOf, readFacts, type FactEntry } from "@/lib/sites/facts";
@@ -635,11 +635,24 @@ export function SalesForm({ bundle, inputs, onDraft, results }: FormProps) {
   );
 }
 
+/** What Lot / DP is for, and how it's corrected (D1). */
+export function LotDpNote({ siteId }: { siteId: string }) {
+  return (
+    <RowNote>
+      The legal parcel. It&apos;s used to order the title search, s10.7 certificate and deposited plan, to match uploaded documents to this site, and for the boundary on the cadastre. It comes from the planning lookup: if it&apos;s missing or wrong, correct the address, then{" "}
+      <Link href={researchHref(siteId)} className="font-medium underline underline-offset-4">
+        look up planning again
+      </Link>
+      .
+    </RowNote>
+  );
+}
+
 /* ---------------- Site & planning ---------------- */
 
 const SITE_TEXT: [key: string, label: string][] = [
-  ["name", "Site name"],
   ["address", "Address"],
+  ["name", "Nickname (optional)"],
   ["council", "Council / LEP"],
   ["lot_dp", "Lot / DP"],
   ["zone", "Zoning"],
@@ -662,6 +675,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const rec = s as unknown as Record<string, unknown>;
   const site = useFields({
     ...Object.fromEntries(SITE_TEXT.map(([k]) => [k, str(rec[k])])),
+    name: nicknameOf(s) ?? "",
     permissibility: s.permissibility ?? "",
   });
   const startControls = readControls(s.controls);
@@ -918,6 +932,15 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
         {SITE_TEXT.map(([k, label]) => {
           const key = META_KEY_OF[k];
           const m = key ? meta.fields[key] : undefined;
+          // The legal parcel, from the cadastre or an applied document: nothing to type or tick (D1).
+          if (k === "lot_dp") {
+            return (
+              <ValueRow key={k} id="site-lot_dp" fields={FIELDS_OF[k]} label={label} value={draftValue(site.values[k])} confirmed={m ? m.accepted !== false : undefined}>
+                {m && <RowSource source={m.source} url={m.sourceUrl} />}
+                <LotDpNote siteId={s.id} />
+              </ValueRow>
+            );
+          }
           return (
             <ValueRow
               key={k}
@@ -928,7 +951,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
               confirmed={m ? ticks.values[`f.${key}`] === "yes" : undefined}
             >
               {m && <RowSource source={m.source} url={m.sourceUrl} />}
-              <RowText id={`site-${k}`} label={label} value={site.values[k]} onChange={(v) => setSiteText(k, v)} />
+              <RowText id={`site-${k}`} label={label} hint={k === "name" ? "Shown in place of the address, e.g. in the Sites list. Leave it blank to use the address." : undefined} value={site.values[k]} onChange={(v) => setSiteText(k, v)} />
               {m && <RowConfirm id={`site-${k}-ok`} checked={ticks.values[`f.${key}`] === "yes"} onChange={(on) => tick(`f.${key}`, on)} />}
             </ValueRow>
           );

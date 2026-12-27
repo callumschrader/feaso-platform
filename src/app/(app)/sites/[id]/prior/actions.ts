@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.server";
-import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, previewApply, startRead, startUpload, type Preview, type UploadStart } from "@/lib/sites/document-run";
+import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, startRead, startUpload, undoReview, type UploadStart } from "@/lib/sites/document-run";
 import { applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { previewFloodMap, previewProposedLots, previewStreetLots, removeEvidence, saveFloodMap, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
@@ -60,14 +60,14 @@ export async function deleteDocumentAction(siteId: string, documentId: string): 
   return deleteDocument(db, actor, str(siteId), str(documentId));
 }
 
-export async function previewReviewAction(siteId: string, token: string, runId: string, request: unknown): Promise<({ ok: true } & Preview) | Extract<SaveResult, { ok: false }>> {
-  const { actor, db } = await context();
-  return previewApply(db, actor, str(siteId), str(token), str(runId), request);
-}
-
 export async function applyReviewAction(siteId: string, token: string, runId: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return applyReview(db, actor, str(siteId), str(token), str(runId), request);
+}
+
+export async function undoReviewAction(siteId: string, token: string, runId: string, itemId: string): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return undoReview(db, actor, str(siteId), str(token), str(runId), str(itemId));
 }
 
 /* ---------------- The offer pack (C3) ---------------- */

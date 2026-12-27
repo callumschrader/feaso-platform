@@ -4,7 +4,7 @@ import { validateDocument } from "../documents/validate";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
 import { FIXTURES, replayFetch } from "../planning/test-fetch";
-import { entryFor, openFindings, parseDecisions, planApply, readStepDocument, reviewOf, startingDecisions, type Decisions, type StepDocument } from "./document-review";
+import { acceptAll, decideRows, entryFor, openFindings, parseDecisions, reviewDone, stillOpen, undoRow, planApply, readStepDocument, reviewOf, startingDecisions, type Decisions, type ReviewRecord, type StepDocument } from "./document-review";
 import { buildEngineRequest } from "./engine-request";
 import { readCertificate, readFacts } from "./facts";
 import { readFieldMeta } from "./field-meta";
@@ -12,7 +12,7 @@ import { siteGates } from "./gates";
 import { listBasis } from "./list-block";
 import { pathwayInputs } from "./pathways";
 import { planFill, planningProposals } from "./proposals";
-import { evaluateSite } from "./results";
+import { canonicalJson, evaluateSite } from "./results";
 import { benchmarkBundle, townhouseBundle } from "./test-bundle";
 import { toResolve } from "./to-resolve";
 import type { DocumentRunRow, Json, PlanningRunRow, SiteBundle, SiteRow } from "./types";
@@ -74,9 +74,15 @@ describe("reviewOf", () => {
 
 describe("decisions", () => {
   const r = reviewOf(benchmarkBundle(0), out(CONTRACT_ANSWER));
-  it("every difference needs one", () => {
-    expect(parseDecisions(startingDecisions(r.items), r.items)).toEqual({ ok: false, errors: ["Site area: accept or reject it", "Frontage: accept or reject it"] });
+  it("a difference is never decided for the person: left out, it stays open; Accept all skips it and anything needing a cost", () => {
+    const sent = parseDecisions(startingDecisions(r.items), r.items);
+    expect(sent.ok && Object.keys(sent.decisions)).not.toContain("value:siteArea");
+    expect(parseDecisions({ "value:siteArea": {} }, r.items)).toEqual({ ok: false, errors: ["Site area: accept or reject it"] });
     expect(parseDecisions(null, r.items).ok).toBe(false);
+    const all = acceptAll(r.items);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.some((i) => i.group === "differs" || i.group === "info" || i.check?.action === "issue")).toBe(false);
+    expect(r.items.some((i) => i.check?.action === "issue")).toBe(true);
   });
   it("bad figures and an empty note are refused; unknown ids are ignored", () => {
     const base = { ...startingDecisions(r.items), "value:siteArea": { accept: false }, "value:frontage": { accept: false } };
@@ -165,6 +171,71 @@ describe("after the certificate is applied", () => {
     const x = apply(b, noClass).bundle;
     expect(readCertificate(x.site.facts)!.findings.aircraftNoise).toEqual({ status: "affected", class: null });
     expect(land(x).airportNoise?.status).not.toBe("not found");
+  });
+});
+
+describe("row by row, with Undo (D1)", () => {
+  const figures = (b: SiteBundle) => ({ verdict: null, incomplete: false, marginOnCost: b.site.site_area_m2, maxOffer: null, pathway: null });
+  const o = out(CERTIFICATE_ANSWER);
+  const b = benchmarkBundle(0);
+  const start = startingDecisions(reviewOf(b, o).items);
+  const decide = (at: SiteBundle, had: ReviewRecord | null, ids: string[], accept = true) => decideRows(at, o, had, Object.fromEntries(ids.map((i) => [i, { ...start[i], accept }])), ctx, figures);
+  const ACID = "check:Acid sulfate soils";
+  /** As the database gives it back. */
+  const stored = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+  it("a row saves on its own; the rest stay open and the review isn't done", () => {
+    const p = decide(b, null, ["value:zone"]);
+    expect(Object.keys(p.patch).sort()).toEqual(["field_meta", "zone"]);
+    expect(p.record.items.map((i) => [i.id, i.decision])).toEqual([["value:zone", "applied"]]);
+    const left = stillOpen(p.bundle, o, p.record.items);
+    expect(left.length).toBe(p.record.left);
+    expect(left.map((i) => i.id)).not.toContain("value:zone");
+    const step = { output: o, review: p.record } as unknown as StepDocument;
+    expect([reviewDone(step), openFindings(step)]).toEqual([false, p.record.left]);
+  });
+
+  it("deciding every row, in any order, ends where deciding them together does", () => {
+    const ids = reviewOf(b, o).items.filter((i) => i.group !== "info").map((i) => i.id);
+    const together = decide(b, null, ids);
+    let site = b;
+    let record: ReviewRecord | null = null;
+    for (const id of [...ids].reverse()) {
+      const p: ReturnType<typeof decide> = decide(site, record, [id]);
+      [site, record] = [p.bundle, p.record];
+    }
+    expect(record!.left).toBe(0);
+    expect(canonicalJson(site.site)).toBe(canonicalJson(together.bundle.site));
+    expect(reviewDone({ output: o, review: record } as unknown as StepDocument)).toBe(true);
+  });
+
+  it("Undo puts back exactly what was there and opens the row again, whatever was decided after it", () => {
+    const ids = reviewOf(b, o).items.filter((i) => i.group !== "info").map((i) => i.id);
+    let { bundle, record } = stored(decide(b, null, ids));
+    for (const id of ids) {
+      const p = undoRow(bundle, o, record, id, ctx)!;
+      expect(p, id).not.toBeNull();
+      ({ bundle, record } = stored({ bundle: p.bundle, record: p.record }));
+      expect(record.items.map((i) => i.id)).not.toContain(id);
+    }
+    const clean = (s: SiteBundle["site"]) => canonicalJson({ ...s, field_meta: readFieldMeta(s.field_meta), facts: readFacts(s.facts) });
+    expect(clean(bundle.site)).toBe(clean(b.site));
+    expect(record.left).toBe(ids.length);
+  });
+
+  it("a value edited since stays: nothing to undo", () => {
+    const p = decide(b, null, [ACID]);
+    const edited = { ...p.bundle, site: { ...p.bundle.site, checks: { ...(p.bundle.site.checks as object), "Acid sulfate soils": { s: "Clear / complies", n: "Tested" } } as Json } };
+    expect(undoRow(edited, o, p.record, ACID, ctx)).toBeNull();
+    // Reviews from before D1 kept nothing to put back.
+    expect(undoRow(p.bundle, o, { at: AT, by: "u", items: [{ id: ACID, label: "x", display: "x", decision: "applied" }] }, ACID, ctx)).toBeNull();
+  });
+
+  it("leaving a finding out writes nothing, and can be undone too", () => {
+    const p = decide(b, null, ["value:zone"], false);
+    expect(p.patch).toEqual({});
+    expect(p.record.items[0]).toMatchObject({ decision: "rejected", figures: { before: figures(b), after: figures(b) } });
+    expect(undoRow(b, o, p.record, "value:zone", ctx)).toMatchObject({ patch: {}, record: { items: [] } });
   });
 });
 

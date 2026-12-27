@@ -5,9 +5,9 @@ import { buttonClass, inputClass } from "@/components/ui";
 import { SourceLink } from "@/components/source-link";
 import { LINK_MISMATCH } from "@/lib/research/link-match";
 import { money } from "@/lib/sites/format";
-import { NEAR_MISS_TEXT, openNearMisses, readNearMisses, type NearMissView } from "@/lib/sites/near-misses";
+import { NEAR_MISS_TEXT, readNearMisses, splitNearMisses, type NearMissView } from "@/lib/sites/near-misses";
 import type { SiteBundle } from "@/lib/sites/types";
-import { addNearMissSaleAction } from "./actions";
+import { addNearMissSaleAction, ignoreNearMissAction } from "./actions";
 
 /**
  * Near misses on the Sales step (research improvements part 2): sales the
@@ -15,7 +15,8 @@ import { addNearMissSaleAction } from "./actions";
  * added automatically: "Add as sale…" opens a form pre-filled from the run,
  * the person completes the price (and checks the date), and the server adds
  * it as an unconfirmed research sale with the price recorded as entered by
- * hand. Ones already on file are hidden.
+ * hand. Ones already on file are hidden. The list sits last on the step,
+ * closed; "Ignore" puts one aside for good, and "Restore" brings it back (D1).
  */
 
 type Result = { ok: true } | { ok: false; error: string; errors?: string[] };
@@ -31,21 +32,32 @@ type Props = {
 
 export function NearMisses(props: Props) {
   const run = props.bundle.researchRun;
-  const open = run ? openNearMisses(readNearMisses(run.step_claude), props.bundle.sales) : [];
-  if (!run || !open.length) return null;
+  const { shown, ignored } = run ? splitNearMisses(props.bundle.site, readNearMisses(run.step_claude), props.bundle.sales) : { shown: [], ignored: [] };
+  if (!run || !(shown.length + ignored.length)) return null;
+  const row = ({ index, nm }: { index: number; nm: NearMissView }, isIgnored: boolean) => <Miss key={`${index}:${nm.address}`} runId={run.id} index={index} nm={nm} ignored={isIgnored} {...props} />;
   return (
-    <section id="near-misses" aria-label="Near misses" className="scroll-mt-20 space-y-3 rounded-xl border-2 border-olive/15 bg-white/60 p-3" data-testid="near-misses">
-      <h3 className="text-lg font-semibold">Near misses ({open.length})</h3>
-      <p className="text-sm text-olive/80">
-        The last research run found these just outside what a comparable needs. None is added on its own: if one is worth using, add it with its price. It arrives unconfirmed and not used in the price.
-      </p>
-      {props.dirty && <p className="text-sm font-medium">Save or discard your changes before adding a sale.</p>}
-      <ul className="space-y-3">
-        {open.map(({ index, nm }) => (
-          <Miss key={`${index}:${nm.address}`} runId={run.id} index={index} nm={nm} {...props} />
-        ))}
-      </ul>
-    </section>
+    <details id="near-misses" className="group scroll-mt-20 rounded-xl border-2 border-olive/15 bg-white/60 px-3" data-testid="near-misses">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <strong className="font-semibold">Near misses ({shown.length})</strong>
+        <span className="text-sm text-olive/75">
+          Not used in the price
+          <span aria-hidden className="ml-2 inline-block transition-transform group-open:rotate-90">
+            ›
+          </span>
+        </span>
+      </summary>
+      <div className="space-y-2 pb-3">
+        <p className="text-sm text-olive/80">Research found these just outside what a comparable needs. Add one with its price if it&apos;s worth using: it arrives unconfirmed.</p>
+        {props.dirty && <p className="text-sm font-medium">Save or discard your changes first.</p>}
+        {shown.length > 0 && <ul className="divide-y divide-olive/10">{shown.map((x) => row(x, false))}</ul>}
+        {ignored.length > 0 && (
+          <details data-testid="near-misses-ignored">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Ignored ({ignored.length})</summary>
+            <ul className="divide-y divide-olive/10">{ignored.map((x) => row(x, true))}</ul>
+          </details>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -58,7 +70,7 @@ const num = (v: string) => {
   return Number.isFinite(n) ? n : NaN;
 };
 
-function Miss({ runId, index, nm, bundle, token, dirty, pending, startTransition, after }: Props & { runId: string; index: number; nm: NearMissView }) {
+function Miss({ runId, index, nm, bundle, token, dirty, pending, startTransition, after, ignored }: Props & { runId: string; index: number; nm: NearMissView; ignored: boolean }) {
   const [adding, setAdding] = useState(false);
   const [v, setV] = useState({
     price: str(nm.price),
@@ -93,27 +105,38 @@ function Miss({ runId, index, nm, bundle, token, dirty, pending, startTransition
         }),
       ),
     );
+  const ignore = (on: boolean) => startTransition(async () => after(await ignoreNearMissAction(bundle.site.id, token, { runId, index, address: nm.address }, on)));
   return (
-    <li className="space-y-2 rounded-lg border-2 border-olive/10 bg-cream/60 p-3 text-sm" data-near-miss={index}>
-      <p className="font-semibold">{nm.address}</p>
-      <p>
-        <span className="rounded bg-tan/25 px-1.5 text-xs font-medium">{NEAR_MISS_TEXT[nm.reason]}</span>
-        {nm.note && nm.note !== NEAR_MISS_TEXT[nm.reason] && <span className="ml-2 text-olive/80">{nm.note}</span>}
-      </p>
-      <p className="tabular-nums text-olive/80">
-        {nm.price !== null ? money(nm.price) : "No published price"}
-        {nm.soldDate && ` · sold ${nm.soldDate}`}
-        {nm.beds !== null && ` · ${nm.beds} bed`}
-        {nm.gfa !== null && ` · ${Math.round(nm.gfa)} m²`}
-      </p>
-      {nm.description && <p className="text-olive/80">{nm.description}</p>}
-      {nm.url && <SourceLink url={nm.url} />}
-      {nm.linkDropped && <p className="text-xs text-olive/70">No link: {LINK_MISMATCH}.</p>}
-      {!adding ? (
-        <button type="button" className={buttonClass.secondary} disabled={dirty || pending} onClick={() => setAdding(true)} data-testid="near-miss-add">
-          Add as sale…
-        </button>
-      ) : (
+    <li className="space-y-2 py-2 text-sm" data-near-miss={index} data-ignored={ignored || undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
+          <p>
+            <strong className="font-semibold">{nm.address}</strong> <span className="rounded bg-tan/25 px-1.5 text-xs font-medium">{NEAR_MISS_TEXT[nm.reason]}</span>
+          </p>
+          <p className="tabular-nums text-olive/80">
+            {nm.price !== null ? money(nm.price) : "No published price"}
+            {nm.soldDate && ` · sold ${nm.soldDate}`}
+            {nm.beds !== null && ` · ${nm.beds} bed`}
+            {nm.gfa !== null && ` · ${Math.round(nm.gfa)} m²`}
+            {nm.note && nm.note !== NEAR_MISS_TEXT[nm.reason] && ` · ${nm.note}`}
+            {nm.linkDropped && ` · no link: ${LINK_MISMATCH}`}
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          {nm.url && <SourceLink url={nm.url} />}
+          {!adding && !ignored && (
+            <button type="button" className={buttonClass.secondary} disabled={dirty || pending} onClick={() => setAdding(true)} data-testid="near-miss-add">
+              Add as sale…
+            </button>
+          )}
+          {!adding && (
+            <button type="button" className={buttonClass.quiet} disabled={dirty || pending} onClick={() => ignore(!ignored)} aria-label={`${ignored ? "Restore" : "Ignore"} ${nm.address}`} data-testid={ignored ? "near-miss-restore" : "near-miss-ignore"}>
+              {ignored ? "Restore" : "Ignore"}
+            </button>
+          )}
+        </div>
+      </div>
+      {adding && (
         <form
           className="space-y-2 rounded-md border-2 border-olive/15 bg-white/80 p-3"
           onSubmit={(e) => {
@@ -122,6 +145,7 @@ function Miss({ runId, index, nm, bundle, token, dirty, pending, startTransition
           }}
           data-testid="near-miss-form"
         >
+          {nm.description && <p className="text-olive/80">{nm.description}</p>}
           <p className="text-xs text-olive/75">Check the details against the source. The price you enter is recorded as entered by hand; {nm.url ? "the link stays the research source" : "there is no source link, so add one on the sale afterwards"}.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="space-y-1">
