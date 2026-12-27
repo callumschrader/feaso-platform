@@ -14,6 +14,7 @@ import {
   type SiteEdit,
   nicknameOf,
 } from "./edit";
+import { readFieldMeta } from "./field-meta";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS } from "./test-bundle";
 import type { Json, SaleRow } from "./types";
@@ -81,12 +82,29 @@ describe("parseEdit: what each tab may change", () => {
     expect(errs(parseEdit("sales", { inputs: { scenario: "Sell all" } }))[0]).toMatch(/Exit strategy: must be one of/);
   });
 
-  it("site fields: nickname optional, text trimmed, no Lot / DP, permissibility from the list", () => {
+  it("site fields: nickname optional, text trimmed, no Lot / DP, no permissibility (worked out, D3)", () => {
     expect(ok(parseEdit("site", { site: { name: "  A  ", zone: " ", site_area_m2: 600 } })).site).toEqual({ name: "A", zone: null, site_area_m2: 600 });
     expect(ok(parseEdit("site", { site: { name: " " } })).site).toEqual({ name: null });
     expect(errs(parseEdit("site", { site: { lot_dp: "Lot 1 DP 2" } }))).toEqual([`This tab can't change "lot_dp"`]);
-    expect(errs(parseEdit("site", { site: { permissibility: "Maybe" } }))[0]).toMatch(/must be one of Permitted, Prohibited, Check/);
+    expect(errs(parseEdit("site", { site: { permissibility: "Permitted" } }))[0]).toMatch(/can't change "permissibility"/);
     expect(errs(parseEdit("site", { site: { address: "x".repeat(201) } }))).toEqual(["Address: at most 200 characters"]);
+  });
+
+  it("permissibility is changed only by an override with a reason, or handed back to the rules (D3)", () => {
+    for (const tab of ["site", "quick"]) {
+      expect(ok(parseEdit(tab, { permission: { choice: "override", value: "Permitted", reason: " Council planner, 20 Dec " } })).permission).toEqual({ choice: "override", value: "Permitted", reason: "Council planner, 20 Dec" });
+      expect(parseEdit(tab, { permission: { choice: "override", value: "Permitted", reason: " " } }).ok).toBe(false);
+      expect(parseEdit(tab, { permission: { choice: "override", value: "Check", reason: "Because" } }).ok).toBe(false);
+      expect(ok(parseEdit(tab, { permission: { choice: "rules" } })).permission).toEqual({ choice: "rules" });
+    }
+    expect(parseEdit("costs", { permission: { choice: "rules" } }).ok).toBe(false);
+    const b = benchmarkBundle(1);
+    const over = applyEdit(b, { permission: { choice: "override", value: "Prohibited", reason: "Council planner, 20 Dec" } }, { userId: "u", at: "2026-12-27T00:00:00Z" }).bundle;
+    expect(over.site.permissibility).toBe("Prohibited");
+    expect(readFieldMeta(over.site.field_meta).fields.permissibility).toMatchObject({ override: { reason: "Council planner, 20 Dec", by: "u" } });
+    expect(evaluateSite(over).full!.verdict).toBe("no-go");
+    // Handed back with nothing to answer it: not known, never a guess.
+    expect(applyEdit(over, { permission: { choice: "rules" } }, { userId: "u", at: "2026-12-27T00:00:00Z" }).bundle.site.permissibility).toBe("Check");
   });
 
   it("site area and frontage carry a Confirmed flag and a source (4b-3)", () => {

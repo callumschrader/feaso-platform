@@ -1,5 +1,19 @@
 # Changelog
 
+## Package D3: planning outputs (27 Dec 2026, branch `package-d3-planning-outputs`)
+
+Plan approved 27 Dec 2026 with the owner's corrections from the Housing SEPP Chapter 6 text (`docs/plans/package-d3-planning-outputs.md` §9). No `ENGINE_VERSION` bump, no recalculation or backfill; pinned request hashes and all benchmark files unchanged. No paid calls. `LIST_VERSION` 6: a site's list values show "—" until it's next opened or saved.
+- **Permissibility is worked out, not chosen.** The LEP's Land Use Table from the rule pack, then Housing SEPP s 166 in R2, then an applied s10.7. The row shows the answer, its status, clause and source. The dropdown is gone from the Quick screen and Site and planning; "Override…" needs a reason and shows beside the rules' answer.
+- **Excluded land (s 164) is checked first,** from the lookup's maps (six added) and council area. If any applies, only the LEP counts. If some can't be checked, it reads "Permitted via Housing SEPP s 166 – Unconfirmed (exclusions not all checked: …)". Pipelines and Schedule 12 stations have no map we read, so s 166 answers and low and mid-rise options stay Unconfirmed until a person ticks them or an s10.7 says permitted.
+- **R2 with no rule pack:** the same answer, Unconfirmed.
+- **An s10.7 saying "prohibited"** repeats the LEP, so it doesn't defeat s 166 or make the site a No-go.
+- **Unconfirmed permissibility** now holds the verdict at Marginal; it didn't before. No existing site was in that state.
+- **Lot sizes:** where the Inner West pack says land off the Lot Size Map has no minimum, the lookup records "No minimum", Confirmed. A blank minimum can be accepted to check later: "Not known – check later", never a number, Marginal at best, and a condition in the offer pack.
+- **Low and mid-rise subdivision (s 169):** a battle-axe lot now fails. ss 168 and 169 were already limited to dual occupancies.
+- **"Recommendation changed because …"** names the inputs that moved it, found by trying each change alone, with both options' RLVs before and after. The last 10 are on the Pathway step. Options within 2% aren't a change, and slow drift is measured from the last recorded recommendation. An adopted pathway never changes by itself. Viewers don't see it. Existing sites start with a first entry and no reason.
+- **Before and after** (calculated, read-only, 6 staging and 4 production sites): no verdict, margin, RLV, ranking or To resolve count moves. 10 Cary Street's low and mid-rise dual occupancy goes from Go to Marginal (both projects).
+- **Migration** `20261227180000_d3_pathway_history` (`pathway_history`): applied to staging only (27 Dec 2026, with the owner's approval). **It must be on production before this is merged:** every site page reads the table.
+
 ## Package D2: sale price (27 Dec 2026, branch `package-d2-sale-price`)
 
 Owner's option A (27 Dec 2026): scale for ranking only. No `ENGINE_VERSION` bump, no recalculation or backfill; request hashes and all benchmarks unchanged. `LIST_VERSION` 5: a site's list values show "—" until it's next opened or saved.

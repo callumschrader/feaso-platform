@@ -27,9 +27,9 @@ describe("recheck-by date", () => {
     expect(sourceExpired(LMR_SOURCE, "2027-01-31")).toBe(false);
     expect(sourceExpired(LMR_SOURCE, "2027-02-01")).toBe(true);
     const again = recheckedSource(LMR_SOURCE, "2027-02-03");
-    expect(again).toBe("From rule pack STATE-LMR: Housing SEPP s 168, checked 12 Dec 2026, rechecked 3 Feb 2027");
+    expect(again).toBe("From rule pack STATE-LMR: Housing SEPP s 168, checked 27 Dec 2026, rechecked 3 Feb 2027");
     expect(sourceExpired(again, "2027-02-04")).toBe(false);
-    expect(recheckedSource(again, "2027-03-09")).toMatch(/checked 12 Dec 2026, rechecked 9 Mar 2027$/);
+    expect(recheckedSource(again, "2027-03-09")).toMatch(/checked 27 Dec 2026, rechecked 9 Mar 2027$/);
   });
 
   it("checking the pack again (a later recheck-by date) clears it without touching the site", () => {

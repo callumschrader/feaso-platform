@@ -287,6 +287,11 @@ export const OFFER_COLUMNS = "id, site_id, target_margin_pct, min_margin_pct, co
 export type PackRow = { id: string; version: number; created_at: string; basis: string | null };
 export const PACK_COLUMNS = "id, version, created_at, basis:snapshot->>basis";
 
+/** A change of the recommended pathway and what moved it (D3); see pathway-history.ts. */
+export type PathwayHistoryRow = { id: string; created_at: string; seq: number; previous: string | null; recommended: string; detail: Json; /** Null on all but the newest: only it is compared with. */ basis: Json };
+export const HISTORY_COLUMNS = "id, created_at, seq, previous, recommended, detail, basis";
+export const HISTORY_LIMIT = 10;
+
 /** Everything the site screens and the engine need for one site. */
 export type SiteBundle = {
   site: SiteRow;
@@ -308,6 +313,8 @@ export type SiteBundle = {
   lenderTerms?: TermsRow[];
   /** Offer pack settings (C3); null or missing until edited, or not readable (Viewers). */
   offer?: OfferRow | null;
+  /** Changes of the recommended pathway (D3), newest first; missing when not readable (Viewers). */
+  pathwayHistory?: PathwayHistoryRow[];
   /** Saved offer packs (C3), newest first; missing or empty if none or not readable (Viewers). */
   packs?: PackRow[];
   /** organisations.defaults */

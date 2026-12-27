@@ -47,7 +47,13 @@ export type LayerKey =
   | "coastalUse"
   | "townCentres"
   | "lmrExclusion"
-  | "localProvisions";
+  | "localProvisions"
+  | "coastalWetlands"
+  | "littoralRainforest"
+  | "todSites"
+  | "todAccelerated"
+  | "georgesRiver"
+  | "hawkesburyNepean";
 
 export type LayerDef = {
   key: LayerKey;
@@ -94,6 +100,13 @@ export const LAYERS: readonly LayerDef[] = [
     url: `${PLANNING_BASE}/Planning/Development_Control/MapServer/3`,
     outFields: "EPI_NAME,EPI_TYPE,MAP_TYPE,LAY_NAME,LAY_CLASS,LABEL,LEGIS_REF_CLAUSE",
   },
+  // Land Housing SEPP Chapter 6 doesn't apply to (s 164), so s 166 can't be relied on there (Package D3, checked 27 Dec 2026).
+  { key: "coastalWetlands", label: "Coastal Wetlands", url: `${PLANNING_BASE}/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/3`, outFields: "EPI_NAME,LABEL" },
+  { key: "littoralRainforest", label: "Littoral Rainforests", url: `${PLANNING_BASE}/Planning/SEPP_Resilience_and_Hazards_2021/MapServer/4`, outFields: "EPI_NAME,LABEL" },
+  { key: "todSites", label: "Transport Oriented Development Sites", url: `${PLANNING_BASE}/Planning/SEPP_Housing_2021/MapServer/3`, outFields: "EPI_NAME,LAY_CLASS,LABEL" },
+  { key: "todAccelerated", label: "Accelerated TOD Precincts", url: `${PLANNING_BASE}/Planning/SEPP_Housing_2021/MapServer/4`, outFields: "EPI_NAME,LAY_CLASS,LABEL" },
+  { key: "georgesRiver", label: "Georges River Catchment", url: `${PLANNING_BASE}/Planning/SEPP_Biodiversity_and_Conservation_2021/MapServer/5`, outFields: "EPI_NAME,LAY_CLASS" },
+  { key: "hawkesburyNepean", label: "Hawkesbury-Nepean Catchment", url: `${PLANNING_BASE}/Planning/SEPP_Biodiversity_and_Conservation_2021/MapServer/3`, outFields: "EPI_NAME,LAY_CLASS" },
 ];
 
 /** The due-diligence checklist item each hazard layer informs (items from core/checklist.ts). */

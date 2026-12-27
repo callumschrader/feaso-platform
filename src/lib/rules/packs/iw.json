@@ -283,6 +283,7 @@
       "checked": "2026-12-14",
       "status": "Confirmed",
       "note": "Land not on the Lot Size Map has no LEP minimum: the street's lot pattern is the test (DCP).",
+      "offMap": "none",
       "measure": "lot",
       "unless": [
         "lot_min_area1"

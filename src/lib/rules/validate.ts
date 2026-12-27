@@ -13,7 +13,7 @@ const CONTROLS = ["minLot", "minFront", "maxFSR", "minSub"];
 const SOURCES = ["lot_size_map", "fsr_map", "height_map", "council:minLot", "council:minSub"];
 
 const MEASURES = ["site_area", "lot", "frontage", "frontage_each", "width", "width_each", "height", "landscaped", "open_space", "gfa"];
-const LAYERS = ["heritage", "flood", "bushfire", "landslide", "acidSulfate", "airportNoise", "lmrExclusion"];
+const LAYERS = ["heritage", "flood", "bushfire", "landslide", "acidSulfate", "airportNoise", "lmrExclusion", "coastalWetlands", "littoralRainforest", "todSites", "todAccelerated", "georgesRiver", "hawkesburyNepean"];
 
 const isDate = (v: unknown) => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v));
 const isText = (v: unknown) => typeof v === "string" && v.trim() !== "";
@@ -93,6 +93,14 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (r.envelope && (r.topic || r.measure)) at("an envelope rule isn't tested or listed under a topic");
     if (r.measureOnSite && (!isText(r.measureOnSite.item) || !CHECKLIST_ITEMS.includes(r.measureOnSite.check))) at("measureOnSite needs an item and a checklist item");
     for (const x of r.excludes ?? []) if (!LAYERS.includes(x.layer)) at(`unknown map layer "${x.layer}"`);
+    if (r.chapter && r.excludes) at("use chapter or excludes, not both");
+    for (const c of r.chapter ?? []) {
+      if (!isText(c.clause) || !isText(c.text)) at("a chapter exclusion needs its clause and text");
+      for (const x of [...(c.layers ?? []).map((l) => l.layer), ...(c.within ? [c.within] : [])]) if (!LAYERS.includes(x)) at(`unknown map layer "${x}"`);
+      if (!c.layers && !c.unmapped && !c.lgas) at(`${c.clause}: nothing decides it`);
+      if (c.layers && c.unmapped) at(`${c.clause}: mapped or unmapped, not both`);
+    }
+    if (r.offMap && !(r.value.type === "from" && r.value.from === "lot_size_map")) at("offMap is only for the Lot Size Map");
     for (const m of valueIssues(r)) at(m);
   }
   for (const r of p.rules) for (const id of r.unless ?? []) if (!ids.has(id) || id === r.id) bad(`${r.id}: unless names no other rule "${id}"`);

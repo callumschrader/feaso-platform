@@ -27,6 +27,8 @@ import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readCertificate, readFacts, writeFacts, type Authority } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { checkText } from "./format.ts";
+import { sydneyDay } from "../rules/label.ts";
+import { permissibilityOf } from "./pathways.ts";
 import { FLOOD_ITEM, floodNeedsCost, floodNote, floodSeverity, hazardOf, readFlood, type Flood } from "./site-evidence.ts";
 import { canonicalJson, hash53 } from "./results.ts";
 import type { ControlKey, Json, SiteBundle } from "./types.ts";
@@ -195,7 +197,10 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
   const compare = (id: string, label: string, t: Target, value: string | number, display: string, part: PartType, page: number, quote: string) => {
     const now = currentValue(bundle, t);
     const group = now.value === null ? "new" : agrees(t, now.value, value) ? "same" : "differs";
-    items.push({ id, group, label, display, current: now.display, evidence: [{ page, quote, part: PART_TEXT[part] }] });
+    // The LEP's own table prohibiting it doesn't defeat Housing SEPP s 166 (D3): recorded, not a difference.
+    const despite = t.kind === "meta" && t.key === "permissibility" && value === "Prohibited" && permissibilityOf(bundle)?.via === "sepp";
+    if (despite) items.push({ id, group: "new", label, display, current: now.display, why: "The certificate repeats the LEP's table. Housing SEPP s 166 still permits it, so accepting records the certificate and the answer stays", evidence: [{ page, quote, part: PART_TEXT[part] }] });
+    else items.push({ id, group, label, display, current: now.display, evidence: [{ page, quote, part: PART_TEXT[part] }] });
     // The same zone or plan keeps the site's own wording.
     writes.push({ id, target: t, value: group === "same" && t.kind === "meta" ? (now.value as string) : value, part, page });
   };
@@ -371,7 +376,21 @@ export function planApply(bundle: SiteBundle, review: Review, decisions: Decisio
     const source = sourceOf(w.part, w.page, review.dates[w.part] ?? null);
     const authority = authorityOf(w.part);
     const t = w.target;
-    if (t.kind === "meta") {
+    if (t.kind === "meta" && t.key === "permissibility") {
+      const answer = w.value === "Permitted" ? ("Permitted" as const) : w.value === "Prohibited" ? ("Prohibited" as const) : null;
+      if (!answer) continue;
+      const had = meta.fields.permissibility;
+      const certificate = { answer, source, at: ctx.at };
+      meta.fields.permissibility = { ...(had ?? { source: null, sourceUrl: null, accepted: false, runId: null, at: null }), certificate };
+      metaChanged = true;
+      // A person's override stands beside it.
+      if (had?.override) continue;
+      const a = permissibilityOf({ ...bundle, site: { ...site, field_meta: writeFieldMeta(meta) } }, sydneyDay(new Date(ctx.at)));
+      const value = a?.value ?? answer;
+      const own = value === answer && (!a || a.confirmed);
+      set(t.column, value);
+      meta.fields.permissibility = own ? { source, ...stamp, authority, certificate } : { source: a!.source, sourceUrl: null, accepted: a!.confirmed, runId: null, at: ctx.at, certificate };
+    } else if (t.kind === "meta") {
       set(t.column, w.value);
       meta.fields[t.key] = { source, ...stamp, authority };
       metaChanged = true;

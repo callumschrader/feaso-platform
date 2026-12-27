@@ -63,7 +63,7 @@ describe("running the lookup", () => {
     expect((s.controls as Record<string, unknown>).maxFSR).toEqual({ value: 0.5, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.4(2B)(c), checked 12 Dec 2026", accepted: true });
     expect((s.controls as Record<string, unknown>).minSub).toMatchObject({ value: 300, accepted: true });
     expect((s.controls as Record<string, unknown>).minLot).toMatchObject({ value: 600, accepted: true });
-    expect(s.permissibility).toBe("Check"); // never filled by a pack
+    expect(s.permissibility).toBe("Permitted"); // worked out from the pack's Land Use Table (D3)
     const meta = readFieldMeta(s.field_meta as never);
     expect(meta.fields.zone).toMatchObject({ accepted: true, runId, sourceUrl: expect.stringMatching(/^https:\/\/mapprod3\./) });
     expect(meta.checks["Acid sulfate soils"].accepted).toBe(false);

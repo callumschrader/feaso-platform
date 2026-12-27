@@ -9,7 +9,7 @@
  * - subdivision: Torrens title only, site area ÷ dwellings ≥ min subdivision lot;
  *   left out for strata and community title
  */
-import { checkKeyList, markUnconfirmed, markVariations } from "../core/standards-marks.ts";
+import { checkKeyList, markUnconfirmed, markUndetermined, markVariations, UNDETERMINED_TESTS, type UndeterminedTestId } from "../core/standards-marks.ts";
 import { EngineInputError } from "../core/validate.ts";
 import type { StandardsTest, TestStatus } from "../core/verdict.ts";
 import { DEFAULT_PROPOSED_HEIGHT, PERMISSIBILITY, type Permissibility } from "../duplex/standards.ts";
@@ -39,6 +39,8 @@ export interface TownhouseSite {
   variations?: TownhouseVariableTestId[];
   /** Tests the council has no minimum for (their minimums aren't needed). Default none. */
   omit?: TownhouseOmittableTestId[];
+  /** Tests whose minimum isn't known, accepted to check later (D3). Default none. */
+  undetermined?: UndeterminedTestId[];
 }
 
 export const TOWNHOUSE_OMITTABLE_TESTS = ["siteArea", "frontage", "subdivision"] as const;
@@ -79,7 +81,8 @@ export function validateTownhouseSite(x: unknown): TownhouseSite {
     else if (v < 0) issues.push(`site.${k}: must not be negative`);
   };
   const omit = TOWNHOUSE_OMITTABLE_TESTS.filter((t) => Array.isArray(s.omit) && (s.omit as unknown[]).includes(t));
-  const notNeeded = new Set<string>(omit.map((t) => OMIT_KEY[t]));
+  const undetermined = UNDETERMINED_TESTS.filter((t) => Array.isArray(s.undetermined) && (s.undetermined as unknown[]).includes(t));
+  const notNeeded = new Set<string>([...omit, ...undetermined].map((t) => OMIT_KEY[t]));
   for (const k of REQUIRED_NUMBERS) {
     if (notNeeded.has(k)) continue;
     if (s[k] === undefined) issues.push(`site.${k}: missing`);
@@ -93,6 +96,7 @@ export function validateTownhouseSite(x: unknown): TownhouseSite {
   checkKeyList(s.unconfirmed, TOWNHOUSE_UNCONFIRMABLE_KEYS, "site.unconfirmed", (k) => `"${k}" can't be marked unconfirmed`, issues);
   checkKeyList(s.variations, TOWNHOUSE_VARIABLE_TESTS, "site.variations", (k) => `no variation can be sought for "${k}"`, issues);
   checkKeyList(s.omit, TOWNHOUSE_OMITTABLE_TESTS, "site.omit", (k) => `"${k}" can't be left out`, issues);
+  checkKeyList(s.undetermined, UNDETERMINED_TESTS, "site.undetermined", (k) => `"${k}" can't be left as not known`, issues);
   if (issues.length) throw new EngineInputError(issues);
 
   // A minimum that isn't needed reads as 0; its test is left out below.
@@ -109,6 +113,7 @@ export function validateTownhouseSite(x: unknown): TownhouseSite {
     ...(unconfirmed?.length ? { unconfirmed: [...new Set(unconfirmed)] } : {}),
     ...(variations?.length ? { variations: [...new Set(variations)] } : {}),
     ...(omit.length ? { omit } : {}),
+    ...(undetermined.length ? { undetermined } : {}),
   };
 }
 
@@ -142,14 +147,14 @@ export function townhouseStandards(site: TownhouseSite, dwellings: number, gfaEa
     { id: "fsr", label: "GFA within FSR", status: passFail(g <= fsrMax), detail: `${Math.round(g)} / ${Math.round(fsrMax)} m²` },
     { id: "height", label: "Height within limit", status: passFail(s.proposedHeight <= s.maxHt), detail: `${s.proposedHeight} / ${s.maxHt} m` },
   );
-  if (s.title === "Torrens" && s.minSub !== undefined) {
+  if (s.title === "Torrens" && (s.minSub !== undefined || s.undetermined?.includes("subdivision"))) {
     tests.push({
       id: "subdivision",
       label: "Torrens lots ≥ min",
-      status: passFail(perDwelling >= s.minSub),
+      status: passFail(perDwelling >= (s.minSub ?? 0)),
       detail: `${Math.round(perDwelling)} / ${s.minSub} m²`,
     });
   }
   const kept = s.omit?.length ? tests.filter((t) => !(s.omit as readonly string[]).includes(t.id)) : tests;
-  return markUnconfirmed(markVariations(kept, new Set(s.variations ?? [])), new Set<string>(s.unconfirmed ?? []), TOWNHOUSE_TEST_DEPENDS_ON);
+  return markUndetermined(markUnconfirmed(markVariations(kept, new Set(s.variations ?? [])), new Set<string>(s.unconfirmed ?? []), TOWNHOUSE_TEST_DEPENDS_ON), s.undetermined);
 }

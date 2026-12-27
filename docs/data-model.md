@@ -41,7 +41,7 @@ Unique (org_id, user_id).
 | frontage_accepted | boolean not null default true | Phase 4b-3. As `site_area_accepted`, for frontage |
 | frontage_source | text | Phase 4b-3. As `site_area_source`, for frontage |
 | zone | text | e.g. "R2 Low Density" |
-| permissibility | text check in ('Permitted','Prohibited','Check') | |
+| permissibility | text check in ('Permitted','Prohibited','Check') | Package D3: worked out by the lookup, not typed. Its source and Confirmed flag are in `field_meta.permissibility`, which can also hold `override: {reason, by, at}` (a person's answer) and `certificate: {answer, source, at}` (what an applied s10.7 says). "Check" = not known |
 | pathway | text | DA / CDC / Housing SEPP LMR |
 | controls | jsonb | `{minLot, minFront, maxFSR, maxHt, minSub, sitePerDwelling}`, each with `{value, source, accepted}`. Duplex sites use the first five; townhouse sites (4c) also use `sitePerDwelling` (min site area per dwelling, m²) and need `minSub` only for Torrens title. A value from a rule pack (P2) has a source starting "From rule pack <id>:"; past the pack's `recheckBy` it reads as unconfirmed whatever `accepted` says. `none: true` with a null value (24 Dec 2026; minLot, minFront, minSub, sitePerDwelling only) means the council has no minimum, `source` says where; it counts as confirmed |
 | checks | jsonb | `{"<item>": {"s": status, "n": note}}`, using the checklist items from the current tool. An Issue (20 Dec 2026) also has `sev`: `"stop"` (deal-breaker) or `"allow"` with `cost` (AUD ex GST), `months`, `phase` (`approval`/`construction`) and `firm: true` once a quote or report is in. No `sev` = marked before the choice existed, read as a deal-breaker. No database check on the shape: the app validates it, and the engine reads anything invalid as a deal-breaker |
@@ -254,6 +254,19 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 
 ### api_spend (view)
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
+
+### pathway_history (Package D3)
+Migration `20261227180000_d3_pathway_history`: applied to **staging only** (27 Dec 2026, with the owner's approval); production waits for approval. Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
+| Column | Type | Notes |
+| --- | --- | --- |
+| id, org_id, site_id, created_at, created_by | | deleted with the site |
+| seq | integer ≥ 1 | 1, 2, 3 … per site (unique), so two people opening a site at once add one row |
+| previous | text ≤ 40 | option key, e.g. `semi_torrens:DA`; null only on the first row (the starting point) |
+| recommended | text ≤ 40 | option key |
+| detail | jsonb object ≤ 16 KB | `{causes: [{field, label, from, to, alone}], labels, rlv: {"<option>": {before, after}}}` |
+| basis | jsonb object ≤ 64 KB | the comparison's inputs, to work out the next change. Never a sale: only the price and floor area worked out from them |
+
+- **RLS:** Admins and Analysts who can read the site read it; Admins and the site's owner add. No update or delete grant. Viewers get nothing: it holds residual land values at an assumed price. The audit log leaves out `basis` and `detail`.
 
 ### precedents (Package C2b)
 Migration `20261222105404_c2b_site_evidence`: applied to staging and production (22 Dec 2026, production with the owner's approval; types identical). Approved, refused or withdrawn developments, organisation-wide (not per site). **No column for any person** (applicant, owner, objector, officer).

@@ -2,13 +2,15 @@ import { Note, Section } from "@/components/feaso/bits";
 import type { SiteGates } from "@/lib/sites/gates";
 import { PathwayRecommendation } from "./pathway-adopt";
 import { PathwaySwitch } from "./pathway-switch";
+import type { HistoryLine } from "@/lib/sites/pathway-history";
+import { PathwayHistory } from "./pathway-history";
 import { PathwaysPanel } from "./pathways-panel";
 
 /**
  * Step 1 of the full feasibility (A2): the pathway in use, the recommendation
  * with Adopt and Undo (P4), and the evaluator's options, best first.
  */
-export function PathwayStep({ devType, stage, author, adopted }: { devType: string | null; stage: SiteGates; author: boolean; adopted: string | null }) {
+export function PathwayStep({ devType, stage, author, adopted, history = [] }: { devType: string | null; stage: SiteGates; author: boolean; adopted: string | null; history?: readonly HistoryLine[] }) {
   const ev = stage.evaluation;
   const evaluated = devType === "duplex" && author && ev?.state === "evaluated";
   return (
@@ -31,6 +33,7 @@ export function PathwayStep({ devType, stage, author, adopted }: { devType: stri
           </Section>
         )
       )}
+      {author && <PathwayHistory lines={history} />}
     </div>
   );
 }

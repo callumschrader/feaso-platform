@@ -14,7 +14,7 @@ describe("lookUpPlanning (recorded responses)", () => {
     expect(r.property).toMatchObject({ status: "found", propid: 1435382, lotCount: 1 });
     expect(r.property!.areaM2).toBeGreaterThan(600);
     expect(r.property!.areaM2).toBeLessThan(640);
-    expect(r.layers).toHaveLength(14);
+    expect(r.layers).toHaveLength(20); // 6 for the Housing SEPP s 164 exclusions (D3)
     expect(r.layers.every((l) => l.status !== "failed")).toBe(true);
     expect(r.checkedAt).toBe("2026-12-07T10:00:00.000Z");
     expect(r.attribution.join(" ")).toMatch(/CC BY 4\.0/);

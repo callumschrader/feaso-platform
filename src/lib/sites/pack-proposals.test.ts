@@ -67,7 +67,7 @@ describe("packValues on the recorded sites", () => {
 });
 
 describe("packForResearch (5c-2.8)", () => {
-  it("Earlwood: the pack's LEP and DCP rules, what it doesn't cover, and permissibility left to confirm", async () => {
+  it("Earlwood: the pack's LEP and DCP rules, and what it doesn't cover", async () => {
     const { found } = await lookup("earlwood");
     const r = packForResearch(found, blank(), 624, TODAY)!;
     expect(r.brief.id).toBe("CB-Area2");
@@ -78,7 +78,7 @@ describe("packForResearch (5c-2.8)", () => {
     expect(r.brief.notCovered).toEqual([]);
     expect(r.brief.covered).toEqual([expect.stringContaining("Ch 5.2"), expect.stringContaining("Ch 3.2"), expect.stringContaining("Ch 3.7")]);
     expect(r.brief.contributions.length).toBeGreaterThan(0);
-    expect(r.gaps).toEqual([expect.stringMatching(/^Permissibility: never filled/), expect.stringMatching(/^Max driveway width: unconfirmed in the rule pack/)]);
+    expect(r.gaps).toEqual([expect.stringMatching(/^Max driveway width: unconfirmed in the rule pack/)]);
   });
 
   it("no pack for townhouses, other zones, other councils or a lookup that failed: the LEP is researched", async () => {
@@ -147,7 +147,8 @@ describe("into the site", () => {
     expect(c.minSub).toEqual({ value: 300, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026", accepted: true });
     expect(c.maxHt.accepted).toBe(true); // the Planning Portal is the authority for its own maps (D1)
     expect((patch!.facts as Record<string, { value: unknown; accepted: boolean }>).lotSizeMap).toMatchObject({ value: 460, accepted: true });
-    expect(ps.some((p) => p.field === "permissibility")).toBe(false);
+    // Permitted by the LEP, from the pack (D3).
+    expect(ps.find((p) => p.field === "permissibility")).toMatchObject({ value: "Permitted", confirmed: true, output: true });
     expect(ps.find((p) => p.field === "minSub")!.note).toMatch(/Lot Size Map shows 460 m²/);
   });
 

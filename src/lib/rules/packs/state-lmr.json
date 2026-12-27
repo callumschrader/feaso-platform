@@ -1,9 +1,9 @@
 {
   "id": "STATE-LMR",
-  "version": 2,
+  "version": 3,
   "kind": "state",
   "name": "Low and mid-rise housing area (Housing SEPP)",
-  "checked": "2026-12-12",
+  "checked": "2026-12-27",
   "recheckBy": "2027-02-01",
   "recheckNote": "Housing SEPP Amendment No 692 commences on 1 Feb 2027.",
   "gaps": [
@@ -21,8 +21,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed",
       "measure": "site_area"
     },
@@ -37,8 +37,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed",
       "measure": "width"
     },
@@ -53,8 +53,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed",
       "measure": "gfa"
     },
@@ -69,8 +69,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed",
       "measure": "height"
     },
@@ -85,8 +85,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed"
     },
     {
@@ -97,13 +97,13 @@
         "value": 225
       },
       "unit": "m²",
-      "kind": "standard",
+      "kind": "non_refusal",
       "clause": "s 169",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed",
-      "note": "Applies despite any other instrument, for applications from 28 Feb 2025. Not battle-axe lots.",
+      "note": "Dual occupancy only, in an LMR area, Torrens title (not strata), despite any other instrument, where the DA is made or the consent granted on or after 28 Feb 2025. One dwelling a lot, each with access and frontage to a public road.",
       "measure": "lot"
     },
     {
@@ -114,63 +114,194 @@
         "value": 6
       },
       "unit": "m",
-      "kind": "standard",
+      "kind": "non_refusal",
       "clause": "s 169",
       "instrument": "Housing SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
       "status": "Confirmed",
       "measure": "width_each"
     },
     {
-      "unit": "",
-      "kind": "standard",
-      "checked": "2026-12-12",
-      "status": "Confirmed",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
-      "instrument": "Housing SEPP",
-      "clause": "s 164",
-      "id": "excluded_land",
-      "label": "Excluded land",
+      "id": "torrens_road_frontage",
+      "label": "Each lot fronts a public road, not battle-axe",
       "value": {
         "type": "text",
-        "text": "Bushfire prone land, heritage items, ANEF 25 or more, the LMR Exclusion Map"
+        "text": "Lawful access and frontage to a public road; not a battle-axe lot"
       },
-      "excludes": [
-        {
-          "layer": "bushfire"
-        },
-        {
-          "layer": "heritage",
-          "match": [
-            "Item"
-          ]
-        },
-        {
-          "layer": "airportNoise",
-          "from": 25
-        },
-        {
-          "layer": "lmrExclusion"
-        }
-      ],
-      "note": "Also limits the s 166 permission for dual occupancies and semi-detached dwellings in R2."
+      "unit": "",
+      "kind": "non_refusal",
+      "clause": "s 169",
+      "instrument": "Housing SEPP",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "checked": "2026-12-27",
+      "status": "Confirmed",
+      "notSiteType": [
+        "no_road"
+      ]
     },
     {
       "unit": "",
       "kind": "standard",
-      "checked": "2026-12-12",
+      "checked": "2026-12-27",
       "status": "Confirmed",
-      "source": "docs/state-rules-cdc-and-lmr.md (SEPP (Housing) 2021, version from 9 Dec 2026)",
+      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
       "instrument": "Housing SEPP",
       "clause": "s 164",
-      "id": "excluded_unmapped",
-      "label": "Excluded land, not on a map we read",
+      "id": "excluded_land",
+      "label": "Land Chapter 6 doesn't apply to",
       "value": {
         "type": "text",
-        "text": "Land near certain pipelines, coastal wetland or vulnerability areas, deferred or accelerated TOD areas, ANEC 20 or more, some flood-prone catchments (including the Georges River in Canterbury-Bankstown)"
+        "text": "Bush fire prone land, heritage items (not conservation areas), ANEF 25 or ANEC 20 and up, coastal wetlands and littoral rainforests, TOD land, some councils and flood-prone catchments, land near certain stations and pipelines"
       },
-      "note": "Check these before an offer."
+      "note": "Also limits the s 166 permission for dual occupancies and semi-detached dwellings in R2. Heritage conservation areas are not excluded.",
+      "chapter": [
+        {
+          "clause": "s 164(a)",
+          "text": "bush fire prone land",
+          "layers": [
+            {
+              "layer": "bushfire"
+            }
+          ]
+        },
+        {
+          "clause": "s 164(b)",
+          "text": "coastal wetlands, littoral rainforests or a coastal vulnerability area",
+          "layers": [
+            {
+              "layer": "coastalWetlands"
+            },
+            {
+              "layer": "littoralRainforest"
+            }
+          ]
+        },
+        {
+          "clause": "s 164(c)",
+          "text": "land Chapter 5 (transport oriented development) applies to",
+          "layers": [
+            {
+              "layer": "todSites"
+            }
+          ]
+        },
+        {
+          "clause": "s 164(d)",
+          "text": "a heritage item",
+          "layers": [
+            {
+              "layer": "heritage",
+              "match": [
+                "Item"
+              ]
+            }
+          ]
+        },
+        {
+          "clause": "s 164(e)",
+          "text": "an excluded council area",
+          "lgas": [
+            "Bathurst",
+            "Blue Mountains",
+            "Hawkesbury",
+            "Wollondilly"
+          ]
+        },
+        {
+          "clause": "s 164(f)",
+          "text": "Hawkesbury-Nepean probable maximum flood land",
+          "within": "hawkesburyNepean",
+          "unmapped": "no public map we read: check the 2024 flood study or ask the council"
+        },
+        {
+          "clause": "s 164(f1)",
+          "text": "Georges River catchment probable maximum flood land",
+          "lgas": [
+            "Canterbury-Bankstown",
+            "Cumberland",
+            "Fairfield",
+            "Georges River",
+            "Liverpool",
+            "Sutherland"
+          ],
+          "within": "georgesRiver",
+          "unmapped": "the site is in the catchment and the flood extent isn't on a map we read: ask the council"
+        },
+        {
+          "clause": "s 164(g)",
+          "text": "a flood planning area in a listed council",
+          "lgas": [
+            "Shoalhaven",
+            "Newcastle",
+            "Maitland",
+            "Port Stephens",
+            "Tweed",
+            "Lismore",
+            "Byron",
+            "Ballina"
+          ],
+          "notLgas": [
+            "Inner West",
+            "Randwick",
+            "Kiama",
+            "Canterbury-Bankstown"
+          ],
+          "layers": [
+            {
+              "layer": "flood"
+            }
+          ],
+          "partial": true
+        },
+        {
+          "clause": "s 164(h)",
+          "text": "aircraft noise of ANEF 25 or ANEC 20 and up",
+          "layers": [
+            {
+              "layer": "airportNoise",
+              "from": 25,
+              "conceptFrom": 20
+            }
+          ]
+        },
+        {
+          "clause": "s 164(i)",
+          "text": "land within 200 m of a relevant pipeline",
+          "unmapped": "no public map: a Before You Dig search or the council answers it"
+        },
+        {
+          "clause": "s 164(j)",
+          "text": "Marsden Park North or West Schofields",
+          "lgas": [
+            "Blacktown"
+          ],
+          "unmapped": "no map we read: ask the council"
+        },
+        {
+          "clause": "s 164(k)",
+          "text": "land within 800 m of a Schedule 12 station",
+          "unmapped": "we don't have the Schedule 12 list: check it in the SEPP"
+        },
+        {
+          "clause": "s 164(l)",
+          "text": "an Accelerated TOD Precinct",
+          "layers": [
+            {
+              "layer": "todAccelerated"
+            }
+          ]
+        },
+        {
+          "clause": "s 164(m)",
+          "text": "the Low and Mid Rise Housing Exclusion Map",
+          "layers": [
+            {
+              "layer": "lmrExclusion"
+            }
+          ]
+        }
+      ]
     }
   ],
   "pathways": {
@@ -183,8 +314,7 @@
             "fsr_max",
             "height_max",
             "parking_min",
-            "excluded_land",
-            "excluded_unmapped"
+            "excluded_land"
           ],
           "programme": {
             "approve": 6,
@@ -205,8 +335,8 @@
             "parking_min",
             "torrens_lot_min",
             "torrens_lot_width",
-            "excluded_land",
-            "excluded_unmapped"
+            "torrens_road_frontage",
+            "excluded_land"
           ],
           "programme": {
             "approve": 6,

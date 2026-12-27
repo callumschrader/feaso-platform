@@ -15,6 +15,9 @@ import {
   TERMS_COLUMNS,
   OFFER_COLUMNS,
   PACK_COLUMNS,
+  HISTORY_COLUMNS,
+  HISTORY_LIMIT,
+  type PathwayHistoryRow,
   type OfferRow,
   type PackRow,
   type DocumentRunRow,
@@ -54,7 +57,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs] = await Promise.all([
+  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs, history] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -97,8 +100,10 @@ export async function loadSiteBundle(
     // The offer pack's settings and saved versions (C3): RLS gives Viewers none.
     db.from("site_offers").select(OFFER_COLUMNS).eq("site_id", site.id).maybeSingle(),
     db.from("reports").select(PACK_COLUMNS).eq("site_id", site.id).eq("kind", "offer_pack").order("version", { ascending: false }),
+    // Why the recommended pathway changed (D3): RLS gives Viewers none.
+    opts.includeResearch ? db.from("pathway_history").select(HISTORY_COLUMNS).eq("site_id", site.id).order("seq", { ascending: false }).limit(HISTORY_LIMIT) : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs]] as const) {
+  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs], ["pathway history", history]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
   }
 
@@ -115,6 +120,7 @@ export async function loadSiteBundle(
     lenderTerms: (terms.data as unknown as TermsRow[] | null) ?? [],
     offer: (offer.data as unknown as OfferRow | null) ?? null,
     packs: (packs.data as unknown as PackRow[] | null) ?? [],
+    ...(opts.includeResearch ? { pathwayHistory: ((history.data as unknown as PathwayHistoryRow[] | null) ?? []).map((r, i) => (i ? { ...r, basis: null } : r)) } : {}),
     orgDefaults: ((org.data as { defaults?: unknown } | null)?.defaults ?? null) as SiteBundle["orgDefaults"],
   };
 }

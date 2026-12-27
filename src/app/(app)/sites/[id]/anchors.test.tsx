@@ -150,6 +150,12 @@ function staleAppraisalSite(): SiteBundle {
   return { ...b, sales: b.sales.slice(0, 1), scenario: { ...b.scenario!, appraisal: { kind: "agent", value: 2_900_000, low: null, high: null, gfa: 100, productGfa: 190, issued: "2026-06-01", runId: null, by: "u1", at: AT } } };
 }
 
+/** The rules say permitted and the site, answered before D3, says prohibited, with no lookup difference waiting (D3). */
+async function differsSite(): Promise<SiteBundle> {
+  const b = await siteFor(CASES.find((c) => c.pack === "CB-Area2")!, "full", "filled");
+  return { ...b, site: { ...b.site, permissibility: "Prohibited", field_meta: {} }, planning: { ...b.planning!, proposals: [] } };
+}
+
 const SITES: [string, SiteBundle][] = [
   ["unconfirmed, full", unconfirmedSite("full")],
   ["unconfirmed, quick screen", unconfirmedSite("screening")],
@@ -161,6 +167,7 @@ const SITES: [string, SiteBundle][] = [
   ["engine, quick screen", engineSite("screening")],
   ["money and documents", moneySite()],
   ["adopted pathway", await adoptedSite()],
+  ["permissibility differs from the rules", await differsSite()],
   ["low and mid-rise area to check", await siteFor(CASES.find((c) => c.name === "Inner West, LMR")!, "full", "blank")],
 ];
 

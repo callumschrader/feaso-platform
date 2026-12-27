@@ -47,6 +47,8 @@ export type Interpreted = {
    * Null when the map wasn't read. Some carry no label, only the clause that uses them.
    */
   areas: { fsr: MapArea[] | null; lotSize: MapArea[] | null };
+  /** The Lot Size Map was read and the land isn't on it (D3). */
+  offLotSizeMap?: true;
   /** Values the map couldn't give, with why (e.g. FSR set by clause). */
   gaps: { field: "zone" | "council" | "maxFSR" | "maxHt" | "minSub" | "localProvisions"; note: string; sourceUrl: string }[];
   checklist: ChecklistFinding[];
@@ -127,6 +129,8 @@ function numeric(
 export function interpret(layers: readonly LayerResult[], checkedOn: string, lmr: LmrScreen | null = null): Interpreted {
   const by = new Map(layers.map((l) => [l.key, l]));
   const out: Interpreted = { areas: { fsr: mapAreas(by.get("fsr")), lotSize: mapAreas(by.get("lotSize")) }, gaps: [], checklist: [], lmr: { state: "unread", nearTownCentre: null, excluded: null, note: "" }, notes: [] };
+
+  if (by.get("lotSize")?.status === "not found") out.offLotSizeMap = true;
 
   // Zone and the LEP that applies.
   const zoning = by.get("zoning");

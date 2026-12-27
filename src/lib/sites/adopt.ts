@@ -20,6 +20,7 @@ import { ENGINE_VERSION } from "../engine/index.ts";
 import { adoptedOf, type AdoptablePathway, type PathwayDecision, type Snapshot, type Wrote } from "./adopted.ts";
 import { productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readControls } from "./engine-request.ts";
+import { changedBecause } from "./pathway-history.ts";
 import { bindingText, pathwayDrift, pathwayEvaluation, pathwayLines, rulesChanged, unlockText } from "./pathways.ts";
 import { evaluateSite, verdictFor } from "./results.ts";
 import { choosePrice, priceInUse, productGfa, readSalePrice, suggestPrice, withoutAssumed, type Suggestion } from "./sale-price.ts";
@@ -235,8 +236,8 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   const meta = rec(base.site.field_meta);
   const route = ROUTE_TEXT[o.route];
   if (meta.pathway && base.site.pathway !== route) meta.pathway = { source: ADOPTED_SOURCE, sourceUrl: null, accepted: true, runId: null, at: ctx.at };
-  // "Dual occupancy permitted" says nothing about semi-detached. The rule pack answers where it confirms the pathway is
-  // permitted (owner, 19 Dec 2026); where it doesn't, the question is asked again.
+  // "Dual occupancy permitted" says nothing about semi-detached: the rules' own answer for the adopted type goes in
+  // (D3: the LEP, or Housing SEPP s 166), and where they have none the question is asked again.
   let permissibility = base.site.permissibility;
   if (pathway === "semi_torrens") {
     if (prior?.pathway === "semi_torrens") {
@@ -254,7 +255,8 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   let filled: Json | null = null;
   if (stated && (unanswered || settles)) {
     permissibility = stated.value;
-    filled = { source: stated.source, sourceUrl: null, accepted: stated.confirmed, runId: null, at: ctx.at };
+    const { certificate } = rec(meta.permissibility);
+    filled = { source: stated.source, sourceUrl: null, accepted: stated.confirmed, runId: null, at: ctx.at, ...(certificate ? { certificate } : {}) };
     meta.permissibility = filled;
   }
   const waivers = rec(base.site.gate_waivers);
@@ -354,6 +356,8 @@ export type AdoptionView = {
   recommended: string | null;
   /** Options too close to the best to call (D2): choosing one needs no reason. */
   close: string[];
+  /** "Recommendation changed from … because …" (D3), and when; null when nothing recorded explains it. */
+  changed: { text: string; rlv: string | null; at: string } | null;
   adopted: { key: string; label: string; reason: string | null; by: string | null; at: string | null; drift: string | null } | null;
   editable: boolean;
   /** Empty unless the person can edit the site. */
@@ -364,11 +368,13 @@ export function adoptionView(bundle: SiteBundle, ev: PathwayEvaluation | null, o
   const lines = pathwayLines(ev);
   const a = adoptedOf(bundle);
   if (!lines && !a) return null;
+  const change = changedBecause(bundle, lines?.recommended ?? null);
   return {
     best: lines?.best ?? null,
     unlocks: lines?.unlocks ?? [],
     recommended: lines?.recommended ?? null,
     close: ev?.state === "evaluated" ? ev.close : [],
+    changed: change && { text: change.text, rlv: change.rlv, at: change.at },
     adopted: a ? { key: a.key, label: a.label, reason: a.decision.reason, by: opts.by ?? null, at: a.decision.at, drift: pathwayDrift(bundle, ev) } : null,
     editable: opts.editable,
     previews: opts.editable ? adoptPreviews(bundle, ev) : [],

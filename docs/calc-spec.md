@@ -285,6 +285,11 @@ Optional site keys for the duplex module, sent only after a pathway is adopted. 
 - `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal.
 - **Price on adopting:** adopting never changes the price (Package D2, 27 Dec 2026; before that it wrote a scaled one). See "Sale price" below.
 
+### Planning outputs (Package D3, approved 27 Dec 2026)
+
+- **Permissibility unconfirmed:** "Permitted" that nobody has confirmed is sent as `permit: "Check"`, so the test is unresolved and the verdict is Marginal at best. Values with no entry in `field_meta` still count as confirmed, so existing requests don't move.
+- `undetermined` (site input, both modules; `siteArea`, `subdivision`): a lot size minimum nobody knows yet, left blank and accepted to check later. No minimum is needed; the test is unresolved with the detail "Not known – check later", whatever variation or unconfirmed mark it would have had. Never a number, never 0. Absent unless used: no other request or result changes, so no `ENGINE_VERSION` bump.
+
 ### Sale price (Package D2, owner's option A, 27 Dec 2026)
 
 `src/lib/pathways/price.ts` and `src/lib/sites/sale-price.ts`. The engine still reads `priceOverride`, else the plain median (§3).

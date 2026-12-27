@@ -329,6 +329,54 @@ export type Database = {
         }
         Relationships: []
       }
+      pathway_history: {
+        Row: {
+          basis: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          detail: NonNullable<Json>
+          id: string
+          org_id: string
+          previous: string | null
+          recommended: string
+          seq: number
+          site_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          basis: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          detail?: NonNullable<Json>
+          id?: string
+          org_id: string
+          previous?: string | null
+          recommended: string
+          seq: number
+          site_id: string
+        }
+        Update: {
+          basis?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          detail?: NonNullable<Json>
+          id?: string
+          org_id?: string
+          previous?: string | null
+          recommended?: string
+          seq?: number
+          site_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pathway_history_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       precedents: {
         Row: {
           address: string

@@ -99,7 +99,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      (server-only); fixtures/ (refresh with `npm run live:planning -- --record`)
 │     ├─ rules/              Rule packs (P2), pure + tested: packs/*.json (the data), types, validate, packs (registry),
 │     │                      resolve (which pack and map areas), value (bands, linear), label (source text, recheck-by)
-│     ├─ pathways/           Pathway evaluator (P3), pure + tested: types, judge (one test), price (scaling), evaluate, rank, street-pattern (C2b)
+│     ├─ pathways/           Pathway evaluator (P3), pure + tested: types, judge (one test), price (scaling), evaluate, permission (D3), rank, street-pattern (C2b)
 │     ├─ precedents/         Precedents (C2b). Pure + tested: precedents (street key, checks), seed, pack-check; store.ts (RLS client, tested against staging)
 │     ├─ import/             legacy-site.ts (validate + map an old-tool export, pure, tested),
 │     │                      apply.ts (writes with a secret-key client; script and tests only)
@@ -116,7 +116,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
 │     │                      pipeline.ts (the Sites list, A3; list.ts rows/filters/sorting, list-block.ts, archive.ts),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
-│     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…");
+│     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…"), pathway-history and permission-meta (D3);
 │     │                      document-review (findings against the site, what Apply writes), documents-view; document-run.ts,
 │     │                      document-files.ts (C1, tested against staging); pure + tested: contributions, quotes, lender (C2a);
 │     │                      money-run.ts (C2a and appraisal saves, tested against staging); sale-price (D2, pure + tested); offer, offer-conditions, offer-risks, offer-pack, pack-pdf (C3, pure + tested), offer-run.ts;
@@ -222,7 +222,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Planning numbers live in `src/lib/rules/packs/*.json`**, never in code. A new council is a new file registered in `packs.ts`; `packs.test.ts` validates every pack. Read numbers with `ruleNumber` / `valueOf`.
 - Status is Confirmed (read from the instrument, or two or more precedents) or VERIFY. VERIFY always shows as Unconfirmed, never hidden.
 - **Choosing a pack** (`resolvePack`): Canterbury-Bankstown by Clause Application area; Inner West by FSR Map and Lot Size Map area labels; Randwick by its LEP name alone (no rules by map area). The suburb is only a fallback when the FSR Map couldn't be read, and never confirms anything. FSR Map Area 8 has no label on the map service: the pack names it by clause.
-- **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Lookups and research never fill permissibility from a pack; only adopting a pathway does, and only where the pack confirms "Permitted" (`OptionRules.permission`).
+- **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Permissibility comes from `permissionOf` (D3), not from `packValues`.
 - The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
 - **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
 - **Never read `maxFSR` as a semi-detached FSR**: on two-dwelling sites it is the dual occupancy's, for the whole site. Semi-detached is per lot. `fsrOptions` (`planning-view.ts`) gives both, shown inside the Max FSR row and on the overview's planning line. The control and feasibility stay the dual occupancy's until semi-detached is adopted (P4).
@@ -245,6 +245,18 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Price:** "assumed, for comparison only" (`priceBase`): the typed price at its recorded floor area, else the sales within 25% of the product's floor area, never the default product size (owner, 27 Dec 2026). With neither, nothing is scaled or ranked, and it asks for the price's floor area. Every RLV is labelled unconfirmed; the RLV at the current price is shown beside it where they differ.
 - `docs/benchmarks-pathways.json` pins states, binding constraints, floor areas and ranking (the Randwick case: tests and contributions, no ranking), **never RLV dollars**. Change it only with the owner's approval.
 - Unequal lots (`lots`) and a street lot survey (`streetLots`) are evaluator inputs only. Storing them needs a schema change.
+
+## Planning outputs (Package D3)
+
+- **Permissibility is worked out in one place:** `permissionOf` (`src/lib/pathways/permission.ts`): LEP Land Use Table (pack) → Housing SEPP s 166 in R2, after the s 164 exclusions → applied s10.7. `permissibilityOf(bundle)` is the site's answer. Never add a dropdown or a second rule for it.
+- **s 164 exclusions** are data (`excluded_land.chapter` in `state-lmr.json`; text in `docs/research/housing-sepp-ch6-extract.md`). One that can't be read is `unchecked`, never clear; one that applies is never overridden by a tick. Heritage conservation areas aren't excluded.
+- **A person changes the answer only** through the edit key `permission` (`override` with a reason, or `rules` to hand it back). `field_meta.permissibility` holds `override` and `certificate`. Never write `sites.permissibility` anywhere but the lookup, adoption, `applyReview` and that edit.
+- "Permitted" with `accepted: false` goes to the engine as "Check".
+- **ss 168 and 169 are for dual occupancies in an LMR area only**; semi-detached uses council controls.
+- **A blank lot minimum** (`LOT_SIZE_KEYS`) is the one blank "Accept, check later" takes: engine key `undetermined`, shown "Not known – check later". Never a number.
+- **"No minimum" from a pack** needs a rule with `offMap: "none"` and a Lot Size Map that was read (`packNone`).
+- **Recommendation history** (`pathway-history.ts`, table `pathway_history`): add-only, written only by `recordRecommendation` when someone who can edit opens the site. Causes are calculated, never guessed. `basis` never holds a sale. Viewers get none of it.
+- Benchmarks run with `permission: {confirmed: true}` (as if the s 164 land had been checked).
 
 ## Adopting a pathway (Pathway engine P4)
 
@@ -399,6 +411,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package D3 (branch `package-d3-planning-outputs`):** migration `20261227180000_d3_pathway_history` is applied to staging only (27 Dec 2026, with the owner's approval). **Production needs it before the merge:** `loadSiteBundle` reads the table, so site pages fail without it. `LIST_VERSION` 6; no recalculation or backfill. Schedule 11's text is needed to confirm the light rail stations in `lmr-stations.json`, and Schedule 12's to check s 164(k).
 - **Package D2 (branch `package-d2-sale-price`):** migration `20261227140000_d2_sale_price` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). `LIST_VERSION` 5; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --appraisal`) ran on 27 Dec 2026 with the owner's go-ahead: A$0.06, 12 of 13 facts right, the miss fixed in our check (13 of 13 on the saved answer). Running it again needs the owner's go-ahead.
 - **Package D1 (branch `package-d1-flow`):** migration `20261227100000_d1_check_later` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). Merged and live (PR #36). `LIST_VERSION` 4; no recalculation or backfill.
 - **Package C3 (branch `package-c3`):** migration `20261224100000_c3_offer_pack` is applied to staging and production (24 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The owner checked the preview and signed off `docs/worked-examples/offer-prices.mjs` (24 Dec 2026); `offer.test.ts` pins its figures within $1.

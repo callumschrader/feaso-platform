@@ -29,7 +29,7 @@ import type { SiteBundle } from "./types.ts";
  * needed: the list shows "—" for older blocks, and each site saves a fresh one
  * when it's next opened or saved (`recalc:results -- --list-only` is optional).
  */
-export const LIST_VERSION = 5;
+export const LIST_VERSION = 6;
 
 export type ArchivedSnapshot = {
   at: string;

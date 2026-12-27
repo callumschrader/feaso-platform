@@ -84,7 +84,8 @@ describe("editing a townhouse site", () => {
     const me = actor(w.users.aAnalyst1, "analyst");
     expect(
       await saveEdit(db, me, site, await token(db, site), "site", {
-        site: { permissibility: "Permitted", site_area_accepted: true, frontage_accepted: true },
+        permission: { choice: "override", value: "Permitted", reason: "Council's land use table" },
+        site: { site_area_accepted: true, frontage_accepted: true },
         controls: CONFIRMED,
       }),
     ).toEqual({ ok: true });

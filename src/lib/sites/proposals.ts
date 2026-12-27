@@ -29,9 +29,12 @@ import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_RANK, AUTHORITY_TEXT, certificateSource, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
 import { checkText } from "./format.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
-import { packValues } from "./pack-proposals.ts";
+import { VIA_SEPP } from "../pathways/permission.ts";
+import { packNone, packValues } from "./pack-proposals.ts";
+import { permissibilityOf } from "./pathways.ts";
+import { answerKind } from "./permission-meta.ts";
 import { canonicalJson } from "./results.ts";
-import type { ControlKey, Json, SiteBundle, SiteRow } from "./types.ts";
+import { NO_MINIMUM, type ControlKey, type Json, type SiteBundle, type SiteRow } from "./types.ts";
 
 export type ProposalValue = number | string | { s: string; n: string } | { lat: number; lng: number } | Json;
 /** "outranked": differs, but the site's value comes from a stronger source (deposited plan, survey, s10.7, or a confirmed answer), so nothing is offered. */
@@ -59,6 +62,10 @@ export type Proposal = {
   authority?: Authority;
   /** Arrives already confirmed: see the rules at the top. */
   confirmed?: boolean;
+  /** "No minimum" (D3): the rule pack says the council has none here. */
+  none?: true;
+  /** Worked out by the rules, not found (D3, permissibility): it replaces its own earlier answer, never a person's. */
+  output?: true;
   /** The rule pack it came from (P2). */
   pack?: string;
   decidedBy?: string;
@@ -157,6 +164,12 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
   }
   if (found.council) add({ field: "council", label: "Council / LEP", value: found.council.value, display: found.council.value, source: `${found.council.source}, ${on}`, sourceUrl: found.council.sourceUrl, confirmed: true });
   if (found.zone) add({ field: "zone", label: "Zoning", value: found.zone.value, display: found.zone.value, source: `${found.zone.source}, ${on}`, sourceUrl: found.zone.sourceUrl, confirmed: true });
+  // Permissibility is worked out, not typed (D3): the LEP's table, Housing SEPP s 166 and any applied s10.7.
+  const looked = { id: "", status: "ok", started_at: lookup.checkedAt, finished_at: lookup.checkedAt, updated_at: lookup.checkedAt, step_planning: { lookup } as unknown as Json, proposals: [] } as unknown as SiteBundle["planning"];
+  const answer = permissibilityOf({ site: bundle.site, scenario: bundle.scenario, planning: looked }, sydneyDay(new Date(lookup.checkedAt)));
+  if (answer && (answer.value !== "Check" || answerKind(bundle.site) !== "none")) {
+    add({ field: "permissibility", label: `${cfg.useName} permitted`, value: answer.value, display: answer.detail, source: answer.source, sourceUrl: null, output: true, ...(answer.note ? { note: answer.note } : {}), ...(answer.confirmed ? { confirmed: true } : {}) });
+  }
   // One value per control: where a rule pack sets one, it stands in for the map's.
   const fromPack = packValues(found, bundle, prop?.status === "found" ? prop.areaM2 : null, sydneyDay(new Date(lookup.checkedAt))).filter((v) => usable(v.control));
   for (const v of fromPack) {
@@ -172,6 +185,8 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
       ...(v.confirmed ? { confirmed: true } : {}),
     });
   }
+  const none = usable("minSub") && !fromPack.some((x) => x.control === "minSub") ? packNone(found, bundle, sydneyDay(new Date(lookup.checkedAt))) : null;
+  if (none) add({ field: "minSub", label: cfg.controlLabels.minSub ?? "minSub", value: NO_MINIMUM, display: NO_MINIMUM, source: none.source, sourceUrl: null, pack: none.pack.id, none: true, confirmed: true });
   for (const k of ["maxFSR", "maxHt", "minSub"] as const) {
     const v = found[k];
     if (!v || !usable(k) || fromPack.some((x) => x.control === k)) continue;
@@ -204,6 +219,7 @@ type Current = { empty: boolean; same: boolean; display: string; settled?: boole
 
 /** Key order doesn't count: the database (jsonb) stores keys in its own order. */
 const sameJson = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
+const undatedSource = (s: string | null | undefined) => (s ?? "").replace(/, checked \d.*$/, "");
 /** A finding's note without the day it was checked: the same finding on another day is no difference. */
 const undated = (note: string) => note.replace(/ ?\(checked \d{4}-\d{2}-\d{2}\)/g, "");
 
@@ -239,6 +255,16 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     let v = (p.field === "lotDp" ? site.lot_dp : site[p.field])?.trim() ?? "";
     // "Check" is New site's default for permissibility: nothing known yet.
     const shown = v;
+    if (p.field === "permissibility") {
+      const kind = answerKind(site);
+      const e = readFieldMeta(site.field_meta).fields.permissibility;
+      const same = v.toLowerCase() === String(p.value).toLowerCase();
+      if (kind === "override") return { empty: false, same, display: v, settled: true };
+      // The rules' own earlier answer gives way to today's; a tick on the same answer stands.
+      if (p.output && kind === "rules" && !(same && undatedSource(e?.source) === undatedSource(p.source)) && !(same && e?.authority)) return { empty: true, same: false, display: shown };
+      // Housing SEPP s 166 applies despite the LEP, so research that the LEP prohibits it settles nothing.
+      if (!p.output && kind === "rules" && e?.source?.startsWith(VIA_SEPP)) return { empty: false, same, display: v, settled: true };
+    }
     if (p.field === "permissibility" && v === "Check") v = "";
     if (!v) return { empty: true, same: false, display: shown };
     return { empty: !v, same: !!v && v.toLowerCase() === String(p.value).toLowerCase(), display: v, settled: settled(readFieldMeta(site.field_meta).fields[p.field]?.authority ?? null, p.authority ?? "map") };
@@ -258,14 +284,14 @@ function currentOf(site: SiteRow, p: Proposal): Current {
   const c = readControls(site.controls)[p.field as ControlKey];
   const v = c?.value ?? null;
   // "No minimum" is an answer, not a blank: a value found later waits as a difference.
-  if (c?.none) return { empty: false, same: false, display: "No minimum" };
+  if (c?.none) return { empty: false, same: p.none === true, display: "No minimum" };
   return { empty: v === null, same: v !== null && v === p.value, display: v === null ? "" : String(v), settled: v !== null && certificateSource(c?.source) };
 }
 
 /** The site holds this value but nobody has confirmed it. */
 function unticked(site: SiteRow, field: string): boolean {
   if (field.startsWith(FACT_FIELD)) return readFacts(site.facts)[field.slice(FACT_FIELD.length) as FactKey]?.accepted === false;
-  if (field === "zone" || field === "council" || field === "lotDp") return readFieldMeta(site.field_meta).fields[field]?.accepted === false;
+  if (field === "zone" || field === "council" || field === "lotDp" || field === "permissibility") return readFieldMeta(site.field_meta).fields[field]?.accepted === false;
   return readControls(site.controls)[field as ControlKey]?.accepted === false;
 }
 
@@ -300,7 +326,9 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     meta.fields.location = m;
   } else if (p.field === "zone" || p.field === "council" || p.field === "lotDp" || p.field === "permissibility") {
     set(p.field === "lotDp" ? "lot_dp" : p.field, p.value);
-    meta.fields[p.field] = m;
+    const certificate = p.field === "permissibility" ? meta.fields.permissibility?.certificate : undefined;
+    if (p.value === "Check" && !certificate) delete meta.fields[p.field];
+    else meta.fields[p.field] = { ...m, ...(certificate ? { certificate } : {}) };
   } else if (p.field.startsWith("check:")) {
     const item = p.field.slice(6);
     const checks = readChecks(site.checks);
@@ -312,7 +340,7 @@ function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p
     meta.checks[item] = m;
   } else {
     const controls = { ...((site.controls && typeof site.controls === "object" && !Array.isArray(site.controls) ? site.controls : {}) as Record<string, Json>) };
-    controls[p.field] = { value: p.value as number, source: p.source, accepted: p.confirmed === true };
+    controls[p.field] = p.none ? { value: null, source: p.source, accepted: true, none: true } : { value: p.value as number, source: p.source, accepted: p.confirmed === true };
     set("controls", controls);
   }
   return site;

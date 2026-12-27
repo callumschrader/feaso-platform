@@ -6,7 +6,6 @@ import { Note, Section } from "@/components/feaso/bits";
 import { buttonClass, inputClass } from "@/components/ui";
 import { CHECKLIST, type ChecklistEntry } from "@/lib/engine/core/checklist";
 import { defaultPhase, defaultSeverity } from "@/lib/engine/core/risk";
-import { PERMISSIBILITY } from "@/lib/engine/duplex/standards";
 import { configFor, devTypeOf, productFromJson } from "@/lib/sites/dev-types";
 import { applyEdit, CHECK_STATUSES, keepsAdoptedGfa, nicknameOf, numberFromField, PRODUCT_OPTIONS, type CheckDraft, type PriceEdit, type SaleDraft, type SiteEdit } from "@/lib/sites/edit";
 import { readChecks, readControls, targetMarginPct } from "@/lib/sites/engine-request";
@@ -27,6 +26,9 @@ import { useAdoption } from "./pathway-adopt";
 import { fsrOptions } from "@/lib/sites/planning-view";
 import { FsrOptions } from "./fsr-options";
 import { splitProgramme, totalMonths } from "@/lib/sites/programme";
+import { NO_PERMISSION_DRAFT, PermissionAnswer, permissionEditOf, permissionText } from "./permission-answer";
+import { isNotKnownLater } from "@/lib/sites/check-later";
+import { NOT_KNOWN } from "@/lib/engine/core/standards-marks";
 import { NO_MINIMUM, NO_MINIMUM_KEYS, type SiteBundle } from "@/lib/sites/types";
 import type { StoredResults } from "@/lib/sites/results";
 import { checkAnchor, researchHref } from "@/lib/sites/routes";
@@ -753,7 +755,7 @@ const SITE_TEXT: [key: string, label: string][] = [
 ];
 
 /** sites columns whose value can carry a source in field_meta (5a). */
-const META_KEY_OF: Record<string, FieldMetaKey> = { council: "council", lot_dp: "lotDp", zone: "zone", pathway: "pathway", permissibility: "permissibility" };
+const META_KEY_OF: Record<string, FieldMetaKey> = { council: "council", lot_dp: "lotDp", zone: "zone", pathway: "pathway" };
 
 export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const cfg = configForSite(bundle);
@@ -769,8 +771,8 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const site = useFields({
     ...Object.fromEntries(SITE_TEXT.map(([k]) => [k, str(rec[k])])),
     name: nicknameOf(s) ?? "",
-    permissibility: s.permissibility ?? "",
   });
+  const [permission, setPermission] = useState(NO_PERMISSION_DRAFT);
   const startControls = readControls(s.controls);
   const fsrByPathway = fsrOptions(bundle);
   const adoption = useAdoption();
@@ -836,7 +838,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
   const tick = (k: string, on: boolean) => build(undefined, undefined, undefined, undefined, ticks.set(k, on ? "yes" : "no"));
   const setFx = (k: string, v: string) => build(undefined, undefined, undefined, undefined, undefined, fx.set(k, v));
 
-  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks, tk = ticks.values, fv = fx.values) => {
+  const build = (sv = site.values, cv = ctrl.values, scv = scen.values, ch = checks, tk = ticks.values, fv = fx.values, pd = permission) => {
     const sitePatch: NonNullable<SiteEdit["site"]> = {};
     for (const [k] of SITE_TEXT) if (sv[k] !== site.initial[k]) sitePatch[k as "name"] = sv[k];
     for (const [k, col] of [
@@ -848,7 +850,6 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       if (cv[`${k}.source`] !== ctrlInitial[`${k}.source`]) sitePatch[`${col}_source`] = cv[`${k}.source`].trim() || null;
       if (cv[`${k}.accepted`] !== ctrlInitial[`${k}.accepted`]) sitePatch[`${col}_accepted`] = cv[`${k}.accepted`] === "yes";
     }
-    if (sv.permissibility !== site.initial.permissibility) sitePatch.permissibility = sv.permissibility || null;
     const controls: NonNullable<SiteEdit["controls"]> = {};
     for (const k of CONTROL_KEYS) {
       if (cv[`${k}.none`] === "yes") {
@@ -864,6 +865,8 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       const valueChanged = sv[col] !== site.initial[col];
       if (valueChanged || tk[`f.${key}`] !== ticks.initial[`f.${key}`]) fieldTicks[key] = tk[`f.${key}`] === "yes";
     }
+    // Permissibility is worked out (D3): only its tick, unless it's being overridden or handed back to the rules.
+    if (meta.fields.permissibility && !pd.choice && tk["f.permissibility"] !== ticks.initial["f.permissibility"]) fieldTicks.permissibility = tk["f.permissibility"] === "yes";
     // The location has no value to edit here (it's corrected by looking up again): only its tick.
     if (meta.fields.location && tk["f.location"] !== ticks.initial["f.location"]) fieldTicks.location = tk["f.location"] === "yes";
     const checkTicks: Record<string, boolean> = {};
@@ -888,6 +891,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
     }
     const edit: SiteEdit = {
       facts: Object.keys(factsEdit).length ? factsEdit : undefined,
+      permission: permissionEditOf(pd),
       adoptedGfa: adopted && fv["c.adoptedGfa"] !== fx.initial["c.adoptedGfa"] ? fv["c.adoptedGfa"] === "yes" : undefined,
       fieldMeta,
       site: Object.keys(sitePatch).length ? sitePatch : undefined,
@@ -912,7 +916,7 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
       id={`field-${k}`}
       fields={[k]}
       label={label}
-      value={none ? NO_MINIMUM : draftValue(ctrl.values[`${k}.value`], unit)}
+      value={none ? NO_MINIMUM : !ctrl.values[`${k}.value`].trim() && isNotKnownLater(bundle, k) ? NOT_KNOWN : draftValue(ctrl.values[`${k}.value`], unit)}
       confirmed={ctrl.values[`${k}.accepted`] === "yes"}
       changed={ctrlChanged(k)}
       data={{ "data-confirmable": k }}
@@ -1052,20 +1056,23 @@ export function SiteForm({ bundle, inputs, onDraft }: FormProps) {
         {locationRow()}
         <ValueRow
           fields={["permissibility"]}
-          label={`${cfg.useName} in land use table`}
-          value={site.values.permissibility || <span className="font-normal text-olive/60">Not set</span>}
-          changed={site.changed("permissibility") || (!!meta.fields.permissibility && ticks.changed("f.permissibility"))}
-          confirmed={meta.fields.permissibility ? ticks.values["f.permissibility"] === "yes" : undefined}
+          id="site-permit"
+          label={`${cfg.useName} permitted in the zone`}
+          value={permissionText(bundle)}
+          changed={permission.choice !== "" || (!!meta.fields.permissibility && ticks.changed("f.permissibility"))}
+          confirmed={meta.fields.permissibility && !meta.fields.permissibility.override ? ticks.values["f.permissibility"] === "yes" : undefined}
         >
-          {meta.fields.permissibility && <RowSource source={meta.fields.permissibility.source} url={meta.fields.permissibility.sourceUrl} />}
-          <RowSelect
-            id="site-permit"
-            label={`${cfg.useName} in land use table`}
-            value={site.values.permissibility}
-            options={[["", "Not set"], ...PERMISSIBILITY.map((p) => [p, p] as const)]}
-            onChange={(v) => setSiteText("permissibility", v)}
+          <PermissionAnswer
+            bundle={bundle}
+            prefix="site-permit"
+            draft={permission}
+            onDraft={(d) => {
+              setPermission(d);
+              build(undefined, undefined, undefined, undefined, undefined, undefined, d);
+            }}
+            confirmed={ticks.values["f.permissibility"] === "yes"}
+            onConfirm={(on) => tick("f.permissibility", on)}
           />
-          {meta.fields.permissibility && <RowConfirm id="site-permit-ok" checked={ticks.values["f.permissibility"] === "yes"} onChange={(on) => tick("f.permissibility", on)} />}
         </ValueRow>
         {confirmableRow("siteArea", "Site area", "m²", { extra: measuredFrom("siteArea") })}
         {confirmableRow("frontage", "Frontage", "m", { extra: measuredFrom("frontage") })}
@@ -1228,6 +1235,9 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     zone: bundle.site.zone ?? "",
     zone_ok: tickOf("zone"),
     permissibility_ok: tickOf("permissibility"),
+    perm_choice: "",
+    perm_value: "",
+    perm_reason: "",
     purchase: str(inputs.purchase),
     // The site's own input: a scaled median isn't a typed price (D2).
     priceOverride: String(priceOverrideOf(bundle.scenario) ?? 0),
@@ -1237,15 +1247,17 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     site_area_accepted: bundle.site.site_area_accepted === false ? "no" : "yes",
     frontage_accepted: bundle.site.frontage_accepted === false ? "no" : "yes",
     total: startTotal,
-    permissibility: bundle.site.permissibility ?? "",
     quality: product.quality,
     beds: product.beds,
     dwellings: product.dwellings ?? "",
   });
-  const change = (k: string, v: string) => {
+  const change = (k: string, v: string) => changeAll({ [k]: v });
+  const changeAll = (values: Record<string, string>) => {
+    const [[k, v]] = Object.entries(values);
     // Q2 (4b-3): changing site area or frontage unticks its Confirmed box.
     const n =
-      k === "site_area_m2" ? f.setMany({ [k]: v, site_area_accepted: "no" }) : k === "frontage_m" ? f.setMany({ [k]: v, frontage_accepted: "no" }) : (k === "zone" || k === "permissibility") && meta[k] ? f.setMany({ [k]: v, [`${k}_ok`]: "no" }) : f.set(k, v);
+      k === "site_area_m2" ? f.setMany({ [k]: v, site_area_accepted: "no" }) : k === "frontage_m" ? f.setMany({ [k]: v, frontage_accepted: "no" }) : k === "zone" && meta[k] ? f.setMany({ [k]: v, [`${k}_ok`]: "no" }) : f.setMany(values);
+    const permission = permissionEditOf({ choice: n.perm_choice as "", value: n.perm_value, reason: n.perm_reason });
     const inputsEdit = changedInputs(n, f.initial, ["purchase"]) ?? {};
     const own = numberFromField(n.priceOverride) ?? 0;
     const priceChanged = n.priceOverride !== f.initial.priceOverride;
@@ -1261,14 +1273,15 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
     const site: NonNullable<SiteEdit["site"]> = {};
     for (const key of ["site_area_m2", "frontage_m"] as const) if (n[key] !== f.initial[key]) site[key] = numberFromField(n[key]);
     for (const key of ["site_area_accepted", "frontage_accepted"] as const) if (n[key] !== f.initial[key]) site[key] = n[key] === "yes";
-    if (n.permissibility !== f.initial.permissibility) site.permissibility = n.permissibility || null;
     for (const key of ["address", "zone"] as const) if (n[key] !== f.initial[key]) site[key] = n[key].trim() || null;
     const ticks: Partial<Record<FieldMetaKey, boolean>> = {};
-    for (const key of ["zone", "permissibility"] as const) if (meta[key] && (n[key] !== f.initial[key] || n[`${key}_ok`] !== f.initial[`${key}_ok`])) ticks[key] = n[`${key}_ok`] === "yes";
+    if (meta.zone && (n.zone !== f.initial.zone || n.zone_ok !== f.initial.zone_ok)) ticks.zone = n.zone_ok === "yes";
+    if (meta.permissibility && !permission && n.permissibility_ok !== f.initial.permissibility_ok) ticks.permissibility = n.permissibility_ok === "yes";
     const productChanged = n.quality !== product.quality || n.beds !== product.beds || (devType === "townhouses" && n.dwellings !== product.dwellings);
     const edit: SiteEdit = {
       inputs: Object.keys(inputsEdit).length ? inputsEdit : undefined,
       price,
+      permission,
       site: Object.keys(site).length ? site : undefined,
       fieldMeta: Object.keys(ticks).length ? { fields: ticks } : undefined,
       product: productChanged ? { ...product, quality: n.quality, beds: n.beds, ...(devType === "townhouses" ? { dwellings: n.dwellings } : {}) } : undefined,
@@ -1297,15 +1310,20 @@ export function QuickForm({ bundle, inputs, onDraft }: FormProps) {
         <NumberInput id="q-frontage" label="Frontage" unit="m" value={f.values.frontage_m} changed={f.changed("frontage_m")} onChange={(v) => change("frontage_m", v)} />
         <ConfirmedBox id="q-frontage-ok" label="Frontage confirmed" checked={f.values.frontage_accepted === "yes"} onChange={(on) => change("frontage_accepted", on ? "yes" : "no")} />
         <NumberInput id="q-total" label="Programme" hint="Total months, split the standard way" unit="months" value={f.values.total} changed={f.changed("total")} onChange={(v) => change("total", v)} />
-        <SelectInput
-          id="q-permit"
-          label={`${cfg.useName} permitted in the zone?`}
-          value={f.values.permissibility}
-          changed={f.changed("permissibility")}
-          options={[["", "Not set"], ...PERMISSIBILITY.map((p): [string, string] => [p, p])]}
-          onChange={(v) => change("permissibility", v)}
-        />
-        {meta.permissibility && <ConfirmedBox id="q-permit-ok" label="Permissibility confirmed" checked={f.values.permissibility_ok === "yes"} onChange={(on) => change("permissibility_ok", on ? "yes" : "no")} />}
+        <div id="q-permit" className="space-y-2 px-3 py-2 text-sm" data-row="">
+          <p className="flex flex-wrap justify-between gap-x-3 text-[15px]">
+            <span>{`${cfg.useName} permitted in the zone`}</span>
+            <strong className="font-semibold">{permissionText(bundle)}</strong>
+          </p>
+          <PermissionAnswer
+            bundle={bundle}
+            prefix="q-permit"
+            draft={{ choice: f.values.perm_choice as "", value: f.values.perm_value, reason: f.values.perm_reason }}
+            onDraft={(d) => changeAll({ perm_choice: d.choice, perm_value: d.value, perm_reason: d.reason })}
+            confirmed={f.values.permissibility_ok === "yes"}
+            onConfirm={(on) => change("permissibility_ok", on ? "yes" : "no")}
+          />
+        </div>
         {devType === "townhouses" && (
           <SelectInput id="q-dwellings" label="Dwellings" value={f.values.dwellings} changed={f.changed("dwellings")} options={dwellingOptions} onChange={(v) => change("dwellings", v)} />
         )}

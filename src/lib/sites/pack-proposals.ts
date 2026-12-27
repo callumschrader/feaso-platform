@@ -2,8 +2,8 @@
  * Planning controls from the rule packs (pathway engine P2). Pure, tested.
  *
  * - Only two-dwelling sites in a zone the pack covers (R2 so far); the
- *   subdivision minimum only for Torrens title. Permissibility is never
- *   filled.
+ *   subdivision minimum only for Torrens title. Permissibility is worked
+ *   out separately (permission.ts, D3).
  * - One value per control: where a pack sets one, it replaces the map's
  *   (cl 4.1A(5) applies despite the Lot Size Map, which stays a site fact).
  * - A Confirmed rule arrives ticked when the sub-area was read from the LEP's
@@ -23,7 +23,7 @@ import type { SiteBundle } from "./types.ts";
 
 export type PackValue = { control: PackControl; value: number; rule: Rule; pack: RulePack; source: string; confirmed: boolean; note: string | null };
 
-type Found = Pick<Interpreted, "council" | "localProvisions" | "zone" | "minSub"> & Partial<Pick<Interpreted, "areas">>;
+type Found = Pick<Interpreted, "council" | "localProvisions" | "zone" | "minSub"> & Partial<Pick<Interpreted, "areas" | "offLotSizeMap">>;
 
 export const zoneCode = (z: string | null | undefined) => z?.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
 
@@ -91,6 +91,20 @@ export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "
   return out;
 }
 
+export type PackNone = { control: "minSub"; pack: RulePack; source: string };
+
+/**
+ * Where the pack says land off the Lot Size Map has no minimum (Inner West
+ * cl 4.1), and the map was read and doesn't show the site: "No minimum" (D3).
+ * Only from a Confirmed rule whose sub-area was read from the map.
+ */
+export function packNone(found: Found, bundle: Pick<SiteBundle, "scenario" | "site">, today: string): PackNone | null {
+  const c = found.offLotSizeMap ? covering(found, bundle) : null;
+  if (!c || !c.j.fromMap) return null;
+  const rule = routeRules(c.j.pack, c.j.pack.pathways[c.pathway]?.routes.DA?.rules ?? [], c.j).find((r) => r.offMap === "none");
+  return rule && ruleConfirmed(c.j.pack, rule, today) ? { control: "minSub", pack: c.j.pack, source: `${packSource(c.j.pack, rule)}: not on the Lot Size Map` } : null;
+}
+
 const GAP_LABEL: Record<PackControl, string> = { minLot: "Minimum lot size", minFront: "Minimum frontage", maxFSR: "FSR", minSub: "Minimum subdivision lot size" };
 
 /**
@@ -129,7 +143,6 @@ export function packForResearch(
       ...(pack.covered ? { covered: pack.covered } : {}),
     },
     gaps: [
-      "Permissibility: never filled from a rule pack. Confirm it in the LEP's land use table.",
       ...missing.map((k) => `${GAP_LABEL[k]}: ${confirm}`),
       ...rules.filter((r) => r.status === "VERIFY").map((r) => `${r.label}: unconfirmed in the rule pack (${pack.id}, ${r.instrument} ${r.clause}). Check it.`),
       ...(j.note ? [j.note] : []),

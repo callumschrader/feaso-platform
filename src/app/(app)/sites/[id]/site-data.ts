@@ -10,7 +10,7 @@ import { siteGates, type SiteGates } from "@/lib/sites/gates";
 import { sinceArchived, type SinceArchived } from "@/lib/sites/list-block";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
-import { canEdit, refreshListBlock } from "@/lib/sites/save";
+import { canEdit, recordRecommendation, refreshListBlock } from "@/lib/sites/save";
 import { readAppraisal, readSalePrice } from "@/lib/sites/sale-price";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
 import type { SiteBundle } from "@/lib/sites/types";
@@ -91,7 +91,12 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
   // Before anything reads the version token: this save moves it.
   if (editable) bundle = await refreshListBlock(supabase, actor, bundle, results);
   const req = buildEngineRequest(bundle);
-  const all = siteGates(bundle, results);
+  let all = siteGates(bundle, results);
+  if (editable) {
+    const recorded = await recordRecommendation(supabase, actor, bundle, all.evaluation);
+    // Say why at once: the gates' wording reads the history.
+    if (recorded !== bundle) all = siteGates((bundle = recorded), results);
+  }
   // The offer pack isn't for Viewers (C3): its gate doesn't go to their browser either.
   const stage: SiteGates = author ? all : { ...all, gates: { ...all.gates, offer: { ...all.gates.offer, items: [], open: 0 } } };
   // Who adopted or archived it: a name only when this person may read it.
