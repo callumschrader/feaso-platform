@@ -89,6 +89,19 @@ describe("the assumed price", () => {
     expect(priceBase(site(THREE))).not.toHaveProperty("unsized");
     expect(priceBase(site([sale("x", 2_000_000, null)], { priceOverride: 2_500_000 }))).toBeNull();
   });
+  it("only from sales within 25% of the product, so never from much bigger ones", () => {
+    const big = [sale("x", 2_650_000, 255), sale("y", 2_500_000, 235)];
+    const at = (sales: SaleRow[], gfa: number | null) => own({ ...site(sales, { gfaEach: 154 }) }, 2_650_000, gfa);
+    expect(priceBase(at(big, null))).toBeNull();
+    expect(suggestPrice(at(big, null))).toBeNull();
+    // Mixed: only the similar one counts, not a middle of the two.
+    expect(priceBase(at([...big, sale("z", 2_000_000, 160)], null))).toMatchObject({ gfa: 160, sales: 1 });
+    // The edge: 25% of 154 is 38.5.
+    expect(priceBase(at([sale("e", 2_000_000, 192.5)], null))).toMatchObject({ gfa: 192.5 });
+    expect(priceBase(at([sale("e", 2_000_000, 193)], null))).toBeNull();
+    // Its own floor area recorded: it scales from that.
+    expect(priceBase(at(big, 154))).toMatchObject({ from: "typed", gfa: 154 });
+  });
   it("is offered, and used only when chosen", () => {
     const b = own(site(THREE), 2_500_000, 160);
     const s = suggestPrice(b)!;

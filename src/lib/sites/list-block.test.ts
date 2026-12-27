@@ -6,7 +6,7 @@ import { siteGates } from "./gates";
 import { LIST_VERSION, listBasis, listBlockCurrent, readListBlock, resultsToStore, sinceArchived } from "./list-block";
 import { planFill, planningProposals } from "./proposals";
 import { evaluateSite, isCurrent } from "./results";
-import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "./test-bundle";
 import type { Json, PlanningRunRow, SiteBundle, SiteRow } from "./types";
 
 const AT = "2026-12-20T02:00:00.000Z";
@@ -15,7 +15,7 @@ const NOW = new Date(AT);
 
 async function earlwood(): Promise<SiteBundle> {
   const l = await lookUpPlanning(replayFetch(["earlwood"]), FIXTURES.earlwood.address, { now: NOW, backoffMs: 0, attempts: 1 });
-  const b = benchmarkBundle(0);
+  const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
   b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;

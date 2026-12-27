@@ -49,6 +49,10 @@ describe("an appraisal (D2)", () => {
     expect(JSON.stringify(output)).not.toMatch(PRIVATE);
     expect(JSON.stringify(output)).not.toMatch(/Made-Up Realty/);
   });
+  it("whose it is, also when it comes with a page and quote (live check, 27 Dec 2026)", () => {
+    const basis = (b: unknown) => validateMoney({ ...APPRAISAL_ANSWER, appraisal: { ...APPRAISAL_ANSWER.appraisal, basis: b } }, [1], "appraisal").output.appraisal!.basis;
+    expect([{ value: "valuer", page: 1, quote: "Certified Practising Valuer" }, "valuer", "agent", { value: "friend" }, "friend", null].map(basis)).toEqual(["valuer", "valuer", "agent", null, null, null]);
+  });
   it("a total for both dwellings is never divided: the person enters the value", () => {
     const { output, issues } = validateMoney({ ...APPRAISAL_ANSWER, appraisal: { ...APPRAISAL_ANSWER.appraisal, perDwelling: false } }, [1], "appraisal");
     expect(output.appraisal).toMatchObject({ value: null, low: null, high: null });

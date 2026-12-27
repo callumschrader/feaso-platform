@@ -290,7 +290,7 @@ Optional site keys for the duplex module, sent only after a pathway is adopted. 
 `src/lib/pathways/price.ts` and `src/lib/sites/sale-price.ts`. The engine still reads `priceOverride`, else the plain median (§3).
 - **Similar size:** a floor area within 25% of the dwelling's.
 - **Median-adjusted price** (only once someone chooses it): with 3 or more similar-size sales in the price, their median adjusted price × (dwelling floor area ÷ their median floor area)^0.75, rounded to the dollar and sent as `priceOverride`. With fewer, the plain median, labelled as such and never scaled.
-- **Comparing pathways:** options have different floor areas, so each is priced at base price × (option floor area ÷ base floor area)^0.75, labelled "Assumed, for comparison only". The base is the typed price at the floor area recorded with it, else the median adjusted price of the sales with a floor area at their median floor area; **never the product's default size**. With neither, options aren't ranked. Where the site's own price differs, the RLV at that price is shown too.
+- **Comparing pathways:** options have different floor areas, so each is priced at base price × (option floor area ÷ base floor area)^0.75, labelled "Assumed, for comparison only". The base is the typed price at the floor area recorded with it, else the median adjusted price of the sales in the price whose floor areas are within 25% of the product's, at their median floor area; **never the product's default size**. With neither, options aren't ranked. Where the site's own price differs, the RLV at that price is shown too.
 - **Close calls:** options whose RLV is within 2% of the best option's are "Too close to call".
 - 0.75 is `organisations.defaults.pathways.priceElasticity` when set.
 

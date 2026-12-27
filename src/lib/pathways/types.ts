@@ -82,6 +82,8 @@ export type PathwayMoney = {
   elasticity: number;
   /** The price the comparison scales from, at the floor area it's really for (D2); null when none is known. */
   base: PriceBase | null;
+  /** The site uses its own typed price: with no base, its floor area is what's missing. */
+  own?: boolean;
 };
 
 /**

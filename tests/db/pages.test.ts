@@ -1080,10 +1080,10 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(text(row)).toContain("Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)");
       expect(text(row)).not.toContain("higher yield");
       // No sale price yet, so nothing is ranked: never decided by the FSR alone.
-      expect(text(row)).toContain("Pathway not ranked: ");
+      expect(text(row)).toContain("Pathway not ranked – ");
       const overview = await get(site(r.siteId), await cookieFor(w.users.aAnalyst1));
       expect(text(overview.body)).toContain("semi-detached (per lot) FSR 0.8:1, ~441 m² · ");
-      expect(text(overview.body)).toContain("Pathway not ranked: ");
+      expect(text(overview.body)).toContain("Pathway not ranked – ");
 
       // With a price and costs, the tests and the RLV decide.
       const scen = must(await w.admin.from("scenarios").select("id, inputs").eq("site_id", r.siteId).single(), "scenario");

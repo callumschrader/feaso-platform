@@ -12,7 +12,7 @@ import { acceptPatch, planFill, planningProposals } from "./proposals";
 import { researchProposals } from "./research-proposals";
 import { sectionSummaries } from "./overview";
 import { evaluateSite } from "./results";
-import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "./test-bundle";
 import type { PlanningRunRow, SiteBundle } from "./types";
 
 const AT = "2026-12-14T02:00:00.000Z";
@@ -25,7 +25,7 @@ async function lookup(name: FixtureName, override = {}) {
 const FSR_DOWN = { "EPI_Primary_Planning_Layers/MapServer/1/": () => ({ status: 502, body: "x" }) };
 
 const blank = (product: Record<string, string> = {}): SiteBundle => {
-  const b = benchmarkBundle(0);
+  const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, site_area_m2: null, site_area_accepted: false, zone: null, council: null, controls: {} };
   b.scenario = { ...b.scenario!, product: { ...(b.scenario!.product as object), ...product } };
   return b;
@@ -153,7 +153,7 @@ describe("into the site", () => {
 
   /** 43 Prince Edward Ave as staging holds it (min lot 650 confirmed, min subdivision 460 unconfirmed). */
   function princeEdward(areaConfirmed: boolean): SiteBundle {
-    const b = benchmarkBundle(0);
+    const b = sized(benchmarkBundle(0));
     b.site = {
       ...b.site,
       site_area_m2: 624,
@@ -207,7 +207,7 @@ describe("into the site", () => {
 describe("after it's on the site", () => {
   const SOURCE = "From rule pack STATE-LMR: Housing SEPP s 168, checked 12 Dec 2026";
   const withLot = (source: string) => {
-    const b = benchmarkBundle(0);
+    const b = sized(benchmarkBundle(0));
     b.site = { ...b.site, controls: { ...(b.site.controls as object), minLot: { value: 450, source, accepted: true } } };
     return b;
   };
@@ -287,7 +287,7 @@ describe("the Research page", () => {
     expect(dual.filter((r) => r.here).map((r) => [r.id, r.here])).toEqual([["IW:fsr_map", "This site, whole site (551.3 m²): 0.6:1, about 331 m² in total"]]);
     expect(dual.some((r) => r.id === "IW:fsr_dwelling_area8")).toBe(false);
 
-    const b = blank();
+    const b = sized(blank());
     b.site = { ...b.site, site_area_m2: 551.3, site_area_accepted: true };
     b.planning = v.row;
     b.site.zone = "R2 Low Density Residential";
@@ -298,7 +298,7 @@ describe("the Research page", () => {
       "Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)",
     ]);
     const overview = () => sectionSummaries(b, {}, { canReadResearch: true })[0].line;
-    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² · Recommended: Semi-detached (DA), Marginal. To confirm: private open space, each dwelling");
+    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² · Too close to call: Semi-detached (DA) ");
     expect(overview()).not.toContain("higher yield");
     // Information only: the control and the feasibility keep the dual occupancy's FSR.
     expect(readControls(b.site.controls).maxFSR.value).toBe(0.6);

@@ -86,11 +86,16 @@ export function priceInUse(b: PriceBundle): number | null {
   return priceOverrideOf(b.scenario) ?? requestPrice(b) ?? (compStats(compsOf(b.sales)).med || null);
 }
 
-/** What the pathway comparison scales from: a typed price at its own floor area, else the sales at theirs. Null: no floor area is known. */
+/**
+ * What the pathway comparison scales from: a typed price at its own floor area,
+ * else the sales within 25% of the product at theirs (owner, 27 Dec 2026).
+ * Null: neither, so nothing is scaled or ranked.
+ */
 export function priceBase(b: PriceBundle): PriceBase | null {
   const r = readSalePrice(b.scenario);
   if (r?.choice === "typed" && r.price && r.gfa) return { from: "typed", price: r.price, gfa: r.gfa, sales: 0, confirmed: false };
-  const base = salesBase(compsOf(b.sales));
+  const gfa = productGfa(b.scenario);
+  const base = gfa === null ? null : salesBase(compsOf(b.sales).filter((c) => similarSize(c.g ?? 0, gfa)));
   return base && priceOverrideOf(b.scenario) !== null ? { ...base, unsized: true } : base;
 }
 

@@ -23,7 +23,7 @@ import { buildEngineRequest, readChecks, readControls } from "./engine-request.t
 import { lmrOf, readCertificate, readFacts, type CertificateFinding } from "./facts.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
-import { elasticityFrom, priceBase } from "./sale-price.ts";
+import { elasticityFrom, priceBase, priceOverrideOf } from "./sale-price.ts";
 import { formOf, jurisdictionOf, packValues, zoneCode, type PackValue } from "./pack-proposals.ts";
 import { storedAnalysis, storedLayers, storedLmr } from "./planning-view.ts";
 import type { SiteBundle } from "./types.ts";
@@ -122,7 +122,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       ...evidenceExtras(bundle),
       ...extras,
     },
-    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle) },
+    money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), own: priceOverrideOf(bundle.scenario) !== null },
   };
 }
 
@@ -243,7 +243,7 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   if (ev.state === "no-pack") return { best: `Pathway not assessed, research needed: ${ev.reason}`, unlocks: [], recommended: null };
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
-  if (!first) return { best: `Pathway not ranked: ${ev.unranked}`, unlocks: [], recommended: null };
+  if (!first) return { best: `Pathway not ranked – ${ev.unranked}`, unlocks: [], recommended: null };
   if (ev.close.length) {
     const near = ev.close.map((k) => by.get(k)!);
     const names = near.map((o) => `${o.label} ${value(o)}`);
@@ -314,7 +314,7 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
     return { state: "gap", text: lines.best };
   }
   if (ev.options.some((o) => o.rankable && o.state === "not-checked")) {
-    return { state: "couldnt", text: `Pathway not ranked: ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
+    return { state: "couldnt", text: `Pathway not ranked – ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
   }
   return { state: "flag", text: `No two-dwelling option passes the planning tests` };
 }

@@ -13,7 +13,7 @@ import { blankControls, controlKeysFor } from "@/lib/sites/engine-request";
 import { pathwayEvaluation } from "@/lib/sites/pathways";
 import { readPlanningRun, ruleSiteOf, siteAreaOf } from "@/lib/sites/planning-view";
 import { planFill, planningProposals } from "@/lib/sites/proposals";
-import { benchmarkBundle, townhouseBundle } from "@/lib/sites/test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "@/lib/sites/test-bundle";
 import type { Json, PlanningRunRow, SiteBundle, SiteRow } from "@/lib/sites/types";
 import { landing, resultsOf, split, stageOf, TODAY } from "./test-pages";
 
@@ -123,6 +123,7 @@ export function gateLinkSuite(cases: readonly Case[]) {
           // Big enough for every pack to give an option a floor area.
           const b: SiteBundle = { ...looked, site: { ...looked.site, site_area_m2: 700, frontage_m: 18 } };
           b.scenario = { ...b.scenario!, inputs: { ...(b.scenario!.inputs as object), priceOverride: 2_900_000 } as Json };
+          b.scenario = sized(b).scenario;
           const ev = pathwayEvaluation(b, TODAY);
           if (ev?.state !== "evaluated") throw new Error("not evaluated");
           const keys = ev.ranking.length ? ev.ranking : ev.options.map((o) => o.key);

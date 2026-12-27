@@ -12,7 +12,7 @@ import { blockingItems, confirmedSalesInPrice, gateFor, isWaivable, parseWaiverR
 import { pathwayAssessment, pathwayEvaluation } from "./pathways";
 import { planFill, planningProposals } from "./proposals";
 import { evaluateSite } from "./results";
-import { benchmarkBundle, townhouseBundle } from "./test-bundle";
+import { benchmarkBundle, sized, townhouseBundle } from "./test-bundle";
 import { toResolve } from "./to-resolve";
 import type { PlanningRunRow, SiteBundle, SiteRow } from "./types";
 
@@ -23,7 +23,7 @@ const NOW = new Date(AT);
 /** Earlwood after a planning lookup: values filled unconfirmed, the lookup stored. */
 async function earlwood(): Promise<SiteBundle> {
   const l = await lookUpPlanning(replayFetch(["earlwood"]), FIXTURES.earlwood.address, { now: NOW, backoffMs: 0, attempts: 1 });
-  const b = benchmarkBundle(0);
+  const b = sized(benchmarkBundle(0));
   b.site = { ...b.site, site_area_m2: null, frontage_m: null, site_area_accepted: false, frontage_accepted: false, zone: null, controls: {} };
   b.site = { ...b.site, ...planFill(b.site, planningProposals(l, interpret(l.layers, TODAY, l.lmr?.screen ?? null), b), "r", AT).patch } as SiteRow;
   b.planning = { id: "r", status: "ok", started_at: AT, finished_at: AT, updated_at: AT, step_planning: JSON.parse(JSON.stringify({ lookup: l })), proposals: [] } as PlanningRunRow;
@@ -72,13 +72,13 @@ describe("pathwayAssessment", () => {
   });
 
   it("gap when an option passes but can't be ranked (an input is missing)", () => {
-    expect(pathwayAssessment(benchmarkBundle(0), evaluated([opt({ state: "marginal" })], [], "add a sale price"))).toEqual({ state: "gap", text: "Pathway not ranked: add a sale price" });
+    expect(pathwayAssessment(benchmarkBundle(0), evaluated([opt({ state: "marginal" })], [], "add a sale price"))).toEqual({ state: "gap", text: "Pathway not ranked – add a sale price" });
   });
 
   it("couldn't check when the only hope can't be checked; flag when everything fails", () => {
     const lmr = { id: "lmr", label: "LMR", measure: "lmr", kind: null, result: "unconfirmed", detail: "walking distance needed", margin: null, clause: "", note: null } as const;
     const b = benchmarkBundle(0);
-    expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ key: "l", state: "not-checked", binding: [lmr] })]))).toEqual({ state: "couldnt", text: "Pathway not ranked: walking distance needed" });
+    expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ key: "l", state: "not-checked", binding: [lmr] })]))).toEqual({ state: "couldnt", text: "Pathway not ranked – walking distance needed" });
     expect(pathwayAssessment(b, evaluated([opt({ state: "no-go" }), opt({ state: "not-available", rankable: false })]))).toEqual({ state: "flag", text: "No two-dwelling option passes the planning tests" });
   });
 });

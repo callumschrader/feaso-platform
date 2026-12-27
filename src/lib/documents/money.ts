@@ -85,6 +85,12 @@ Reply with only this JSON object, nothing before or after it:
 }
 Each F is null or {"value": 1, "page": 1, "quote": "..."}. "unreadable" lists pages you couldn't read. Use [] where there is nothing to report.`;
 
+/** Whose figure it is. Claude sometimes gives it as a figure, with its page and quote (live check, 27 Dec 2026). */
+function basisOf(v: unknown): "agent" | "valuer" | null {
+  const b = v && typeof v === "object" && "value" in v ? v.value : v;
+  return b === "agent" || b === "valuer" ? b : null;
+}
+
 export const moneyPrompt = (kind: MoneyKind): string => (kind === "appraisal" ? APPRAISAL_PROMPT : MONEY_PROMPT);
 export const moneyPromptVersion = (kind: MoneyKind): string => (kind === "appraisal" ? APPRAISAL_PROMPT_VERSION : MONEY_PROMPT_VERSION);
 
@@ -267,7 +273,7 @@ export function validateMoney(answer: unknown, pages: readonly number[], kind: M
     let high = price(v.high, "Top of the range");
     if (low && high && low.value > high.value) [low, high] = [high, low];
     appraisal = {
-      basis: v.basis === "agent" || v.basis === "valuer" ? v.basis : null,
+      basis: basisOf(v.basis),
       value: price(v.value, "Value"),
       low,
       high,

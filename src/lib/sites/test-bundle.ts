@@ -103,6 +103,12 @@ export function benchmarkBundle(index: 0 | 1, overrides: { site?: Partial<SiteBu
   };
 }
 
+/** The site's own price, recorded as being for its product's floor area (D2): pathways can then be ranked. */
+export function sized(b: SiteBundle): SiteBundle {
+  const { priceOverride, gfaEach } = b.scenario!.inputs as Record<string, number>;
+  return { ...b, scenario: { ...b.scenario!, sale_price: { choice: "typed", price: priceOverride, gfa: gfaEach, reason: "Agent", by: null, at: "2026-12-06T00:00:00.000Z", history: [] } } };
+}
+
 export const TOWNHOUSE_CONTROLS = {
   minLot: { value: 700, source: "LEP", accepted: true },
   sitePerDwelling: { value: 200, source: "LEP", accepted: true },
