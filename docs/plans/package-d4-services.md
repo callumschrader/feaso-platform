@@ -1,6 +1,6 @@
 # Package D4: easements and services (BYDA) — plan
 
-Status: **approved by the owner and built** (27 Dec 2026), with the two answers in §11. Branch `package-d4-services`. Migration on staging only.
+Status: **approved by the owner and built** (27 Dec 2026), with the two answers in §11. Branch `package-d4-services`. Preview checked; migration on staging and production.
 
 ## 1. What is wrong now
 - The item "Easements / Sydney Water sewer or stormwater assets" can already be marked Clear, or allowed for without a quote. But an allowance then stays in To resolve as "firm up the allowance (quote/report)", and only a quote or report closes it. 10 Cary Street (production: 2 months, Approval) is in that state. It blocks no gate.
