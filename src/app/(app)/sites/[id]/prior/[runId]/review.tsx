@@ -2,84 +2,75 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { verdictLabel } from "@/components/feaso/bits";
 import { buttonClass, Notice } from "@/components/ui";
 import { ISSUE_HINTS, MAX_RISK_MONTHS, PHASE_LABELS, RISK_PHASES } from "@/lib/engine/core/risk";
 import type { PropertyMatch } from "@/lib/documents/validate";
-import type { Decision, Decisions, ReviewItem } from "@/lib/sites/document-review";
-import type { Figures } from "@/lib/sites/document-run";
+import { acceptAll, type Decision, type Decisions, type ReviewFigures, type ReviewItem } from "@/lib/sites/document-review";
 import { numberFromField } from "@/lib/sites/edit";
 import { money, pct } from "@/lib/sites/format";
 import { priorHref } from "@/lib/sites/routes";
 import { RowNumber, RowSelect, RowText } from "../../value-row";
-import { applyReviewAction, previewReviewAction } from "../actions";
+import { applyReviewAction, undoReviewAction } from "../actions";
 
 /**
- * What one document said, against the site (Package C1). Nothing is written
- * until Apply, which needs a decision on every difference and shows the
- * verdict, margin, max offer and recommended pathway before and after.
+ * What one document said, against the site (Package C1). Each row saves on
+ * its own (D1), with the verdict, margin, max offer and recommended pathway
+ * before and after, and Undo, beside it. "Accept all" leaves differences and
+ * constraints that need a cost for a person to decide one by one.
  */
 const GROUPS: [ReviewItem["group"], string, string][] = [
   ["differs", "Differs from the site", "Choose the document's value, or keep what the site has."],
-  ["same", "Same as the site", "Apply confirms these, with the document as their source."],
-  ["new", "New", "The site has no value yet. Apply fills these, confirmed."],
-  ["checklist", "Constraints", "Apply updates the checklist."],
+  ["same", "Same as the site", "Accepting confirms these, with the document as their source."],
+  ["new", "New", "The site has no value yet. Accepting fills these, confirmed."],
+  ["checklist", "Constraints", "Accepting updates the checklist."],
   ["info", "For information", "Shown only. Nothing here changes the site."],
 ];
 
-type Props = { siteId: string; token: string; runId: string; items: ReviewItem[]; start: Decisions; match: PropertyMatch; found: string; editable: boolean; hasScenario: boolean };
-type Change = { before: Figures; after: Figures };
+export type Decided = { id: string; label: string; display: string; decision: "applied" | "rejected"; undo: boolean; figures: Change | null };
+type Props = { siteId: string; token: string; runId: string; items: ReviewItem[]; decided: Decided[]; start: Decisions; match: PropertyMatch; found: string; editable: boolean; hasScenario: boolean };
+type Change = { before: ReviewFigures; after: ReviewFigures };
+type Saved = { ok: true } | { ok: false; error: string; errors?: string[] };
 
-export function Review({ siteId, token, runId, items, start, match, found, editable, hasScenario }: Props) {
+export function Review({ siteId, token, runId, items, decided, start, match, found, editable, hasScenario }: Props) {
   const router = useRouter();
   const [decisions, setDecisions] = useState<Decisions>(start);
-  const [property, setProperty] = useState(match === "match");
-  const [preview, setPreview] = useState<Change | null>(null);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [property, setProperty] = useState(match === "match" || decided.some((d) => d.decision === "applied"));
+  const [problem, setProblem] = useState<{ id: string; lines: string[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const latest = useRef(0);
 
-  const undecided = items.filter((i) => i.group !== "info" && !decisions[i.id]);
-  const anything = items.some((i) => decisions[i.id]?.accept);
-  const ready = editable && undecided.length === 0 && (property || !anything);
+  const open = items.filter((i) => i.group !== "info");
+  const easy = acceptAll(items);
+  const set = useCallback((id: string, patch: Partial<Decision>) => setDecisions((d) => ({ ...d, [id]: { ...(d[id] ?? { accept: true }), ...patch } })), []);
 
-  // The figures always belong to the decisions on screen: any change clears them first.
-  const changed = useCallback(() => {
-    latest.current++;
-    setPreview(null);
-    setProblems([]);
-  }, []);
-  const set = useCallback(
-    (id: string, patch: Partial<Decision>) => {
-      changed();
-      setDecisions((d) => ({ ...d, [id]: { ...(d[id] ?? { accept: true }), ...patch } }));
-    },
-    [changed],
-  );
-
-  useEffect(() => {
-    if (!ready) return;
-    const mine = ++latest.current;
-    const timer = setTimeout(async () => {
-      const r = await previewReviewAction(siteId, token, runId, { decisions, propertyConfirmed: property }).catch(() => ({ ok: false as const, error: "Couldn't work out the change. Try again.", errors: undefined }));
-      if (latest.current !== mine) return;
-      setProblems(r.ok ? [] : (r.errors ?? [r.error]));
-      setPreview(r.ok ? { before: r.before, after: r.after } : null);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [ready, decisions, property, siteId, token, runId]);
-
-  const apply = () =>
+  const run = (id: string, save: () => Promise<Saved>) => {
+    setProblem(null);
+    setBusy(id);
     startTransition(async () => {
-      const r = await applyReviewAction(siteId, token, runId, { decisions, propertyConfirmed: property }).catch(() => ({ ok: false as const, error: "Couldn't save. Try again.", errors: undefined }));
-      if (r.ok) router.push(priorHref(siteId));
-      else setProblems(r.errors ?? [r.error]);
+      const r = await save().catch((): Saved => ({ ok: false, error: "Couldn't save. Try again." }));
+      setBusy(null);
+      if (r.ok) router.refresh();
+      else setProblem({ id, lines: r.errors ?? [r.error] });
     });
+  };
+  const decide = (id: string, accept: boolean) => run(id, () => applyReviewAction(siteId, token, runId, { decisions: { [id]: { ...(decisions[id] ?? {}), accept } }, propertyConfirmed: property }));
+  const all = () => run("all", () => applyReviewAction(siteId, token, runId, { decisions: Object.fromEntries(easy.map((i) => [i.id, { ...(decisions[i.id] ?? {}), accept: true }])), propertyConfirmed: property }));
+  const wrong = (id: string) =>
+    problem?.id === id && (
+      <Notice tone="error">
+        <ul>
+          {problem.lines.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      </Notice>
+    );
 
   return (
-    <div className="space-y-6" data-testid="document-review">
-      {match !== "match" && (
+    <div className="space-y-6" data-testid="document-review" data-left={open.length}>
+      {match !== "match" && open.length > 0 && (
         <div data-testid="property-check">
           <Notice tone="error">
             <p>
@@ -87,20 +78,27 @@ export function Review({ siteId, token, runId, items, start, match, found, edita
             </p>
             {editable && (
               <label className="flex min-h-11 items-center gap-3">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-olive"
-                  checked={property}
-                  onChange={(e) => {
-                    changed();
-                    setProperty(e.target.checked);
-                  }}
-                />
+                <input type="checkbox" className="size-5 accent-olive" checked={property} onChange={(e) => setProperty(e.target.checked)} />
                 I&apos;ve checked: it&apos;s for this site
               </label>
             )}
           </Notice>
         </div>
+      )}
+      {editable && open.length > 0 && (
+        <section aria-label="Accept all" className="space-y-2 rounded-xl border-2 border-olive/20 bg-white/70 p-4" data-testid="review-apply">
+          <p className="text-sm">
+            {open.length} left to decide. Each row saves as soon as you choose, and you can undo it.
+            {open.length > easy.length && ` Accept all leaves ${open.length - easy.length === 1 ? "one" : open.length - easy.length} for you: differences, and constraints that need a cost or a decision.`}
+          </p>
+          {!property && <p className="text-sm">Confirm the property at the top first.</p>}
+          {wrong("all")}
+          {easy.length > 0 && (
+            <button type="button" className={buttonClass.primary} disabled={pending || !property} onClick={all} data-testid="apply-review">
+              {busy === "all" ? "Saving…" : `Accept all (${easy.length})`}
+            </button>
+          )}
+        </section>
       )}
       {GROUPS.map(([key, title, intro]) => {
         const list = items.filter((i) => i.group === key);
@@ -111,85 +109,81 @@ export function Review({ siteId, token, runId, items, start, match, found, edita
             <p className="text-sm text-olive/80">{intro}</p>
             <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
               {list.map((i) => (
-                <Item key={i.id} i={i} d={decisions[i.id]} editable={editable} set={set} />
+                <Item key={i.id} i={i} d={decisions[i.id]} editable={editable} set={set} decide={decide} disabled={pending} ready={property} busy={busy === i.id} problem={wrong(i.id)} />
               ))}
             </ul>
           </section>
         );
       })}
-      {editable && (
-        <section aria-label="Apply" className="space-y-3 rounded-xl border-2 border-olive/20 bg-white/70 p-4" data-testid="review-apply">
-          <h3 className="text-lg font-semibold">What Apply changes</h3>
-          {undecided.length > 0 && <p className="text-sm">Still to decide: {undecided.map((i) => i.label).join(", ")}.</p>}
-          {undecided.length === 0 && !ready && <p className="text-sm">Confirm the property at the top first.</p>}
-          {ready && !preview && !problems.length && (
-            <p role="status" className="text-sm">
-              Working out the change…
-            </p>
-          )}
-          {problems.length > 0 && (
-            <Notice tone="error">
-              <ul>
-                {problems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </Notice>
-          )}
-          {ready && preview && (hasScenario ? <ChangeTable {...preview} /> : <p className="text-sm">This site has no feasibility yet, so there are no figures to change.</p>)}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonClass.primary} disabled={!ready || !preview || pending} onClick={apply} data-testid="apply-review">
-              {pending ? "Applying…" : anything ? "Apply" : "Finish without applying anything"}
-            </button>
-            <Link href={priorHref(siteId)} className={buttonClass.quiet}>
-              Back without applying
-            </Link>
-          </div>
+      {decided.length > 0 && (
+        <section aria-label="Decided" className="space-y-2" data-testid="document-reviewed">
+          <h3 className="text-lg font-semibold">Decided ({decided.length})</h3>
+          <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50">
+            {decided.map((i) => (
+              <li key={i.id} className="space-y-2 px-3 py-2 text-sm" data-decided={i.id}>
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <span className="min-w-0 break-words">
+                    {i.label}: {i.display}
+                  </span>
+                  <span className="ml-auto flex items-center gap-3">
+                    <strong>{i.decision === "applied" ? "Applied" : "Not applied"}</strong>
+                    {editable && i.undo && (
+                      <button type="button" className={buttonClass.quiet} disabled={pending} onClick={() => run(i.id, () => undoReviewAction(siteId, token, runId, i.id))} aria-label={`Undo ${i.label}`}>
+                        {busy === i.id ? "Undoing…" : "Undo"}
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {hasScenario && i.decision === "applied" && i.figures && <ChangeLine {...i.figures} />}
+                {wrong(i.id)}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
+      <Link href={priorHref(siteId)} className={open.length ? buttonClass.quiet : buttonClass.primary}>
+        {open.length ? "Back to Prior to offer" : "Done: back to Prior to offer"}
+      </Link>
     </div>
   );
 }
 
-function ChangeTable({ before, after }: Change) {
-  const verdict = (f: Figures) => (f.incomplete ? "Incomplete" : verdictLabel(f.verdict));
+/** What one decision did to the figures: only what moved, or that nothing did. */
+function ChangeLine({ before, after }: Change) {
+  const verdict = (f: ReviewFigures) => (f.incomplete ? "Incomplete" : verdictLabel(f.verdict));
   const rows: [string, string, string][] = [
     ["Verdict", verdict(before), verdict(after)],
     ["Margin on cost", pct(before.marginOnCost), pct(after.marginOnCost)],
     ["Max offer", money(before.maxOffer), money(after.maxOffer)],
     ["Recommended pathway", before.pathway ?? "None", after.pathway ?? "None"],
   ];
+  const moved = rows.filter(([, was, now]) => was !== now);
   return (
-    <dl className="divide-y divide-olive/10" data-testid="review-change">
-      {rows.map(([label, was, now]) => (
-        <div key={label} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm" data-changed={was !== now}>
-          <dt>{label}</dt>
-          <dd className="tabular-nums">
-            {was === now ? (
-              <>{now} (no change)</>
-            ) : (
-              <>
-                {was} → <strong>{now}</strong>
-              </>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <p className="text-olive/80 tabular-nums" data-testid="review-change">
+      {moved.length ? moved.map(([label, was, now]) => `${label}: ${was} → ${now}`).join(" · ") : `No change to the figures (${rows[0][2]}, max offer ${rows[2][2]})`}
+    </p>
   );
 }
 
 const typed = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : "");
 
-function Item({ i, d, editable, set }: { i: ReviewItem; d: Decision | undefined; editable: boolean; set: (id: string, patch: Partial<Decision>) => void }) {
+type ItemProps = {
+  i: ReviewItem;
+  d: Decision | undefined;
+  editable: boolean;
+  set: (id: string, patch: Partial<Decision>) => void;
+  decide: (id: string, accept: boolean) => void;
+  disabled: boolean;
+  /** The document is known to be for this site: needed before anything is accepted. */
+  ready: boolean;
+  busy: boolean;
+  problem: React.ReactNode;
+};
+
+function Item({ i, d, editable, set, decide, disabled, ready, busy, problem }: ItemProps) {
   const [cost, setCost] = useState(typed(d?.cost));
   const [months, setMonths] = useState(typed(d?.months));
   const id = `review-${i.id.replace(/[^a-z0-9]+/gi, "-")}`;
-  const choice = (accept: boolean, text: string) => (
-    <button type="button" aria-pressed={d?.accept === accept} className={d?.accept === accept ? buttonClass.primary : buttonClass.secondary} onClick={() => set(i.id, { accept })}>
-      {text}
-    </button>
-  );
   const issue = i.check?.action === "issue";
   return (
     <li className="space-y-2 px-3 py-3 text-sm" data-review={i.id}>
@@ -207,13 +201,7 @@ function Item({ i, d, editable, set }: { i: ReviewItem; d: Decision | undefined;
           </span>
         </p>
       ))}
-      {editable && i.group !== "info" && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={`${i.label}: decision`}>
-          {choice(true, i.group === "differs" ? "Use the document's" : "Accept")}
-          {choice(false, i.group === "differs" ? "Keep the site's" : "Leave out")}
-        </div>
-      )}
-      {editable && i.check && d?.accept && (
+      {editable && i.check && d && (
         <div className="space-y-3 rounded-lg bg-cream/80 p-3">
           {i.check.action === "note" && <p>Already marked as an issue: your choice and figures stay, and this is added to the note.</p>}
           {issue && (
@@ -242,6 +230,17 @@ function Item({ i, d, editable, set }: { i: ReviewItem; d: Decision | undefined;
           <RowText id={`${id}-note`} label="Note" hint="Saved on the site, where Viewers can read it. Leave out names." value={d.note ?? ""} onChange={(note) => set(i.id, { note })} />
         </div>
       )}
+      {editable && i.group !== "info" && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`${i.label}: decision`}>
+          <button type="button" className={buttonClass.secondary} disabled={disabled || !ready} onClick={() => decide(i.id, true)}>
+            {busy ? "Saving…" : i.group === "differs" ? "Use the document's" : "Accept"}
+          </button>
+          <button type="button" className={buttonClass.quiet} disabled={disabled} onClick={() => decide(i.id, false)}>
+            {i.group === "differs" ? "Keep the site's" : "Leave out"}
+          </button>
+        </div>
+      )}
+      {problem}
     </li>
   );
 }

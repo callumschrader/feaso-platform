@@ -12,6 +12,7 @@ import {
   BY_HAND,
   type SaleDraft,
   type SiteEdit,
+  nicknameOf,
 } from "./edit";
 import { evaluateSite } from "./results";
 import { benchmarkBundle, CONTROLS } from "./test-bundle";
@@ -80,9 +81,10 @@ describe("parseEdit: what each tab may change", () => {
     expect(errs(parseEdit("sales", { inputs: { scenario: "Sell all" } }))[0]).toMatch(/Exit strategy: must be one of/);
   });
 
-  it("site fields: name required, text trimmed, permissibility from the list", () => {
+  it("site fields: nickname optional, text trimmed, no Lot / DP, permissibility from the list", () => {
     expect(ok(parseEdit("site", { site: { name: "  A  ", zone: " ", site_area_m2: 600 } })).site).toEqual({ name: "A", zone: null, site_area_m2: 600 });
-    expect(errs(parseEdit("site", { site: { name: "" } }))).toEqual(["Site name: enter a name"]);
+    expect(ok(parseEdit("site", { site: { name: " " } })).site).toEqual({ name: null });
+    expect(errs(parseEdit("site", { site: { lot_dp: "Lot 1 DP 2" } }))).toEqual([`This tab can't change "lot_dp"`]);
     expect(errs(parseEdit("site", { site: { permissibility: "Maybe" } }))[0]).toMatch(/must be one of Permitted, Prohibited, Check/);
     expect(errs(parseEdit("site", { site: { address: "x".repeat(201) } }))).toEqual(["Address: at most 200 characters"]);
   });
@@ -274,7 +276,22 @@ describe("parseVariation", () => {
 });
 
 describe("parseNewSite", () => {
-  it("needs a name; the rest is optional", () => {
+  it("is called by its address unless it has a nickname", () => {
+    expect(ok(parseNewSite({ address: " 12 Example St " }))).toMatchObject({ name: "12 Example St", address: "12 Example St" });
+    expect(ok(parseNewSite({ name: "Tuga", address: "12 Example St" }))).toMatchObject({ name: "Tuga", address: "12 Example St" });
+  });
+
+  it("the name follows the address, until there's a nickname; clearing the nickname goes back to the address", () => {
+    const site = (name: string, edit: object) => applyEdit(benchmarkBundle(0, { site: { name, address: "1 Old St" } }), { site: edit } as SiteEdit);
+    expect(site("1 Old St", { address: "2 New St" }).bundle.site.name).toBe("2 New St");
+    expect(site("Tuga", { address: "2 New St" }).bundle.site.name).toBe("Tuga");
+    expect(site("Tuga", { name: null }).bundle.site.name).toBe("1 Old St");
+    expect(site("1 Old St", { name: "Tuga" }).bundle.site.name).toBe("Tuga");
+    expect(site("1 Old St", { address: null }).issues).toEqual(["Address: enter the address, or give the site a nickname"]);
+    expect([nicknameOf({ name: "Tuga", address: "1 Old St" }), nicknameOf({ name: "1 Old St", address: "1 Old St " })]).toEqual(["Tuga", null]);
+  });
+
+  it("needs an address or a name; the rest is optional", () => {
     expect(ok(parseNewSite({ name: "12 Example St", address: "", siteArea: 600, frontage: null, share: true }))).toEqual({
       name: "12 Example St",
       address: null,
@@ -284,7 +301,7 @@ describe("parseNewSite", () => {
       devType: "duplex",
       dwellings: null,
     });
-    expect(errs(parseNewSite({ name: "", siteArea: -1 }))).toEqual(["Site name: enter a name", "Site area: must be 0 or more"]);
+    expect(errs(parseNewSite({ name: "", siteArea: -1 }))).toEqual(["Address: enter the address", "Site area: must be 0 or more"]);
     expect(ok(parseNewSite({ name: "A", share: "yes" })).share).toBe(false);
   });
 });

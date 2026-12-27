@@ -15,6 +15,7 @@ import { safeUrl } from "./format.ts";
 import { propertyKey, relation } from "../research/dedupe.ts";
 import { LINK_MISMATCH, linkMatches } from "../research/link-match.ts";
 import { urlKey } from "../research/transcript.ts";
+import { hash53 } from "./results.ts";
 import type { Json, ScenarioRow } from "./types.ts";
 
 export type NearMissView = {
@@ -243,6 +244,16 @@ export function nearMissOnFile<T extends OnFile>(address: string, sales: readonl
 /** Near misses not yet on the site, with their position in the run's list. */
 export function openNearMisses(list: readonly NearMissView[], sales: readonly OnFile[]): { index: number; nm: NearMissView }[] {
   return list.flatMap((nm, index) => (nearMissOnFile(nm.address, sales) ? [] : [{ index, nm }]));
+}
+
+/** How an ignored near miss is stored: Viewers can read the site, so never its address. */
+export const nearMissKey = (siteId: string, address: string): string => hash53(`${siteId}|${propertyKey(address, null)}`);
+
+/** Near misses not on the site, split by whether someone chose to ignore them (D1). */
+export function splitNearMisses(site: { id: string; ignored_near_misses?: readonly string[] }, list: readonly NearMissView[], sales: readonly OnFile[]) {
+  const hidden = new Set(site.ignored_near_misses ?? []);
+  const open = openNearMisses(list, sales);
+  return { shown: open.filter((x) => !hidden.has(nearMissKey(site.id, x.nm.address))), ignored: open.filter((x) => hidden.has(nearMissKey(site.id, x.nm.address))) };
 }
 
 /** For the Research page: a near miss's sale on file, and whether it came from this run's "Add as sale…". */

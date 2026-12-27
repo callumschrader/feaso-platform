@@ -1,7 +1,7 @@
 /** The documents on Prior to offer, as shown (Package C1). Pure, tested. */
 import { KIND_LABELS, pagesText, type DocumentKind } from "../documents/files.ts";
 import { STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
-import { hasReading, openFindings, readStepDocument } from "./document-review.ts";
+import { hasReading, openFindings, readStepDocument, reviewDone } from "./document-review.ts";
 import type { DocumentRow, DocumentRunRow } from "./types.ts";
 
 export type DocumentState = "unread" | "reading" | "review" | "done" | "failed";
@@ -46,7 +46,7 @@ export function documentView(d: DocumentRow, run: DocumentRunRow | undefined, no
       ? ["reading", "Reading. This takes a minute or two; you can leave the page."]
       : !step || !hasReading(step)
         ? ["failed", run.status === "running" ? "The reading stopped. Read it again." : (run.error ?? "The document couldn't be read.")]
-        : step.review
+        : reviewDone(step)
           ? ["done", applied.length ? `${read}. Applied: ${applied.map((i) => i.label).join(", ")}` : `${read}. Nothing applied`]
           : open
             ? ["review", step.money ? "Read: review it, then apply it or set it aside" : `${open} finding${open === 1 ? "" : "s"} to review`]

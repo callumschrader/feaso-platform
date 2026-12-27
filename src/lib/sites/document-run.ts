@@ -9,7 +9,7 @@
  *
  *   startUpload → the browser sends the file to its one-time link →
  *   finishUpload (checks the real contents) → startRead (counts, reserves) →
- *   executeRead (after the response) → previewApply / applyReview
+ *   executeRead (after the response) → applyReview / undoReview
  *
  * Reading never changes the site. Contents, names and quotes are never logged.
  */
@@ -26,7 +26,7 @@ import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { NO_USAGE, type CallUsage } from "../spend/pricing.ts";
 import { fileGone } from "./document-files.ts";
-import { DOCUMENT_SCHEMA, parseDecisions, planApply, readStepDocument, reviewOf, type StepDocument } from "./document-review.ts";
+import { decideRows, DOCUMENT_SCHEMA, parseDecisions, readStepDocument, reviewOf, undoRow, type ApplyPlan, type ReviewFigures, type StepDocument } from "./document-review.ts";
 import { versionToken } from "./edit.ts";
 import { siteGates } from "./gates.ts";
 import { isUuid, loadSiteBundle } from "./load.ts";
@@ -283,8 +283,7 @@ export async function executeRead(db: SupabaseClient, secret: SupabaseClient, se
 /* Review and apply                                                     */
 /* ------------------------------------------------------------------ */
 
-export type Figures = { verdict: string | null; incomplete: boolean; marginOnCost: number | null; maxOffer: number | null; pathway: string | null };
-export type Preview = { before: Figures; after: Figures };
+export type Figures = ReviewFigures;
 
 /** The four figures shown above Apply. */
 export function figuresOf(bundle: SiteBundle, now: Date): Figures {
@@ -294,43 +293,56 @@ export function figuresOf(bundle: SiteBundle, now: Date): Figures {
   return { verdict: verdictFor(r.summary, bundle.scenario?.mode ?? "full"), incomplete: r.status === "incomplete", marginOnCost: r.summary?.marginOnCost ?? null, maxOffer: r.summary?.residualLandValue ?? null, pathway: best?.label ?? null };
 }
 
-type Ready = { ok: true; bundle: SiteBundle; step: StepDocument; run: { id: string; updated_at: string }; plan: ReturnType<typeof planApply> };
+type Reading = { ok: true; bundle: SiteBundle; step: StepDocument & { output: NonNullable<StepDocument["output"]> }; run: { id: string; updated_at: string } };
 
-/** Everything is worked out again from the stored reading: the browser sends only decisions. */
-async function plan(db: SupabaseClient, actor: Actor, siteId: string, token: string, runId: string, raw: unknown, now: Date): Promise<Ready | Extract<SaveResult, { ok: false }>> {
+/** The reading as stored, against the site the person was looking at. The browser sends only decisions. */
+async function reading(db: SupabaseClient, actor: Actor, siteId: string, token: string, runId: string): Promise<Reading | Fail> {
   const loaded = await loadForEdit(db, actor, siteId, token);
-  if (!loaded.ok) return loaded.result as Extract<SaveResult, { ok: false }>;
+  if (!loaded.ok) return loaded.result as Fail;
   if (!isUuid(runId)) return fail(NO_FILE);
   const run = await db.from("research_runs").select("id, updated_at, step_document").eq("id", runId).eq("site_id", siteId).eq("kind", "document").maybeSingle();
   const step = readStepDocument(run.data?.step_document);
   if (run.error || !run.data || !step?.output) return fail("This reading is no longer here.");
-  if (step.review) return fail("These findings have already been reviewed.");
   const full = await loadSiteBundle(db, siteId, { includeResearch: true });
   // Read again for the lookup and the documents: still the version the person was looking at.
   if (!full || versionToken(full) !== token) return fail(CONFLICT);
-  const review = reviewOf(full, step.output);
-  const parsed = parseDecisions((raw as { decisions?: unknown } | null)?.decisions, review.items);
-  if (!parsed.ok) return { ok: false, error: "Some findings need a decision.", errors: parsed.errors };
-  const any = Object.values(parsed.decisions).some((d) => d.accept);
-  if (any && review.match !== "match" && (raw as { propertyConfirmed?: unknown }).propertyConfirmed !== true) return fail(CONFIRM_PROPERTY);
-  return { ok: true, bundle: full, step, run: run.data as { id: string; updated_at: string }, plan: planApply(full, review, parsed.decisions, { runId, userId: actor.userId, at: now.toISOString() }) };
+  return { ok: true, bundle: full, step: { ...step, output: step.output }, run: run.data as { id: string; updated_at: string } };
 }
 
-export function previewApply(db: SupabaseClient, actor: Actor, siteId: string, token: string, runId: string, raw: unknown, now = new Date()): Promise<({ ok: true } & Preview) | Extract<SaveResult, { ok: false }>> {
+async function writeReview(db: SupabaseClient, siteId: string, r: Reading, p: ApplyPlan, now: Date): Promise<SaveResult> {
+  if (Object.keys(p.patch).length && !(await guardedUpdate(db, "sites", siteId, r.bundle.site.updated_at, p.patch))) return fail(CONFLICT);
+  const marked = await guardedUpdate(db, "research_runs", r.run.id, r.run.updated_at, { step_document: { ...r.step, review: p.record } as unknown as Json });
+  await refreshResults(db, siteId, now);
+  return marked ? { ok: true } : fail(CONFLICT);
+}
+
+export const ALREADY_DECIDED = "These findings have already been reviewed.";
+export const CHANGED_SINCE = "This value has been changed since, so there's nothing to undo here. Edit it on Site and planning.";
+
+/** Saves the decisions sent, each with its own Undo and before and after figures (D1). Findings left out stay to be decided. */
+export function applyReview(db: SupabaseClient, actor: Actor, siteId: string, token: string, runId: string, raw: unknown, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
-    const r = await plan(db, actor, siteId, token, runId, raw, now);
-    return r.ok ? { ok: true as const, before: figuresOf(r.bundle, now), after: figuresOf(r.plan.bundle, now) } : r;
+    const r = await reading(db, actor, siteId, token, runId);
+    if (!r.ok) return r;
+    const { review: had, output } = r.step;
+    const review = reviewOf(r.bundle, output);
+    const sent = (raw as { decisions?: unknown } | null)?.decisions;
+    if ((had && !had.left) || Object.keys(sent ?? {}).some((id) => had?.items.some((i) => i.id === id))) return fail(ALREADY_DECIDED);
+    const parsed = parseDecisions(sent, review.items);
+    if (!parsed.ok) return { ok: false, error: "Some findings need a decision.", errors: parsed.errors };
+    const decided = Object.values(parsed.decisions);
+    if (!decided.length) return fail("Accept or reject a finding first.");
+    if (decided.some((d) => d.accept) && review.match !== "match" && (raw as { propertyConfirmed?: unknown }).propertyConfirmed !== true) return fail(CONFIRM_PROPERTY);
+    return writeReview(db, siteId, r, decideRows(r.bundle, output, had, parsed.decisions, { runId, userId: actor.userId, at: now.toISOString() }, (b) => figuresOf(b, now)), now);
   });
 }
 
-export function applyReview(db: SupabaseClient, actor: Actor, siteId: string, token: string, runId: string, raw: unknown, now = new Date()): Promise<SaveResult> {
+/** Undo beside a decided finding: the site gets back what it had, unless the value has been edited since. */
+export function undoReview(db: SupabaseClient, actor: Actor, siteId: string, token: string, runId: string, itemId: string, now = new Date()): Promise<SaveResult> {
   return runSave(async () => {
-    const r = await plan(db, actor, siteId, token, runId, raw, now);
+    const r = await reading(db, actor, siteId, token, runId);
     if (!r.ok) return r;
-    const { patch, record } = r.plan;
-    if (Object.keys(patch).length && !(await guardedUpdate(db, "sites", siteId, r.bundle.site.updated_at, patch))) return fail(CONFLICT);
-    const marked = await guardedUpdate(db, "research_runs", r.run.id, r.run.updated_at, { step_document: { ...r.step, review: record } as unknown as Json });
-    await refreshResults(db, siteId, now);
-    return marked ? { ok: true } : fail(CONFLICT);
+    const p = r.step.review ? undoRow(r.bundle, r.step.output, r.step.review, itemId, { userId: actor.userId, at: now.toISOString() }) : null;
+    return p ? writeReview(db, siteId, r, p, now) : fail(CHANGED_SINCE);
   });
 }

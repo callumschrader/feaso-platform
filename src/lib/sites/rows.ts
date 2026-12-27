@@ -7,7 +7,7 @@
 import { money } from "./format.ts";
 import type { ResolveItem, StatusWord } from "./to-resolve.ts";
 
-export type RowWord = StatusWord | "Confirmed" | "Complies" | "Fails" | "Check" | "Fails: variation sought" | "Used" | "Not used";
+export type RowWord = StatusWord | "Check later" | "Confirmed" | "Complies" | "Fails" | "Check" | "Fails: variation sought" | "Used" | "Not used";
 export type RowTone = "good" | "warn" | "bad" | "plain";
 
 /** Most pressing first. */
@@ -25,11 +25,13 @@ export function saleItemIds(saleId: string): string[] {
 }
 
 /**
- * The row's word: the most pressing item's status; else "Confirmed" when the
+ * The row's word: the most pressing item's status; else "Check later" when it
+ * was accepted for now (`later`, D1); else "Confirmed" when the
  * row has a Confirmed box and it is ticked (`confirmed` true); else none.
  */
-export function rowStatus({ items, confirmed }: { items: readonly Pick<ResolveItem, "status">[]; confirmed?: boolean }): RowWord | null {
+export function rowStatus({ items, later = 0, confirmed }: { items: readonly Pick<ResolveItem, "status">[]; later?: number; confirmed?: boolean }): RowWord | null {
   for (const w of ROW_STATUS_ORDER) if (items.some((i) => i.status === w)) return w;
+  if (later > 0) return "Check later";
   return confirmed === true ? "Confirmed" : null;
 }
 

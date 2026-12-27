@@ -19,7 +19,8 @@ import { CHECKLIST_ITEMS } from "../engine/core/checklist.ts";
 import { riskAllowances } from "../engine/core/risk.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { adoptedOf } from "./adopted.ts";
-import { readStepDocument } from "./document-review.ts";
+import { canCheckLater } from "./check-later.ts";
+import { readStepDocument, reviewDone } from "./document-review.ts";
 import { latestRuns } from "./documents-view.ts";
 import { readChecks } from "./engine-request.ts";
 import { readCertificate } from "./facts.ts";
@@ -66,7 +67,7 @@ export function titleFindings(bundle: SiteBundle): TitleFinding[] {
   const out = new Map<string, TitleFinding>();
   for (const run of latestRuns(bundle.documentRuns ?? []).values()) {
     const step = readStepDocument(run.step_document);
-    if (!step?.output || !step.review) continue;
+    if (!step?.output || !reviewDone(step)) continue;
     for (const f of step.output.findings) {
       if (f.status !== "affected" || !TITLE_TOPICS.includes(f.topic)) continue;
       const text = cleanText(f.detail || f.class || "Affected", 200);
@@ -85,10 +86,12 @@ export function certificateFindings(bundle: SiteBundle): { topic: string; label:
 
 /** A document of this kind has been read and its findings reviewed (or it had none). */
 export function documentReviewed(bundle: SiteBundle, kind: "certificate" | "contract"): boolean {
+  const steps = [...latestRuns(bundle.documentRuns ?? []).values()].map((r) => readStepDocument(r.step_document)).filter((s) => s?.kind === kind && !!s.output);
+  // Rows are saved one at a time (D1): part-way through isn't reviewed.
+  if (steps.some((s) => s!.review?.left)) return false;
   if (kind === "certificate" && readCertificate(bundle.site.facts)) return true;
-  return [...latestRuns(bundle.documentRuns ?? []).values()].some((r) => {
-    const s = readStepDocument(r.step_document);
-    return s?.kind === kind && !!s.output && (!!s.review || s.output.values.length + s.output.findings.length === 0);
+  return steps.some((s) => {
+    return !!s?.output && (reviewDone(s) || s.output.values.length + s.output.findings.length === 0);
   });
 }
 
@@ -101,7 +104,9 @@ function suggested(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation
     if (!out.some((x) => x.key === d.key)) out.push(d);
   };
   const checks = readChecks(bundle.site.checks);
-  const items = resolve.items;
+  // What was accepted to check later is always a condition, ticked (D1).
+  const items = [...resolve.items, ...resolve.checkLater];
+  const later = new Set(resolve.checkLater.map((i) => i.id));
 
   // Finance
   const terms = appliedTerms(bundle);
@@ -165,7 +170,7 @@ function suggested(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation
   // Any other site or planning value still open.
   const taken = new Set(out.flatMap((d) => d.covers));
   for (const i of items) {
-    if (taken.has(i.id) || !carriable(i.id, i.field)) continue;
+    if (taken.has(i.id) || !(carriable(i.id, i.field) || (later.has(i.id) && canCheckLater(i)))) continue;
     add({ key: `open:${i.id}`, category: "Planning", from: i.short, text: `Subject to confirming: ${lower(i.short.split(" — ")[0])}`, covers: [i.id] });
   }
   for (const c of DOCUMENT_CHECKS.filter((x) => !x.item.startsWith("Council flood"))) add({ key: `docs:${hash53(c.item)}`, category: "Due diligence", from: "Constraints to check from documents", text: `Subject to satisfactory checks of ${lower(c.item)}`, covers: [], tick: false });
@@ -183,7 +188,8 @@ function carriable(id: string, field: string): boolean {
 /** Suggestions with the person's saved wording, ticks and additions. */
 export function offerConditions(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation | null, today: string): Condition[] {
   const saved = new Map<string, SavedCondition>(readOffer(bundle).conditions.map((c) => [c.key, c]));
-  const drafts = suggested(bundle, resolve, ev, today);
+  const later = new Set(resolve.checkLater.map((i) => i.id));
+  const drafts = suggested(bundle, resolve, ev, today).map((d) => (d.covers.some((c) => later.has(c)) ? { ...d, tick: true, from: `Check later: ${d.from}` } : d));
   const out = drafts.map((d): Condition => {
     const s = saved.get(d.key);
     return { key: d.key, category: d.category, text: s?.text ?? cleanText(d.text), from: cleanText(d.from), include: s?.include ?? d.tick !== false, edited: !!s?.text, custom: false, saved: !!s, resolved: false, dealBreaker: d.dealBreaker === true, covers: d.dealBreaker ? [] : d.covers };

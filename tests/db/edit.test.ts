@@ -12,7 +12,7 @@ import { siteGates } from "@/lib/sites/gates";
 import { toResolve } from "@/lib/sites/to-resolve";
 import { duplicatePairs } from "@/lib/research/dedupe";
 import { evaluateSite, isCurrent, readStoredResults } from "@/lib/sites/results";
-import { addNearMissSale, CONFLICT, createSite, GATE_OPEN, keepBothSales, NEAR_MISS_GONE, mergeSales, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
+import { addNearMissSale, CONFLICT, createSite, GATE_OPEN, keepBothSales, NEAR_MISS_GONE, mergeSales, moveStage, NOT_ALLOWED, NOT_FOUND, removeHalfMadeSite, saveEdit, setCheckLater, setNearMissIgnored, NOT_CHECK_LATER, setVariation, setWaiver, type Actor } from "@/lib/sites/save";
 import { resultsCurrent } from "@/lib/sites/staleness";
 import type { FetchFn } from "@/lib/planning/arcgis";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
@@ -362,6 +362,25 @@ describe("near misses: Add as sale… (research improvements part 2)", () => {
     expect(await addNearMissSale(db, me, w.a.sharedSite, t, request(runId, { price: null }), register)).toMatchObject({ ok: false, errors: ["Price: enter the sale price"] });
   });
 
+  it("Ignore and Restore (D1): editors only, hashed so a Viewer can't read the address, and audited", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    const nm = { runId, index: 0, address: "37B Nearmiss St, Testville" };
+    const ignored = async () => (must(await w.admin.from("sites").select("ignored_near_misses").eq("id", w.a.sharedSite).single(), "site") as { ignored_near_misses: string[] }).ignored_near_misses;
+    const t = await token(db, w.a.sharedSite);
+    expect(await setNearMissIgnored(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), w.a.sharedSite, t, nm, true)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect((await setNearMissIgnored(w.users.aViewer.client, actor(w.users.aViewer, "admin"), w.a.sharedSite, await token(w.users.aViewer.client, w.a.sharedSite), nm, true)).ok).toBe(false);
+    expect(await setNearMissIgnored(db, me, w.a.sharedSite, t, { ...nm, address: "38 Other St" }, true)).toEqual({ ok: false, error: NEAR_MISS_GONE });
+    expect(await ignored()).toEqual([]);
+    expect(await setNearMissIgnored(db, me, w.a.sharedSite, t, nm, true)).toEqual({ ok: true });
+    const keys = await ignored();
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).not.toMatch(/nearmiss/i);
+    expect(await setNearMissIgnored(db, me, w.a.sharedSite, t, nm, false)).toEqual({ ok: false, error: CONFLICT });
+    expect(await setNearMissIgnored(db, me, w.a.sharedSite, await token(db, w.a.sharedSite), nm, false)).toEqual({ ok: true });
+    expect(await ignored()).toEqual([]);
+  });
+
   it("adds a research sale: unconfirmed, not used, licensed, link kept, placed, price entered by hand; audited; then refused as on file", async () => {
     const db = w.users.aAnalyst1.client;
     const me = actor(w.users.aAnalyst1, "analyst");
@@ -401,6 +420,44 @@ describe("near misses: Add as sale… (research improvements part 2)", () => {
     const row = must(await w.admin.from("sales_evidence").select("price, field_sources").eq("site_id", w.a.sharedSite).eq("address", "37B Nearmiss St, Testville").single(), "row") as { price: number; field_sources: { price: { source: string; by: string; at: string } } };
     expect(Number(row.price)).toBe(2600000);
     expect(row.field_sources.price).toMatchObject({ source: "Entered by hand", by: w.users.aAnalyst1.id });
+  });
+});
+
+describe("accept and check later (D1)", () => {
+  it("parks an unconfirmed value, refuses anything else, opens again on a change, and is audited", async () => {
+    const db = w.users.aAnalyst1.client;
+    const me = actor(w.users.aAnalyst1, "analyst");
+    const made = await createSite(db, me, { address: "12 Later St, Testville", siteArea: 650, frontage: 16, share: true });
+    if (!made.ok) throw new Error(made.error);
+    const id = made.siteId;
+    const site = async () => must(await w.admin.from("sites").select("name, address, check_later, site_area_accepted").eq("id", id).single(), "site") as { name: string; address: string; check_later: Record<string, unknown>; site_area_accepted: boolean };
+    expect(await site()).toMatchObject({ name: "12 Later St, Testville", address: "12 Later St, Testville", check_later: {} });
+    const item = "unconfirmed:siteArea";
+    const t = await token(db, id);
+    expect(await setCheckLater(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), id, t, item, true)).toEqual({ ok: false, error: NOT_ALLOWED });
+    expect((await setCheckLater(w.users.aViewer.client, actor(w.users.aViewer, "admin"), id, await token(w.users.aViewer.client, id), item, true)).ok).toBe(false);
+    // A blank zone is a gap, not a value to accept.
+    expect(await setCheckLater(db, me, id, t, "gaps:zone", true)).toEqual({ ok: false, error: NOT_CHECK_LATER });
+    expect(await setCheckLater(db, me, id, t, item, true)).toEqual({ ok: true });
+    const parked = await site();
+    expect(Object.keys(parked.check_later)).toEqual([item]);
+    expect(parked.check_later[item]).toMatchObject({ by: w.users.aAnalyst1.id, basis: expect.any(String) });
+    expect(parked.site_area_accepted).toBe(false); // still unconfirmed
+    expect((await audit("sites", id)).some((x) => x.action === "update" && x.detail.changed?.includes("check_later"))).toBe(true);
+    expect(await setCheckLater(db, me, id, t, item, false)).toEqual({ ok: false, error: CONFLICT });
+    const later = async () => {
+      const b = (await loadSiteBundle(db, id, { includeResearch: true }))!;
+      return toResolve(b, evaluateSite(b)).checkLater.map((i) => i.id);
+    };
+    expect(await later()).toEqual([item]);
+    expect(await saveEdit(db, me, id, await token(db, id), "site", { site: { site_area_m2: 655, site_area_accepted: false } })).toEqual({ ok: true });
+    expect(await later()).toEqual([]);
+    // Correcting the address renames the site too; a nickname stays.
+    expect(await saveEdit(db, me, id, await token(db, id), "site", { site: { address: "14 Later St, Testville" } })).toEqual({ ok: true });
+    expect((await site()).name).toBe("14 Later St, Testville");
+    expect(await saveEdit(db, me, id, await token(db, id), "site", { site: { name: "Tuga" } })).toEqual({ ok: true });
+    expect(await saveEdit(db, me, id, await token(db, id), "site", { site: { address: "16 Later St, Testville" } })).toEqual({ ok: true });
+    expect(await site()).toMatchObject({ name: "Tuga", address: "16 Later St, Testville" });
   });
 });
 

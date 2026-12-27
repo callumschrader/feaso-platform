@@ -12,6 +12,7 @@ import { stageHref } from "@/lib/sites/routes";
 import { GATE_INTO, nextStage, STAGE_LABELS, STAGE_LINE, stageIndex, type GateKey, type SiteStatus } from "@/lib/sites/stages";
 import { moveStageAction, setWaiverAction } from "./actions";
 import { LaterItems, useLiveStage, useOpenRow } from "./live-stage";
+import { CheckLaterButton } from "./check-later";
 import type { SitePageKey } from "./site-chrome";
 import type { ArchiveView } from "./site-data";
 
@@ -527,7 +528,10 @@ function Item({
           {i.items.map((r) => (
             <li key={r.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3" data-row-item={r.id}>
               <span className="min-w-0 break-words text-olive/85">{r.short}</span>
-              <GoTo href={r.href} />
+              <span className="ml-auto flex flex-wrap items-center justify-end gap-x-1">
+                <CheckLaterButton item={r} />
+                <GoTo href={r.href} />
+              </span>
             </li>
           ))}
         </ul>

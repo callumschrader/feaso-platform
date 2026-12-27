@@ -176,8 +176,8 @@ export function SiteWorkspace({ bundle, token, view, step, results, source, stal
           <h2 className="text-2xl font-semibold">{STEP_LABELS[step]}</h2>
           <StepCloseOut step={step} />
           {step === "sales" && <DuplicatePairs bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
-          {step === "sales" && <NearMisses bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
           {step === "pathway" ? pathway : form}
+          {step === "sales" && <NearMisses bundle={bundle} token={token} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />}
           {step === "site" && (
             <Standards bundle={bundle} token={token} results={results} dirty={dirty} pending={pending} startTransition={startTransition} after={after} />
           )}

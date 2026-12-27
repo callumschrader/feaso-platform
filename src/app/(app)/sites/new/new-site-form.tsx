@@ -29,15 +29,14 @@ export function NewSiteForm({ researchAvailable }: { researchAvailable: boolean 
           )}
         </Notice>
       )}
-      <Field id="name" name="name" label="Site name" required defaultValue={v.name} autoComplete="off" />
       <AddressInput defaultValue={v.address} />
       <label className="flex min-h-11 items-start gap-3" data-testid="new-site-lookup">
         <input type="checkbox" name="lookup" className="mt-0.5 size-5 accent-olive" defaultChecked={v.lookup === undefined ? true : v.lookup === "on"} />
         <span>
           Look up planning controls when the site is created
           <span className="block text-sm text-olive/70">
-            Free (NSW Planning Portal and cadastre) and takes about 20 seconds. Zoning, LEP, height, FSR, lot/DP, site area and hazards are filled in
-            unconfirmed, with their sources.
+            Free (NSW Planning Portal and cadastre) and takes about 20 seconds. Zoning, LEP, height, FSR and lot/DP arrive confirmed, with their
+            sources. Site area, frontage and hazards are filled in for you to check.
           </span>
         </span>
       </label>
@@ -85,8 +84,8 @@ export function NewSiteForm({ researchAvailable }: { researchAvailable: boolean 
         <span>Share with the organisation</span>
       </label>
       <p className="text-sm text-olive/70">
-        Private sites are visible to you and the Admins only. Everything else starts from the organisation&apos;s defaults (townhouses use their own
-        programme and costs); the planning controls start empty, or as the lookup found them, and stay marked unconfirmed until you confirm them.
+        The site is called by its address; you can add a nickname later. Private sites are visible to you and the Admins only. Everything else starts from the organisation&apos;s defaults (townhouses use their own
+        programme and costs); the planning controls start empty, or as the lookup found them.
       </p>
       <SubmitButton pendingLabel="Creating… (with the lookup, about 20 seconds)">Create site</SubmitButton>
     </form>

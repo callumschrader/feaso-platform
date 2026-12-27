@@ -12,6 +12,9 @@
  *                couldn't be read, inputs the engine refused
  *   duplicates   sales that may be the same sale
  *
+ * An unconfirmed value a person accepted to check later (D1) leaves the list
+ * for `checkLater`, and comes back if the value changes.
+ *
  * Viewers can't read research runs or licensed sales (RLS), so their bundle
  * has none and they simply get fewer items.
  */
@@ -19,9 +22,11 @@ import { allowanceOf } from "../engine/core/risk.ts";
 import { PRICE_TEST } from "../engine/duplex/standards.ts";
 import { possibleDuplicates } from "../research/dedupe.ts";
 import { assumedGfa, configForSite, priceNeedsEvidence } from "./adopted.ts";
+import { isPolicyItem, mapAnswer, notCleared, POLICY_TOPICS, type PolicyTopic } from "./certificate-policy.ts";
+import { canCheckLater, isCheckLater } from "./check-later.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { blankControls, controlKeysFor, readChecks, readControls } from "./engine-request.ts";
-import { readFacts, unconfirmedFacts } from "./facts.ts";
+import { readCertificate, readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { allowanceText, money } from "./format.ts";
@@ -69,6 +74,8 @@ export type ResolveItem = {
 export type ToResolve = {
   count: number;
   items: ResolveItem[];
+  /** Accepted to check later (D1): not counted and holding no gate before Offer made, until the value changes. */
+  checkLater: ResolveItem[];
   groups: { key: GroupKey; label: string; items: ResolveItem[] }[];
 };
 
@@ -215,13 +222,15 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   for (const k of FIELD_META_KEYS) {
     const e = meta.fields[k];
     if (e && e.accepted === false) {
+      // Lot / DP is the cadastre's, with nothing to tick (D1): only one from elsewhere still needs checking against it.
+      if (k === "lotDp" && e.source?.startsWith("NSW cadastre")) continue;
       const value = k === "lotDp" ? s.lot_dp : k === "location" ? null : (s[k as "zone" | "permissibility" | "council" | "pathway"] ?? null);
       add({
         id: `unconfirmed:${k}`,
         group: "unconfirmed",
         field: k,
         text: `${META_LABELS[k]}${value ? ` ${value}` : ""}: ${fromSource(e.source)}`,
-        short: `${META_LABELS[k]} — unconfirmed`,
+        short: k === "lotDp" ? "Lot / DP — not from the cadastre: look up planning again" : `${META_LABELS[k]} — unconfirmed`,
         status: "Unconfirmed",
         href: fieldHref(id, mode, k),
       });
@@ -239,6 +248,22 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
         href: fieldHref(id, mode, `check:${item}`),
       });
     }
+  }
+
+  // Cleared by an s10.7 "no policy restriction" before D1, though the map shows it: open until a person looks at it.
+  const certificate = readCertificate(s.facts)?.findings ?? {};
+  for (const topic of Object.keys(POLICY_TOPICS) as PolicyTopic[]) {
+    const { item } = POLICY_TOPICS[topic];
+    if (certificate[topic]?.status !== "not affected" || meta.checks[item]?.authority !== "s10.7" || readChecks(s.checks)[item]?.s !== "Clear / complies" || mapAnswer(bundle, topic).state !== "mapped") continue;
+    add({
+      id: `unconfirmed:certificate:${item}`,
+      group: "unconfirmed",
+      field: `check:${item}`,
+      text: `${item}: ${notCleared(bundle, topic)}`,
+      short: `${item} — mapped, so the s10.7 doesn't clear it`,
+      status: "Unconfirmed",
+      href: fieldHref(id, mode, `check:${item}`),
+    });
   }
 
   // Site facts from the lookup (pathway engine P1) not yet confirmed.
@@ -346,6 +371,8 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   // A control with a confirmed value is settled: the map's "not on the map" or "couldn't check" no longer
   // needs action (the Research page's planning table still shows what the map said). Hazards always stay.
   const confirmedValue = (field: string): boolean => {
+    // Accepted to check later settles the map's gap too: there is a value, and it's on the Check later list.
+    if (items.some((i) => i.field === field && isCheckLater(bundle, i))) return true;
     if (controls[field]?.none) return true;
     const c = confirmable.find((x) => x.key === field);
     if (c) return c.value !== null && c.accepted;
@@ -363,7 +390,7 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
     // The rule pack answers this blank: its item is above.
     if (offers.has(f.field)) continue;
     // An applied s10.7 certificate answers what the map didn't (C1).
-    if (f.field.startsWith("check:") && meta.checks[f.field.slice(6)]?.authority === "s10.7") continue;
+    if (f.field.startsWith("check:") && meta.checks[f.field.slice(6)]?.authority === "s10.7" && !isPolicyItem(f.field.slice(6))) continue;
     // Most LEPs have no Clause Application map: nothing to do unless it couldn't be read.
     if (f.field === "localProvisions" && f.state === "unmapped") continue;
     if (f.field === "lmr" && f.state === "unmapped") {
@@ -422,7 +449,10 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   const mapped = new Set(items.filter((i) => i.id.startsWith("gaps:map:")).map((i) => i.field));
   for (let n = items.length - 1; n >= 0; n--) if (items[n].group === "gaps" && !items[n].id.startsWith("gaps:map:") && mapped.has(items[n].field)) items.splice(n, 1);
 
+  const checkLater = items.filter((i) => canCheckLater(i) && isCheckLater(bundle, i));
+  for (const i of checkLater) items.splice(items.indexOf(i), 1);
+
   const groups = GROUP_ORDER.map((key) => ({ key, label: GROUP_LABELS[key], items: items.filter((i) => i.group === key) })).filter((g) => g.items.length);
   const ordered = groups.flatMap((g) => g.items);
-  return { count: ordered.length, items: ordered, groups };
+  return { count: ordered.length, items: ordered, checkLater, groups };
 }

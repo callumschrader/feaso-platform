@@ -86,6 +86,7 @@ async function Content({ params }: Props) {
     );
   }
   const review = reviewOf(d.bundle, step.output);
+  const decided = step.review?.items ?? [];
   const property = [...new Set(step.output.property.flatMap((p) => [p.lotDp, p.address].filter(Boolean)))].join(", ");
   const site = [d.bundle.site.lot_dp, d.bundle.site.address].filter(Boolean).join(", ");
   return (
@@ -106,31 +107,19 @@ async function Content({ params }: Props) {
               </ul>
             </Notice>
           )}
-          {step.review ? (
-            <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="document-reviewed">
-              {step.review.items.map((i) => (
-                <li key={i.id} className="flex flex-wrap justify-between gap-x-4 px-3 py-2 text-sm">
-                  <span>
-                    {i.label}: {i.display}
-                  </span>
-                  <span className="font-semibold">{i.decision === "applied" ? "Applied" : "Not applied"}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Review
+          <Review
               key={d.token}
               siteId={id}
               token={d.token}
               runId={runId}
-              items={review.items}
+              items={review.items.filter((i) => i.group === "info" || !decided.some((x) => x.id === i.id))}
+              decided={decided.map(({ id, label, display, decision, slices, figures }) => ({ id, label, display, decision, undo: !!slices, figures: figures ?? null }))}
               start={startingDecisions(review.items)}
               match={review.match}
               found={`It names ${property || "no property"}. The site is ${site || "not identified yet"}.`}
               editable={d.editable}
               hasScenario={!!d.bundle.scenario}
             />
-          )}
         </Section>
       </div>
     </SiteFrame>

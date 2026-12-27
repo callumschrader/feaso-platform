@@ -2,7 +2,8 @@
  * From what a document says to what the site would hold (Package C1). Pure,
  * tested. Reading changes nothing: `reviewItems` lists each finding against
  * the site as it is now, and `planApply` works out every value that Apply
- * writes, from the stored reading and the person's decisions only.
+ * writes, from the stored reading and the person's decisions only. Each row is
+ * saved on its own with its Undo (D1): `decideRows`, `undoRow`.
  *
  *   same       the site agrees: Apply confirms it, with the document as source
  *   differs    the person has to accept or reject it
@@ -20,17 +21,33 @@ import type { MoneyOutput } from "../documents/money.ts";
 import type { PartType, Topic, ValueKey } from "../documents/prompt.ts";
 import { lotKeys, propertyMatch, valueName, type DocFinding, type DocumentOutput, type PropertyMatch } from "../documents/validate.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
+import { isPolicyTopic, notCleared } from "./certificate-policy.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { controlKeysFor, readChecks, readControls } from "./engine-request.ts";
 import { readCertificate, readFacts, writeFacts, type Authority } from "./facts.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { checkText } from "./format.ts";
 import { FLOOD_ITEM, floodNeedsCost, floodNote, floodSeverity, hazardOf, readFlood, type Flood } from "./site-evidence.ts";
+import { canonicalJson, hash53 } from "./results.ts";
 import type { ControlKey, Json, SiteBundle } from "./types.ts";
 
 export const DOCUMENT_SCHEMA = 1;
 
-export type ReviewRecord = { at: string; by: string; items: { id: string; label: string; display: string; decision: "applied" | "rejected" }[] };
+/** The site's figures around one decision, as shown beside it. */
+export type ReviewFigures = { verdict: string | null; incomplete: boolean; marginOnCost: number | null; maxOffer: number | null; pathway: string | null };
+/** One place on the site a decision wrote: what was there (null: nothing) and a hash of what it wrote. */
+type Slice = { path: string[]; before: Json; wrote: string };
+export type ReviewedItem = {
+  id: string;
+  label: string;
+  display: string;
+  decision: "applied" | "rejected";
+  /** Saved row by row (D1): what Undo puts back, and the figures around it. Missing on older reviews, which can't be undone. */
+  slices?: Slice[];
+  figures?: { before: ReviewFigures; after: ReviewFigures };
+};
+/** `left`: findings still to decide (D1); missing on a review finished in one go. `certificate`: the certificate fact before the first decision. */
+export type ReviewRecord = { at: string; by: string; items: ReviewedItem[]; left?: number; certificate?: Json };
 /** research_runs.step_document */
 export type StepDocument = {
   schema: typeof DOCUMENT_SCHEMA;
@@ -51,6 +68,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 export function readStepDocument(json: unknown): StepDocument | null {
   return isObj(json) && json.schema === DOCUMENT_SCHEMA && typeof json.kind === "string" && json.kind in KIND_LABELS ? (json as unknown as StepDocument) : null;
 }
+
+/** Every finding has been decided. A review part-way through isn't done. */
+export const reviewDone = (step: StepDocument | null | undefined): boolean => !!step?.review && !step.review.left;
 
 const PART_TEXT: Record<PartType, string> = {
   "s10.7": "s10.7 certificate", title: "Title search", deposited_plan: "Deposited plan", survey: "Survey", "88B": "88B instrument", sewer_diagram: "Sewer diagram", contract: "Contract", flood_certificate: "Council flood certificate", other: "Document",
@@ -230,9 +250,15 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
       items.push({ id, group: "info", label: item, display: "Not affected, per this document", current, why, evidence: found.map(evidence) });
       continue;
     }
+    // No council policy isn't "not mapped": only a map that was read and shows nothing lets it clear (D1).
+    const kept = hit.length || was?.s === "Issue" ? null : (found.flatMap((f) => (isPolicyTopic(f.topic) ? [notCleared(bundle, f.topic)] : [])).find((w) => w !== null) ?? null);
+    if (kept) {
+      items.push({ id, group: "info", label: item, display: "No council policy restriction, per this document", current, why: kept, evidence: found.map(evidence) });
+      continue;
+    }
     const about = hit.length ? hit : found;
     const note = [...new Set(about.map((f) => {
-      const text = hit.length ? f.detail || `${TOPICS[f.topic].label}: affected` : `${TOPICS[f.topic].label}: not affected`;
+      const text = hit.length ? f.detail || `${TOPICS[f.topic].label}: affected` : `${TOPICS[f.topic].label}: ${isPolicyTopic(f.topic) ? "no council policy restriction" : "not affected"}`;
       return `${text}${f.class && !text.includes(f.class) ? ` (${f.class})` : ""}, per the ${sourceOf(f.part, f.page, dates[f.part] ?? null)}.`;
     }))].join(" ").slice(0, 1000);
     const action = was?.s === "Issue" ? "note" : hit.length ? "issue" : "clear";
@@ -246,7 +272,8 @@ export function reviewOf(bundle: SiteBundle, output: DocumentOutput): Review {
 
 /** What a run is waiting for: 0 once it's reviewed, or when there's nothing to decide. */
 export function openFindings(step: StepDocument | null): number {
-  if (!step || step.review) return 0;
+  if (!step) return 0;
+  if (step.review) return step.review.left ?? 0;
   if (step.money) return 1;
   return step.output ? step.output.values.length + step.output.findings.length : 0;
 }
@@ -267,7 +294,10 @@ export function startingDecisions(items: readonly ReviewItem[]): Decisions {
   );
 }
 
-/** Decisions as they came from the browser → known ids and valid values only. */
+/** What "Accept all" takes: never a difference, nor a constraint that needs a cost or a deal-breaker decided (D1). */
+export const acceptAll = (items: readonly ReviewItem[]): ReviewItem[] => items.filter((i) => i.group !== "info" && i.group !== "differs" && i.check?.action !== "issue");
+
+/** Decisions as they came from the browser → known ids and valid values only. Findings left out stay undecided. */
 export function parseDecisions(raw: unknown, items: readonly ReviewItem[]): { ok: true; decisions: Decisions } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const out: Decisions = {};
@@ -275,6 +305,7 @@ export function parseDecisions(raw: unknown, items: readonly ReviewItem[]): { ok
   for (const i of items) {
     if (i.group === "info") continue;
     const d = raw[i.id];
+    if (d === undefined) continue;
     if (!isObj(d) || typeof d.accept !== "boolean") {
       errors.push(`${i.label}: accept or reject it`);
       continue;
@@ -392,6 +423,76 @@ export function planApply(bundle: SiteBundle, review: Review, decisions: Decisio
   if (metaChanged) set("field_meta", writeFieldMeta(meta));
   if (factsChanged) set("facts", writeFacts(facts));
 
-  const items = review.items.flatMap((i) => (i.group === "info" ? [] : [{ id: i.id, label: i.label, display: i.display, decision: accepted(i.id) ? ("applied" as const) : ("rejected" as const) }]));
+  const items = review.items.flatMap((i): ReviewedItem[] => (i.group === "info" || !decisions[i.id] ? [] : [{ id: i.id, label: i.label, display: i.display, decision: accepted(i.id) ? ("applied" as const) : ("rejected" as const) }]));
   return { patch, bundle: { ...bundle, site }, record: { at: ctx.at, by: ctx.userId, items } };
+}
+
+/* ---------------- Row by row, with Undo (D1) ---------------- */
+
+const at = (root: unknown, path: readonly string[]): unknown => path.reduce<unknown>((v, k) => (isObj(v) ? v[k] : undefined), root);
+const hashOf = (v: unknown) => hash53(canonicalJson(v ?? null));
+
+/** Every place a decision on this finding writes. */
+function pathsOf(review: Review, id: string): string[][] {
+  const w = review.writes.find((x) => x.id === id);
+  if (w) {
+    const t = w.target;
+    if (t.kind === "meta") return [[t.column], ["field_meta", t.key]];
+    if (t.kind === "control") return [["controls", t.key]];
+    return t.key === "siteArea" ? [["site_area_m2"], ["site_area_source"], ["site_area_accepted"], ["facts", "siteArea"]] : [["frontage_m"], ["frontage_source"], ["frontage_accepted"], ["facts", "frontage"]];
+  }
+  const c = review.checks.find((x) => x.id === id);
+  if (!c) return [];
+  return [["checks", c.item], ["field_meta", "checks", c.item], ...c.findings.filter((f) => f.part === "s10.7").map((f) => ["facts", "certificate", "value", "findings", f.topic]), ...(c.flood ? [["facts", "flood"]] : [])];
+}
+
+/**
+ * Applies the decisions one at a time on top of what's already decided, so
+ * each keeps its own Undo and figures. `figures` works out the site's figures.
+ */
+export function decideRows(bundle: SiteBundle, output: DocumentOutput, had: ReviewRecord | null, decisions: Decisions, ctx: { runId: string; userId: string; at: string }, figures: (b: SiteBundle) => ReviewFigures): ApplyPlan {
+  const certificate = had ? had.certificate : ((at(bundle.site.facts, ["certificate"]) ?? null) as Json);
+  const items = [...(had?.items ?? [])];
+  const patch: Record<string, unknown> = {};
+  let now = bundle;
+  let before = figures(now);
+  const order = reviewOf(bundle, output).items.filter((i) => decisions[i.id]);
+  for (const { id } of order) {
+    const review = reviewOf(now, output);
+    const p = planApply(now, review, { [id]: decisions[id] }, ctx);
+    if (!p.record.items.length) continue;
+    const slices = decisions[id].accept ? pathsOf(review, id).map((path): Slice => ({ path, before: (at(now.site, path) ?? null) as Json, wrote: hashOf(at(p.bundle.site, path)) })) : [];
+    const after = decisions[id].accept ? figures(p.bundle) : before;
+    items.push({ ...p.record.items[0], slices, figures: { before, after } });
+    Object.assign(patch, p.patch);
+    now = p.bundle;
+    before = after;
+  }
+  return { patch, bundle: now, record: { at: ctx.at, by: ctx.userId, items, left: stillOpen(now, output, items).length, certificate } };
+}
+
+/** The findings nobody has decided yet, against the site as it is now. */
+export function stillOpen(bundle: SiteBundle, output: DocumentOutput, decided: readonly { id: string }[]): ReviewItem[] {
+  return reviewOf(bundle, output).items.filter((i) => i.group !== "info" && !decided.some((d) => d.id === i.id));
+}
+
+/** Puts back what one decision wrote, and opens the finding again. Null when the site has changed there since. */
+export function undoRow(bundle: SiteBundle, output: DocumentOutput, record: ReviewRecord, id: string, ctx: { userId: string; at: string }): ApplyPlan | null {
+  const item = record.items.find((i) => i.id === id);
+  if (!item?.slices || item.slices.some((s) => hashOf(at(bundle.site, s.path)) !== s.wrote)) return null;
+  const site = JSON.parse(JSON.stringify(bundle.site)) as Record<string, unknown>;
+  const put = (path: readonly string[], v: Json) => {
+    const parent = at(site, path.slice(0, -1));
+    if (!isObj(parent)) return;
+    if (v === null && path.length > 1) delete parent[path[path.length - 1]];
+    else parent[path[path.length - 1]] = v;
+  };
+  for (const s of item.slices) put(s.path, s.before);
+  const items = record.items.filter((i) => i.id !== id);
+  // The last of its certificate findings gone: the certificate's own date and source go back too.
+  const certified = (i: ReviewedItem) => i.slices?.some((s) => s.path[1] === "certificate") ?? false;
+  if (certified(item) && !items.some(certified)) put(["facts", "certificate"], record.certificate ?? null);
+  const patch = Object.fromEntries([...new Set(item.slices.map((s) => s.path[0]))].map((k) => [k, site[k]]));
+  const next = { ...bundle, site: { ...bundle.site, ...patch } } as SiteBundle;
+  return { patch, bundle: next, record: { ...record, at: ctx.at, by: ctx.userId, items, left: stillOpen(next, output, items).length } };
 }

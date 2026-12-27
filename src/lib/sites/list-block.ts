@@ -28,7 +28,7 @@ import type { SiteBundle } from "./types.ts";
  * needed: the list shows "—" for older blocks, and each site saves a fresh one
  * when it's next opened or saved (`recalc:results -- --list-only` is optional).
  */
-export const LIST_VERSION = 3;
+export const LIST_VERSION = 4;
 
 export type ArchivedSnapshot = {
   at: string;
@@ -82,7 +82,7 @@ export type BasisBundle = Omit<SiteBundle, "planning" | "researchRun" | "documen
 };
 
 /** Not read by the To resolve rules: changing them leaves the block current. */
-const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_proceeding", "visibility", "active_scenario_id", "updated_at"];
+const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_proceeding", "ignored_near_misses", "visibility", "active_scenario_id", "updated_at"];
 
 /** The rule packs a block depends on: its council's and the state's; every pack when no council pack covers the site yet. */
 function packsKey(packId: string | null, today: string): string[] {

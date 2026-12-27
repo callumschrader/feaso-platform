@@ -8,8 +8,12 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { StageEdit } from "./live-stage";
 import { benchmarkBundle, CONTROLS } from "@/lib/sites/test-bundle";
+import { canCheckLater, withCheckLater, type CheckLaterEntry } from "@/lib/sites/check-later";
+import { nearMissKey } from "@/lib/sites/near-misses";
 import { validateDocument } from "@/lib/documents/validate";
 import { CERTIFICATE_ANSWER } from "@/lib/documents/test-documents";
 import { planAdopt } from "@/lib/sites/adopt";
@@ -26,6 +30,8 @@ vi.mock("next/navigation", () => import("./test-nav"));
 vi.mock("./actions", () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({ ok: true })) }));
 
 const { CASES, quickDone, siteFor } = await import("./test-gate-links");
+const { CheckLaterButton, CheckLaterPanel } = await import("./check-later");
+const { LiveStage } = await import("./live-stage");
 const { landing, pageHtml, sourceIds, stageOf } = await import("./test-pages");
 
 const AT = "2026-12-07T10:00:00.000Z";
@@ -85,14 +91,18 @@ function flagSite(): SiteBundle {
       checks: {
         "Bushfire prone land": { s: "Issue", n: "", sev: "allow" },
         "Contamination (previous uses)": { s: "Issue", n: "Old service station next door", sev: "allow", cost: 20000, months: 1, phase: "approval" },
+        // Cleared by the s10.7 before D1, though the map shows it.
+        "Acid sulfate soils": { s: "Clear / complies", n: "" },
       },
+      field_meta: { checks: { "Acid sulfate soils": { ...SOURCE("s10.7 certificate"), accepted: true, authority: "s10.7" } } },
+      facts: { certificate: { ...fact(0), authority: "s10.7", value: { date: null, findings: { acidSulfate: { status: "not affected", class: null } } } } },
     },
     inputs: { scenario: "Sell one, keep one", purchase: 9_000_000 },
     sales: [...sales, { ...sales[0], id: "sale-dup" }],
   });
   return {
     ...b,
-    planning: { id: "run-p", status: "ok", started_at: AT, finished_at: AT, step_planning: {}, proposals: [pending("zone", "Zone")] as never, updated_at: AT },
+    planning: { id: "run-p", status: "ok", started_at: AT, finished_at: AT, step_planning: { lookup: { layers: [{ key: "acidSulfate", status: "found", features: [{ LAY_CLASS: "Class 5" }] }] } }, proposals: [pending("zone", "Zone")] as never, updated_at: AT },
     researchRun: { id: "run-r", status: "ok", started_at: AT, finished_at: AT, error: null, steps: {}, step_claude: {}, step_sales: {}, proposals: [pending("zone", "Zone")] as never, updated_at: AT },
   };
 }
@@ -147,6 +157,13 @@ const SITES: [string, SiteBundle][] = [
   ["low and mid-rise area to check", await siteFor(CASES.find((c) => c.name === "Inner West, LMR")!, "full", "blank")],
 ];
 
+/** The first site again, with everything that can wait accepted to check later (D1). */
+function parked(b: SiteBundle): SiteBundle {
+  const { resolve } = stageOf(b);
+  const later = resolve.items.filter(canCheckLater).reduce<Record<string, CheckLaterEntry>>((had, i) => ({ ...had, ...withCheckLater(b, [], i, { by: "u1", at: AT }) }), {});
+  return { ...b, site: { ...b.site, check_later: later as unknown as Json } };
+}
+
 const itemsOf = (b: SiteBundle) => stageOf(b).resolve.items;
 
 describe("To resolve: every Go to it lands on a row", () => {
@@ -163,6 +180,54 @@ describe("To resolve: every Go to it lands on a row", () => {
       }
     });
   }
+
+  it("Check later (D1): the panel lists every value accepted that way, its Go to it lands, and its row says so", () => {
+    const was = SITES[0][1];
+    const b = parked(was);
+    const { resolve, gates } = stageOf(b);
+    expect(resolve.checkLater.map((i) => i.id).sort()).toEqual(itemsOf(was).filter(canCheckLater).map((i) => i.id).sort());
+    expect(resolve.checkLater.length).toBeGreaterThan(8);
+    expect(resolve.items.filter(canCheckLater)).toEqual([]);
+    const lands = landing(b);
+    for (const i of resolve.checkLater) expect([i.id, lands(i.href)]).toEqual([i.id, null]);
+    const [editor, reader] = pageHtml(b, `/sites/${b.site.id}/full/site`);
+    for (const page of [editor, reader]) expect(page).toContain("Check later");
+    const panel = (edit: StageEdit | null) => renderToStaticMarkup(<LiveStage resolve={resolve} gates={gates} edit={edit}><CheckLaterPanel /></LiveStage>);
+    expect(panel(null)).toContain(`Check later (${resolve.checkLater.length})`);
+    expect(panel(null)).not.toContain("Take off the list");
+    expect(panel({ siteId: b.site.id, token: "t" })).toContain("Take off the list");
+  });
+
+  it("Accept, check later shows only to someone who can edit, and only beside values that can wait", () => {
+    const { resolve, gates } = stageOf(SITES[3][1]);
+    const all = [...resolve.items, ...itemsOf(SITES[0][1])];
+    const shown = (edit: StageEdit | null) => all.filter((i) => renderToStaticMarkup(<LiveStage resolve={resolve} gates={gates} edit={edit}><CheckLaterButton item={i} /></LiveStage>).includes("data-check-later"));
+    expect(shown(null)).toEqual([]);
+    expect(shown({ siteId: "s", token: "t" }).map((i) => i.id)).toEqual(all.filter(canCheckLater).map((i) => i.id));
+    expect(all.length).toBeGreaterThan(shown({ siteId: "s", token: "t" }).length);
+  });
+
+  it("Lot / DP is read-only in the editor, and the site is called by its address or a nickname (D1)", () => {
+    const [editor] = pageHtml(SITES[0][1], `/sites/${SITES[0][1].site.id}/full/site`);
+    const row = editor.slice(editor.indexOf('id="site-lot_dp"'));
+    expect(row.slice(0, row.indexOf("</details>"))).not.toMatch(/<input|<select/);
+    expect(editor).toContain("Nickname (optional)");
+    expect(editor).not.toContain("Site name");
+  });
+
+  it("near misses sit after the sales, closed, with ignored ones set aside (D1)", () => {
+    const base = SITES[0][1];
+    const run = { id: "run-n", status: "ok", started_at: AT, finished_at: AT, error: null, steps: {}, step_sales: {}, proposals: [], updated_at: AT, step_claude: { output: { nearMisses: ["37B Test Ave, Earlwood", "40 Test Ave, Earlwood"].map((address) => ({ address, reason: "price not published", url: "https://www.example.com/x" })) } } } as unknown as SiteBundle["researchRun"];
+    const b: SiteBundle = { ...base, researchRun: run, site: { ...base.site, ignored_near_misses: [nearMissKey(base.site.id, "40 Test Ave, Earlwood")] } };
+    const [html] = pageHtml(b, `/sites/${b.site.id}/full/sales`);
+    const list = html.indexOf('data-testid="near-misses"');
+    expect(list).toBeGreaterThan(html.lastIndexOf('id="sale-'));
+    expect(html.slice(html.lastIndexOf("<details", list), html.indexOf(">", list))).not.toContain(" open");
+    expect(html).toContain("Near misses (<!-- -->1<!-- -->)".replace(/<!-- -->/g, ""));
+    const ignored = html.indexOf('data-testid="near-misses-ignored"');
+    expect(html.indexOf("37B Test Ave")).toBeLessThan(ignored);
+    expect(html.indexOf("40 Test Ave")).toBeGreaterThan(ignored);
+  });
 
   it("covers every kind of item To resolve can list: a new kind needs a site above", () => {
     const source = readFileSync("src/lib/sites/to-resolve.ts", "utf8");

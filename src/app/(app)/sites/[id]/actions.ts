@@ -6,7 +6,7 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
-import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setVariation, setWaiver, undoPathway, type Actor, type MoveResult, type SaveResult } from "@/lib/sites/save";
+import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setCheckLater, setNearMissIgnored, setVariation, setWaiver, undoPathway, type Actor, type MoveResult, type SaveResult } from "@/lib/sites/save";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -53,6 +53,18 @@ export async function keepBothSalesAction(siteId: string, token: string, request
 export async function addNearMissSaleAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return addNearMissSale(db, actor, str(siteId), str(token), request, serverFetch);
+}
+
+/** Ignore or restore a research near miss (D1). */
+export async function ignoreNearMissAction(siteId: string, token: string, nearMiss: unknown, ignored: boolean): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return setNearMissIgnored(db, actor, str(siteId), str(token), nearMiss, ignored === true);
+}
+
+/** "Accept, check later" on an unconfirmed value (D1), or taking it off the list. */
+export async function checkLaterAction(siteId: string, token: string, item: string, on: boolean): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return setCheckLater(db, actor, str(siteId), str(token), str(item), on === true);
 }
 
 /** Moves the site to a stage (A2): forward moves pass the gates; the mode follows the stage. Not proceeding needs `reason` (A3). */

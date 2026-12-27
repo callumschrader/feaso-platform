@@ -5,6 +5,7 @@ import { pathwayLabel } from "@/lib/sites/overview";
 import { researchHref, siteHref } from "@/lib/sites/routes";
 import type { SitePageData } from "./site-data";
 import { SiteNotFound } from "./site-not-found";
+import { CheckLaterPanel } from "./check-later";
 import { LiveStage } from "./live-stage";
 import { AdoptionProvider } from "./pathway-adopt";
 import { StageTracker } from "./stage-tracker";
@@ -68,7 +69,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
   ];
   const trail = current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : current === "quick" ? ["Quick screen"] : current === "research" ? ["Research"] : [];
   return (
-    <LiveStage resolve={data.stage.resolve} gates={data.stage.gates}>
+    <LiveStage resolve={data.stage.resolve} gates={data.stage.gates} edit={data.editable ? { siteId: s.id, token: data.token } : null}>
     <AdoptionProvider view={data.adoption} siteId={s.id} token={data.token}>
     <article className="space-y-6">
       <div className="space-y-3">
@@ -106,6 +107,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
         <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.editable} page={current} archive={data.archive} />
+        <CheckLaterPanel />
       </div>
       {children}
     </article>

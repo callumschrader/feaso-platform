@@ -1,4 +1,4 @@
-import { safeUrl, sourceLabel } from "@/lib/sites/format";
+import { readerUrl, sourceLabel } from "@/lib/sites/format";
 
 /** Chip styling, in step with the app's secondary buttons (ui.tsx). 44 px tall on a phone. */
 export const sourceChipClass =
@@ -23,7 +23,7 @@ function NewTabIcon() {
  * http(s) link renders `fallback` (default nothing).
  */
 export function SourceLink({ url, label, fallback = null }: { url: unknown; label?: string; fallback?: React.ReactNode }) {
-  const href = safeUrl(url);
+  const href = readerUrl(url);
   if (!href) return <>{fallback}</>;
   const name = label?.trim() && !/^https?:\/\//i.test(label.trim()) ? label.trim() : sourceLabel(href);
   return (
@@ -37,7 +37,7 @@ export function SourceLink({ url, label, fallback = null }: { url: unknown; labe
 
 /** Several sources as a row of chips (duplicates removed), wrapping on a phone. */
 export function SourceLinks({ urls, fallback = null }: { urls: unknown[]; fallback?: React.ReactNode }) {
-  const list = [...new Set(urls.map(safeUrl).filter((u): u is string => !!u))];
+  const list = [...new Set(urls.map(readerUrl).filter((u): u is string => !!u))];
   if (!list.length) return <>{fallback}</>;
   return (
     <span className="inline-flex flex-wrap items-center gap-2" data-testid="source-links">

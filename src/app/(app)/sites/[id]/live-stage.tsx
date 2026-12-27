@@ -7,6 +7,7 @@ import type { Gate } from "@/lib/sites/gates";
 import { stepOfField, type FullStep } from "@/lib/sites/routes";
 import { STAGE_LABELS, type GateKey } from "@/lib/sites/stages";
 import type { ResolveItem, ToResolve } from "@/lib/sites/to-resolve";
+import { CheckLaterButton } from "./check-later";
 
 /**
  * What's open on a site, shared by everything on the page (A2): the stage
@@ -18,16 +19,19 @@ import type { ResolveItem, ToResolve } from "@/lib/sites/to-resolve";
  */
 export type LiveFigures = { resolve: ToResolve; gates: Record<GateKey, Gate>; unsaved: boolean };
 
-type Ctx = { live: LiveFigures; publish: (draft: Omit<LiveFigures, "unsaved"> | null) => void };
+/** Who may save, and from which version of the site; null for a reader. */
+export type StageEdit = { siteId: string; token: string };
+
+type Ctx = { live: LiveFigures; edit: StageEdit | null; publish: (draft: Omit<LiveFigures, "unsaved"> | null) => void };
 
 const LiveContext = createContext<Ctx | null>(null);
 
-export function LiveStage({ resolve, gates, children }: { resolve: ToResolve; gates: Record<GateKey, Gate>; children: ReactNode }) {
+export function LiveStage({ resolve, gates, edit = null, children }: { resolve: ToResolve; gates: Record<GateKey, Gate>; edit?: StageEdit | null; children: ReactNode }) {
   const [draft, setDraft] = useState<Omit<LiveFigures, "unsaved"> | null>(null);
   const live = useMemo<LiveFigures>(() => (draft ? { ...draft, unsaved: true } : { resolve, gates, unsaved: false }), [draft, resolve, gates]);
   const publish = useCallback((d: Omit<LiveFigures, "unsaved"> | null) => setDraft(d), []);
   return (
-    <LiveContext.Provider value={{ live, publish }}>
+    <LiveContext.Provider value={{ live, edit, publish }}>
       {children}
       <RowFlags items={live.resolve.items} />
     </LiveContext.Provider>
@@ -37,6 +41,11 @@ export function LiveStage({ resolve, gates, children }: { resolve: ToResolve; ga
 /** The figures to show; null outside a site page. */
 export function useLiveStage(): LiveFigures | null {
   return useContext(LiveContext)?.live ?? null;
+}
+
+/** What "Accept, check later" saves with; null for a reader. */
+export function useStageEdit(): StageEdit | null {
+  return useContext(LiveContext)?.edit ?? null;
 }
 
 /** For the editor: publish the preview's figures (null when nothing is unsaved). */
@@ -174,17 +183,20 @@ export function CloseOut({ items, empty }: { items: readonly ResolveItem[]; empt
         {items.map((i) => (
           <li key={i.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1 text-sm" data-item={i.id}>
             <span className="min-w-0 break-words">{i.short}</span>
-            <a
-              href={i.href}
-              className={`${buttonClass.quiet} shrink-0`}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                e.preventDefault();
-                open(i.href);
-              }}
-            >
-              Go to it ›
-            </a>
+            <span className="ml-auto flex flex-wrap items-center justify-end gap-x-1">
+              <CheckLaterButton item={i} />
+              <a
+                href={i.href}
+                className={`${buttonClass.quiet} shrink-0`}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                  e.preventDefault();
+                  open(i.href);
+                }}
+              >
+                Go to it ›
+              </a>
+            </span>
           </li>
         ))}
       </ul>

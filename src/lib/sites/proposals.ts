@@ -8,9 +8,14 @@
  * - A field that holds a different value, confirmed or not, is never
  *   overwritten: the difference waits for the user to Accept or Reject it
  *   ("pending"). Accepting writes the researched value, still unconfirmed.
- * - Nothing is confirmed automatically, with two exceptions: the low and
- *   mid-rise screen's "Outside", and a Confirmed rule-pack value whose
- *   sub-area was read from the LEP's map (pathway engine P2, pack-proposals.ts).
+ * - Confirmed automatically (D1, owner 27 Dec 2026): what the Planning Portal
+ *   and the cadastre are the authority for: zone, council, Lot/DP, the Lot
+ *   Size Map, and the mapped height, FSR and lot size, unless the map flags
+ *   another clause that may change the number. A site value they agree with is
+ *   confirmed too. Also the low and mid-rise screen's "Outside", and a
+ *   Confirmed rule-pack value whose sub-area was read from the LEP's map
+ *   (pathway engine P2, pack-proposals.ts). Everything else, and all research,
+ *   arrives unconfirmed.
  */
 import { addressPointSource } from "./location.ts";
 import { SITE_TYPE_TEXT } from "../planning/boundaries.ts";
@@ -19,6 +24,7 @@ import type { Interpreted } from "../planning/interpret.ts";
 import type { PlanningLookup } from "../planning/lookup.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
+import { isPolicyItem } from "./certificate-policy.ts";
 import { readChecks, readControls } from "./engine-request.ts";
 import { AUTHORITY_RANK, AUTHORITY_TEXT, certificateSource, columnAuthority, readFacts, settled, writeFacts, LMR_TEXT, type Authority, type FactKey, type Facts } from "./facts.ts";
 import { checkText } from "./format.ts";
@@ -51,7 +57,7 @@ export type Proposal = {
   hold?: boolean;
   /** How much weight the source carries (pathway engine P1); absent = as before (map or cadastre). */
   authority?: Authority;
-  /** Arrives already confirmed (the low and mid-rise screen's "Outside", and Confirmed rule-pack values). */
+  /** Arrives already confirmed: see the rules at the top. */
   confirmed?: boolean;
   /** The rule pack it came from (P2). */
   pack?: string;
@@ -85,7 +91,7 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
     });
   }
   if (lookup.lot?.status === "found" && lookup.lot.lotDp) {
-    add({ field: "lotDp", label: "Lot / DP", value: lookup.lot.lotDp, display: lookup.lot.lotDp, source: `NSW cadastre (Spatial Services), ${on}`, sourceUrl: lookup.lot.url });
+    add({ field: "lotDp", label: "Lot / DP", value: lookup.lot.lotDp, display: lookup.lot.lotDp, source: `NSW cadastre (Spatial Services), ${on}`, sourceUrl: lookup.lot.url, confirmed: true });
   }
   const prop = lookup.property;
   if (prop?.status === "found" && prop.areaM2) {
@@ -133,7 +139,7 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
     add({ field: `${FACT_FIELD}localProvisions`, label: "Clause Application area", value: found.localProvisions.value, display: found.localProvisions.value, source: `${found.localProvisions.source}, ${on}`, sourceUrl: found.localProvisions.sourceUrl, authority: "map" });
   }
   if (found.minSub) {
-    add({ field: `${FACT_FIELD}lotSizeMap`, label: "Lot Size Map", value: found.minSub.value, display: `${found.minSub.value.toLocaleString("en-AU")} m²`, source: `${found.minSub.source}, ${on}`, sourceUrl: found.minSub.sourceUrl, authority: "map", note: found.minSub.note });
+    add({ field: `${FACT_FIELD}lotSizeMap`, label: "Lot Size Map", value: found.minSub.value, display: `${found.minSub.value.toLocaleString("en-AU")} m²`, source: `${found.minSub.source}, ${on}`, sourceUrl: found.minSub.sourceUrl, authority: "map", note: found.minSub.note, ...(found.minSub.note ? {} : { confirmed: true }) });
   }
   const screen = lookup.lmr?.screen;
   if (screen && screen.state !== "unread") {
@@ -149,8 +155,8 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
       ...(screen.state === "outside" ? { confirmed: true } : {}),
     });
   }
-  if (found.council) add({ field: "council", label: "Council / LEP", value: found.council.value, display: found.council.value, source: `${found.council.source}, ${on}`, sourceUrl: found.council.sourceUrl });
-  if (found.zone) add({ field: "zone", label: "Zoning", value: found.zone.value, display: found.zone.value, source: `${found.zone.source}, ${on}`, sourceUrl: found.zone.sourceUrl });
+  if (found.council) add({ field: "council", label: "Council / LEP", value: found.council.value, display: found.council.value, source: `${found.council.source}, ${on}`, sourceUrl: found.council.sourceUrl, confirmed: true });
+  if (found.zone) add({ field: "zone", label: "Zoning", value: found.zone.value, display: found.zone.value, source: `${found.zone.source}, ${on}`, sourceUrl: found.zone.sourceUrl, confirmed: true });
   // One value per control: where a rule pack sets one, it stands in for the map's.
   const fromPack = packValues(found, bundle, prop?.status === "found" ? prop.areaM2 : null, sydneyDay(new Date(lookup.checkedAt))).filter((v) => usable(v.control));
   for (const v of fromPack) {
@@ -177,6 +183,8 @@ export function planningProposals(lookup: PlanningLookup, found: Interpreted, bu
       source: `${v.source}, ${on}`,
       sourceUrl: v.sourceUrl,
       note: v.note,
+      // "Another clause may change the value": a person has to look (owner, 27 Dec 2026).
+      ...(v.note ? {} : { confirmed: true }),
     });
   }
   for (const c of found.checklist) {
@@ -243,7 +251,9 @@ function currentOf(site: SiteRow, p: Proposal): Current {
     // An Issue stays an Issue: a finding only adds to its note, so one already there is nothing new.
     const [mine, theirs] = [undated(n), undated(q.n)];
     const same = mine === theirs ? s === q.s || s === "Issue" : s === "Issue" && !!theirs && mine.includes(theirs);
-    return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": "), settled: settled(readFieldMeta(site.field_meta).checks[p.field.slice(6)]?.authority ?? null, p.authority ?? "map") };
+    // A certificate's "no policy restriction" doesn't settle what the map shows (D1).
+    const overcleared = isPolicyItem(p.field.slice(6)) && s === "Clear / complies" && !!q.s;
+    return { empty: !s && !n, same, display: [checkText(c), n].filter(Boolean).join(": "), settled: !overcleared && settled(readFieldMeta(site.field_meta).checks[p.field.slice(6)]?.authority ?? null, p.authority ?? "map") };
   }
   const c = readControls(site.controls)[p.field as ControlKey];
   const v = c?.value ?? null;
@@ -252,9 +262,16 @@ function currentOf(site: SiteRow, p: Proposal): Current {
   return { empty: v === null, same: v !== null && v === p.value, display: v === null ? "" : String(v), settled: v !== null && certificateSource(c?.source) };
 }
 
+/** The site holds this value but nobody has confirmed it. */
+function unticked(site: SiteRow, field: string): boolean {
+  if (field.startsWith(FACT_FIELD)) return readFacts(site.facts)[field.slice(FACT_FIELD.length) as FactKey]?.accepted === false;
+  if (field === "zone" || field === "council" || field === "lotDp") return readFieldMeta(site.field_meta).fields[field]?.accepted === false;
+  return readControls(site.controls)[field as ControlKey]?.accepted === false;
+}
+
 /** Writes one proposal's value into a site patch (unconfirmed unless it arrives confirmed, with its source). */
 function write(site: SiteRow, meta: FieldMeta, patch: Record<string, unknown>, p: Proposal, runId: string, at: string): SiteRow {
-  const m: MetaEntry = { source: p.source, sourceUrl: p.sourceUrl, accepted: false, runId, at };
+  const m: MetaEntry = { source: p.source, sourceUrl: p.sourceUrl, accepted: p.confirmed === true, runId, at };
   const set = (k: string, v: unknown) => {
     patch[k] = v;
     site = { ...site, [k]: v };
@@ -318,7 +335,11 @@ export function planFill(site: SiteRow, proposals: Proposal[], runId: string, at
       s = write(s, meta, patch, p, runId, at);
       return { ...p, outcome: "filled" };
     }
-    if (c.same) return { ...p, outcome: "same" };
+    if (c.same) {
+      // The official source agrees with a value nobody had ticked: that confirms it.
+      if (p.confirmed && !p.pack && !p.hold && unticked(s, p.field)) s = write(s, meta, patch, p, runId, at);
+      return { ...p, outcome: "same" };
+    }
     if (c.settled) return { ...p, outcome: "outranked", current: c.display };
     return { ...p, outcome: "pending", current: c.display };
   });

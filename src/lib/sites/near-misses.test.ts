@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Json } from "./types.ts";
-import { bedDifference, distanceText, nearMissRow, openNearMisses, parseNearMissAdd, priceEnteredByHand, productSpec, readNearMisses, type NearMissView } from "./near-misses.ts";
+import { bedDifference, distanceText, nearMissKey, nearMissRow, openNearMisses, parseNearMissAdd, priceEnteredByHand, productSpec, readNearMisses, splitNearMisses, type NearMissView } from "./near-misses.ts";
 
 const TODAY = "2026-12-19";
 const RUN = "11111111-1111-4111-8111-111111111111";
@@ -112,5 +112,23 @@ describe("nearMissRow", () => {
     expect(priceEnteredByHand(row.field_sources)).toBe(true);
     expect(priceEnteredByHand({})).toBe(false);
     expect(nearMissRow(nm, add, { addressKey: "k", distanceM: null, distanceBasis: "address" }, { orgId: "o", siteId: "s", userId: "u", at: "t" }).distance_basis).toBeNull();
+  });
+});
+
+describe("ignoring a near miss (D1)", () => {
+  const list = readNearMisses(stored);
+  it("moves it to Ignored, whatever run finds the same property again, and only on this site", () => {
+    const site = { id: "s1", ignored_near_misses: [nearMissKey("s1", "37B Earlwood Avenue, Earlwood")] };
+    const s = splitNearMisses(site, list, []);
+    expect([s.ignored.map((x) => x.index), s.shown.map((x) => x.index)]).toEqual([[0], [1]]);
+    expect(splitNearMisses({ ...site, id: "s2" }, list, []).ignored).toEqual([]);
+    expect(splitNearMisses({ id: "s1" }, list, []).shown).toHaveLength(2);
+  });
+  it("never stores the address: Viewers can read the site", () => {
+    expect(nearMissKey("s1", "37B Earlwood Ave, Earlwood")).toMatch(/^[0-9a-z]+$/);
+  });
+  it("one already in Sales is on neither list", () => {
+    const s = splitNearMisses({ id: "s1", ignored_near_misses: [nearMissKey("s1", list[0].address)] }, list, [{ address: "37B Earlwood Ave, Earlwood" }]);
+    expect([...s.shown, ...s.ignored].map((x) => x.index)).toEqual([1]);
   });
 });

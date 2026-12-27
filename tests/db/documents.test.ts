@@ -11,7 +11,7 @@ import { replayFetch } from "@/lib/planning/test-fetch";
 import { deleteSite, FILES_LEFT, listSitesForAdmin } from "@/lib/sites/delete";
 import { oldFiles } from "@/lib/sites/document-files";
 import { reviewOf, startingDecisions, type StepDocument } from "@/lib/sites/document-review";
-import { applyReview, CONFIRM_PROPERTY, deleteDocument, executeRead, finishUpload, NO_FILE, openDocument, previewApply, READING, startRead, startUpload } from "@/lib/sites/document-run";
+import { applyReview, CONFIRM_PROPERTY, deleteDocument, executeRead, finishUpload, NO_FILE, openDocument, READING, startRead, startUpload, undoReview } from "@/lib/sites/document-run";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
@@ -158,14 +158,7 @@ describe("reading", () => {
 });
 
 describe("review and apply", () => {
-  it("the preview writes nothing and gives both sets of figures", async () => {
-    const before = [await row(site), await runRow(run)];
-    const p = await previewApply(db(), me(), site, await token(site), run, await request(site, run));
-    expect(p).toMatchObject({ ok: true, before: expect.objectContaining({ pathway: null }), after: expect.any(Object) });
-    expect([await row(site), await runRow(run)]).toEqual(before);
-  });
-
-  it("refused: other people, an older page, a missing decision", async () => {
+  it("refused: other people, an older page, a decision sent for nothing", async () => {
     const before = await row(site);
     const q = await request(site, run);
     for (const [u, role] of others()) {
@@ -174,8 +167,31 @@ describe("review and apply", () => {
       expect((await applyReview(u.client, actor(u, "admin"), site, t, run, q)).ok).toBe(false);
     }
     expect(await applyReview(db(), me(), site, "old", run, q)).toEqual({ ok: false, error: CONFLICT });
-    expect(await applyReview(db(), me(), site, await token(site), run, { decisions: {} })).toMatchObject({ ok: false, errors: expect.arrayContaining([expect.stringContaining("accept or reject")]) });
+    expect(await applyReview(db(), me(), site, await token(site), run, { decisions: {} })).toEqual({ ok: false, error: "Accept or reject a finding first." });
     expect(await row(site)).toEqual(before);
+  });
+
+  it("one row saves at once with its figures, and Undo puts the site back (D1)", async () => {
+    const before = await row(site);
+    const all = (await request(site, run)) as { decisions: Record<string, unknown> };
+    const one = { decisions: { "value:zone": all.decisions["value:zone"] } };
+    expect(await applyReview(db(), me(), site, await token(site), run, one)).toEqual({ ok: true });
+    expect((await row(site)).zone).toBe("R2 Low Density Residential");
+    const review = (await runRow(run)).step_document!.review as { left: number; items: { id: string; figures: { before: unknown; after: unknown } }[] };
+    expect(review.items.map((i) => i.id)).toEqual(["value:zone"]);
+    expect(review.items[0].figures).toEqual({ before: expect.any(Object), after: expect.any(Object) });
+    expect(review.left).toBe(Object.keys(all.decisions).length - 1);
+    expect((await currencyOf(w.admin, [site])).get(site)).toEqual({ results: true, list: true });
+    // Only the site's editors may undo, and only from the current page.
+    for (const [u, role] of others()) {
+      const t = versionToken((await loadSiteBundle(u.client, site, { includeResearch: false }))!);
+      expect(await undoReview(u.client, actor(u, role), site, t, run, "value:zone")).toEqual({ ok: false, error: NOT_ALLOWED });
+    }
+    expect(await undoReview(db(), me(), site, "old", run, "value:zone")).toEqual({ ok: false, error: CONFLICT });
+    expect(await undoReview(db(), me(), site, await token(site), run, "value:zone")).toEqual({ ok: true });
+    const after = await row(site);
+    expect([after.zone, (after.field_meta as { zone?: unknown }).zone]).toEqual([before.zone, (before.field_meta as { zone?: unknown }).zone]);
+    expect((await runRow(run)).step_document!.review).toMatchObject({ items: [], left: Object.keys(all.decisions).length });
   });
 
   it("applies once, confirmed and sourced, and recalculates", async () => {
@@ -189,7 +205,7 @@ describe("review and apply", () => {
     });
     expect((await runRow(run)).step_document!.review).toMatchObject({ by: w.users.aAnalyst1.id });
     expect((await currencyOf(w.admin, [site])).get(site)).toEqual({ results: true, list: true });
-    expect(await applyReview(db(), me(), site, await token(site), run, { decisions: {} })).toMatchObject({ ok: false, error: expect.stringContaining("already been reviewed") });
+    expect(await applyReview(db(), me(), site, await token(site), run, { decisions: { "value:zone": { accept: true } } })).toMatchObject({ ok: false, error: expect.stringContaining("already") });
   });
 
   it("a planning lookup afterwards doesn't replace what the certificate said", async () => {

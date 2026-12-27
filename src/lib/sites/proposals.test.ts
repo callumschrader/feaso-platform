@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../planning/interpret";
 import { lookUpPlanning } from "../planning/lookup";
-import { replayFetch } from "../planning/test-fetch";
+import { FIXTURES, replayFetch } from "../planning/test-fetch";
 import { readFacts } from "./facts";
 import { readFieldMeta } from "./field-meta";
 import { acceptPatch, planFill, planningProposals, readProposals, type Proposal } from "./proposals";
@@ -47,16 +47,17 @@ describe("planningProposals", () => {
 });
 
 describe("planFill", () => {
-  it("fills every empty field with its source, unconfirmed unless it's a confirmed rule-pack value", async () => {
+  it("fills every empty field with its source: the Portal's and cadastre's own values confirmed, the rest not (D1)", async () => {
     const site = blankSite();
     const { patch, proposals } = planFill(site, await earlwoodProposals(), "run-1", AT);
     expect(proposals.every((x) => x.outcome === "filled")).toBe(true);
     expect(patch).toMatchObject({ zone: "R2 Low Density Residential", council: "Canterbury-Bankstown LEP 2023", lot_dp: "Lot 15 DP 13843", site_area_accepted: false });
     expect(patch!.site_area_m2).toBeGreaterThan(600);
-    expect((patch!.controls as Record<string, { value: number; accepted: boolean }>).maxHt).toMatchObject({ value: 8.5, accepted: false });
+    expect((patch!.controls as Record<string, { value: number; accepted: boolean }>).maxHt).toMatchObject({ value: 8.5, accepted: true });
     expect((patch!.controls as Record<string, unknown>).minLot).toMatchObject({ value: 600, accepted: true, source: expect.stringContaining("rule pack CB-Area2") });
     const meta = readFieldMeta(patch!.field_meta as never);
-    expect(meta.fields.zone).toMatchObject({ accepted: false, runId: "run-1", at: AT });
+    expect(meta.fields.zone).toMatchObject({ accepted: true, runId: "run-1", at: AT });
+    expect([meta.fields.council?.accepted, meta.fields.lotDp?.accepted]).toEqual([true, true]);
     expect(meta.fields.location?.accepted).toBe(false);
     expect(meta.checks["Acid sulfate soils"].accepted).toBe(false);
     expect((patch!.checks as Record<string, { s: string }>)["Acid sulfate soils"].s).toBe("Needs review");
@@ -81,6 +82,27 @@ describe("planFill", () => {
     expect(patch).not.toHaveProperty("zone");
     expect((patch!.controls as Record<string, unknown>).maxHt).toEqual({ value: 9, source: "Survey of LEP", accepted: true });
     expect((patch!.checks as Record<string, unknown>)["Flood planning area"]).toEqual({ s: "Clear / complies", n: "s10.7 says no" });
+  });
+
+  it("stays unconfirmed where the map flags another clause that may change the number (owner, 27 Dec 2026)", async () => {
+    const l = await lookUpPlanning(replayFetch(["marrickville"]), FIXTURES.marrickville.address, { now: new Date(AT), backoffMs: 0, attempts: 1 });
+    const p = planningProposals(l, interpret(l.layers, "2026-12-07"), benchmarkBundle(0));
+    for (const x of p.filter((q) => ["maxFSR", "maxHt", "minSub", "fact:lotSizeMap"].includes(q.field) && !q.pack)) expect([x.field, x.confirmed === true]).toEqual([x.field, !x.note]);
+    const found = interpret(l.layers, "2026-12-07");
+    const flagged = planningProposals(l, { ...found, maxHt: { ...found.maxHt!, note: "Also mapped here: Clause 6.1. A clause may change the value: check it." } }, benchmarkBundle(0)).find((x) => x.field === "maxHt")!;
+    expect(flagged.confirmed).toBeUndefined();
+  });
+
+  it("confirms a value nobody had ticked when the Portal agrees, and never touches research that's on hold", async () => {
+    const zone = { source: "Agent", sourceUrl: null, accepted: false, runId: null, at: null };
+    const site = { ...blankSite(), zone: "R2 Low Density Residential", field_meta: { zone }, controls: { maxHt: { value: 8.5, source: "Agent", accepted: false } } } as unknown as SiteRow;
+    const ps = await earlwoodProposals();
+    const { patch, proposals } = planFill(site, ps, "run-1", AT);
+    expect(proposals.find((x) => x.field === "zone")!.outcome).toBe("same");
+    expect(readFieldMeta(patch!.field_meta as never).fields.zone).toMatchObject({ accepted: true, source: expect.stringContaining("NSW Planning Portal") });
+    expect((patch!.controls as Record<string, unknown>).maxHt).toMatchObject({ value: 8.5, accepted: true, source: expect.stringContaining("NSW Planning Portal") });
+    const held = planFill(site, ps.filter((x) => x.field === "zone").map((x) => ({ ...x, hold: true })), "run-1", AT);
+    expect([held.patch, held.proposals[0].outcome]).toEqual([null, "pending"]);
   });
 
   it("writes nothing when every value is already there", async () => {

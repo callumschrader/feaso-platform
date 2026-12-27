@@ -145,8 +145,8 @@ describe("into the site", () => {
     const { patch } = planFill(b.site, ps, "run", AT);
     const c = patch!.controls as Record<string, { value: number; source: string; accepted: boolean }>;
     expect(c.minSub).toEqual({ value: 300, source: "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026", accepted: true });
-    expect(c.maxHt.accepted).toBe(false); // the map's own values still arrive unconfirmed
-    expect((patch!.facts as Record<string, { value: unknown; accepted: boolean }>).lotSizeMap).toMatchObject({ value: 460, accepted: false });
+    expect(c.maxHt.accepted).toBe(true); // the Planning Portal is the authority for its own maps (D1)
+    expect((patch!.facts as Record<string, { value: unknown; accepted: boolean }>).lotSizeMap).toMatchObject({ value: 460, accepted: true });
     expect(ps.some((p) => p.field === "permissibility")).toBe(false);
     expect(ps.find((p) => p.field === "minSub")!.note).toMatch(/Lot Size Map shows 460 m²/);
   });

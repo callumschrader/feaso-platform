@@ -585,6 +585,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
         expect(text(sales.body)).toContain("37B Pagetest Ave, Testville");
         expect(text(sales.body)).toContain("Price not published");
         expect(text(sales.body)).toContain("Add as sale…");
+        expect(sales.body).toContain('data-testid="near-miss-ignore"');
         const research = await get(`/sites/${w.a.sharedSite}/research`, cookie);
         expect(research.body).toContain('data-testid="research-near-misses"');
         expect(research.body).toContain(`/sites/${w.a.sharedSite}/full/sales#near-misses`);

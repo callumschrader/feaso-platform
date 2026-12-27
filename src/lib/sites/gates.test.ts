@@ -171,13 +171,13 @@ describe("the quick gate", () => {
   it("open items say what's left and link to it", async () => {
     const b = await earlwood();
     b.planning = null;
-    b.site = { ...b.site, permissibility: "Check" };
+    b.site = { ...b.site, permissibility: "Check", field_meta: { ...(b.site.field_meta as object), zone: { source: "Agent", sourceUrl: null, accepted: false, runId: null, at: null } } };
     const g = gatesOf(b);
     expect(item(g, "quick", "quick.lookup")).toMatchObject({ state: "open", detail: "Planning lookup not run yet", href: `/sites/${b.site.id}/research#planning` });
     // The benchmark scenario is in full mode: fields link to Site and planning.
     expect(item(g, "quick", "quick.areaFrontage")).toMatchObject({ state: "open", href: `/sites/${b.site.id}/full/site#field-siteArea` });
     expect(item(g, "quick", "quick.areaFrontage").detail).toMatch(/^Site area 624 m²: .* \(and 1 more\)$/);
-    // The zone came from the lookup unconfirmed: the next gate holds that, so only permissibility is listed.
+    // An unconfirmed zone is held by the next gate, so only permissibility is listed.
     expect(item(g, "quick", "quick.zone").items.map((i) => i.id)).toEqual(["gaps:permissibility"]);
     expect(item(g, "full", "full.unconfirmed").items.map((i) => i.id)).toContain("unconfirmed:zone");
     b.site = { ...b.site, field_meta: {} };
