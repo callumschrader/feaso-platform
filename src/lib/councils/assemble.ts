@@ -26,6 +26,7 @@ function split(uses: readonly Use[]): Use[][] {
   return dual.length === 1 && rest.length ? [dual, rest] : [[...uses]];
 }
 
+const cap = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
 const has = (uses: readonly Use[], ...of: Use[]) => of.some((u) => uses.includes(u));
 
 function toRules(c: Candidate, today: string): Omit<DraftRule, "id">[] {
@@ -47,7 +48,7 @@ function toRules(c: Candidate, today: string): Omit<DraftRule, "id">[] {
       kind: c.doc === "lep" ? "standard" : "dcp",
       clause: c.clause,
       instrument: c.instrument,
-      source: `${c.instrument}${page ? `, page ${page}` : ""}`,
+      source: `${c.instrument}${page ? `, page ${page}` : ""}${c.reviewed ? `, ${c.reviewed}` : ""}`,
       ...(page ? { page } : {}),
       checked: today,
       status: passes(c) ? "Confirmed" : "VERIFY",
@@ -77,7 +78,7 @@ export function assembleDraft(found: ReturnType<typeof combine>, info: DraftInfo
   const permission = (use: Use): Permission => {
     const p = found.permissions.find((x) => x.use === use);
     return p
-      ? { value: p.value, clause: p.clause, status: passes(p) ? "Confirmed" : "VERIFY", ...(p.flags.length ? { note: p.flags.join(". ") } : {}) }
+      ? { value: p.value, clause: p.clause, status: passes(p) ? "Confirmed" : "VERIFY", ...(p.flags.length || p.reviewed ? { note: [...p.flags, ...(p.reviewed ? [cap(p.reviewed)] : [])].join(". ") } : {}) }
       : { value: "Check", clause: `Land Use Table, Zone ${info.zone}`, status: "VERIFY", note: "The Land Use Table hasn't been read." };
   };
   const [attached, detached] = [permission("dual_attached"), permission("dual_detached")];
@@ -102,7 +103,7 @@ export function assembleDraft(found: ReturnType<typeof combine>, info: DraftInfo
     ...(l.bands ? { percentOfCost: l.bands } : {}),
     status: passes(l) ? "Confirmed" : "VERIFY",
     checked: info.today,
-    note: [`${l.instrument} ${l.clause}`.trim(), l.applies].filter(Boolean).join(": "),
+    note: [[`${l.instrument} ${l.clause}`.trim(), l.applies].filter(Boolean).join(": "), l.reviewed ? cap(l.reviewed) : null].filter(Boolean).join(". "),
   }));
   const gaps = SLOTS.flatMap((s) => {
     const uses = USES.filter((u) => !found.rules.some((r) => r.slot === s.key && r.uses.includes(u)) && !found.none.some((n) => n.slot === s.key && n.uses.includes(u)));

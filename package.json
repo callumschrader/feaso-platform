@@ -21,6 +21,7 @@
     "live:claude": "node scripts/live-claude.mts",
     "live:document": "node scripts/live-document.mts",
     "live:council": "node scripts/live-council.mts",
+    "live:council-draft": "node scripts/live-council-draft.mts",
     "seed:precedents": "node scripts/seed-precedents.mts"
   },
   "dependencies": {

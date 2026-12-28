@@ -1,5 +1,17 @@
 # Changelog
 
+## Package D5c: add or update a council (28 Dec 2026, branch `package-d5c-council-drafts`)
+
+Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for Admins with 2FA. Nothing can be published yet (D5d), and no site, verdict or saved result changes. Migration `20261228120000_d5_council_drafts`: staging only so far. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation.
+- **Drafts:** a new council, or an update of a council that has a pack. Saved as they go, and several can be open. The LEP's name and the map area labels come from the free planning lookup at a test address, never typed.
+- **Find the documents** (new council): one Claude web search returns a checklist of what to download (LEP, DCP and its chapters, contributions plan), with links, dates, and a warning if a plan is being replaced. A link the search never saw is left out. No rule comes from it. The most it should cost is shown first and held against the month's budget.
+- **Upload:** several PDFs at once, to a private bucket. The document's own text (free) suggests the pages to read; the Admin confirms or changes them, sees the page count and cost, then reads. One read at a time for each draft.
+- **Review, exceptions only.** Acting on one is the check (owner, 28 Dec 2026): Accept, Edit and Dismiss as a false alarm (with a reason) all make the rule Confirmed, with the reviewer's name and date in its source. Reject leaves it out, and needs a reason only if it replaces a rule in the current pack. Each can be undone. Something new about a rule opens it again.
+- **An accepted condition stays with its rule:** Confirmed, but shown for information. Clearing the condition with Edit makes sites tested on it.
+- **Updates** show what's changed, added, removed, and in the current pack but not found (keep or remove). A rule nobody looked for is carried over unchanged.
+- **Ready to publish:** counts of confirmed rules and open exceptions, and what's still to do.
+- **Spend:** a new kind, "Council documents", under the same monthly cap and in the usage report.
+
 ## Inner West: old Marrickville DCP rules unconfirmed (27 Dec 2026, branch `iw-dcp-superseded`)
 
 Approved by the owner 27 Dec 2026 as an interim change. The new Inner West DCP takes effect on 1 Jan 2027; applications lodged before then stay under the old one. No migration, no `ENGINE_VERSION` or `LIST_VERSION` bump, no recalculation.

@@ -142,6 +142,291 @@ export type Database = {
           },
         ]
       }
+      council_documents: {
+        Row: {
+          created_at: string
+          draft_id: string
+          file_deleted_at: string | null
+          id: string
+          org_id: string
+          page_count: number | null
+          parts: NonNullable<Json>
+          scanned_pages: number[]
+          sha256: string | null
+          size_bytes: number
+          status: string
+          storage_path: string
+          title: string
+          type: string
+          updated_at: string
+          uploaded_by: string | null
+          url: string | null
+          version_label: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          draft_id: string
+          file_deleted_at?: string | null
+          id?: string
+          org_id: string
+          page_count?: number | null
+          parts?: NonNullable<Json>
+          scanned_pages?: number[]
+          sha256?: string | null
+          size_bytes: number
+          status?: string
+          storage_path: string
+          title: string
+          type: string
+          updated_at?: string
+          uploaded_by?: string | null
+          url?: string | null
+          version_label?: string | null
+        }
+        Update: {
+          created_at?: string
+          draft_id?: string
+          file_deleted_at?: string | null
+          id?: string
+          org_id?: string
+          page_count?: number | null
+          parts?: NonNullable<Json>
+          scanned_pages?: number[]
+          sha256?: string | null
+          size_bytes?: number
+          status?: string
+          storage_path?: string
+          title?: string
+          type?: string
+          updated_at?: string
+          uploaded_by?: string | null
+          url?: string | null
+          version_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "council_documents_draft_id_org_id_fkey"
+            columns: ["draft_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "council_drafts"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
+      council_drafts: {
+        Row: {
+          area_method: string
+          areas: NonNullable<Json>
+          base_pack_id: string | null
+          base_version: number | null
+          council: string
+          created_at: string
+          created_by: string | null
+          decisions: NonNullable<Json>
+          id: string
+          lep: string | null
+          org_id: string
+          published_version: number | null
+          status: string
+          test_addresses: NonNullable<Json>
+          updated_at: string
+          zone: string
+        }
+        ComputedFields: never
+        Insert: {
+          area_method?: string
+          areas?: NonNullable<Json>
+          base_pack_id?: string | null
+          base_version?: number | null
+          council: string
+          created_at?: string
+          created_by?: string | null
+          decisions?: NonNullable<Json>
+          id?: string
+          lep?: string | null
+          org_id: string
+          published_version?: number | null
+          status?: string
+          test_addresses?: NonNullable<Json>
+          updated_at?: string
+          zone?: string
+        }
+        Update: {
+          area_method?: string
+          areas?: NonNullable<Json>
+          base_pack_id?: string | null
+          base_version?: number | null
+          council?: string
+          created_at?: string
+          created_by?: string | null
+          decisions?: NonNullable<Json>
+          id?: string
+          lep?: string | null
+          org_id?: string
+          published_version?: number | null
+          status?: string
+          test_addresses?: NonNullable<Json>
+          updated_at?: string
+          zone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "council_drafts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      council_reads: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_id: string
+          draft_id: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          issues: NonNullable<Json>
+          model: string | null
+          org_id: string
+          output: Json | null
+          pages: number[]
+          prompt_version: string
+          status: string
+          updated_at: string
+          usage_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_id: string
+          draft_id: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          issues?: NonNullable<Json>
+          model?: string | null
+          org_id: string
+          output?: Json | null
+          pages: number[]
+          prompt_version: string
+          status?: string
+          updated_at?: string
+          usage_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_id?: string
+          draft_id?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          issues?: NonNullable<Json>
+          model?: string | null
+          org_id?: string
+          output?: Json | null
+          pages?: number[]
+          prompt_version?: string
+          status?: string
+          updated_at?: string
+          usage_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "council_reads_document_id_draft_id_fkey"
+            columns: ["document_id", "draft_id"]
+            isOneToOne: false
+            referencedRelation: "council_documents"
+            referencedColumns: ["id", "draft_id"]
+          },
+          {
+            foreignKeyName: "council_reads_draft_id_org_id_fkey"
+            columns: ["draft_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "council_drafts"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "council_reads_usage_id_fkey"
+            columns: ["usage_id"]
+            isOneToOne: false
+            referencedRelation: "api_usage"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      council_searches: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          draft_id: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          issues: NonNullable<Json>
+          model: string | null
+          org_id: string
+          prompt_version: string
+          result: Json | null
+          status: string
+          updated_at: string
+          usage_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          draft_id: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          issues?: NonNullable<Json>
+          model?: string | null
+          org_id: string
+          prompt_version: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          usage_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          draft_id?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          issues?: NonNullable<Json>
+          model?: string | null
+          org_id?: string
+          prompt_version?: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          usage_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "council_searches_draft_id_org_id_fkey"
+            columns: ["draft_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "council_drafts"
+            referencedColumns: ["id", "org_id"]
+          },
+          {
+            foreignKeyName: "council_searches_usage_id_fkey"
+            columns: ["usage_id"]
+            isOneToOne: false
+            referencedRelation: "api_usage"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lender_terms: {
         Row: {
           applied: Json | null

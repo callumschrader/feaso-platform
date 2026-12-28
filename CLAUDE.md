@@ -58,7 +58,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
-│  ├─ app/                   App Router routes (admin/: users, sites (delete), settings and spend, with the Users | Sites | Settings | Spend menu)
+│  ├─ app/                   App Router routes (admin/: users, sites (delete), councils (D5c), settings and spend, with the Users | Sites | Councils | Settings | Spend menu)
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
 │  │  ├─ login/              password + sign-in link (public)
@@ -92,7 +92,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      prompt (DOCUMENT_PROMPT_VERSION), call, units, validate, money (C2a: quotes, term sheets, reports), services (D4: BYDA responses), render (D4: plan pages as images);
 │     │                      test-documents.ts (made-up answers)
 │     ├─ councils/           Reading a council's LEP, DCP and contributions plan into a draft rule pack (D5a). Pure + tested: slots (what to look for),
-│     │                      prompt (COUNCIL_PROMPT_VERSION), read, text (quote and Land Use Table checks), rows (figure in its own row), validate, review (exceptions), assemble, compare, seeded (planted errors); test-councils.ts, test-answers.ts
+│     │                      prompt (COUNCIL_PROMPT_VERSION), read, text (quote and Land Use Table checks), rows (figure in its own row), validate, review (exceptions), assemble, compare, seeded (planted errors); parts (pages to read), finder (what to download), draft, changes (D5c); draft-run.ts (tested against staging); test-councils.ts, test-answers.ts, test-documents.ts
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -342,6 +342,18 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **A difference from a hand-built pack is settled against the page.** Never change a hand-built pack without the owner's approval.
 - `noVariation` on an LEP standard makes any miss No-go. Topic `land` is information only.
 
+## Council drafts (Package D5c)
+
+- **Admin → Councils**, Admins with 2FA only (`requireAdmin()`, and RLS). A draft never touches a site or a pack; publishing is D5d.
+- **Acting on an exception is the check** (owner, 28 Dec 2026): accept, edit, dismiss (reason) and typed-in rules are Confirmed, with who and when in the source. Never make a reviewed rule VERIFY. Reject needs a reason only if it replaces a rule in the current pack.
+- **`workOut` (`draft.ts`) is the only place** the items, pack, changes, problems and readiness come from. Only reads and decisions are stored. A decision holds until the item has a flag that wasn't there when it was made.
+- **An accepted condition stays:** shown, never tested, until Edit clears it. A permissibility the two readings disagree on must be chosen.
+- **Updating a pack** keeps its own wiring (`updatedPack`). A rule not found is a person's to keep or remove; one nobody looked for is carried over. Never drop one silently. A new pack's rule ids must map to a slot (`SLOT_OF_ID`, `changes.ts`).
+- **The LEP's name and area labels** come from a test address's lookup, never typed and never from Claude.
+- **`finder.ts`** only lists what to download. A link must be one the search saw; the LEP's only the legislation site. Send only the council's name. Bump `FINDER_PROMPT_VERSION` when the prompt or format changes.
+- **Paid calls** use kind `council` through `begin` / `finish` (`draft-run.ts`), one at a time for each draft, never for more than the cost shown.
+- `/admin/councils/*` needs PDFium's files traced (`next.config.ts`).
+
 ## Services and easements (Package D4)
 
 - **Default allowances** (`default-allowances.ts`, `organisations.defaults.allowances`, Admin → Settings) only pre-fill a choice a person saves. Never hard-code an allowance figure, and never pre-fill where the cost is the decision (`needsCost`: medium flood hazard, a major asset in the site).
@@ -416,6 +428,7 @@ npm run dev                    # http://localhost:3000
 | `npm run live:claude -- --confirm-spend [--record] [--org <uuid>] [--opus-only] [--limit-usd <n>] [--out <folder>]` | **spends money**: live Claude research check on Earlwood (Opus 5.5 then Sonnet 5.5) with the staging key; only with the owner's go-ahead |
 | `npm run live:document -- --confirm-spend [--money \| --flood \| --appraisal \| --byda]` | **spends money**: reads a made-up certificate and contract (or, with `--money`, a quote and term sheet; with `--flood`, a council flood certificate; with `--appraisal`, an appraisal and a valuation; with `--byda`, three BYDA responses) with Claude, using the staging key; only with the owner's go-ahead |
 | `npm run live:council -- --docs <folder> [--council randwick\|canterbury] [--out <folder>] [--confirm-spend \| --compare]` | tests the council document reader against the hand-built packs. Free by default (estimates only); `--compare` reuses saved answers for free; `--confirm-spend` **spends money** (staging key, stops at A$16): only with the owner's go-ahead |
+| `npm run live:council-draft [-- --confirm-spend] [--council "<name>"] [--only reads\|search] [--out <folder>]` | D5c: reads a made-up LEP, DCP and contributions plan (stops at A$1) and runs one "Find the documents" search. Free without `--confirm-spend` (estimates only); with it, **spends money** (staging key): only with the owner's go-ahead |
 | `npm run seed:precedents -- --env <file> --project <ref> [--apply]` | adds the reviewed precedents in `docs/research/precedents/seed.json` to the JAC Projects org, skipping DA numbers on file; dry run unless `--apply`. Apply only with the owner's approval |
 | `npm run live:planning [-- --record]` | manual live check of the planning lookup on the 3 test addresses (calls the NSW services; never part of `npm test`) |
 | `npm run backfill:distances -- --env <file> --project <ref> [--org <uuid>] [--apply]` | places research sales stored with no distance and writes only `distance_m`, `distance_basis` and the address key; dry run unless `--apply`. Production only with the owner's approval |
@@ -439,6 +452,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package D5c (branch `package-d5c-council-drafts`):** migration `20261228120000_d5_council_drafts` is applied to staging (28 Dec 2026, with the owner's approval); production needs approval. No recalculation, backfill or `LIST_VERSION` change. The paid check (`live:council-draft -- --confirm-spend`) hasn't run: it needs the owner's go-ahead.
 - **Inner West DCP (branch `iw-dcp-superseded`):** the pack's three Marrickville DCP 2011 rules are VERIFY and noted as superseded from 1 Jan 2027. Don't confirm them again: replace them from the new DCP, with the owner's approval. No migration and no recalculation.
 - **Package D5a (branch `package-d5-council-onboarding`):** no migration, recalculation or `LIST_VERSION` change. The paid run (`live:council -- --confirm-spend`, Randwick and Canterbury-Bankstown Ch 5.2) ran on 27 Dec 2026 with the owner's go-ahead: A$3.93, no wrong values (`docs/research/council-reader-test/README.md`). Running it again needs the owner's go-ahead. The owner accepted the results the same day. **D5b** (branch `package-d5b-pack-versions`, plan in `docs/plans/package-d5b-pack-versions.md`): migration `20261228090000_d5_rule_pack_versions` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). Before and after on staging: identical. No recalculation or backfill.
 - **Package D4 (branch `package-d4-services`):** migration `20261227220000_d4_services` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). `LIST_VERSION` 8; no recalculation or backfill. The paid check (`live:document -- --confirm-spend --byda`, stops at A$3) ran on 27 Dec 2026 with the owner's go-ahead: A$0.29, 14 of 14 facts right on made-up plans, no personal details back. Running it again needs the owner's go-ahead.

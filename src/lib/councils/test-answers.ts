@@ -31,3 +31,26 @@ export const LEP_ANSWER = {
   elsewhere: [],
   unreadable: [],
 };
+
+const C1 = "https://www.madeup.nsw.gov.au/files/dcp-c1.pdf";
+/** What "Find the documents" might answer; the parking link was never seen by the search. */
+export const FINDER_ANSWER = {
+  documents: [
+    { need: "residential", title: "Madeup DCP 2021 C1 Low density", sections: "Part C1, sections 2 to 4", url: C1, sourceUrl: "https://www.madeup.nsw.gov.au/dcp", date: "1 May 2026", note: null },
+    { need: "lep", title: "Madeup Local Environmental Plan 2020", sections: null, url: "https://legislation.nsw.gov.au/view/html/inforce/current/epi-2020-9999", sourceUrl: null, date: null, note: null },
+    { need: "dcp", title: "Madeup DCP 2021", sections: null, url: "https://www.madeup.nsw.gov.au/dcp", sourceUrl: "https://www.madeup.nsw.gov.au/dcp", date: "1 May 2026", note: null },
+    { need: "parking", title: "Madeup DCP 2021 C2 Parking", sections: null, url: "https://www.madeup.nsw.gov.au/files/guessed.pdf", sourceUrl: null, date: null, note: null },
+  ],
+  replacing: [{ what: "Madeup DCP 2021, by Madeup DCP 2026", status: "Adopted, not yet in force", date: "1 March 2027", sourceUrl: "https://www.madeup.nsw.gov.au/dcp" }],
+};
+export const FINDER_MESSAGE = {
+  model: "claude-opus-5-6",
+  stop_reason: "end_turn",
+  content: [
+    { type: "web_search_tool_result", tool_use_id: "s1", content: [{ type: "web_search_result", url: "https://legislation.nsw.gov.au/view/html/inforce/current/epi-2020-9999", title: "Madeup LEP 2020" }, { type: "web_search_result", url: "https://planner.example.com/dcp", title: "Madeup DCP" }] },
+    // The PDF is only a link printed on the council's page.
+    { type: "web_fetch_tool_result", tool_use_id: "f1", content: { type: "web_fetch_result", url: "https://www.madeup.nsw.gov.au/dcp", content: { type: "document", title: "Development controls", source: { type: "text", media_type: "text/plain", data: `Part C1 [Low density](${C1}). The new DCP starts on 1 March 2027.` } } } },
+    { type: "text", text: JSON.stringify(FINDER_ANSWER) },
+  ] as Record<string, unknown>[],
+  usage: { input_tokens: 20_000, output_tokens: 2_000, server_tool_use: { web_search_requests: 4, web_fetch_requests: 2 } },
+};

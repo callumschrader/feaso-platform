@@ -1,6 +1,6 @@
 # Package D5: council onboarding tool — plan
 
-Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead.
+Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead. D5b is live. D5c is built (28 Dec 2026), with the owner's two changes of that day (§6, §16).
 
 ## 1. What the code allows today
 - Packs are six JSON files, loaded once as a fixed list (`PACKS`). About ten modules read that list directly, some of them in the browser. In-app packs mean passing packs in with the site instead.
@@ -82,7 +82,7 @@ For each slot Claude returns: found, "the document says none", or not in these p
 - Each rule shows its value, clause, page, quote, checks and the live version's value, with "Open page" (the PDF at that page).
 - **Accept, Edit or Reject.** Editing keeps Claude's original beside it. A rejected rule needs a reason only if it replaces a live one.
 - **Only exceptions are shown** (owner, 27 Dec 2026, replacing "accepted rules stay VERIFY until ticked"). A rule that passes every automatic check is published as Confirmed, sourced to its document, clause and page. The checks: quote on the page given; each figure in its own table row; no condition, stated or left unsaid; the quote names the use; permissibility agreeing both ways.
-- **Exceptions:** a condition to edit, a scanned page, a quote or figure mismatch (including one worked out or read from a drawing), and anything expected but not found. Those a site is tested on come first, information-only ones after. One accepted as it stands is published as VERIFY.
+- **Exceptions:** a condition to edit, a scanned page, a quote or figure mismatch (including one worked out or read from a drawing), and anything expected but not found. Those a site is tested on come first, information-only ones after. **Acting on one is the check** (owner, 28 Dec 2026, replacing "accepted as it stands is published as VERIFY"): accepted, edited or dismissed as a false alarm (with a reason), it's published as Confirmed, with the reviewer and date.
 - **Information only** (owner, 27 Dec 2026): a rule no site is tested on, whose only flag is its condition, is published with the condition showing. Two documents that give different figures for the same control are both exceptions, even when information only.
 - The rules confirmed automatically are listed, closed, with their pages: to look at, not to tick.
 - **Gaps** come from the same slots: "No dual occupancy lot size clause found (pages 29–39 read)". Each can be answered by reading more pages, typing a rule with clause and page, "The council has none", or left as a published gap.
@@ -174,3 +174,9 @@ The council's DCP takes effect on 1 Jan 2027, not the 4 Jan in `feedback-round-1
 3. Pass mark: as in §8.
 4. CB Ch 5.2 is run as a second test. Ask before the paid Randwick and CB run; it stops at A$16 in total. The rule-by-rule comparison with the hand-built packs is shown to the owner.
 5. The Inner West interim change (§14) goes on its own small branch: every rule from the old DCPs Unconfirmed, with the note "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP". Before and after first, including the pathway benchmark.
+
+## 16. Changes while building D5c (28 Dec 2026)
+- **Owner:** acting on an exception is the check; nothing reviewed comes back Unconfirmed (§6).
+- **Owner:** "Find the documents" for a new council, and pages suggested from each document's contents list.
+- Searches have their own table (`council_searches`); the draft keeps decisions only, and the rules are worked out from the reads each time.
+- **For D5d:** the pack's list of gaps isn't rewritten by an update; an update started from a version that has since moved on says so, and is compared with the latest.

@@ -43,10 +43,12 @@ export type Candidate = Found & {
   condition: string | null;
   noVariation: boolean;
   note: string | null;
+  /** Checked by a person (D5c): "reviewed by Sam, 28 Dec 2026". */
+  reviewed?: string;
 };
 export type NoneSaid = Found & { slot: string; uses: Use[] };
-export type PermissionRead = Found & { use: Use; value: "Permitted" | "Prohibited" | "Check"; term: string };
-export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string };
+export type PermissionRead = Found & { use: Use; value: "Permitted" | "Prohibited" | "Check"; term: string; reviewed?: string };
+export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string; reviewed?: string };
 export type RoadList = Found & { setback: number; roads: { name: string; section?: string }[] };
 
 export type CouncilOutput = {
@@ -405,7 +407,12 @@ const where = (c: Candidate) => JSON.stringify([c.areas, c.condition]);
  * and two different answers for the same thing are both kept and flagged,
  * never settled here.
  */
-export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]; none: NoneSaid[]; permissions: PermissionRead[]; levies: Levy[]; majorRoads: RoadList | null } {
+export const combine = (outputs: readonly CouncilOutput[]): Combined => withConflicts(merge(outputs));
+
+export type Combined = { rules: Candidate[]; none: NoneSaid[]; permissions: PermissionRead[]; levies: Levy[]; majorRoads: RoadList | null };
+
+/** The reads put together, before two answers for one thing are compared. */
+export function merge(outputs: readonly CouncilOutput[]): Combined {
   const rules: Candidate[] = [];
   for (const r of outputs.flatMap((o) => o.rules)) {
     const same = rules.find((x) => x.slot === r.slot && x.instrument === r.instrument && x.value.type !== "text" && where(x) === where(r) && JSON.stringify(x.value) === JSON.stringify(r.value));
@@ -416,15 +423,6 @@ export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]
       if (r.flags.length < same.flags.length) Object.assign(same, { flags: [...r.flags], quotes: r.quotes, clause: r.clause });
     }
   }
-  const clashes = (a: Candidate, b: Candidate) =>
-    a !== b && a.slot === b.slot && where(a) === where(b) && overlap(a.uses, b.uses) && a.value.type !== "text" && b.value.type !== "text" && (a.value.type === "from") === (b.value.type === "from") && JSON.stringify(a.value) !== JSON.stringify(b.value);
-  for (const r of rules) {
-    const other = rules.find((x) => clashes(r, x));
-    if (other) r.flags.push(`Another answer was found for the same thing (${other.instrument} ${other.clause}): choose one`);
-  }
-  for (const [r, other] of rules.flatMap((a) => rules.filter((b) => differ(a, b)).map((b) => [a, b] as const))) {
-    if (!r.flags.some((f) => f.startsWith(TWO))) r.flags.push(`${TWO}: ${other.instrument} ${other.clause} says "${wordsOf(other).slice(0, 160)}"`);
-  }
   return {
     rules,
     none: outputs.flatMap((o) => o.none),
@@ -432,4 +430,21 @@ export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]
     levies: outputs.flatMap((o) => o.levies),
     majorRoads: outputs.find((o) => o.majorRoads)?.majorRoads ?? null,
   };
+}
+
+/** Two different answers for one thing, for the same uses and land. */
+export const clashes = (a: Candidate, b: Candidate): boolean =>
+  a !== b && a.slot === b.slot && where(a) === where(b) && overlap(a.uses, b.uses) && a.value.type !== "text" && b.value.type !== "text" && (a.value.type === "from") === (b.value.type === "from") && JSON.stringify(a.value) !== JSON.stringify(b.value);
+
+/** Flags every pair that disagrees, on a copy. */
+export function withConflicts(found: Combined): Combined {
+  const rules = found.rules.map((r) => ({ ...r, flags: [...r.flags] }));
+  for (const r of rules) {
+    const other = rules.find((x) => clashes(r, x));
+    if (other) r.flags.push(`Another answer was found for the same thing (${other.instrument} ${other.clause}): choose one`);
+  }
+  for (const [r, other] of rules.flatMap((a) => rules.filter((b) => differ(a, b)).map((b) => [a, b] as const))) {
+    if (!r.flags.some((f) => f.startsWith(TWO))) r.flags.push(`${TWO}: ${other.instrument} ${other.clause} says "${wordsOf(other).slice(0, 160)}"`);
+  }
+  return { ...found, rules };
 }

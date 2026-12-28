@@ -1,10 +1,11 @@
 import Link from "next/link";
 
-/** Users | Sites | Settings | Spend, shown at the top of each Admin page. Links only: each page checks requireAdmin() itself. */
-export function AdminNav({ current }: { current: "users" | "sites" | "settings" | "spend" }) {
+/** Users | Sites | Councils | Settings | Spend, shown at the top of each Admin page. Links only: each page checks requireAdmin() itself. */
+export function AdminNav({ current }: { current: "users" | "sites" | "councils" | "settings" | "spend" }) {
   const items = [
     ["users", "/admin/users", "Users"],
     ["sites", "/admin/sites", "Sites"],
+    ["councils", "/admin/councils", "Councils"],
     ["settings", "/admin/settings", "Settings"],
     ["spend", "/admin/spend", "Spend"],
   ] as const;

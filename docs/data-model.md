@@ -269,6 +269,18 @@ Migration `20261228090000_d5_rule_pack_versions`: applied to staging and product
 
 RLS: members read; Admins (2FA) add, as themselves. The view `current_rule_packs` (reads as the caller) gives the highest version that has started for each pack, without the evidence.
 
+### council_drafts, council_documents, council_reads, council_searches (Package D5c)
+Migration `20261228120000_d5_council_drafts`: applied to staging (28 Dec 2026, with the owner's approval); production not yet. Admins with 2FA only, for reading and writing; audited (the log leaves out decisions, addresses, answers and results). A site never reads them.
+
+| Table | Holds |
+| --- | --- |
+| `council_drafts` | `council`; `lep` (from the planning lookup; null until an address is looked up); `zone`; `base_pack_id`, `base_version` (an update); `area_method` (`none`, `clause_map`, `lep_maps`, `suburbs`), `areas`; `test_addresses`; `decisions` (by item: action, reason, edit, the doubts seen, who, when); `status`, `published_version` (D5d) |
+| `council_documents` | `type` (`lep`, `dcp`, `contributions`), `title` (unique in the draft; the source shown on its rules), `version_label`, `url`, size, `page_count`, `parts` (suggested pages), `scanned_pages`, `sha256`, `storage_path`, `status`. At most 30 in a draft |
+| `council_reads` | one paid read: `pages` (1 to 40), `status`, `prompt_version`, `model`, `output` (what the checks kept), `issues`, `usage_id` |
+| `council_searches` | one "Find the documents" search: `result` (the checklist), `issues`, `usage_id` |
+
+One read and one search can run at a time in a draft. The rules, exceptions and readiness are worked out on read (`src/lib/councils/draft.ts`), never stored. Files: private bucket `council-documents`, PDF, 20 MB, `<org>/<draft>/<id>.pdf`; they're deleted before their draft. `api_usage.kind` and `reserve_spend` accept `council` (Admins only, no site or run).
+
 ### pathway_history (Package D3)
 Migration `20261227180000_d3_pathway_history`: applied to staging and production (27 Dec 2026, both with the owner's approval). Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
 | Column | Type | Notes |

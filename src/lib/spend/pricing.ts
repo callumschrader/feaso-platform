@@ -28,8 +28,8 @@ export const WEB_SEARCH_USD_PER_SEARCH = 10 / 1000;
 
 /** Worst-case amounts reserved before a call (owner decision, 5c Q1). */
 export const RESERVE_AUD = { research: 12, paste_sales: 1 } as const;
-/** A document read (C1) reserves its own worst case, from a free token count (documents/call.ts). */
-export type SpendKind = keyof typeof RESERVE_AUD | "document";
+/** A document read (C1) or council read (D5c) reserves its own worst case, from a free token count; a council search a fixed one (councils/finder.ts). */
+export type SpendKind = keyof typeof RESERVE_AUD | "document" | "council";
 
 export type ModelUsage = {
   model: string;
