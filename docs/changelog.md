@@ -1,5 +1,19 @@
 # Changelog
 
+## Package D5d: publish a council's rules (29 Dec 2026, branch `package-d5d-publish`)
+
+Plan in `docs/plans/package-d5d-publish.md`. Migration `20261229090000_d5_publish_draft`: staging only (29 Dec 2026, with the owner's approval). `LIST_VERSION` 9: sites show "—" on the Sites list until next opened or saved. No `ENGINE_VERSION` change, recalculation or backfill.
+- **Before and after:** a ready draft shows what changes on each site: at once, and only if someone looks up again and accepts everything. Sites gaining rules for the first time come first.
+- **Publish:** one click, from today or a later day. Refused, with reasons, if the rules fail the built-in packs' checks or anything shown has moved. The version keeps each rule's page and quote, and the draft becomes its read-only record.
+- **Rule packs in use** (Admin → Councils): each council's versions, with go back, cancel a scheduled one, withdraw and download. Each shows the before and after first and adds a new version; none is edited or deleted.
+- **Contributions by area:** a site takes its plan from its suburb. Where the plan's map decides, To resolve asks a person, the dearer plan is used until then and says so, and only the Offer made gate waits.
+- **A plan the rules don't hold** (such as Randwick's K2K) shows as "different plan, not in this pack" with its link. A draft can't be published until each such plan has its land or a reason it has no bearing.
+- **The pack now says something else:** To resolve names a control that differs from the rules in force. Not for a value set by an adopted pathway or an s10.7, or a difference already rejected.
+- **Check for updates:** due 12 months after the start date. Values turn Unconfirmed only if a newer LEP or DCP is found. Works for the built-in council packs too. The State packs still turn Unconfirmed on 1 Feb 2027.
+- **An update** lists the current pack's known gaps, each with "Answered now".
+- **Old and new code compared** (read only): all 7 staging and 5 production sites identical apart from the list version, also with stored copies of the built-in packs.
+- **Not tested live:** the new "Check for updates" prompt (d5d.1). Its first real use will be the test.
+
 ## Package D5c: add or update a council (28 Dec 2026, branch `package-d5c-council-drafts`)
 
 Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for Admins with 2FA. Nothing can be published yet (D5d), and no site, verdict or saved result changes. Migration `20261228120000_d5_council_drafts`: staging and production (28 Dec 2026, both with the owner's approval; production types identical to staging's, as for the two later migrations below). No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation.

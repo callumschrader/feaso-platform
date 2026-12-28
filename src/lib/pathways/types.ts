@@ -1,6 +1,7 @@
 /** The pathway evaluator's inputs and results (pathway engine P3). Type-only. */
 import type { CoreInputs } from "../engine/core/types.ts";
 import type { SiteRoads } from "../rules/major-roads.ts";
+import type { Charged } from "../rules/contributions.ts";
 import type { Jurisdiction } from "../rules/resolve.ts";
 import type { PriceBase } from "./price.ts";
 import type { Measure, PathwayId, RouteId, RuleKind } from "../rules/types.ts";
@@ -61,6 +62,8 @@ export type PathwaySite = {
   streetLots?: readonly { area: number | null; frontage: number | null }[];
   /** Which street was surveyed, and when (C2b). */
   streetSurvey?: { street: string; checkedAt: string } | null;
+  /** Which of the pack's contributions plans may apply (D5d); absent where the pack has one for the whole council. */
+  charged?: Charged;
 };
 
 /** The street's lot pattern beside a lot-pattern test (C2b). */

@@ -206,7 +206,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const sitePoint = planning.step?.lookup?.address.point ?? (await sitePointOf(db, siteId));
     const suburbs = sitePoint ? await nearbySuburbs(deps.fetchFn, sitePoint, planning.step?.lookup?.address.matched ?? null) : null;
     // A rule pack covering the site sets its LEP standards, so the planning call doesn't research them (5c-2.8).
-    const pack = packForResearch(planning.step?.found, bundle, planning.step?.lookup?.property?.areaM2 ?? null, today);
+    const pack = packForResearch(planning.step?.found, { ...bundle, planning: planning.step ? ({ step_planning: planning.step } as unknown as typeof bundle.planning) : null }, planning.step?.lookup?.property?.areaM2 ?? null, today);
     const input = { address, devType, today, planning: planningForPrompt(planning.step), product, suburbs, pack: pack?.brief ?? null };
     called = true;
     const split = await runResearchCalls(deps.claude, input, deps.settings, limitUsd);

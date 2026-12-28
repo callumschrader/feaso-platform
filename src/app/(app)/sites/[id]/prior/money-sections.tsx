@@ -1,3 +1,6 @@
+import { contributionsPlanOf } from "@/lib/sites/pathways";
+import { readPlanAnswer } from "@/lib/sites/contributions-plan";
+import { ContributionsPlan } from "./contributions-plan";
 import type { ReactNode } from "react";
 import { Section } from "@/components/feaso/bits";
 import { Notice } from "@/components/ui";
@@ -133,6 +136,7 @@ export async function MoneySections({
           })),
       ]
     : [];
+  const plan = contributionsPlanOf(bundle);
   const ctx: Ctx = { siteId, token, bundle, editable, available, today, name };
   return (
     <>
@@ -145,6 +149,7 @@ export async function MoneySections({
             : "Suggested from the council's rule pack and the Housing and Productivity Contribution. Check each against the council's plan, then apply."
         }
       >
+        {plan && <ContributionsPlan key={`plan:${token}`} siteId={siteId} token={token} today={today} view={plan} source={readPlanAnswer(bundle.site)?.entry.source ?? null} editable={editable} />}
         <ContributionsEditor
           key={token}
           siteId={siteId}

@@ -18,6 +18,9 @@ import { CouncilDocuments, DecidedPages, UploadDocuments, type DocumentView } fr
 import { DeleteDraft, Poll, Search, Setup } from "./setup";
 import { Review } from "./review";
 import { Areas } from "./areas";
+import { BaseGaps } from "./other-plans";
+import { PublishPanel } from "../publish-panel";
+import { sydneyDay } from "@/lib/rules/label";
 import { Fold, FoldAll } from "./fold";
 import { ReadAll } from "./read-all";
 
@@ -50,6 +53,7 @@ async function Draft({ params }: Props) {
   const l = await loadDraft(await createSupabaseServerClient(), { userId: me.id, orgId: me.membership.orgId, role: me.membership.role }, id);
   if (!l) return <Notice tone="error">This draft isn&apos;t here. It may have been deleted.</Notice>;
   const { draft, worked: w } = l;
+  if (draft.status !== "open") return <PublishedDraft l={l} />;
   const isNew = !draft.base_pack_id;
   const available = claudeConfigured();
   const busy = l.reads.some((r) => r.status === "running") || l.searches.some((s) => s.status === "running");
@@ -110,7 +114,7 @@ async function Draft({ params }: Props) {
       </Fold>
 
       <Fold draftId={draft.id} title={`${n("areas")}. Areas`} id="areas" intro="Worked out from the documents and the planning maps. Correct an answer only if it's wrong.">
-        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
+        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} others={w.pack ? w.others : { kept: [], dropped: [], open: l.decided.contributions.missing }} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
       </Fold>
 
       <Fold draftId={draft.id} title={`${n("review")}. Review`} id="review" intro="Only what the checks couldn't settle is listed. Whatever you accept, edit or dismiss is published as Confirmed, with your name and the date.">
@@ -120,6 +124,7 @@ async function Draft({ params }: Props) {
       {w.changes && w.pack && (
         <Fold draftId={draft.id} title={`${n("changes")}. Against the current pack`} id="changes" intro={`${w.unchanged} rule${w.unchanged === 1 ? "" : "s"} read the same as the current pack.`}>
           <Changes changes={w.changes} />
+          <BaseGaps draftId={draft.id} gaps={w.baseGaps} />
           {w.carried.length > 0 && (
             <details className="rounded-lg border-2 border-olive/10 bg-white/50 px-4" data-testid="carried">
               <summary className="min-h-11 cursor-pointer py-2.5 font-medium">Carried over unchanged ({w.carried.length})</summary>
@@ -139,6 +144,33 @@ async function Draft({ params }: Props) {
       </Fold>
 
       <DeleteDraft draftId={draft.id} council={draft.council} />
+    </div>
+  );
+}
+
+/** The record of the version it became: nothing on it can be changed. */
+function PublishedDraft({ l }: { l: LoadedDraft }) {
+  const id = l.draft.base_pack_id ?? l.worked.pack?.id ?? "";
+  return (
+    <div className="space-y-6" data-testid="published-draft">
+      <h1 className="text-3xl font-semibold break-words">{l.draft.council}</h1>
+      <Notice tone="success">
+        <strong>Published as version {l.draft.published_version}.</strong> This draft is kept as its record, so it can&apos;t be changed. To change the rules, start an update.
+      </Notice>
+      <Link href={`/admin/councils/pack/${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+        See the rules and their versions
+      </Link>
+      <div className="text-sm">
+        <h2 className="text-lg font-semibold">Read from</h2>
+        <ul className="list-disc pl-5">
+          {l.documents.map((d) => (
+            <li key={d.id}>
+              {d.title}
+              {d.version_label ? `, ${d.version_label}` : ""}: pages {readPages(l.reads, d.id) || "none"} <SourceLink url={d.url} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -252,7 +284,7 @@ function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
   return (
     <div className="space-y-3" data-testid="ready" data-ready={ready}>
       <Notice tone={ready ? "success" : "info"}>
-        <strong>{ready ? "Ready to publish." : "Not ready to publish yet."}</strong> {readyLine(l.worked)} {ready && "Publishing isn't available yet."}
+        <strong>{ready ? "Ready to publish." : "Not ready to publish yet."}</strong> {readyLine(l.worked)}
       </Notice>
       <dl className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50 text-sm">
         {rows.map(([label, n]) => (
@@ -283,6 +315,13 @@ function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
               <li key={p}>{p}</li>
             ))}
           </ul>
+        </div>
+      )}
+      {ready && (
+        <div className="space-y-3 rounded-lg border-2 border-tan/60 bg-white/70 p-4">
+          <h3 className="text-lg font-semibold">Before and after, then publish</h3>
+          <p className="text-sm">Sites use the new rules from the start date. Values already on a site change only when someone looks up planning again and accepts them.</p>
+          <PublishPanel request={{ draft: l.draft.id }} verb="Publish" start today={sydneyDay(new Date())} />
         </div>
       )}
       {left.length > 0 && (

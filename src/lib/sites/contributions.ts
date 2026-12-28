@@ -17,13 +17,14 @@
 import HPC from "../rules/data/hpc.json" with { type: "json" };
 import { getModule } from "../engine/index.ts";
 import { levyCost } from "../pathways/evaluate.ts";
+import { leviedOn } from "../rules/contributions.ts";
 import { levyOn } from "../rules/value.ts";
-import { sydneyDay } from "../rules/label.ts";
+import { leviesExpired, sydneyDay } from "../rules/label.ts";
 import type { RulePack } from "../rules/types.ts";
 import { adoptedOf } from "./adopted.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { buildEngineRequest } from "./engine-request.ts";
-import { coveringPackOf } from "./pathways.ts";
+import { contributionsPlanOf, coveringPackOf } from "./pathways.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const BASES = ["fixed", "levy", "bond"] as const;
@@ -149,15 +150,19 @@ export function suggestedItems(bundle: SiteBundle, today: string = sydneyDay(new
   const pack = coveringPackOf(bundle);
   const extra = additionalDwellings(bundle);
   const out: Suggestion[] = [];
-  for (const c of pack?.contributions ?? []) {
+  const cost = pack?.contributions.some((c) => c.percentOfCost) ? siteLevyCost(bundle) : null;
+  const used = pack ? leviedOn(pack, cost, extra) : null;
+  // Two plans may apply: the dearer one, said so, until a person checks the plan's map (owner, 29 Dec 2026).
+  const dearer = used?.dearerOf.length ? `The dearer of ${used.dearerOf.join(" and ")}, until someone checks which applies.` : null;
+  const said = (c: RulePack["contributions"][number]) => ({ status: dearer || leviesExpired(pack!) ? ("VERIFY" as const) : c.status, note: [dearer, c.note].filter(Boolean).join(" ") });
+  for (const c of used?.rows ?? []) {
     if (c.id === "hpc") continue;
     if (c.percentOfCost) {
-      const cost = siteLevyCost(bundle);
       if (cost === null) continue;
       const { amount, percent } = levyOn(c.percentOfCost, cost);
-      out.push({ id: c.id, label: `${c.label} (${percent}% of ${dollars(Math.round(cost))} with GST)`, amount, basis: "levy", source: packSource(pack!, c.label, c.checked), sourceUrl: null, checked: today, status: c.status, note: c.note });
+      out.push({ id: c.id, label: `${c.label} (${percent}% of ${dollars(Math.round(cost))} with GST)`, amount, basis: "levy", source: packSource(pack!, c.label, c.checked), sourceUrl: null, checked: today, ...said(c) });
     } else if (c.perAdditionalDwelling !== null) {
-      out.push({ id: c.id, label: c.label, amount: c.perAdditionalDwelling * extra, basis: "fixed", source: packSource(pack!, c.label, c.checked), sourceUrl: null, checked: today, status: c.status, note: c.note });
+      out.push({ id: c.id, label: c.label, amount: c.perAdditionalDwelling * extra, basis: "fixed", source: packSource(pack!, c.label, c.checked), sourceUrl: null, checked: today, ...said(c) });
     }
   }
   const md = HPC.rates.mediumDensityDwelling;
@@ -267,11 +272,12 @@ export function contributionsJson(c: Contributions): Record<string, unknown> {
   return { items: c.items, by: c.by, at: c.at, ...(c.changes?.length ? { changes: c.changes } : {}), ...(c.history?.length ? { history: c.history } : {}) };
 }
 
-export type ContributionFlag = { kind: "mismatch" | "levy"; text: string; short: string };
+export type ContributionFlag = { kind: "mismatch" | "levy" | "plan"; text: string; short: string };
 
 /**
  * Why the list needs another look: the figure no longer matches it (someone
- * adopted a pathway or edited the cost), or a levy line moved with the costs.
+ * adopted a pathway or edited the cost), it was made for another of the
+ * council's plans, or a levy line moved with the costs.
  */
 export function contributionFlags(bundle: SiteBundle): ContributionFlag[] {
   const saved = readContributions(bundle.scenario?.contributions);
@@ -283,6 +289,13 @@ export function contributionFlags(bundle: SiteBundle): ContributionFlag[] {
   }
   const out: ContributionFlag[] = [];
   const pack = coveringPackOf(bundle);
+  // The list names its plan in each source line, so one from a plan that no longer applies can be told.
+  const plan = contributionsPlanOf(bundle);
+  if (plan && !plan.open) {
+    const right = new Set((pack?.contributions ?? []).map((c) => c.label));
+    const wrong = saved.items.find((i) => i.source.startsWith("From rule pack ") && ![...right].some((l) => i.source.includes(`: ${l}, checked `)));
+    if (wrong) return [{ kind: "plan", text: `Contributions: the list has ${wrong.label}, but this site is under ${plan.chosen?.label ?? "another plan"}. Change the list`, short: "Contributions — the list is for another plan" }];
+  }
   const cost = siteLevyCost(bundle);
   for (const i of saved.items.filter((x) => x.basis === "levy")) {
     const bands = pack?.contributions.find((c) => c.id === i.id && c.percentOfCost)?.percentOfCost ?? pack?.contributions.find((c) => c.percentOfCost)?.percentOfCost;

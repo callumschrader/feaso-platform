@@ -29,8 +29,9 @@ import { apiProblem } from "./api-problem.ts";
 import { AREA_METHODS, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "./areas.ts";
 import { areaProblems, decideAreas, type AreaDecisions, type Decided } from "./decided.ts";
 import { inForce, parseDecision, retitled, STALE_ITEM, workOut, type Decisions, type DraftDocument, type DraftInput, type DraftRead, type TestAddress, type Worked } from "./draft.ts";
-import { FINDER_MODEL, FINDER_PROMPT_VERSION, FINDER_RESERVE_AUD, findDocuments, readFinder, validateFinder, type FinderResult } from "./finder.ts";
+import { FINDER_MODEL, FINDER_PROMPT_VERSION, FINDER_RESERVE_AUD, findDocuments, holdsOf, readFinder, validateFinder, type FinderResult } from "./finder.ts";
 import { identify, tidyName, type DocumentFound } from "./identify.ts";
+import { parseSettled, readSettled } from "./other-plans.ts";
 import { suggestPages, toReads } from "./parts.ts";
 import { COUNCIL_PROMPT_VERSION, type CouncilRead } from "./prompt.ts";
 import { COUNCIL_MODEL, councilRequest, councilWorstAud, MAX_COUNCIL_PAGES, readCouncil } from "./read.ts";
@@ -48,16 +49,17 @@ export const NO_DRAFT = "This draft is no longer here.";
 export const NO_COUNCIL_FILE = "That file is no longer here.";
 export const DRAFT_CONFLICT = "Someone else changed this draft. Reload to see their changes.";
 export const BUSY = "Claude is already working on this draft. Wait for it to finish.";
+export const PUBLISHED = "This draft has been published, so it can't be changed. Start an update instead.";
 const ADMINS = "Only Admins can work on council rules.";
 /** A one-time upload link works for 2 hours; past 3, the file can't arrive any more. */
 const ABANDONED_MS = 3 * 60 * 60_000;
 
-const DRAFT = "id, org_id, created_at, updated_at, council, lep, zone, base_pack_id, base_version, area_method, areas, test_addresses, decisions, decided, read_plan, status";
+const DRAFT = "id, org_id, created_at, updated_at, council, lep, zone, base_pack_id, base_version, area_method, areas, test_addresses, decisions, decided, read_plan, status, published_version";
 const DOCUMENT = "id, draft_id, type, title, version_label, url, size_bytes, page_count, parts, scanned_pages, found, storage_path, status, created_at, updated_at";
 
 export type DraftRow = {
   id: string; org_id: string; created_at: string; updated_at: string; council: string; lep: string | null; zone: string; base_pack_id: string | null; base_version: number | null;
-  area_method: AreaMethod; areas: Area[]; test_addresses: TestAddress[]; decisions: Decisions; decided: Decided; read_plan: ReadPlan | null; status: string;
+  area_method: AreaMethod; areas: Area[]; test_addresses: TestAddress[]; decisions: Decisions; decided: Decided; read_plan: ReadPlan | null; status: string; published_version: number | null;
 };
 export type CouncilDocumentRow = {
   id: string; draft_id: string; type: DocType; title: string; version_label: string | null; url: string | null; size_bytes: number; page_count: number | null; parts: DraftDocument["parts"][] | [];
@@ -76,6 +78,11 @@ async function draftOf(db: SupabaseClient, actor: Actor, id: unknown): Promise<D
   return r.error || !r.data ? fail(NO_DRAFT) : (r.data as unknown as DraftRow);
 }
 const failed = (v: object): v is Fail => (v as Fail).ok === false;
+/** For anything that writes: a published draft is the record of its version. The database refuses too. */
+async function openDraft(db: SupabaseClient, actor: Actor, id: unknown): Promise<DraftRow | Fail> {
+  const d = await draftOf(db, actor, id);
+  return !failed(d) && d.status !== "open" ? fail(PUBLISHED) : d;
+}
 
 async function documentOf(db: SupabaseClient, draftId: string, id: unknown): Promise<CouncilDocumentRow | null> {
   if (!isUuid(id)) return null;
@@ -144,7 +151,7 @@ const patchDraft = async (db: SupabaseClient, d: DraftRow, patch: Record<string,
 
 export function saveAreas(db: SupabaseClient, actor: Actor, id: string, raw: unknown): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const d = await draftOf(db, actor, id);
+    const d = await openDraft(db, actor, id);
     if (failed(d)) return d;
     if (d.base_pack_id) return fail("The areas come from the pack being updated.");
     const setup = areasOf((raw ?? {}) as Record<string, unknown>);
@@ -161,7 +168,7 @@ const MAX_CONTRIBUTIONS_AREAS = 12;
  */
 export function saveContributionsAreas(db: SupabaseClient, actor: Actor, id: string, raw: unknown): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const d = await draftOf(db, actor, id);
+    const d = await openDraft(db, actor, id);
     if (failed(d)) return d;
     if (!Array.isArray(raw) || raw.length > MAX_CONTRIBUTIONS_AREAS) return fail(`Up to ${MAX_CONTRIBUTIONS_AREAS} contributions areas.`);
     const docs = await db.from("council_documents").select("id").eq("draft_id", d.id).eq("type", "contributions").eq("status", "stored");
@@ -187,6 +194,7 @@ export function confirmAreas(db: SupabaseClient, actor: Actor, id: string, part:
   return runSave(async () => {
     const [p, l] = [which(part), await loadDraft(db, actor, id, now)];
     if (!l || !p) return fail(NO_DRAFT);
+    if (l.draft.status !== "open") return fail(PUBLISHED);
     const { draft: d, decided } = l;
     if (decided[p].by !== "app" || decided[p].waiting) return fail(STALE_ITEM);
     if (p === "rules") {
@@ -200,10 +208,37 @@ export function confirmAreas(db: SupabaseClient, actor: Actor, id: string, part:
   });
 }
 
+/** What a person says about a contributions plan the draft needs but doesn't have (D5d); `raw` null asks about it again. */
+export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: unknown, raw: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const l = await loadDraft(db, actor, id, now);
+    if (!l) return fail(NO_DRAFT);
+    if (l.draft.status !== "open") return fail(PUBLISHED);
+    const had = readSettled(l.draft.decided?.otherPlans);
+    const rest = had.filter((p) => p.title !== title);
+    if (raw === null) return patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: rest } });
+    const titles = [...new Set([...l.decided.contributions.missing.map((m) => m.title), ...had.map((p) => p.title), ...(l.base?.otherPlans ?? []).map((p) => p.title)])];
+    const p = parseSettled({ ...(raw as object), title }, titles, { by: actor.userId, at: now.toISOString() });
+    return p.ok ? patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: [...rest, p.plan] } }) : p;
+  });
+}
+
+/** "Answered now": a gap of the current pack isn't carried into the new version (D5d). */
+export function closeGap(db: SupabaseClient, actor: Actor, id: string, text: unknown, closed: boolean, now = new Date()): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const l = await loadDraft(db, actor, id, now);
+    if (!l) return fail(NO_DRAFT);
+    if (l.draft.status !== "open") return fail(PUBLISHED);
+    if (typeof text !== "string" || !l.worked.baseGaps.some((g) => g.text === text)) return fail(STALE_ITEM);
+    const rest = l.worked.baseGaps.filter((g) => g.closed && g.text !== text).map((g) => g.text);
+    return patchDraft(db, l.draft, { decided: { ...l.draft.decided, gapsClosed: closed ? [...rest, text] : rest } });
+  });
+}
+
 /** Back to the app's own answer. */
 export function resetAreas(db: SupabaseClient, actor: Actor, id: string, part: unknown): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const [p, d] = [which(part), await draftOf(db, actor, id)];
+    const [p, d] = [which(part), await openDraft(db, actor, id)];
     if (failed(d)) return d;
     if (!p) return fail(AGAIN);
     if (p === "rules" && d.base_pack_id) return fail("The areas come from the pack being updated.");
@@ -216,7 +251,7 @@ export function resetAreas(db: SupabaseClient, actor: Actor, id: string, part: u
 /** The free planning lookup at one address: gives the LEP's exact name and the area labels the maps really return. */
 export function addAddress(db: SupabaseClient, actor: Actor, fetchFn: FetchFn, id: string, typed: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const d = await draftOf(db, actor, id);
+    const d = await openDraft(db, actor, id);
     if (failed(d)) return d;
     const address = str(typed, 200);
     if (address.length < 5) return fail("Enter a street address in the council.");
@@ -240,7 +275,7 @@ export function addAddress(db: SupabaseClient, actor: Actor, fetchFn: FetchFn, i
 
 export function removeAddress(db: SupabaseClient, actor: Actor, id: string, address: unknown): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const d = await draftOf(db, actor, id);
+    const d = await openDraft(db, actor, id);
     if (failed(d)) return d;
     const left = d.test_addresses.filter((a) => a.address !== address);
     // With none left, the next address sets the LEP again.
@@ -298,7 +333,7 @@ async function foundUrl(db: SupabaseClient, draftId: string, name: string): Prom
 }
 
 export async function startCouncilUpload(db: SupabaseClient, actor: Actor, id: string, file: { /** The file's name: the app then works out the type, title and version itself. */ name?: unknown; type?: unknown; title?: unknown; version?: unknown; url?: unknown; mime: unknown; size: unknown }, now = new Date()): Promise<{ ok: true; documentId: string; url: string } | Fail> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   const name = typeof file.name === "string" ? file.name.slice(0, 200) : null;
   // A first guess, from the name alone, until the file is here to be read.
@@ -331,7 +366,7 @@ export async function startCouncilUpload(db: SupabaseClient, actor: Actor, id: s
 
 /** Checks what arrived, then reads its own text (free) to say what it is and suggest which pages to read. `name`: as given when the upload started. */
 export async function finishCouncilUpload(db: SupabaseClient, actor: Actor, id: string, documentId: string, name?: string | null, fetchFn?: FetchFn): Promise<{ ok: true; pages: number; title: string; type: DocType } | Fail> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   const doc = await documentOf(db, d.id, documentId);
   if (!doc || doc.status === "deleted") return fail(NO_COUNCIL_FILE);
@@ -376,7 +411,7 @@ export async function finishCouncilUpload(db: SupabaseClient, actor: Actor, id: 
 
 /** The council's own suburbs, looked up once (free): what a contributions plan's suburbs are checked against. Never stops an upload. */
 async function keepSuburbs(db: SupabaseClient, actor: Actor, id: string, fetchFn: FetchFn): Promise<void> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d) || d.decided.suburbs) return;
   const suburbs = await councilSuburbs(fetchFn, d.council);
   if (suburbs) await patchDraft(db, d, { decided: { ...d.decided, suburbs } });
@@ -413,7 +448,7 @@ export function correctDocument(db: SupabaseClient, actor: Actor, id: string, do
     }
     if (title !== doc.title && Object.keys(l.draft.decisions).length) {
       // A decision is kept under its finding, which includes the title. Both are kept until the title is saved, so neither can be lost.
-      const fresh = await draftOf(db, actor, id);
+      const fresh = await openDraft(db, actor, id);
       if (failed(fresh)) return fresh;
       const keys = (t: string) => workOut({ ...l.input, decisions: {}, documents: l.input.documents.map((x) => (x.id === doc.id ? { ...x, title: t } : x)), reads: l.input.reads.map((r) => (r.document_id === doc.id ? retitled(r, t) : r)) }).items.map((x) => x.key);
       const [was, is] = [keys(doc.title), keys(title)];
@@ -431,7 +466,7 @@ export function correctDocument(db: SupabaseClient, actor: Actor, id: string, do
 /** The pages to read instead of the suggested ones; blank goes back to the suggestion. */
 export function choosePages(db: SupabaseClient, actor: Actor, id: string, documentId: string, typed: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const d = await draftOf(db, actor, id);
+    const d = await openDraft(db, actor, id);
     if (failed(d)) return d;
     const doc = await documentOf(db, d.id, documentId);
     if (doc?.status !== "stored") return fail(NO_COUNCIL_FILE);
@@ -464,7 +499,7 @@ export async function openCouncilDocument(db: SupabaseClient, actor: Actor, id: 
 
 /** Takes a document out of the draft: its file, its reads and every rule read from it. */
 export async function removeCouncilDocument(db: SupabaseClient, actor: Actor, id: string, documentId: string, now = new Date()): Promise<{ ok: true } | Fail> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   const doc = await documentOf(db, d.id, documentId);
   if (!doc) return { ok: true };
@@ -477,10 +512,10 @@ export async function removeCouncilDocument(db: SupabaseClient, actor: Actor, id
 /* Paid calls                                                           */
 /* ------------------------------------------------------------------ */
 
-const stale = (updated: string, now: Date) => now.getTime() - Date.parse(updated) > STALE_RESERVATION_MINUTES * 60_000;
+export const stale = (updated: string, now: Date) => now.getTime() - Date.parse(updated) > STALE_RESERVATION_MINUTES * 60_000;
 
 /** Whether a read or search is under way. One that stopped without finishing (the server went away) is closed first. */
-async function working(db: SupabaseClient, draftId: string, now: Date): Promise<boolean> {
+export async function working(db: SupabaseClient, draftId: string, now: Date): Promise<boolean> {
   let busy = false;
   for (const table of ["council_reads", "council_searches"] as const) {
     const r = await db.from(table).select("id, updated_at").eq("draft_id", draftId).eq("status", "running");
@@ -550,7 +585,7 @@ async function finish(db: SupabaseClient, secret: SupabaseClient, orgId: string,
 /* "Find the documents" */
 
 export async function startSearch(db: SupabaseClient, secret: SupabaseClient, actor: Actor, id: string, now = new Date()): Promise<PaidStart> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   if (await working(db, d.id, now)) return fail(BUSY);
   return begin(db, secret, actor, d, "council_searches", { prompt_version: FINDER_PROMPT_VERSION, model: FINDER_MODEL }, FINDER_RESERVE_AUD);
@@ -560,10 +595,13 @@ export async function executeSearch(db: SupabaseClient, secret: SupabaseClient, 
   return finish(db, secret, actor.orgId, "council_searches", searchId, usageId, FINDER_MODEL, async (spent) => {
     const d = await draftOf(db, actor, id);
     if (failed(d)) return { status: "failed", error: d.error, patch: {} };
-    const r = await findDocuments(send, d.council, sydneyDay(now));
+    // An update's search also asks whether anything is newer than the pack (D5d).
+    const base = d.base_pack_id ? (await orgPacks(db, d.org_id))?.find((p) => p.id === d.base_pack_id) : undefined;
+    const holds = base ? holdsOf(base) : null;
+    const r = await findDocuments(send, d.council, sydneyDay(now), holds);
     spent(r.usage, r.model);
     if (!r.answer) return { status: "failed", error: r.error, patch: {} };
-    const { result, issues } = validateFinder(r.answer, r.messages);
+    const { result, issues } = validateFinder(r.answer, r.messages, holds && { holds, today: sydneyDay(now) });
     return { status: result.missing.length || issues.length ? "partial" : "ok", error: null, patch: { result, issues } };
   });
 }
@@ -601,7 +639,7 @@ const readOf = (d: DraftRow, doc: CouncilDocumentRow, pages: readonly number[]):
 
 /** Free: Claude counts the pages' tokens, and nothing is reserved. */
 export async function estimateRead(db: SupabaseClient, secret: SupabaseClient, count: CountFn, actor: Actor, id: string, documentId: string, pageText: unknown): Promise<Estimate | Fail> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   const p = await prepare(db, secret, count, d, documentId, pageText);
   return p.ok ? { ok: true, pages: pagesText(p.pages), count: p.pages.length, usualAud: p.usualAud, mostAud: p.mostAud } : p;
@@ -609,7 +647,7 @@ export async function estimateRead(db: SupabaseClient, secret: SupabaseClient, c
 
 /** `shownAud`: the most the person was told it could cost. A read that could now cost more isn't started. */
 export async function startCouncilRead(db: SupabaseClient, secret: SupabaseClient, count: CountFn, actor: Actor, id: string, documentId: string, pageText: unknown, shownAud: unknown, now = new Date()): Promise<PaidStart> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   if (await working(db, d.id, now)) return fail(BUSY);
   const p = await prepare(db, secret, count, d, documentId, pageText);
@@ -693,7 +731,7 @@ export async function estimateAll(db: SupabaseClient, secret: SupabaseClient, co
 /** The person agrees to the most it could cost, exactly as shown. */
 export function agreeToRead(db: SupabaseClient, actor: Actor, id: string, shownAud: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
-    const d = await draftOf(db, actor, id);
+    const d = await openDraft(db, actor, id);
     if (failed(d)) return d;
     const plan = readPlanOf(d.read_plan);
     if (!plan || plan.agreedAt || typeof shownAud !== "number" || plan.mostAud !== shownAud) return fail("Something has changed. Check the cost again.");
@@ -710,7 +748,7 @@ export type Continued = { ok: true; started: { id: string; usageId: string }[]; 
  * refused are tried once more.
  */
 export async function continueReading(db: SupabaseClient, secret: SupabaseClient, actor: Actor, id: string, again: boolean, now = new Date()): Promise<Continued> {
-  const d = await draftOf(db, actor, id);
+  const d = await openDraft(db, actor, id);
   if (failed(d)) return d;
   const plan = readPlanOf(d.read_plan);
   if (!plan?.agreedAt) return fail("Check the cost first.");
@@ -768,6 +806,9 @@ export async function loadDraft(db: SupabaseClient, actor: Actor, id: string, no
   const decided = decideAreas({ council: draft.council, isUpdate: !!draft.base_pack_id, method: draft.area_method, areas: draft.areas, decided: draft.decided, addresses: draft.test_addresses, documents: docs.flatMap((x, n) => (x.status === "stored" ? [{ ...list[n], url: x.url, found: x.found }] : [])), reads: inForce(rows as DraftRead[]), finder: latest ?? null });
   const input: DraftInput = {
     areaNotes: areaProblems(decided),
+    missingPlans: decided.contributions.waiting ? [] : decided.contributions.missing,
+    settledPlans: readSettled(draft.decided?.otherPlans),
+    gapsClosed: Array.isArray(draft.decided?.gapsClosed) ? draft.decided.gapsClosed : [],
     replacing: (latest?.replacing ?? []).map((r) => [r.what, r.status, r.date].filter(Boolean).join(". ")),
     council: draft.council, lep: draft.lep, zone: draft.zone, areaMethod: decided.method, areas: decided.areas, addresses: draft.test_addresses, decisions: draft.decisions,
     documents: list,
@@ -793,7 +834,7 @@ export function decide(db: SupabaseClient, actor: Actor, id: string, key: unknow
   return runSave(async () => {
     const l = await loadDraft(db, actor, id, now);
     if (!l) return fail(NO_DRAFT);
-    if (l.draft.status !== "open") return fail("This draft has been published.");
+    if (l.draft.status !== "open") return fail(PUBLISHED);
     const item = l.worked.items.find((x) => x.key === key);
     if (!item || typeof key !== "string") return fail(STALE_ITEM);
     const decisions = { ...l.draft.decisions };

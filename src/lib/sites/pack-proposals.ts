@@ -18,7 +18,9 @@ import type { PackBrief } from "../research/prompt.ts";
 import { resolvePack, routeRules, ruleApplies, type Form, type Jurisdiction, type Resolved } from "../rules/resolve.ts";
 import type { PackControl, PathwayId, Rule, RulePack } from "../rules/types.ts";
 import { packsOf } from "../rules/versions.ts";
+import { chargedPack } from "../rules/contributions.ts";
 import { levyText, ruleText, valueOf } from "../rules/value.ts";
+import { sitePlan } from "./contributions-plan.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -118,7 +120,8 @@ const GAP_LABEL: Record<PackControl, string> = { minLot: "Minimum lot size", min
  */
 export function packForResearch(
   found: (Found & Partial<Pick<Interpreted, "maxFSR">>) | null | undefined,
-  bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">,
+  /** `planning`: the lookup itself, for the suburb a contributions plan goes by (D5d). */
+  bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks" | "planning">,
   cadastreArea: number | null,
   today: string,
 ): { brief: PackBrief; gaps: string[] } | null {
@@ -128,6 +131,7 @@ export function packForResearch(
   const { pack } = j;
   const rules = routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j).filter((r) => !r.when?.form || !form || r.when.form === form);
   const values = packValues(found, bundle, cadastreArea, today);
+  const charged = chargedPack(pack, sitePlan(bundle, pack, zoneCode(found.zone?.value ?? bundle.site.zone))?.charged);
   const confirm = `isn't in the rule pack (${pack.id}) or on the map. Confirm it in the LEP or with the council.`;
   const missing = (["minLot", "minFront", "maxFSR", "minSub"] as const).filter((k) => {
     if (values.some((v) => v.control === k)) return false;
@@ -143,7 +147,7 @@ export function packForResearch(
       checked: pack.checked,
       rules: rules.map((r) => ({ label: r.label, value: ruleText(r), clause: `${r.instrument} ${r.clause}`, status: r.status, ...(r.note ? { note: r.note } : {}) })),
       notCovered: pack.gaps.filter((g) => !/^Zones other than/.test(g)),
-      contributions: pack.contributions.map(({ label, perAdditionalDwelling, percentOfCost, status, note }) => ({ label, perAdditionalDwelling, ...(percentOfCost ? { levy: levyText(percentOfCost) } : {}), status, note })),
+      contributions: charged.contributions.map(({ label, perAdditionalDwelling, percentOfCost, status, note }) => ({ label, perAdditionalDwelling, ...(percentOfCost ? { levy: levyText(percentOfCost) } : {}), status, note })),
       ...(pack.covered ? { covered: pack.covered } : {}),
     },
     gaps: [

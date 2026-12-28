@@ -103,6 +103,7 @@ const SITE_LABEL: Record<string, [label: string, unit?: string]> = {
   roads: ["Roads"],
   streetLots: ["Street lot survey"],
   streetSurvey: ["Street lot survey"],
+  charged: ["Contributions plan"],
 };
 const LAND_LABEL: Record<string, string> = { heritage: "Heritage", flood: "Flood", bushfire: "Bush fire", landslide: "Landslip", acidSulfate: "Acid sulfate soils", airportNoise: "Aircraft noise" };
 const CONTROL_LABEL: Record<string, string> = { minLot: "Min lot size", minFront: "Min frontage", maxFSR: "Max FSR", maxHt: "Max height", minSub: "Min subdivision lot" };
@@ -124,6 +125,7 @@ function show(path: readonly string[], v: unknown): string | null {
     const unit = SITE_LABEL[k]?.[1];
     if (isObj(v) && "confirmed" in v && "value" in v) return `${v.value === null ? "not set" : `${v.value}${unit ? ` ${unit}` : ""}`} (${v.confirmed ? "confirmed" : "unconfirmed"})`;
     if (k === "controls" && isObj(v)) return v.none ? "no minimum" : `${v.value ?? "not set"} (${v.accepted === false ? "unconfirmed" : "confirmed"})`;
+    if (k === "charged" && isObj(v)) return v.elsewhere ? "a plan these rules don't hold" : Array.isArray(v.areas) && v.areas.length ? v.areas.join(" or ") : "the council's plan";
     if (k === "land" && isObj(v)) return v.status === "found" ? ["affected", ...(Array.isArray(v.classes) ? v.classes.filter(Boolean) : [])].join(" ") : v.status === "not found" ? "not affected" : "couldn't be read";
     if (typeof v === "number" || typeof v === "string") return `${v}${unit ? ` ${unit}` : ""}`;
     return null;

@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RulePack } from "../rules/types.ts";
+import { withNewer } from "../rules/pack-checks.ts";
 import { PACK_VERSION_COLUMNS, storedPacks, type PackVersionRow } from "../rules/versions.ts";
 import {
   DOCUMENT_RUN_COLUMNS,
@@ -42,16 +43,17 @@ export function isUuid(v: string): boolean {
 
 export class LoadError extends Error {}
 
-/** Each organisation's published rule packs in force today (D5b). One that fails its checks is logged and left out. */
+/** Each organisation's published rule packs in force today (D5b), and any built-in council pack put in doubt by a check (D5d). One that fails its checks is logged and left out. */
 export async function loadRulePacks(db: SupabaseClient, orgIds: readonly string[]): Promise<Map<string, RulePack[]>> {
-  const r = await db.from("current_rule_packs").select(PACK_VERSION_COLUMNS).in("org_id", orgIds).order("pack_id");
-  if (r.error) throw new LoadError(`rule packs: ${r.error.code}`);
+  const [r, orgs] = await Promise.all([db.from("current_rule_packs").select(PACK_VERSION_COLUMNS).in("org_id", orgIds).order("pack_id"), db.from("organisations").select("id, defaults").in("id", orgIds)]);
+  if (r.error ?? orgs.error) throw new LoadError(`rule packs: ${(r.error ?? orgs.error)!.code}`);
   const rows = (r.data ?? []) as unknown as PackVersionRow[];
   return new Map(
     orgIds.map((id) => {
       const { packs, problems } = storedPacks(rows.filter((x) => x.org_id === id));
       for (const p of problems) console.error("rule pack:", p);
-      return [id, packs];
+      // With any newer document "Check for updates" has found (D5d).
+      return [id, withNewer(packs, orgs.data!.find((o) => o.id === id)?.defaults)];
     }),
   );
 }

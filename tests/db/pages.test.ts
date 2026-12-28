@@ -882,7 +882,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     const FORM = 'id="target-margin"';
 
-    it("Councils (D5c): only an Admin with 2FA sees the drafts, and a draft's page shows the exception, not a publish button", async () => {
+    it("Councils (D5c): only an Admin with 2FA sees the drafts, and a draft with one open can't be published; and each council's rules have a page (D5d)", async () => {
       const me = w.users.aAdmin;
       const actor = { userId: me.id, orgId: w.orgA, role: "admin" as const };
       const made = await createDraft(me.client, actor, { council: "Madeup", areaMethod: "none" });
@@ -905,7 +905,23 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       for (const t of ['data-testid="council-drafts"', `data-draft="${made.id}"`, 'data-testid="new-council"', 'data-testid="update-council"', 'aria-current="page"']) expect(list.body, t).toContain(t);
       for (const t of ['id="setup"', 'id="find"', "Find documents for", 'data-testid="council-documents"', 'data-testid="council-upload"', 'data-testid="read-all"', 'data-testid="decided-pages"', 'data-area-answer="rules"', 'data-area-answer="contributions"', 'data-fold="open"', 'data-exceptions="tested"', 'data-testid="auto"', 'data-testid="ready"', 'data-ready="false"']) expect(page.body, t).toContain(t);
       expect(page.body.match(/data-exception="r:/g)).toHaveLength(1);
-      expect(page.body).not.toMatch(/<button[^>]*>\s*Publish/);
+      expect(page.body).not.toMatch(/data-testid="publish-panel"/);
+      // Every council's rules, with their versions and the check for updates (D5d).
+      for (const t of ['data-testid="council-packs"', 'data-pack="IW"', 'data-pack="RANDWICK"', 'data-testid="state-packs"']) expect(list.body, t).toContain(t);
+      const pack = await get("/admin/councils/pack/RANDWICK", admin);
+      for (const t of ['data-testid="versions"', 'data-version="built-in"', "In use", 'data-testid="recheck"', 'data-due="false"', "Check for updates", 'data-testid="mark-checked"']) expect(pack.body, t).toContain(t);
+      expect(pack.body).not.toContain('data-testid="withdraw"');
+      const file = await get("/admin/councils/pack/RANDWICK/export?version=1", admin);
+      expect(JSON.parse(file.body)).toMatchObject({ id: "RANDWICK", version: 1 });
+      expect((await get("/admin/councils/pack/RANDWICK/export?version=99", admin)).status).toBe(404);
+      // A version waiting for its day: shown, and can be cancelled. Far enough off to touch no other test.
+      ok(await me.client.from("rule_pack_versions").insert({ org_id: w.orgA, pack_id: "RANDWICK", version: 2, starts_on: "2028-03-01", pack: { ...JSON.parse(file.body), version: 2 } }), "schedule");
+      const waiting = await get("/admin/councils/pack/RANDWICK", admin);
+      for (const t of ['data-version="2"', "Starts on 1 Mar 2028", 'data-testid="cancel-scheduled"', "Version 1 in use, built into the app"]) expect(waiting.body.replaceAll("<!-- -->", ""), t).toContain(t);
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer), await cookieFor(w.users.aAdmin)]) {
+        expect((await get("/admin/councils/pack/RANDWICK", cookie)).body).not.toContain('data-testid="versions"');
+        expect((await get("/admin/councils/pack/RANDWICK/export?version=1", cookie)).body).not.toContain('"rules"');
+      }
       // Finding documents is only for a new council; the comparison only once something has been read.
       expect(updating.body).toContain('id="documents"');
       expect(updating.body).not.toContain('id="find"');

@@ -13,6 +13,7 @@ import { analyseBoundaries, type BoundaryAnalysis, type RoadLine } from "./bound
 import { type LayerResult } from "./interpret.ts";
 import { ADDRESS_LAYER, ATTRIBUTION, LAYERS, LOT_LAYER, PROPERTY_LAYER, ROAD_CORRIDOR_LAYER, ROAD_LINE_LAYER, STATION_LAYER, TOWN_CENTRES_LAYER } from "./layers.ts";
 import { screenLmr, STATION_REACH_M, WALK_M, type LmrScreen } from "./lmr.ts";
+import { suburbAt } from "../research/suburbs.ts";
 import { areaM2, envelope, mainRing, roundRings, type Pt, type Ring } from "./plane.ts";
 
 export type Step<T> = { status: "found" | "not found" | "failed"; url: string; error?: string } & T;
@@ -34,6 +35,8 @@ export type PlanningLookup = {
   property: Step<{ propid: number | null; areaM2: number | null; lotCount: number | null; rings?: Pt[][] }> | null;
   site: SiteStep | null;
   lmr: LmrStep | null;
+  /** From the NSW suburb boundaries (D5d): contributions plans go by suburb. Absent before D5d, or when it couldn't be read. */
+  suburb?: string;
   layers: LayerResult[];
   attribution: string[];
 };
@@ -167,7 +170,8 @@ export async function lookUpPlanning(fetchFn: FetchFn, address: string, opts: { 
     }
   });
 
-  const [lot, property, ...layers] = await pool<unknown>([lotTask, propertyTask, ...layerTasks], opts.concurrency ?? 4);
+  const [lot, property, suburb, ...layers] = await pool<unknown>([lotTask, propertyTask, () => suburbAt(fetchFn, p, q), ...layerTasks], opts.concurrency ?? 4);
+  if (typeof suburb === "string") result.suburb = suburb;
   result.lot = lot as PlanningLookup["lot"];
   result.property = property as PlanningLookup["property"];
   result.layers = layers as LayerResult[];
