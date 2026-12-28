@@ -209,8 +209,10 @@ export function confirmAreas(db: SupabaseClient, actor: Actor, id: string, part:
 }
 
 /** What a person says about a contributions plan the draft needs but doesn't have (D5d); `raw` null asks about it again. */
-export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: unknown, raw: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
+export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: unknown, raw: unknown, now = new Date(), fetchFn?: FetchFn): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
+    // What the suburbs typed are checked against (free). If it can't be read, they're taken as typed.
+    if (fetchFn && raw !== null) await keepSuburbs(db, actor, id, fetchFn);
     const l = await loadDraft(db, actor, id, now);
     if (!l) return fail(NO_DRAFT);
     if (l.draft.status !== "open") return fail(PUBLISHED);
@@ -218,7 +220,7 @@ export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: 
     const rest = had.filter((p) => p.title !== title);
     if (raw === null) return patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: rest } });
     const titles = [...new Set([...l.decided.contributions.missing.map((m) => m.title), ...had.map((p) => p.title), ...(l.base?.otherPlans ?? []).map((p) => p.title)])];
-    const p = parseSettled({ ...(raw as object), title }, titles, { by: actor.userId, at: now.toISOString() });
+    const p = parseSettled({ ...(raw as object), title }, titles, { by: actor.userId, at: now.toISOString() }, l.draft.decided?.suburbs ?? null);
     return p.ok ? patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: [...rest, p.plan] } }) : p;
   });
 }
@@ -851,13 +853,18 @@ export function decide(db: SupabaseClient, actor: Actor, id: string, key: unknow
 export type DraftSummary = { id: string; council: string; lep: string | null; updates: string | null; updatedAt: string; documents: number; reads: number };
 
 /** Every open draft, latest first. */
+type Contents = { decisions: object | null; decided: object | null; test_addresses?: unknown[] | null; council_documents: unknown[]; council_reads: unknown[] };
+/** Nobody has added anything: what "Check for updates" makes to hold its search. */
+export const untouched = (d: Contents): boolean => !d.council_documents.length && !d.council_reads.length && !d.test_addresses?.length && !Object.keys(d.decisions ?? {}).length && !Object.keys(d.decided ?? {}).length;
+
+/** Open drafts. One that only holds a check for updates is left out: its council's own page shows it. */
 export async function listDrafts(db: SupabaseClient, orgId: string): Promise<DraftSummary[] | null> {
-  const r = await db.from("council_drafts").select("id, council, lep, base_pack_id, updated_at, council_documents(status), council_reads(status)").eq("org_id", orgId).eq("status", "open").order("updated_at", { ascending: false });
+  const r = await db.from("council_drafts").select("id, council, lep, base_pack_id, updated_at, decisions, decided, test_addresses, council_documents(status), council_reads(status), council_searches(id)").eq("org_id", orgId).eq("status", "open").order("updated_at", { ascending: false });
   if (r.error) {
     console.error("council drafts list failed:", r.error.code);
     return null;
   }
-  return (r.data as unknown as { id: string; council: string; lep: string | null; base_pack_id: string | null; updated_at: string; council_documents: { status: string }[]; council_reads: { status: string }[] }[]).map((d) => ({
+  return (r.data as unknown as ({ id: string; council: string; lep: string | null; base_pack_id: string | null; updated_at: string; council_documents: { status: string }[]; council_reads: { status: string }[]; council_searches: unknown[] } & Contents)[]).filter((d) => !(d.base_pack_id && d.council_searches.length && untouched(d))).map((d) => ({
     id: d.id, council: d.council, lep: d.lep, updates: d.base_pack_id, updatedAt: d.updated_at,
     documents: d.council_documents.filter((x) => x.status === "stored").length,
     reads: d.council_reads.filter((x) => x.status === "ok" || x.status === "partial").length,

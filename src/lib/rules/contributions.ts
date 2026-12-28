@@ -6,8 +6,11 @@
  *   two plans may apply, or a plan covers  a person checks the plan's map. Until
  *   only part of the suburb                then the dearer one is used, so land
  *                                         isn't overvalued (owner, 29 Dec 2026)
- *   land under a plan the pack doesn't     "Different plan": its amount isn't
- *   hold                                  known, so a person enters it
+ *   a plan the pack doesn't hold covers    "Different plan": its amount isn't
+ *   the whole suburb, or a person says    known, so a person enters it
+ *   so
+ *   one covers part of the suburb, or     a person checks its map. Until then
+ *   nobody said how much                  the pack's own plan is used
  *
  * A pack with one set of contributions and no `otherPlans` gives `null` here
  * and is read exactly as before.
@@ -67,6 +70,10 @@ export function planView(pack: Pick<RulePack, "name" | "contributions" | "otherP
     const area = areas.find((a) => areaKey(a.name) === said.key);
     return { ...base, charged: { areas: area ? [area.name] : [], elsewhere: said.key.startsWith("other:") }, chosen: said, by: "person", open: null };
   }
+  // Nothing else claims the suburb, and that plan was said to cover all of it.
+  if (suburb !== null && !here.length && near.length === 1 && near[0].part === false) {
+    return { ...base, charged: { areas: [], elsewhere: true }, chosen: options.find((o) => o.key === otherKey(near[0].title))!, by: "suburb", open: null };
+  }
   const charged = { areas: usable.map((a) => a.name), elsewhere: false };
   const names = [...usable.map((a) => a.name), ...near.map((o) => o.title)];
   const open =
@@ -81,7 +88,7 @@ export function planView(pack: Pick<RulePack, "name" | "contributions" | "otherP
           : here.length === 1 && here[0].part
             ? `${here[0].name} covers only part of ${suburb}. Check the plan's map, then choose`
             : near.length
-              ? `${near[0].title}, which these rules don't hold, applies to some land in ${suburb}. Check the plan's map, then choose`
+              ? `${near[0].title}, which these rules don't hold, ${near[0].part ? `covers only part of ${suburb}` : `applies to some land in ${suburb}`}. Check the plan's map, then choose`
               : null;
   const only = options.find((o) => (usable.length === 1 ? o.key === areaKey(usable[0].name) : o.key === PACK_PLAN)) ?? null;
   return { ...base, charged, chosen: open ? null : only, by: open ? null : "suburb", open };

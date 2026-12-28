@@ -8,6 +8,11 @@ Plan in `docs/plans/package-d5d-publish.md`. Migration `20261229090000_d5_publis
 - **Rule packs in use** (Admin → Councils): each council's versions, with go back, cancel a scheduled one, withdraw and download. Each shows the before and after first and adds a new version; none is edited or deleted.
 - **Contributions by area:** a site takes its plan from its suburb. Where the plan's map decides, To resolve asks a person, the dearer plan is used until then and says so, and only the Offer made gate waits.
 - **A plan the rules don't hold** (such as Randwick's K2K) shows as "different plan, not in this pack" with its link. A draft can't be published until each such plan has its land or a reason it has no bearing.
+- **After the first preview** (owner, 29 Dec 2026):
+  - A plan the rules don't hold can cover "only part of these suburbs" (ticked to begin with): a site there is asked to check the plan's map. Unticked, every site there is taken to be under it. A version saved before the question was added is asked about, never assumed.
+  - Its suburbs are checked against the State's list, so a misspelling is refused.
+  - An update can correct a plan's land without reading any document.
+  - Drafts lists only drafts someone is working on: not published ones, nor one that only holds a check for updates.
 - **The pack now says something else:** To resolve names a control that differs from the rules in force. Not for a value set by an adopted pathway or an s10.7, or a difference already rejected.
 - **Check for updates:** due 12 months after the start date. Values turn Unconfirmed only if a newer LEP or DCP is found. Works for the built-in council packs too. The State packs still turn Unconfirmed on 1 Feb 2027.
 - **An update** lists the current pack's known gaps, each with "Answered now".

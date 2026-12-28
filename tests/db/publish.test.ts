@@ -4,7 +4,7 @@
  * the planning services are recordings.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addAddress, closeGap, createDraft, deleteDraft, executeCouncilRead, executeSearch, finishCouncilUpload, loadDraft, PUBLISHED, removeAddress, settlePlan, startCouncilRead, startCouncilUpload } from "@/lib/councils/draft-run";
+import { addAddress, closeGap, createDraft, deleteDraft, executeCouncilRead, executeSearch, finishCouncilUpload, listDrafts, loadDraft, PUBLISHED, removeAddress, settlePlan, startCouncilRead, startCouncilUpload } from "@/lib/councils/draft-run";
 import { loadVersions, MOVED, packToExport, previewPublish, publish, refreshSites } from "@/lib/councils/publish-run";
 import { markChecked, packStates, setNextCheck, settleCheck, startCheck } from "@/lib/councils/recheck-run";
 import { FINDER_ANSWER, FINDER_MESSAGE, LEP_ANSWER } from "@/lib/councils/test-answers";
@@ -167,6 +167,8 @@ describe("Check for updates", () => {
     const s = await startCheck(me.client, w.admin, actor, id);
     if (!s.ok) throw new Error(s.error);
     expect(await startCheck(me.client, w.admin, actor, id)).toMatchObject({ ok: false });
+    // Its draft only holds the search, so it isn't listed as one to work on.
+    expect((await listDrafts(me.client, w.orgA))!.map((d) => d.id)).not.toContain(s.draftId);
     // A later day than the rules were read, so a document can be newer than them.
     const later = new Date(`${day(40)}T02:00:00Z`);
     await executeSearch(me.client, w.admin, answerWith(updates), actor, s.draftId, s.id, s.usageId, later);
@@ -254,6 +256,21 @@ describe("later versions", () => {
     expect(await release({ pack: packId, back: 1 })).toMatchObject({ ok: true, version: 6 });
     expect(await live()).toBe(6);
     expect(await previewPublish(me.client, actor, { pack: packId, back: 6 })).toMatchObject({ ok: false, error: "That's already in use." });
+  });
+  it("a plan's land can be corrected in an update with nothing read, and the published draft leaves the list", async () => {
+    // As a version published before the "only part" question: nobody said.
+    const pack = { ...(await state()).pack, version: 7, otherPlans: [{ title: "Harbour Plan 2020", land: null, suburbs: ["Kiama"], url: null }] };
+    must(await me.client.from("rule_pack_versions").insert({ org_id: w.orgA, pack_id: packId, version: 7, starts_on: today, pack }).select("id"), "older version");
+    const u = await createDraft(me.client, actor, { packId });
+    if (!u.ok) throw new Error(u.error);
+    const listed = async () => (await listDrafts(me.client, w.orgA))!.map((d) => d.id);
+    expect(await listed()).toContain(u.id);
+    expect(await addAddress(me.client, actor, replayFetch(["gerringong"]), u.id, FIXTURES.gerringong.address)).toEqual({ ok: true });
+    expect(await settlePlan(me.client, actor, u.id, "Harbour Plan 2020", { suburbs: "Kiama", part: true })).toEqual({ ok: true });
+    expect((await load(u.id)).worked).toMatchObject({ ready: true, problems: [], pack: { otherPlans: [{ part: true }] } });
+    expect(await release(ask({ draft: u.id }))).toMatchObject({ ok: true, version: 8 });
+    expect((await state()).pack.otherPlans).toEqual([{ title: "Harbour Plan 2020", land: null, suburbs: ["Kiama"], part: true, url: null }]);
+    expect(await listed()).not.toContain(u.id);
   });
   it("two at once: one is added, the other is told to look again", async () => {
     const raw = { pack: packId, back: 2 };

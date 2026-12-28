@@ -21,7 +21,7 @@ export function OtherPlans({ draftId, open, kept, dropped }: { draftId: string; 
       {kept.map((p) => (
         <details key={p.title} className="rounded-lg border-2 border-olive/10 bg-white/50 px-4 text-sm" data-other-plan={p.title}>
           <summary className="min-h-11 cursor-pointer py-2.5">
-            <span className="font-medium">{p.title}</span>: different plan, not in these rules
+            <span className="font-medium">{p.title}</span>: different plan, not in these rules. {p.part === undefined ? "Land in" : p.part ? "Only part of" : "All of"} {p.suburbs.join(", ")}{p.zones ? `, zoned ${p.zones.join(", ")}` : ""}
           </summary>
           <div className="pb-4">
             <Settle draftId={draftId} plan={p} />
@@ -46,7 +46,9 @@ export function OtherPlans({ draftId, open, kept, dropped }: { draftId: string; 
 function Settle({ draftId, plan, why }: { draftId: string; plan: OtherPlan; why?: string }) {
   const a = useAction();
   const [f, setF] = useState({ land: plan.land ?? "", suburbs: plan.suburbs.join(", "), zones: (plan.zones ?? []).join(", "), url: plan.url ?? "", none: "" });
-  const field = (k: keyof typeof f, label: string, placeholder?: string) => (
+  // Ticked until someone says otherwise: a site is then asked, never assumed.
+  const [part, setPart] = useState(plan.part ?? true);
+  const field = (k: "land" | "suburbs" | "zones" | "url" | "none", label: string, placeholder?: string) => (
     <label className="block space-y-1">
       <span className="block font-medium">{label}</span>
       <input className={inputClass} value={f[k]} placeholder={placeholder} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
@@ -59,14 +61,19 @@ function Settle({ draftId, plan, why }: { draftId: string; plan: OtherPlan; why?
           <strong>Needed, but not uploaded:</strong> {plan.title} <span className="text-olive/80">({why})</span> <SourceLink url={plan.url} label="Download" />
         </p>
       )}
-      <p>Upload it under Documents, or say which land it&apos;s for. A site there is then asked which plan applies.</p>
+      <p>Upload it under Documents, or say which land it&apos;s for. </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {field("suburbs", "Suburbs its land is in", "With commas between them")}
         {field("land", "Its land, as the plan describes it (optional)")}
         {field("zones", "Only land in these zones (optional)", "Such as E2, MU1")}
         {field("url", "Web link (optional)", "https://")}
       </div>
-      <button type="button" className={buttonClass.secondary} disabled={a.pending || !f.suburbs.trim()} onClick={() => a.run(() => settlePlanAction(draftId, plan.title, { suburbs: f.suburbs, land: f.land, zones: f.zones, url: f.url }))}>
+      <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" className="size-5" checked={part} onChange={(e) => setPart(e.target.checked)} />
+        The plan covers only part of these suburbs: someone checks its map for each site
+      </label>
+      {!part && <p className="text-olive/80">Every site in these suburbs{f.zones.trim() ? " and zones" : ""} is taken to be under this plan, so these rules&apos; own contribution is left out.</p>}
+      <button type="button" className={buttonClass.secondary} disabled={a.pending || !f.suburbs.trim()} onClick={() => a.run(() => settlePlanAction(draftId, plan.title, { suburbs: f.suburbs, part, land: f.land, zones: f.zones, url: f.url }))}>
         Save its land
       </button>
       <details>

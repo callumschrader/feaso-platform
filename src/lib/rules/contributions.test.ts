@@ -70,6 +70,19 @@ describe("land under a plan the pack doesn't hold", () => {
     expect(total(p, "Easton", { plan: "other:Harbour Plan 2020", suburb: "Easton" })).toBe(13_000);
     expect(total(p, "Easton", { plan: PACK_PLAN, suburb: "Easton" })).toBe(23_000);
   });
+  it("only part of the suburb: asked, on the pack's own plan until then; all of it: that plan, with nothing to ask", () => {
+    const covers = (part?: boolean) => pack([row("levy", undefined), HPC], [{ ...OTHER, ...(part === undefined ? {} : { part }) }]);
+    expect(planView(covers(true), at("Easton"), null)).toMatchObject({ charged: { elsewhere: false }, chosen: null, open: expect.stringMatching(/covers only part of Easton/) });
+    expect(planView(covers(false), at("easton"), null)).toMatchObject({ charged: { areas: [], elsewhere: true }, chosen: { key: "other:Harbour Plan 2020" }, by: "suburb", open: null });
+    expect([total(covers(true), "Easton"), total(covers(false), "Easton"), total(covers(false), "Westville")]).toEqual([23_000, 13_000, 23_000]);
+    // Nobody said how much (a version from before the question): asked, never assumed.
+    expect(planView(covers(), at("Easton"), null)).toMatchObject({ charged: { elsewhere: false }, open: expect.stringMatching(/some land in Easton/) });
+    // A person's answer still wins, and an unknown suburb is still asked.
+    expect(planView(covers(false), at("Easton"), { plan: PACK_PLAN, suburb: "Easton" })).toMatchObject({ charged: { elsewhere: false }, by: "person" });
+    expect(planView(covers(false), at(null), null)?.open).toBeTruthy();
+    // One of the pack's own plans lists the suburb too: two claims, so asked.
+    expect(planView(pack([row("levy", EAST)], [{ ...OTHER, part: false }]), at("Easton"), null)?.open).toMatch(/East and Harbour Plan 2020 may each apply/);
+  });
   it("ruled out by the zone, or another suburb: nothing to ask", () => {
     const centre = pack([row("levy", undefined), HPC], [{ ...OTHER, zones: ["E2"] }]);
     expect(planView(centre, at("Easton"), null)).toMatchObject({ open: null, by: "suburb", chosen: { key: PACK_PLAN } });

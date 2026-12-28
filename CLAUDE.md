@@ -368,6 +368,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Before and after** is `siteImpact` (`src/lib/sites/pack-impact.ts`): "now" is what the new rules do alone, "acted" needs a person to look up again and accept. It never writes.
 - **A council's date never turns values Unconfirmed** (owner, 29 Dec 2026). It raises "Check for updates" (`recheck-run.ts`); only a newer LEP or DCP that was found does (`newer`, runtime only, added by `withNewer` when packs are loaded; never stored in a pack). A newer contributions plan puts only the contributions in doubt. State packs keep their date.
 - **Which contributions plan a site is under** comes only from `contributionsPlanOf(bundle)`; read a pack's charges through `chargedPack`, never `pack.contributions` directly for a site. Two possible plans: the dearer, labelled, until `facts.contributionsArea` answers it (`savePlan`). The item `gaps:contributions:plan` holds only the Offer made gate.
+- **`otherPlans[].part`:** true asks about each site there, false puts the whole suburb under that plan, missing means nobody said and is asked. Never read missing as false.
 - **The suburb** is the lookup's own, else read from the official matched address; never the typed one.
 - **`differences:pack:<control>`** (`packChanges`) says the rules in force differ from the site's value. Nothing fills by itself.
 

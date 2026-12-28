@@ -128,6 +128,7 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
   const others = p.otherPlans ?? [];
   for (const o of others) {
     if (!isText(o.title) || !Array.isArray(o.suburbs) || !o.suburbs.length || !o.suburbs.every(isText)) bad(`${isText(o.title) ? o.title : "another plan"}: a plan the pack doesn't hold needs its name and suburbs`);
+    if (o.part !== undefined && typeof o.part !== "boolean") bad(`${o.title}: "only part" is yes or no`);
     if (o.zones && (!o.zones.length || !o.zones.every(isText))) bad(`${o.title}: zones can't be empty`);
     if (o.url !== null && !/^https?:\/\//i.test(o.url)) bad(`${o.title}: its link must start with https://`);
   }

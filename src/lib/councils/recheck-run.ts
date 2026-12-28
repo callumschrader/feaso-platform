@@ -16,7 +16,7 @@ import { PACKS } from "../rules/packs.ts";
 import type { NewerDocument, RulePack } from "../rules/types.ts";
 import { packsOf, storedPacks } from "../rules/versions.ts";
 import { runSave, type Actor } from "../sites/save.ts";
-import { createDraft, deleteDraft, startSearch, stale, type PaidStart } from "./draft-run.ts";
+import { createDraft, deleteDraft, startSearch, stale, type PaidStart, untouched } from "./draft-run.ts";
 import { readFinder, type Update } from "./finder.ts";
 import { inForceOn, overtaken, type VersionRow } from "./publish.ts";
 import { changeDefaults, loadVersions, refreshSites } from "./publish-run.ts";
@@ -142,9 +142,9 @@ export function markChecked(db: SupabaseClient, actor: Actor, packId: string, ra
     const entry = { checkedOn: today, by: actor.userId, next: next as string | null, newer: [], note: note || null, search: (searchId?.data?.[0]?.id as string | undefined) ?? s.check?.search ?? null };
     if (!(await changeDefaults(db, actor.orgId, (d) => withPackCheck(d, packId, s.pack.version, entry)))) return fail(AGAIN);
     if (s.search) {
-      const d = await db.from("council_drafts").select("decisions, decided, council_documents(id), council_reads(id)").eq("id", s.search.draftId).maybeSingle();
-      const x = d.data as unknown as { decisions: object; decided: object; council_documents: unknown[]; council_reads: unknown[] } | null;
-      if (x && !x.council_documents.length && !x.council_reads.length && !Object.keys(x.decisions ?? {}).length && !Object.keys(x.decided ?? {}).length) await deleteDraft(db, actor, s.search.draftId, now);
+      const d = await db.from("council_drafts").select("decisions, decided, test_addresses, council_documents(id), council_reads(id)").eq("id", s.search.draftId).maybeSingle();
+      const x = d.data as unknown as Parameters<typeof untouched>[0] | null;
+      if (x && untouched(x)) await deleteDraft(db, actor, s.search.draftId, now);
     }
     return { ok: true as const, wasNewer: !!s.check?.newer.length };
   });

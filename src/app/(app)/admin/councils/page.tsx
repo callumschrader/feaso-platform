@@ -69,7 +69,7 @@ async function Councils() {
       </Section>
       <Section title="Drafts" id="drafts">
         {drafts.length === 0 ? (
-          <Notice tone="info">No drafts yet.</Notice>
+          <Notice tone="info">No open drafts. Once published, a draft&apos;s rules are under Rule packs in use.</Notice>
         ) : (
           <ul className="divide-y divide-olive/10 rounded-lg border-2 border-olive/10 bg-white/50" data-testid="council-drafts">
             {drafts.map((d) => (

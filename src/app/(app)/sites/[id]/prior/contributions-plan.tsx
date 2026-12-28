@@ -32,7 +32,7 @@ export function ContributionsPlan({ siteId, token, today, view, source, editable
       {view.charged.elsewhere && <Notice tone="info">The council&apos;s contribution isn&apos;t known: work it out from that plan and enter it in the list below. Pathway comparisons leave it out.</Notice>}
       {view.others.map((o) => (
         <p key={o.title} data-other-plan={o.title}>
-          <span className="font-medium">{o.title}</span>: different plan, not in this pack{o.land ? `. For ${o.land}` : ""}
+          <span className="font-medium">{o.title}</span>: different plan, not in this pack{o.land ? `. For ${o.land}` : o.part ? `. For only part of ${o.suburbs.join(", ")}` : ""}
           {o.ruledOut ? `. Only land zoned ${o.zones!.join(", ")}, so not this site` : ""}. <SourceLink url={o.url} />
         </p>
       ))}

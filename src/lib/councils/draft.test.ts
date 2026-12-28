@@ -265,6 +265,19 @@ describe("publishing needs these settled (D5d)", () => {
     expect(dropped.ready).toBe(true);
     expect(dropped.pack).not.toHaveProperty("otherPlans");
   });
+  it("an update can correct a plan's land with nothing read: every rule is carried over", () => {
+    const base = structuredClone(packById("RANDWICK")!);
+    base.otherPlans = [{ title: "Harbour Contributions Plan 2020", land: null, suburbs: ["Easton"], url: null }];
+    const nothing = { base, reads: [], documents: [], decisions: {} };
+    expect(workOut(input(nothing)).pack).toBeNull();
+    const w = workOut(input({ ...nothing, lep: base.applies!.lep, addresses: input().addresses.map((a) => ({ ...a, lep: base.applies!.lep })), settledPlans: [{ ...base.otherPlans[0], part: true, none: null, by: ME, at: AT }] }));
+    expect(w.problems).toEqual([]);
+    expect(w).toMatchObject({ ready: true, pack: { otherPlans: [{ part: true }] } });
+    // Everything but the plans and what's said about them is the current pack's.
+    const rest = (p: typeof base) => ({ ...p, version: 0, checked: "", gaps: [], contributions: [], otherPlans: [] });
+    expect(rest(w.pack!)).toEqual(rest(base));
+    expect(w.pack!.contributions.map((c) => ({ ...c, note: "" }))).toEqual(base.contributions.map((c) => ({ ...c, note: "" })));
+  });
   it("an update carries the current pack's gaps, once each, except those answered now", () => {
     const base = structuredClone(packById("RANDWICK")!);
     base.gaps = ["Trees", "Side setbacks", "Being replaced: Madeup DCP 2021"];

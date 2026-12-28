@@ -345,7 +345,8 @@ export function workOut(i: DraftInput): Worked {
 
   /* What stands in the way */
   const problems: string[] = [];
-  const any = reads.length > 0;
+  // An update can also only correct a plan's land: every rule is carried over, so nothing has to be read.
+  const any = reads.length > 0 || (!!i.base && !!i.settledPlans?.length);
   if (!i.lep) problems.push("Look up an address in the council, so the LEP's name is known exactly as the Planning Portal gives it.");
   const pairsOf = rules.flatMap((a, n) => rules.slice(n + 1).filter((b) => clashes(a, b) && !a.condition && !b.condition).map((b) => [a, b] as const));
   for (const [a, b] of pairsOf) problems.push(`Two answers are kept for ${slotOf(a.slot)!.label.toLowerCase()} (${said(a.value, slotOf(a.slot)!.unit)}, ${a.instrument} ${a.clause}; ${said(b.value, slotOf(b.slot)!.unit)}, ${b.instrument} ${b.clause}): reject one, or edit which uses each is for.`);

@@ -114,7 +114,7 @@ async function Draft({ params }: Props) {
       </Fold>
 
       <Fold draftId={draft.id} title={`${n("areas")}. Areas`} id="areas" intro="Worked out from the documents and the planning maps. Correct an answer only if it's wrong.">
-        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} others={w.pack ? w.others : { kept: [], dropped: [], open: l.decided.contributions.missing }} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
+        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} others={w.pack || !isNew ? w.others : { kept: [], dropped: [], open: l.decided.contributions.missing }} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
       </Fold>
 
       <Fold draftId={draft.id} title={`${n("review")}. Review`} id="review" intro="Only what the checks couldn't settle is listed. Whatever you accept, edit or dismiss is published as Confirmed, with your name and the date.">

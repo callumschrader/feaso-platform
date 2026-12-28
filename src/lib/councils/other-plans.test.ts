@@ -9,7 +9,21 @@ const plan = (over: Partial<SettledPlan> = {}): SettledPlan => ({ title: HARBOUR
 
 describe("what a person says about a plan", () => {
   it("its land, tidied", () => {
-    expect(parse({ suburbs: "Easton, easton\n Port  Easton", zones: "e2, MU1", land: "The precinct", url: "https://x.gov.au/p.pdf" })).toEqual({ ok: true, plan: { title: HARBOUR, land: "The precinct", suburbs: ["easton", "Port Easton"], zones: ["E2", "MU1"], url: "https://x.gov.au/p.pdf", none: null, ...WHO } });
+    expect(parse({ suburbs: "Easton, easton\n Port  Easton", zones: "e2, MU1", land: "The precinct", url: "https://x.gov.au/p.pdf" })).toEqual({ ok: true, plan: { title: HARBOUR, land: "The precinct", suburbs: ["easton", "Port Easton"], part: false, zones: ["E2", "MU1"], url: "https://x.gov.au/p.pdf", none: null, ...WHO } });
+  });
+  it("only part of its suburbs, when ticked; kept in the pack and in its note", () => {
+    const r = parse({ suburbs: "Easton", part: true });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.plan.part).toBe(true);
+    const { kept } = otherPlans({ missing: [], settled: [r.plan], base: [], held: [] });
+    expect(kept).toEqual([{ title: HARBOUR, land: null, suburbs: ["Easton"], part: true, url: null }]);
+    expect(withOtherPlans(packById("RANDWICK")!, kept).gaps.join()).toMatch(/Harbour Contributions Plan 2020 \(part of Easton\)/);
+  });
+  it("suburbs are checked against the State's list and take its spelling", () => {
+    const known = { inside: ["Easton"], near: ["Border"] };
+    const said = (suburbs: string) => parseSettled({ title: HARBOUR, suburbs }, [HARBOUR], WHO, known);
+    expect(said("easton, BORDER")).toMatchObject({ ok: true, plan: { suburbs: ["Easton", "Border"] } });
+    expect(said("Easton, Eastom")).toEqual({ ok: false, error: "Eastom: not a suburb in or beside this council. Check the spelling." });
   });
   it("or why it has no bearing", () => expect(parse({ none: "Industrial land only" })).toMatchObject({ ok: true, plan: { none: "Industrial land only", suburbs: [] } }));
   it.each([[{ suburbs: "" }, /suburbs/], [{ none: " " }, /why/], [{ suburbs: "Easton", zones: "centre" }, /codes/], [{ suburbs: "Easton", url: "x.pdf" }, /https/], [{ title: "Another", suburbs: "Easton" }, /Reload/]])("%o is refused", (raw, why) => {

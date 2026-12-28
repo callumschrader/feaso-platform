@@ -43,7 +43,8 @@ Admin → Councils gains **Rule packs in use**: council, version, start date, re
 | --- | --- |
 | In one whole-suburb area | That plan, "by suburb, unconfirmed". No To resolve item |
 | Also in an "only part" area | Both plans. **To resolve:** "Check the plan's map", then choose |
-| May be on excluded land | "Different plan — not in this pack", with its link. **To resolve** until a person says which |
+| All under a plan the pack doesn't hold | That plan, by suburb. Council contribution left out, "enter it by hand" |
+| May be on excluded land ("only part", or nobody said) | "Different plan — not in this pack", with its link. **To resolve** until a person says which |
 | Confirmed on excluded land | Council contribution "Not known: enter it by hand"; the comparison says it's left out |
 | In no area, or not known | **To resolve:** no plan covers this suburb, or look up again |
 

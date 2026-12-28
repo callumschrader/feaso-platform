@@ -164,7 +164,7 @@ export async function decideAction(id: string, key: string, decision: unknown): 
 
 export async function settlePlanAction(id: string, title: string, raw: unknown): Promise<Done> {
   const { actor, db } = await context();
-  return settlePlan(db, actor, str(id), str(title), raw ?? null);
+  return settlePlan(db, actor, str(id), str(title), raw ?? null, new Date(), serverFetch);
 }
 
 export async function closeGapAction(id: string, text: string, closed: boolean): Promise<Done> {
