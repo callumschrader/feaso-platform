@@ -11,6 +11,7 @@ Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for A
 - **Updates** show what's changed, added, removed, and in the current pack but not found (keep or remove). A rule nobody looked for is carried over unchanged.
 - **Ready to publish:** counts of confirmed rules and open exceptions, and what's still to do.
 - **Spend:** a new kind, "Council documents", under the same monthly cap and in the usage report.
+- **Paid check** (28 Dec 2026, with the owner's go-ahead): A$1.26. A made-up LEP, DCP and contributions plan: A$0.30, 11 of 11 facts right, two correct tables flagged for a person by the row check. One search, for Bayside: A$0.96, all six kinds of document found and two replacements flagged. It showed long section lists being cut short: fixed.
 
 ## Inner West: old Marrickville DCP rules unconfirmed (27 Dec 2026, branch `iw-dcp-superseded`)
 

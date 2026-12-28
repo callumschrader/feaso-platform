@@ -32,6 +32,12 @@ describe("the checklist", () => {
     expect(issues.join()).toMatch(/C2 Parking.*left out, as the search never saw it/);
     expect(result.documents[3].note).toMatch(/No link found/);
   });
+  it("a long list of sections, or what is happening to a plan, isn't cut short", () => {
+    const sections = Array.from({ length: 12 }, (_, i) => `3.5.${i + 1} A heading about parking and access`).join("; ");
+    const status = "Exhibition closed; listed for one committee and then a council meeting; the outcome was not found, so check with the council before relying on the current PDF";
+    const { result } = check({ documents: [{ need: "parking", title: "Madeup DCP", sections }], replacing: [{ what: "Madeup DCP", status }] });
+    expect([result.documents[0].sections, result.replacing[0].status]).toEqual([sections, status]);
+  });
   it("an LEP link anywhere but the legislation site is left out, and a private site is pointed out", () => {
     const { result } = check({ documents: [{ need: "lep", title: "Madeup LEP 2020", url: "https://www.madeup.nsw.gov.au/dcp" }, { need: "dcp", title: "Madeup DCP", url: "https://planner.example.com/dcp" }], replacing: [] });
     expect(result.documents[0].url).toBeNull();

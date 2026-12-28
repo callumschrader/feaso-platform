@@ -143,17 +143,17 @@ export function validateFinder(answer: unknown, messages: ClaudeMessage[]): { re
       issues.push(`${title}: its link isn't the legislation website, so it was left out`);
       url = null;
     }
-    const notes = [text(d.note, 240)];
+    const notes = [text(d.note, 300)];
     const at = url ?? sourceUrl;
     if (at && !/\.gov\.au$/.test(hostOf(at))) notes.push("Not a government website: check it's the document in force.");
     if (!at) notes.push("No link found: search for it by name.");
-    const row: FoundDocument = { need, title, sections: text(d.sections, 240) || null, url, sourceUrl, date: text(d.date, 60) || null, note: notes.filter(Boolean).join(" ") || null };
+    const row: FoundDocument = { need, title, sections: text(d.sections, 800) || null, url, sourceUrl, date: text(d.date, 60) || null, note: notes.filter(Boolean).join(" ") || null };
     if (!documents.some((x) => x.need === row.need && x.title === row.title && x.url === row.url && x.sections === row.sections)) documents.push(row);
   }
   documents.sort((x, y) => NEEDS.indexOf(x.need) - NEEDS.indexOf(y.need));
   const replacing = list(a.replacing).slice(0, 6).flatMap((r) => {
     const what = isObj(r) ? text(r.what, 240) : "";
-    return isObj(r) && what ? [{ what, status: text(r.status, 120), date: text(r.date, 60) || null, sourceUrl: checked(r.sourceUrl, what.slice(0, 60)) }] : [];
+    return isObj(r) && what ? [{ what, status: text(r.status, 300), date: text(r.date, 60) || null, sourceUrl: checked(r.sourceUrl, what.slice(0, 60)) }] : [];
   });
   const missing = NEEDS.filter((n) => !documents.some((d) => d.need === n));
   return { result: { documents, replacing, missing }, issues };
