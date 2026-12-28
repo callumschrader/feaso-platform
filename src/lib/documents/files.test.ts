@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_IMAGE_BYTES, MAX_PDF_BYTES, pagesText, parsePages, PLAN_BYTES, sniff, storagePath, uploadProblem, usageLine } from "./files.ts";
+import { MAX_IMAGE_BYTES, MAX_PDF_BYTES, pagesText, parsePages, PLAN_BYTES, sniff, storagePath, councilUploadProblem, uploadProblem, usageLine } from "./files.ts";
 
 const bytes = (...b: number[]) => new Uint8Array(b);
 const text = (s: string) => new TextEncoder().encode(s);
@@ -50,4 +50,12 @@ describe("storage used", () => {
     expect(usageLine(PLAN_BYTES * 0.8 - 1).warn).toBe(false);
     expect(usageLine(PLAN_BYTES * 0.8)).toEqual({ text: "819.2 MB of 1 GB used (80%)", warn: true });
   });
+});
+
+it("a council document can be 50 MB; a site's file stays at 20 MB", () => {
+  const MB = 1024 * 1024;
+  expect([councilUploadProblem("application/pdf", 50 * MB), uploadProblem("application/pdf", 20 * MB)]).toEqual([null, null]);
+  expect(councilUploadProblem("application/pdf", 50 * MB + 1)).toMatch(/50 MB/);
+  expect(uploadProblem("application/pdf", 20 * MB + 1)).toMatch(/20 MB/);
+  expect(councilUploadProblem("image/png", 10)).toMatch(/PDF/);
 });

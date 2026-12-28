@@ -22,7 +22,10 @@ import { releaseSpend, reserveSpend, settleSpend } from "@/lib/spend/ledger";
 import { CSV_HEADER, fyLabel, fyOf, REPORT_LABEL, reportFilename } from "@/lib/spend/report";
 import { FINDINGS, seedFeasoSites } from "./feaso-fixtures";
 import { SEWER_BYDA } from "@/lib/documents/test-documents";
-import { seedReadDocument } from "./document-fixtures";
+import { createDraft, executeCouncilRead, finishCouncilUpload, startCouncilRead, startCouncilUpload } from "@/lib/councils/draft-run";
+import { LEP_ANSWER, rule } from "@/lib/councils/test-answers";
+import { LEP_DOCUMENT, textPdf } from "@/lib/councils/test-documents";
+import { count, replay, seedReadDocument } from "./document-fixtures";
 import { applyQuote } from "@/lib/sites/money-run";
 import { QUOTE_ANSWER } from "@/lib/documents/test-documents";
 import { totp } from "./totp";
@@ -878,6 +881,39 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
   describe("Settings, flags and phone layout (4b-3)", () => {
     const site = (id: string, tab?: string) => (tab === "research" ? `/sites/${id}/research` : tab ? `/sites/${id}/full/${tab}` : `/sites/${id}`);
     const FORM = 'id="target-margin"';
+
+    it("Councils (D5c): only an Admin with 2FA sees the drafts, and a draft's page shows the exception, not a publish button", async () => {
+      const me = w.users.aAdmin;
+      const actor = { userId: me.id, orgId: w.orgA, role: "admin" as const };
+      const made = await createDraft(me.client, actor, { council: "Madeup", areaMethod: "none" });
+      if (!made.ok) throw new Error(made.error);
+      const bytes = await textPdf(LEP_DOCUMENT);
+      const up = await startCouncilUpload(me.client, actor, made.id, { type: "lep", title: "Madeup LEP 2020", mime: "application/pdf", size: bytes.length });
+      if (!up.ok) throw new Error(up.error);
+      await fetch(up.url, { method: "PUT", headers: { "content-type": "application/pdf" }, body: new Uint8Array(bytes) });
+      expect(await finishCouncilUpload(me.client, actor, made.id, up.documentId)).toMatchObject({ ok: true });
+      const read = await startCouncilRead(me.client, w.admin, count, actor, made.id, up.documentId, "7, 9", 99);
+      if (!read.ok) throw new Error(read.error);
+      const answer = { ...LEP_ANSWER, rules: [...LEP_ANSWER.rules, rule({ slot: "height", value: { type: "number", value: 9 }, quotes: [{ page: 2, quote: "at least 777m2 for a dual occupancy" }] })] };
+      expect(await executeCouncilRead(me.client, w.admin, replay(answer), actor, made.id, read.id, read.usageId)).toBe("ok");
+      const update = await createDraft(me.client, actor, { packId: "IW" });
+      if (!update.ok) throw new Error(update.error);
+
+      const paths = ["/admin/councils", `/admin/councils/${made.id}`];
+      const admin = await cookieFor(me, { mfa: true });
+      const [list, page, updating] = await Promise.all([...paths, `/admin/councils/${update.id}`].map((p) => get(p, admin)));
+      for (const t of ['data-testid="council-drafts"', `data-draft="${made.id}"`, 'data-testid="new-council"', 'data-testid="update-council"', 'aria-current="page"']) expect(list.body, t).toContain(t);
+      for (const t of ['id="setup"', 'id="find"', "Find documents for", 'data-testid="council-documents"', 'data-testid="council-upload"', 'data-testid="read-all"', 'data-testid="decided-pages"', 'data-area-answer="rules"', 'data-area-answer="contributions"', 'data-fold="open"', 'data-exceptions="tested"', 'data-testid="auto"', 'data-testid="ready"', 'data-ready="false"']) expect(page.body, t).toContain(t);
+      expect(page.body.match(/data-exception="r:/g)).toHaveLength(1);
+      expect(page.body).not.toMatch(/<button[^>]*>\s*Publish/);
+      // Finding documents is only for a new council; the comparison only once something has been read.
+      expect(updating.body).toContain('id="documents"');
+      expect(updating.body).not.toContain('id="find"');
+
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer), await cookieFor(w.users.aAdmin), await cookieFor(w.users.bAdmin, { mfa: true })]) expect((await get(paths[1], cookie)).body).not.toContain('data-testid="council-documents"');
+      for (const cookie of [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aViewer), await cookieFor(w.users.aAdmin)]) expect((await get(paths[0], cookie)).body).not.toContain('data-testid="new-council"');
+      expect((await get(paths[1])).status).toBe(307);
+    });
 
     it("Settings: only an Admin with 2FA gets the form; Analysts, Viewers and an Admin without 2FA don't", async () => {
       const admin = await get("/admin/settings", await cookieFor(w.users.aAdmin, { mfa: true }));

@@ -174,7 +174,8 @@ export async function loadUsageRows(db: SupabaseClient, orgId: string, range: { 
         siteId: r.site_id,
         // The site's current name; once it's deleted, the name kept when the spend was recorded (A1).
         siteName: r.sites?.name ?? r.site_name ?? null,
-        siteDeleted: r.site_id === null,
+        // Council documents (D5c) never had a site.
+        siteDeleted: r.site_id === null && r.kind !== "council",
         model: r.model,
         ...u,
         costUsd: r.cost_usd === null ? null : num(r.cost_usd),

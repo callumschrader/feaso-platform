@@ -23,7 +23,22 @@ export type Exception = { why: Why; what: string; clause: string; page: number |
 export type Review = { confirmed: number; exceptions: Exception[] };
 
 /** Scanned first, as nothing on such a page was checked; a condition only when it's the whole story. */
-const whyOf = (flags: readonly string[]): Why => (flags.some((f) => f.includes("scanned page")) ? "scanned" : flags.every((f) => f.startsWith("Only where: ")) ? "condition" : "mismatch");
+export const whyOf = (flags: readonly string[]): Why => (flags.some((f) => f.includes("scanned page")) ? "scanned" : flags.every((f) => f.startsWith("Only where: ")) ? "condition" : "mismatch");
+
+export type Gap = { /** Null: permissibility, or contributions. */ slot: string | null; uses: Use[]; what: string };
+
+/** Expected, but not found. `read`: the kinds of document read: a rule usually in an LEP isn't missing when no LEP was read. */
+export function gapsOf(found: Found, read: readonly DocType[]): Gap[] {
+  const has = (slot: string, u: Use) => [...found.rules, ...found.none].some((r) => r.slot === slot && r.uses.includes(u));
+  return [
+    ...(read.includes("lep") ? (["dual_attached", "semi"] as const).filter((u) => !found.permissions.some((p) => p.use === u)).map((u) => ({ slot: null, uses: [u], what: `Permissibility, ${USE_LABELS[u]}` })) : []),
+    ...SLOTS.filter((s) => s.docs.every((d) => read.includes(d))).flatMap((s) => {
+      const uses = (s.expect ?? []).filter((u) => !has(s.key, u));
+      return uses.length ? [{ slot: s.key, uses, what: `${s.label}, ${uses.map((u) => USE_LABELS[u]).join(" and ")}` }] : [];
+    }),
+    ...(read.includes("contributions") && !found.levies.length ? [{ slot: null, uses: [], what: "Contributions" }] : []),
+  ];
+}
 
 /** `read`: the kinds of document read. A rule usually in an LEP isn't missing when no LEP was read. */
 export function reviewOf(found: Found, read: readonly DocType[]): Review {
@@ -35,18 +50,12 @@ export function reviewOf(found: Found, read: readonly DocType[]): Review {
     ...(found.majorRoads ? [{ ...found.majorRoads, what: "Major roads" }] : []),
   ];
   const ok = (r: (typeof all)[number]) => r.ok ?? passes({ flags: r.flags });
-  const has = (slot: string, u: Use) => [...found.rules, ...found.none].some((r) => r.slot === slot && r.uses.includes(u));
   const gap = (what: string): Exception => ({ why: "gap", what, clause: "", page: null, flags: ["Expected, but not found in the pages read"], tested: true });
   return {
     confirmed: all.filter(ok).length,
     exceptions: [
       ...all.filter((r) => !ok(r)).map((r) => ({ why: whyOf(r.flags), what: r.what, clause: r.clause, page: r.quotes[0]?.page ?? null, flags: r.flags, tested: r.tested ?? true })),
-      ...(read.includes("lep") ? (["dual_attached", "semi"] as const).filter((u) => !found.permissions.some((p) => p.use === u)).map((u) => gap(`Permissibility, ${USE_LABELS[u]}`)) : []),
-      ...SLOTS.filter((s) => s.docs.every((d) => read.includes(d))).flatMap((s) => {
-        const missing = (s.expect ?? []).filter((u) => !has(s.key, u));
-        return missing.length ? [gap(`${s.label}, ${missing.map((u) => USE_LABELS[u]).join(" and ")}`)] : [];
-      }),
-      ...(read.includes("contributions") && !found.levies.length ? [gap("Contributions")] : []),
+      ...gapsOf(found, read).map((g) => gap(g.what)),
     ],
   };
 }

@@ -14,10 +14,15 @@ export async function pdfPages(bytes: Uint8Array): Promise<{ ok: true; pages: nu
 }
 
 /** The chosen pages only (1-based, in order), so nothing else is sent to Claude. The same bytes when every page is chosen. */
-export async function keepPages(bytes: Uint8Array, pages: readonly number[]): Promise<Uint8Array> {
+export const keepPages = async (bytes: Uint8Array, pages: readonly number[]): Promise<Uint8Array> => (await pageCutter(bytes))(pages);
+
+/** The same for several cuts of one file: a long one takes seconds to open, so it's opened once. */
+export async function pageCutter(bytes: Uint8Array): Promise<(pages: readonly number[]) => Promise<Uint8Array>> {
   const from = await PDFDocument.load(bytes, { updateMetadata: false });
-  if (pages.length === from.getPageCount()) return bytes;
-  const to = await PDFDocument.create();
-  for (const p of await to.copyPages(from, pages.map((n) => n - 1))) to.addPage(p);
-  return to.save();
+  return async (pages) => {
+    if (pages.length === from.getPageCount()) return bytes;
+    const to = await PDFDocument.create();
+    for (const p of await to.copyPages(from, pages.map((n) => n - 1))) to.addPage(p);
+    return to.save();
+  };
 }

@@ -1,6 +1,6 @@
 # Package D5: council onboarding tool — plan
 
-Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead.
+Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead. D5b is live. D5c is built (28 Dec 2026), with the owner's changes of that day (§6, §16); preview passed, migrations on production.
 
 ## 1. What the code allows today
 - Packs are six JSON files, loaded once as a fixed list (`PACKS`). About ten modules read that list directly, some of them in the browser. In-app packs mean passing packs in with the site instead.
@@ -82,7 +82,7 @@ For each slot Claude returns: found, "the document says none", or not in these p
 - Each rule shows its value, clause, page, quote, checks and the live version's value, with "Open page" (the PDF at that page).
 - **Accept, Edit or Reject.** Editing keeps Claude's original beside it. A rejected rule needs a reason only if it replaces a live one.
 - **Only exceptions are shown** (owner, 27 Dec 2026, replacing "accepted rules stay VERIFY until ticked"). A rule that passes every automatic check is published as Confirmed, sourced to its document, clause and page. The checks: quote on the page given; each figure in its own table row; no condition, stated or left unsaid; the quote names the use; permissibility agreeing both ways.
-- **Exceptions:** a condition to edit, a scanned page, a quote or figure mismatch (including one worked out or read from a drawing), and anything expected but not found. Those a site is tested on come first, information-only ones after. One accepted as it stands is published as VERIFY.
+- **Exceptions:** a condition to edit, a scanned page, a quote or figure mismatch (including one worked out or read from a drawing), and anything expected but not found. Those a site is tested on come first, information-only ones after. **Acting on one is the check** (owner, 28 Dec 2026, replacing "accepted as it stands is published as VERIFY"): accepted, edited or dismissed as a false alarm (with a reason), it's published as Confirmed, with the reviewer and date.
 - **Information only** (owner, 27 Dec 2026): a rule no site is tested on, whose only flag is its condition, is published with the condition showing. Two documents that give different figures for the same control are both exceptions, even when information only.
 - The rules confirmed automatically are listed, closed, with their pages: to look at, not to tick.
 - **Gaps** come from the same slots: "No dual occupancy lot size clause found (pages 29–39 read)". Each can be answered by reading more pages, typing a rule with clause and page, "The council has none", or left as a published gap.
@@ -174,3 +174,17 @@ The council's DCP takes effect on 1 Jan 2027, not the 4 Jan in `feedback-round-1
 3. Pass mark: as in §8.
 4. CB Ch 5.2 is run as a second test. Ask before the paid Randwick and CB run; it stops at A$16 in total. The rule-by-rule comparison with the hand-built packs is shown to the owner.
 5. The Inner West interim change (§14) goes on its own small branch: every rule from the old DCPs Unconfirmed, with the note "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP". Before and after first, including the pathway benchmark.
+
+## 16. Changes while building D5c (28 Dec 2026)
+- **Owner:** acting on an exception is the check; nothing reviewed comes back Unconfirmed (§6).
+- **Owner:** "Find the documents" for a new council, and pages suggested from each document's contents list.
+- Searches have their own table (`council_searches`); the draft keeps decisions only, and the rules are worked out from the reads each time.
+- **Owner:** council documents up to 50 MB, not 20 MB (§4): Bayside's whole DCP is one 34.9 MB PDF.
+- **Contributions areas** (owner, for Bayside: former Botany Bay, former Rockdale, Arncliffe and Banksia). No map layer gives them, so each is a list of suburbs with its plan. An address's suburb comes from the NSW suburb boundaries, never from how it was typed. An area can cover part of its suburbs (a precinct), and then a person checks the plan's map.
+- **For D5d, before any pack with contributions areas is published:** a site must use only its own area's contributions (`Contribution.area`) in the comparison, contributions list and Research page. Unconfirmed until a person confirms the area; where a precinct plan could apply, both are shown and neither is picked. Today those read every contribution in the pack.
+- **For the Bayside pack:** one draft plan is to replace six of its seven contributions plans (announced 10 Nov 2026), and DCP amendments went to the council's December meetings. Check both before publishing.
+- **For D5d:** the pack's list of gaps isn't rewritten by an update; an update started from a version that has since moved on says so, and is compared with the latest.
+
+**After the first preview (owner, 28 Dec 2026):** "The flow should feel like giving the documents to Claude in chat: the app decides, I review exceptions." One upload box, one Read all with one approved total, areas answered by the app with evidence, sections that minimise. Bayside is read once, on production, after D5d.
+- **For D5d:** publish the areas `decideAreas` gives (`LoadedDraft.decided`), not the draft's stored `areas`, which hold only what a person set.
+- **For D5d:** a levy's note must keep the land its plan leaves out. In the Randwick preview the reviewed levy said only "on land the plan applies to"; the current pack names K2K and Bundock Street. Carry each `contributions.missing` plan into the pack's notes and gaps.

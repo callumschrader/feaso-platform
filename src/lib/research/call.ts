@@ -120,25 +120,25 @@ export function kindOf(req: ClaudeRequest): CallKind {
 }
 
 /** Why an answer can't be used ([] if it can), and the parsed answer. */
-function readAnswer(msg: ClaudeMessage, kind: CallKind): { answer: unknown; problems: string[] } {
+function readAnswer(msg: ClaudeMessage, shape: (a: unknown) => string[]): { answer: unknown; problems: string[] } {
   const answer = extractJson(answerText(msg));
   if (!answer) return { answer: null, problems: ["it wasn't valid JSON"] };
-  return { answer, problems: shapeProblems(answer, kind) };
+  return { answer, problems: shape(answer) };
 }
 
 /**
  * Runs the call, resuming `pause_turn` up to MAX_CONTINUATIONS times while
  * the cost so far (US$) stays under `limitUsd`, then repairs an unusable
  * answer once. Never throws for an API answer it can read; a thrown ClaudeFn
- * error propagates as a CallError with the usage so far.
+ * error propagates as a CallError with the usage so far. `shape` says why an
+ * answer can't be used: the research calls' own, unless the caller has another.
  */
-export async function runCall(claude: ClaudeFn, request: ClaudeRequest, limitUsd: number): Promise<CallOutcome> {
+export async function runCall(claude: ClaudeFn, request: ClaudeRequest, limitUsd: number, shape: (a: unknown) => string[] = (a) => shapeProblems(a, kindOf(request))): Promise<CallOutcome> {
   const messages: ClaudeMessage[] = [];
   let usage = NO_USAGE;
   let container: string | null = null;
   let req = request;
   let formatRetried = false;
-  const kind = kindOf(request);
 
   const send = async (convo: ClaudeRequest["messages"]): Promise<ClaudeMessage> => {
     for (;;) {
@@ -193,14 +193,14 @@ export async function runCall(claude: ClaudeFn, request: ClaudeRequest, limitUsd
   if (last.stop_reason === "refusal") return done({ error: "Claude declined the request." });
   if (last.stop_reason === "pause_turn") return done({ error: costUsd(usage).usd >= limitUsd ? "Stopped at the run's spending limit." : "Stopped after too many continuations." });
 
-  let read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last, kind);
+  let read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last, shape);
   if (!read.problems.length) return done({ answer: read.answer });
 
   // One repair attempt, if there's budget left for it.
   if (costUsd(usage).usd >= limitUsd) return done({ error: `The answer couldn't be used (${read.problems.join("; ")}), and the run reached its spending limit.` });
   ({ last } = await converse([...convo, { role: "user", content: repairMessage(read.problems) }]));
   if (last.stop_reason === "refusal") return done({ error: "Claude declined the request.", repair: "failed" });
-  read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last, kind);
+  read = last.stop_reason === "max_tokens" ? { answer: null, problems: ["it was cut off before the end"] } : readAnswer(last, shape);
   if (read.problems.length) return done({ error: `The answer couldn't be used, even after one repair attempt (${read.problems.join("; ")}).`, repair: "failed" });
   return done({ answer: read.answer, repair: "ok" });
 }

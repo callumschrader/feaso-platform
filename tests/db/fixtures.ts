@@ -127,7 +127,7 @@ const RUN_PREFIX = /^rls-\d+-[0-9a-f]{6}/;
 
 /** Deletes every uploaded file of these test organisations (deleting rows doesn't delete files). */
 export async function removeOrgFiles(admin: SupabaseClient, orgIds: string[]) {
-  for (const name of ["site-documents", "site-reports"]) {
+  for (const name of ["site-documents", "site-reports", "council-documents"]) {
     const bucket = admin.storage.from(name);
     for (const org of orgIds) {
       const sites = (await bucket.list(org, { limit: 1000 })).data ?? [];

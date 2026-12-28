@@ -29,6 +29,8 @@ const MB = 1024 * 1024;
 /** Also enforced by the database (site_documents_size) and the bucket. */
 export const MAX_PDF_BYTES = 20 * MB;
 export const MAX_IMAGE_BYTES = 7 * MB;
+/** A council can publish its whole DCP as one file (D5c). Also Supabase's most for one file on the free plan. */
+export const MAX_COUNCIL_PDF_BYTES = 50 * MB;
 /** 40 since D4: one BYDA enquiry comes back as several files. */
 export const MAX_FILES = 40;
 /** Pages Claude reads at once. */
@@ -46,6 +48,13 @@ export function uploadProblem(mime: unknown, size: unknown): string | null {
   if (typeof size !== "number" || !Number.isInteger(size) || size <= 0) return "The file is empty.";
   if (size > maxBytes(mime)) return mime === "application/pdf" ? "PDFs can be up to 20 MB." : "Images can be up to 7 MB.";
   return null;
+}
+
+/** The same for a council's planning document: a PDF, with its own limit. */
+export function councilUploadProblem(mime: unknown, size: unknown): string | null {
+  if (mime !== "application/pdf") return "Upload a PDF.";
+  if (typeof size !== "number" || !Number.isInteger(size) || size <= 0) return "The file is empty.";
+  return size > MAX_COUNCIL_PDF_BYTES ? "Council documents can be up to 50 MB." : null;
 }
 
 /** The only path a document may have (the database checks it too). */

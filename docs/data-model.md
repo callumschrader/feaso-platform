@@ -269,6 +269,18 @@ Migration `20261228090000_d5_rule_pack_versions`: applied to staging and product
 
 RLS: members read; Admins (2FA) add, as themselves. The view `current_rule_packs` (reads as the caller) gives the highest version that has started for each pack, without the evidence.
 
+### council_drafts, council_documents, council_reads, council_searches (Package D5c)
+Migration `20261228120000_d5_council_drafts`: applied to staging and production (28 Dec 2026, both with the owner's approval). `20261228200000_d5_council_read_all` (`spec`, `found`, `read_plan`, `decided`, `lane`) is on both too (28 Dec 2026, with the owner's approval). Admins with 2FA only, for reading and writing; audited (the log leaves out decisions, addresses, answers and results). A site never reads them.
+
+| Table | Holds |
+| --- | --- |
+| `council_drafts` | `council`; `lep` (from the planning lookup; null until an address is looked up); `zone`; `base_pack_id`, `base_version` (an update); `area_method` (`none`, `clause_map`, `lep_maps`, `suburbs`), `areas` (also the contributions areas: `{name, suburbs, contributions: [document ids], part}`); `test_addresses`; `decisions` (by item: action, reason, edit, the doubts seen, who, when); `read_plan` (Read all: the batches, each one's likely and most cost, and when the total was agreed); `decided` (which area answers a person has taken over, and the council's suburbs); `status`, `published_version` (D5d) |
+| `council_documents` | up to 50 MB (`20261228160000_d5_council_file_size`: staging and production 28 Dec 2026); `type` (`lep`, `dcp`, `contributions`, `spec`) and `title` (unique in the draft; the source shown on its rules), both worked out by the app and open to correction, `found` (how it was identified, and the pages a person chose instead), `version_label`, `url`, size, `page_count`, `parts` (suggested pages), `scanned_pages`, `sha256`, `storage_path`, `status`. At most 30 in a draft |
+| `council_reads` | one paid read: `pages` (1 to 40), `lane` (1 to 3: one running read in each, so at most three at once for a draft), `status`, `prompt_version`, `model`, `output` (what the checks kept), `issues`, `usage_id` |
+| `council_searches` | one "Find the documents" search: `result` (the checklist), `issues`, `usage_id` |
+
+Up to three reads (one per `lane`) and one search can run at a time in a draft. Which areas apply is worked out on read too (`decided.ts`). The rules, exceptions and readiness are worked out on read (`src/lib/councils/draft.ts`), never stored. Files: private bucket `council-documents`, PDF, 50 MB, `<org>/<draft>/<id>.pdf`; they're deleted before their draft. `api_usage.kind` and `reserve_spend` accept `council` (Admins only, no site or run).
+
 ### pathway_history (Package D3)
 Migration `20261227180000_d3_pathway_history`: applied to staging and production (27 Dec 2026, both with the owner's approval). Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.
 | Column | Type | Notes |

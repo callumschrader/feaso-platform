@@ -8,7 +8,8 @@
  */
 import type { EnvelopeRole, Measure, PackControl, Rule } from "../rules/types.ts";
 
-export const DOC_TYPES = ["lep", "dcp", "contributions"] as const;
+/** `spec`: a technical specification a DCP calls up (D5c): read for parking, landscaping and open space, and its rules count as DCP rules. */
+export const DOC_TYPES = ["lep", "dcp", "contributions", "spec"] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
 /** What a rule applies to. */
@@ -95,4 +96,7 @@ export const SLOTS: readonly Slot[] = [
 ];
 
 export const slotOf = (key: string): Slot | null => SLOTS.find((s) => s.key === key) ?? null;
-export const slotsFor = (doc: DocType): Slot[] => SLOTS.filter((s) => s.docs.includes(doc));
+const SPEC_GROUPS: readonly SlotGroup[] = ["Open space and landscaping", "Parking and access"];
+/** Whether a kind of document is asked for this. */
+export const askedOf = (s: Slot, doc: DocType): boolean => (doc === "spec" ? s.docs.includes("dcp") && SPEC_GROUPS.includes(s.group) : s.docs.includes(doc));
+export const slotsFor = (doc: DocType): Slot[] => SLOTS.filter((s) => askedOf(s, doc));

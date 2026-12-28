@@ -8,11 +8,11 @@
  */
 import { stripContacts } from "../documents/money.ts";
 import { valueIssues } from "../rules/validate.ts";
-import type { Band, BandBasis, HeightBand, LevyBand, RuleValue } from "../rules/types.ts";
+import type { Band, BandBasis, ContributionArea, HeightBand, LevyBand, RuleValue } from "../rules/types.ts";
 import { MAX_QUOTE, MAX_QUOTES, type CouncilRead } from "./prompt.ts";
 import { ruleText } from "../rules/value.ts";
 import { figuresByUnit, levyRowFlags, placesOf, rangesIn, rowFlags, sameRange, stepOf } from "./rows.ts";
-import { slotOf, USES, type DocType, type Slot, type Use, USE_LABELS } from "./slots.ts";
+import { askedOf, slotOf, USES, type DocType, type Slot, type Use, USE_LABELS } from "./slots.ts";
 import { checkQuote, listOf, missingNumbers, numbersIn, zoneTable, type PageTexts, type QuoteCheck, type ZoneTable } from "./text.ts";
 
 type Obj = Record<string, unknown>;
@@ -43,13 +43,20 @@ export type Candidate = Found & {
   condition: string | null;
   noVariation: boolean;
   note: string | null;
+  /** Checked by a person (D5c): "reviewed by Sam, 28 Dec 2026". */
+  reviewed?: string;
 };
 export type NoneSaid = Found & { slot: string; uses: Use[] };
-export type PermissionRead = Found & { use: Use; value: "Permitted" | "Prohibited" | "Check"; term: string };
-export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string };
+export type PermissionRead = Found & { use: Use; value: "Permitted" | "Prohibited" | "Check"; term: string; reviewed?: string };
+export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string; reviewed?: string; /** The land its plan covers, where the council has several plans. */ area?: ContributionArea };
 export type RoadList = Found & { setback: number; roads: { name: string; section?: string }[] };
 
+/** The land a contributions plan is for. `unread`: suburbs the pages' own text doesn't show, so they came from a map or a picture. */
+export type PlanLand = Found & { whole: boolean; name: string | null; suburbs: string[]; partly: string[]; unread: string[]; otherPlans: { title: string; land: string | null }[] };
+
 export type CouncilOutput = {
+  /** Not in readings made before this was asked (D5c). */
+  land?: PlanLand | null;
   document: { title: string; version: string | null };
   rules: Candidate[];
   none: NoneSaid[];
@@ -301,7 +308,7 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     if (!isObj(r)) continue;
     const slot = typeof r.slot === "string" ? slotOf(r.slot) : null;
     const name = typeof r.slot === "string" ? r.slot.slice(0, 40) : "?";
-    if (!slot || !slot.docs.includes(c.read.type)) {
+    if (!slot || !askedOf(slot, c.read.type)) {
       issues.push(`${name}: not something asked for in this document, ${KEEP_OUT}`);
       continue;
     }
@@ -374,6 +381,19 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     majorRoads = { ...base, clause: text(m.clause, 100), quotes, flags, setback, roads };
   }
   const doc = isObj(a.document) ? a.document : {};
+  let land: PlanLand | null = null;
+  if (c.read.type === "contributions" && isObj(a.land)) {
+    const l = a.land;
+    const names = (v: unknown) => [...new Set(list(v).map((n) => text(n, 60)).filter(Boolean))].slice(0, 80);
+    const { quotes, flags } = readQuotes(l.quotes, c);
+    const page = c.pages.map((p) => c.texts[p] ?? "").join(" ").replace(/\s+/g, " ").toLowerCase();
+    const whole = l.whole === true;
+    const name = whole ? null : text(l.name, 60) || null;
+    const suburbs = whole ? [] : [...new Set([...names(l.suburbs), ...names(l.partly)])];
+    if (!whole && !name) flags.push("The land it's for isn't named");
+    if (name && !quotes.some((q) => q.quote.toLowerCase().includes(name.toLowerCase().replace(/^(?:the )?(?:former )?(?:city of )?/, "")))) flags.push(`"${name}" isn't in the quote`);
+    land = { ...base, clause: "", quotes, flags, whole, name, suburbs, partly: names(l.partly).filter((s) => suburbs.includes(s)), unread: suburbs.filter((s) => !page.includes(s.toLowerCase())), otherPlans: list(l.otherPlans).slice(0, 12).flatMap((o) => (isObj(o) && text(o.title, 160) ? [{ title: text(o.title, 160), land: text(o.land, 160) || null }] : [])) };
+  }
   return {
     output: {
       document: { title: text(doc.title, 160), version: text(doc.version, 100) || null },
@@ -382,6 +402,7 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
       permissions: c.read.type === "lep" ? permissionsOf(a.permissions, c) : [],
       levies,
       majorRoads,
+      land,
       elsewhere: list(a.elsewhere).map((e) => text(e, 200)).filter(Boolean).slice(0, 40),
       unreadable: list(a.unreadable).flatMap((p) => (typeof p === "number" && c.pages[p - 1] !== undefined ? [c.pages[p - 1]] : [])),
     },
@@ -405,7 +426,12 @@ const where = (c: Candidate) => JSON.stringify([c.areas, c.condition]);
  * and two different answers for the same thing are both kept and flagged,
  * never settled here.
  */
-export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]; none: NoneSaid[]; permissions: PermissionRead[]; levies: Levy[]; majorRoads: RoadList | null } {
+export const combine = (outputs: readonly CouncilOutput[]): Combined => withConflicts(merge(outputs));
+
+export type Combined = { rules: Candidate[]; none: NoneSaid[]; permissions: PermissionRead[]; levies: Levy[]; majorRoads: RoadList | null };
+
+/** The reads put together, before two answers for one thing are compared. */
+export function merge(outputs: readonly CouncilOutput[]): Combined {
   const rules: Candidate[] = [];
   for (const r of outputs.flatMap((o) => o.rules)) {
     const same = rules.find((x) => x.slot === r.slot && x.instrument === r.instrument && x.value.type !== "text" && where(x) === where(r) && JSON.stringify(x.value) === JSON.stringify(r.value));
@@ -416,15 +442,6 @@ export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]
       if (r.flags.length < same.flags.length) Object.assign(same, { flags: [...r.flags], quotes: r.quotes, clause: r.clause });
     }
   }
-  const clashes = (a: Candidate, b: Candidate) =>
-    a !== b && a.slot === b.slot && where(a) === where(b) && overlap(a.uses, b.uses) && a.value.type !== "text" && b.value.type !== "text" && (a.value.type === "from") === (b.value.type === "from") && JSON.stringify(a.value) !== JSON.stringify(b.value);
-  for (const r of rules) {
-    const other = rules.find((x) => clashes(r, x));
-    if (other) r.flags.push(`Another answer was found for the same thing (${other.instrument} ${other.clause}): choose one`);
-  }
-  for (const [r, other] of rules.flatMap((a) => rules.filter((b) => differ(a, b)).map((b) => [a, b] as const))) {
-    if (!r.flags.some((f) => f.startsWith(TWO))) r.flags.push(`${TWO}: ${other.instrument} ${other.clause} says "${wordsOf(other).slice(0, 160)}"`);
-  }
   return {
     rules,
     none: outputs.flatMap((o) => o.none),
@@ -432,4 +449,21 @@ export function combine(outputs: readonly CouncilOutput[]): { rules: Candidate[]
     levies: outputs.flatMap((o) => o.levies),
     majorRoads: outputs.find((o) => o.majorRoads)?.majorRoads ?? null,
   };
+}
+
+/** Two different answers for one thing, for the same uses and land. */
+export const clashes = (a: Candidate, b: Candidate): boolean =>
+  a !== b && a.slot === b.slot && where(a) === where(b) && overlap(a.uses, b.uses) && a.value.type !== "text" && b.value.type !== "text" && (a.value.type === "from") === (b.value.type === "from") && JSON.stringify(a.value) !== JSON.stringify(b.value);
+
+/** Flags every pair that disagrees, on a copy. */
+export function withConflicts(found: Combined): Combined {
+  const rules = found.rules.map((r) => ({ ...r, flags: [...r.flags] }));
+  for (const r of rules) {
+    const other = rules.find((x) => clashes(r, x));
+    if (other) r.flags.push(`Another answer was found for the same thing (${other.instrument} ${other.clause}): choose one`);
+  }
+  for (const [r, other] of rules.flatMap((a) => rules.filter((b) => differ(a, b)).map((b) => [a, b] as const))) {
+    if (!r.flags.some((f) => f.startsWith(TWO))) r.flags.push(`${TWO}: ${other.instrument} ${other.clause} says "${wordsOf(other).slice(0, 160)}"`);
+  }
+  return { ...found, rules };
 }

@@ -155,3 +155,15 @@ describe("a table split in two becomes one stepped rule", () => {
     ["only one half read", [both[0]]],
   ])("never joined: %s", (_, rules) => expect(read(rules).every((r) => r.value.type === "number" && r.flags.some((f) => f.startsWith("Only where")))).toBe(true));
 });
+
+describe("the land a contributions plan is for (D5c)", () => {
+  const texts = { 1: "This plan applies to all land in the City of Port Madeup.", 2: "The suburbs of Easton and Port Easton." };
+  const read = (land: unknown, type: "contributions" | "dcp" = "contributions") => validateCouncil({ levies: [], land }, { read: { type, title: "Madeup plan", zone: "R2", pages: 2 }, pages: [1, 2], texts }).output.land;
+  const said = { whole: false, name: "City of Port Madeup", suburbs: ["Easton", "Hidden Bay"], partly: ["Port Easton"], quotes: [{ page: 1, quote: texts[1] }], otherPlans: [{ title: "Hilltop Plan 2020", land: "Hilltop" }] };
+  it("keeps the suburbs, and says which weren't in the text", () => expect(read(said)).toMatchObject({ name: "City of Port Madeup", suburbs: ["Easton", "Hidden Bay", "Port Easton"], partly: ["Port Easton"], unread: ["Hidden Bay"], flags: [], otherPlans: [{ title: "Hilltop Plan 2020" }] }));
+  it("a name that isn't in its quote, or no name, is flagged", () => {
+    expect(read({ ...said, name: "City of Elsewhere" })!.flags.join()).toMatch(/isn't in the quote/);
+    expect(read({ ...said, name: null })!.flags.join()).toMatch(/isn't named/);
+  });
+  it("only a contributions plan has one, and an older reading has none", () => expect([read(said, "dcp"), read(undefined)]).toEqual([null, null]));
+});
