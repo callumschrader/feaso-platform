@@ -3,17 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonClass, Field, inputClass, Notice } from "@/components/ui";
-import type { AreaMethod } from "@/lib/councils/areas";
 import { createDraftAction } from "./actions";
-import { AreaFields } from "./area-fields";
 import { useAction } from "./use-action";
 
 export function NewCouncil() {
   const router = useRouter();
   const { run, pending, error } = useAction();
   const [council, setCouncil] = useState("");
-  const [method, setMethod] = useState<AreaMethod>("none");
-  const [area, setArea] = useState("");
   return (
     <form
       className="space-y-3 rounded-lg border-2 border-olive/10 bg-white/50 p-4"
@@ -21,7 +17,7 @@ export function NewCouncil() {
       onSubmit={(e) => {
         e.preventDefault();
         run(async () => {
-          const r = await createDraftAction({ council, areaMethod: method, area });
+          const r = await createDraftAction({ council });
           if (r.ok) router.push(`/admin/councils/${r.id}`);
           return r;
         });
@@ -29,7 +25,7 @@ export function NewCouncil() {
     >
       <h3 className="font-semibold">New council</h3>
       <Field id="council-name" label="Council name" value={council} onChange={(e) => setCouncil(e.target.value)} maxLength={80} required />
-      <AreaFields method={method} area={area} onMethod={setMethod} onArea={setArea} />
+      <p className="text-sm text-olive/75">Next: drop in its documents. The app works out what each one is, which pages matter and whether the rules differ by area.</p>
       <button type="submit" className={buttonClass.primary} disabled={pending || council.trim().length < 2}>
         {pending ? "Starting…" : "Start draft"}
       </button>

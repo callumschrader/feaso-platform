@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Section } from "@/components/feaso/bits";
 import { SourceLink } from "@/components/source-link";
 import { buttonClass, Notice } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/session";
-import { contributionsAreas } from "@/lib/councils/areas";
 import { pagesLeft, readPages, readyLine, type Change } from "@/lib/councils/draft";
 import { draftDocument, loadDraft, type LoadedDraft } from "@/lib/councils/draft-run";
+import { batchesOf } from "@/lib/councils/read-plan";
 import { FINDER_RESERVE_AUD, FINDER_USUAL, NEED_LABELS, NEEDS, type FinderResult } from "@/lib/councils/finder";
+import { missingTypes } from "@/lib/councils/decided";
 import { pagesText } from "@/lib/documents/files";
 import { claudeConfigured } from "@/lib/research/client.server";
 import { formatUpdated } from "@/lib/sites/labels";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../../admin-nav";
-import { CouncilDocuments, UploadDocuments, type DocumentView } from "./documents";
+import { CouncilDocuments, DecidedPages, UploadDocuments, type DocumentView } from "./documents";
 import { DeleteDraft, Poll, Search, Setup } from "./setup";
 import { Review } from "./review";
-import { ContributionsAreas } from "./contributions-areas";
+import { Areas } from "./areas";
+import { Fold, FoldAll } from "./fold";
+import { ReadAll } from "./read-all";
 
 export const metadata: Metadata = { title: "Council draft · Admin · JACulator" };
 /** Reading and searching carry on after the response. */
@@ -51,7 +53,13 @@ async function Draft({ params }: Props) {
   const isNew = !draft.base_pack_id;
   const available = claudeConfigured();
   const busy = l.reads.some((r) => r.status === "running") || l.searches.some((s) => s.status === "running");
+  const stored = l.documents.filter((d) => d.status === "stored");
   const documents = l.documents.map((d) => documentView(l, d));
+  const pagesIn = (mode: "chosen" | "every") => batchesOf(stored.map(draftDocument), l.input.reads, mode).reduce((n, b) => n + b.pages.length, 0);
+  const finder = l.searches.find((s) => s.result)?.result ?? null;
+  const missing = isNew ? missingTypes(stored, finder) : [];
+  const ids = ["setup", ...(isNew ? ["find"] : []), "documents", "areas", "review", ...(w.changes && w.pack ? ["changes"] : []), "ready"];
+  const n = (id: string) => ids.indexOf(id) + 1;
   return (
     <div className="space-y-10">
       <Poll on={busy} />
@@ -67,29 +75,50 @@ async function Draft({ params }: Props) {
       {!isNew && !l.base && <Notice tone="error">The pack this draft updates can&apos;t be found, so nothing can be compared.</Notice>}
       {l.baseMoved && <Notice tone="info">The current pack is now version {l.baseMoved}. This draft is compared with that version.</Notice>}
 
-      <Section title="1. Council and areas" id="setup" intro="Look up an address in the council (free): the NSW planning maps give the LEP's exact name and the area labels, which the finished rules are matched on.">
-        <Setup draftId={draft.id} isUpdate={!isNew} method={draft.area_method} areas={draft.areas} addresses={draft.test_addresses} />
-      </Section>
+      <FoldAll draftId={draft.id} ids={ids} />
+
+      <Fold draftId={draft.id} title={`${n("setup")}. Council`} id="setup" intro="Look up an address in the council (free): the NSW planning maps give the LEP's exact name and the area labels, which the finished rules are matched on.">
+        <Setup draftId={draft.id} areas={l.decided.areas} addresses={draft.test_addresses} />
+      </Fold>
 
       {isNew && (
-        <Section title="2. Find the documents" id="find" intro="Claude searches the web for the documents to download. It only makes a checklist: no rule comes from it.">
+        <Fold draftId={draft.id} title={`${n("find")}. Find the documents`} id="find" intro="Claude searches the web for the documents to download. It only makes a checklist: no rule comes from it.">
           <Search draftId={draft.id} council={draft.council} running={l.searches[0]?.status === "running"} busy={busy} again={l.searches.some((s) => s.result)} error={l.searches[0]?.status === "failed" ? l.searches[0].error : null} cost={`Costs ${FINDER_USUAL}, at most A$${FINDER_RESERVE_AUD}, from this month's research budget.`} available={available} />
           <Checklist search={l.searches.find((s) => s.result) ?? null} />
-        </Section>
+        </Fold>
       )}
 
-      <Section title={`${isNew ? 3 : 2}. Documents`} id="documents" intro="Upload the LEP, the DCP chapters and the contributions plan. Each one's contents list is read free to suggest the pages; you confirm them and see the cost before Claude reads anything.">
-        <CouncilDocuments draftId={draft.id} documents={documents} busy={busy} available={available} />
+      <Fold draftId={draft.id} title={`${n("documents")}. Documents`} id="documents" intro="Drop everything in, then read it all at once. The app chooses the pages and shows one total cost before Claude reads anything.">
         <UploadDocuments draftId={draft.id} />
-        {l.documents.some((d) => d.type === "contributions") && <ContributionsAreas key={JSON.stringify(contributionsAreas(draft.areas))} draftId={draft.id} areas={contributionsAreas(draft.areas)} plans={l.documents.filter((d) => d.type === "contributions" && d.status === "stored").map((d) => ({ id: d.id, title: d.title }))} />}
-      </Section>
+        <CouncilDocuments draftId={draft.id} documents={documents} busy={busy} />
+        {stored.length > 0 && missing.length > 0 && (
+          <div data-testid="missing-types">
+            <Notice tone="info">
+              <p className="font-semibold">Not uploaded yet</p>
+              <ul>
+                {missing.map((m) => (
+                  <li key={m.title}>
+                    {m.title} <SourceLink url={m.url} label="Download" />
+                  </li>
+                ))}
+              </ul>
+            </Notice>
+          </div>
+        )}
+        {stored.length > 0 && <ReadAll draftId={draft.id} progress={l.progress} chosen={pagesIn("chosen")} every={pagesIn("every")} busy={busy} available={available} />}
+        <DecidedPages draftId={draft.id} documents={documents} busy={busy} available={available} />
+      </Fold>
 
-      <Section title={`${isNew ? 4 : 3}. Review`} id="review" intro="Only what the checks couldn't settle is listed. Whatever you accept, edit or dismiss is published as Confirmed, with your name and the date.">
+      <Fold draftId={draft.id} title={`${n("areas")}. Areas`} id="areas" intro="Worked out from the documents and the planning maps. Correct an answer only if it's wrong.">
+        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
+      </Fold>
+
+      <Fold draftId={draft.id} title={`${n("review")}. Review`} id="review" intro="Only what the checks couldn't settle is listed. Whatever you accept, edit or dismiss is published as Confirmed, with your name and the date.">
         {w.pack ? <Review key={draft.id} draftId={draft.id} items={w.items} documents={l.documents.filter((d) => d.status === "stored").map((d) => ({ id: d.id, title: d.title }))} /> : <Notice tone="info">Nothing to review yet: read a document first.</Notice>}
-      </Section>
+      </Fold>
 
       {w.changes && w.pack && (
-        <Section title="4. Against the current pack" id="changes" intro={`${w.unchanged} rule${w.unchanged === 1 ? "" : "s"} read the same as the current pack.`}>
+        <Fold draftId={draft.id} title={`${n("changes")}. Against the current pack`} id="changes" intro={`${w.unchanged} rule${w.unchanged === 1 ? "" : "s"} read the same as the current pack.`}>
           <Changes changes={w.changes} />
           {w.carried.length > 0 && (
             <details className="rounded-lg border-2 border-olive/10 bg-white/50 px-4" data-testid="carried">
@@ -102,12 +131,12 @@ async function Draft({ params }: Props) {
               </ul>
             </details>
           )}
-        </Section>
+        </Fold>
       )}
 
-      <Section title="5. Ready to publish" id="ready">
+      <Fold draftId={draft.id} title={`${n("ready")}. Ready to publish`} id="ready">
         <Ready l={l} left={documents.filter((d) => d.left).map((d) => `${d.title}: pages ${d.left}`)} />
-      </Section>
+      </Fold>
 
       <DeleteDraft draftId={draft.id} council={draft.council} />
     </div>
@@ -121,7 +150,9 @@ function documentView(l: LoadedDraft, d: LoadedDraft["documents"][number]): Docu
     id: d.id, type: d.type, title: d.title, version: d.version_label, url: d.url, pages: d.page_count ?? 0, uploaded: formatUpdated(d.created_at),
     scanned: pagesText(d.scanned_pages),
     topics: [...topics].map(([label, pages]) => ({ label, pages })),
-    suggested: (doc.parts?.parts ?? []).map((p) => ({ topics: p.topics, pages: pagesText(p.pages) })),
+    fromName: d.found?.from === "name",
+    by: d.found?.by?.text ?? null,
+    chosen: d.found?.chosen ? pagesText(d.found.chosen) : null,
     reads: l.reads.filter((r) => r.document_id === d.id).map((r) => ({ id: r.id, pages: pagesText(r.pages), status: r.status, error: r.error, issues: [...(r.issues ?? []), ...(r.output?.unreadable.length ? [`Couldn't be read: page ${pagesText(r.output.unreadable)}`] : [])], at: formatUpdated(r.created_at) })),
     readPages: readPages(l.reads, d.id),
     left: pagesText(pagesLeft(doc, l.reads)),
@@ -256,7 +287,7 @@ function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
       )}
       {left.length > 0 && (
         <div className="text-sm">
-          <p className="font-semibold">Suggested pages not read (doesn&apos;t stop publishing)</p>
+          <p className="font-semibold">Chosen pages not read (doesn&apos;t stop publishing)</p>
           <ul className="list-disc pl-5">
             {left.map((p) => (
               <li key={p}>{p}</li>

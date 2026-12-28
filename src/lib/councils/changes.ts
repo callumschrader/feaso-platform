@@ -86,7 +86,7 @@ export function pairUp(base: readonly BaseRule[], rules: readonly Candidate[]): 
 /** Whether what was read should have had this rule: any LEP pages for an LEP rule; for a DCP rule, something on the same topic. */
 export function lookedFor(b: BaseRule, rules: readonly Candidate[], read: readonly DocType[]): boolean {
   const doc: DocType = b.rule.kind === "standard" ? "lep" : "dcp";
-  return read.includes(doc) && (doc === "lep" || rules.some((c) => c.doc === "dcp" && slotOf(c.slot)!.group === b.group));
+  return (read.includes(doc) || (doc === "dcp" && read.includes("spec"))) && (doc === "lep" || rules.some((c) => c.doc !== "lep" && slotOf(c.slot)!.group === b.group));
 }
 
 export type ChangeLine = { what: string; was: string; now: string; remark: string | null };

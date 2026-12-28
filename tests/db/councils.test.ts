@@ -4,7 +4,7 @@
  * decisions. Claude is replayed and the planning services are recordings.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addAddress, BUSY, COUNCIL_BUCKET, createDraft, decide, deleteDraft, DRAFT_CONFLICT, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, listDrafts, loadDraft, NO_DRAFT, openCouncilDocument, removeAddress, removeCouncilDocument, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch } from "@/lib/councils/draft-run";
+import { addAddress, agreeToRead, BUSY, choosePages, confirmAreas, continueReading, correctDocument, COUNCIL_BUCKET, createDraft, decide, deleteDraft, DRAFT_CONFLICT, estimateAll, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, listDrafts, loadDraft, NO_DRAFT, openCouncilDocument, removeAddress, removeCouncilDocument, resetAreas, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch } from "@/lib/councils/draft-run";
 import { FINDER_ANSWER, FINDER_MESSAGE, LEP_ANSWER, rule } from "@/lib/councils/test-answers";
 import { LEP_DOCUMENT, textPdf } from "@/lib/councils/test-documents";
 import { FIXTURES, replayFetch } from "@/lib/planning/test-fetch";
@@ -192,6 +192,121 @@ describe("reading", () => {
     if (!next.ok) throw new Error(next.error);
     expect(must(await me.client.from("council_reads").select("status").eq("id", s.id).single(), "read").status).toBe("failed");
     await executeSearch(me.client, w.admin, async () => FINDER_MESSAGE, actor, draft, next.id, next.usageId);
+  });
+});
+
+describe("everything at once", () => {
+  const PLAN_ANSWER = (name: string, suburbs: string[]) => ({
+    document: { title: name, version: null }, rules: [], none: [], permissions: [], majorRoads: null, elsewhere: [], unreadable: [],
+    levies: [{ type: "percent", bands: [{ upTo: 100_000, percent: 0 }, { percent: 1 }], amount: null, applies: "All land", clause: "2", quotes: [{ page: 1, quote: "Up to and including $100,000 | Nil" }, { page: 1, quote: "More than $100,000 | 1%" }] }],
+    land: { whole: false, name, suburbs, partly: [], quotes: [{ page: 1, quote: `applies to all land in ${name}` }], otherPlans: [] },
+  });
+  const plan = (name: string, suburbs: string) => textPdf([`${name} Section 7.12 Contributions Plan 2024\nEffective 1 July 2024\nThis plan applies to all land in ${name}.\nUp to and including $100,000 Nil\nMore than $100,000 1%\n${suburbs}\n${"Made-up words, for testing only. ".repeat(6)}`]);
+  const drop = async (id: string, name: string, bytes: Uint8Array) => {
+    const s = await startCouncilUpload(me.client, actor, id, { name, mime: "application/pdf", size: bytes.length });
+    if (!s.ok) throw new Error(s.error);
+    await fetch(s.url, { method: "PUT", headers: { "content-type": "application/pdf" }, body: new Uint8Array(bytes) });
+    const f = await finishCouncilUpload(me.client, actor, id, s.documentId, name);
+    if (!f.ok) throw new Error(f.error);
+    return { ...f, id: s.documentId };
+  };
+  const answer: ClaudeFn = async (req) => {
+    const said = JSON.stringify(req.messages);
+    const a = said.includes("Easton Section") ? PLAN_ANSWER("Easton", ["Port Easton"]) : said.includes("Westing Section") ? PLAN_ANSWER("Westing", ["Westville"]) : ANSWER;
+    return replay(a)(req);
+  };
+  let id: string;
+  const run = async (started: { id: string; usageId: string }[], send: ClaudeFn = answer) => Promise.all(started.map((s) => executeCouncilRead(me.client, w.admin, send, actor, id, s.id, s.usageId)));
+  beforeAll(async () => {
+    id = await newDraft("Madeup Everything");
+  });
+
+  it("drops in files with any names: each says what it is, and it can be corrected", async () => {
+    const [a, b, c] = [await drop(id, "scan0001.pdf", await textPdf(LEP_DOCUMENT)), await drop(id, "download (3).pdf", await plan("Easton", "Port Easton")), await drop(id, "x.pdf", await plan("Westing", "Westville"))];
+    expect([a, b, c].map((x) => [x.type, x.title])).toEqual([["lep", "Madeup Local Environmental Plan 2020"], ["contributions", "Easton Section 7.12 Contributions Plan 2024"], ["contributions", "Westing Section 7.12 Contributions Plan 2024"]]);
+    const l = await load(id);
+    expect(l.documents[1]).toMatchObject({ version_label: "Effective 1 July 2024", found: { from: "text", land: { page: 1 } } });
+    expect(l.decided.contributions).toMatchObject({ waiting: true });
+    expect(await correctDocument(me.client, actor, id, c.id, { type: "dcp", title: "Westing DCP" })).toEqual({ ok: true });
+    expect((await load(id)).documents[2]).toMatchObject({ type: "dcp", title: "Westing DCP" });
+    expect(await correctDocument(me.client, actor, id, c.id, { type: "contributions", title: a.title })).toMatchObject({ ok: false, error: expect.stringMatching(/already has/) });
+    expect(await correctDocument(me.client, actor, id, c.id, { type: "contributions", title: c.title })).toEqual({ ok: true });
+  });
+  it("the pages it chose can be changed, and changed back", async () => {
+    const doc = (await load(id)).documents[0];
+    expect(await choosePages(me.client, actor, id, doc.id, "2-99")).toMatchObject({ ok: false });
+    expect(await choosePages(me.client, actor, id, doc.id, "7, 9")).toEqual({ ok: true });
+    expect((await load(id)).input.documents[0].parts!.parts).toEqual([{ topics: ["Pages you chose"], pages: [7, 9] }]);
+  });
+  it("the account's limit is named, and nothing is held", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const limit = async () => {
+      throw Object.assign(new Error("400 You have reached your specified workspace API usage limits. You will regain access on 2027-01-01"), { status: 400 });
+    };
+    expect(await estimateAll(me.client, w.admin, limit, actor, id, "chosen")).toMatchObject({ ok: false, error: expect.stringMatching(/spending limit in the Anthropic Console/) });
+    quiet.mockRestore();
+    expect((await load(id)).progress).toBeNull();
+  });
+  it("one total for every document, and only that total can be agreed to", async () => {
+    const e = await estimateAll(me.client, w.admin, count, actor, id, "chosen");
+    if (!e.ok) throw new Error(e.error);
+    expect(e).toMatchObject({ batches: 3, pages: 4, documents: 3 });
+    expect(await continueReading(me.client, w.admin, actor, id, true)).toMatchObject({ ok: false });
+    expect(await agreeToRead(me.client, actor, id, e.mostAud - 0.01)).toMatchObject({ ok: false, error: expect.stringMatching(/Check the cost again/) });
+    expect(await agreeToRead(me.client, actor, id, e.mostAud)).toEqual({ ok: true });
+    expect((await load(id)).progress).toMatchObject({ total: 3, left: 3, next: [0, 1, 2] });
+    const every = await estimateAll(me.client, w.admin, count, actor, id, "every");
+    expect(every).toMatchObject({ ok: true, pages: 14 });
+    // The new estimate takes the old approval's place until it's agreed to.
+    expect((await load(id)).progress).toBeNull();
+    const again = await estimateAll(me.client, w.admin, count, actor, id, "chosen");
+    if (!again.ok) throw new Error(again.error);
+    await agreeToRead(me.client, actor, id, again.mostAud);
+  });
+  it("runs up to three at once, never one twice, and stops where the service refuses", async () => {
+    const [one, two] = await Promise.all([continueReading(me.client, w.admin, actor, id, false), continueReading(me.client, w.admin, actor, id, false)]);
+    if (!one.ok || !two.ok) throw new Error("not started");
+    const started = [...one.started, ...two.started];
+    expect(started).toHaveLength(3);
+    expect(await startCouncilRead(me.client, w.admin, count, actor, id, (await load(id)).documents[0].id, "7", 99)).toEqual({ ok: false, error: BUSY });
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const refuse: ClaudeFn = async () => {
+      throw new Error("400 You have reached your specified workspace API usage limits.");
+    };
+    await run(started.slice(0, 2));
+    await run(started.slice(2), refuse);
+    quiet.mockRestore();
+    expect((await load(id)).progress).toMatchObject({ done: 2, left: 1, failed: 0, stopped: expect.stringMatching(/spending limit/) });
+    expect(await continueReading(me.client, w.admin, actor, id, false)).toMatchObject({ ok: false, error: expect.stringMatching(/spending limit/) });
+    const more = await continueReading(me.client, w.admin, actor, id, true);
+    if (!more.ok) throw new Error(more.error);
+    expect(more.started).toHaveLength(1);
+    await run(more.started);
+    expect((await load(id)).progress).toMatchObject({ done: 3, left: 0, next: [], stopped: null });
+    expect(await estimateAll(me.client, w.admin, count, actor, id, "chosen")).toMatchObject({ ok: false, error: expect.stringMatching(/has been read/) });
+  });
+  it("then says which plan applies where; a doubt holds the draft until a person answers, and the app's answer can come back", async () => {
+    const l = await load(id);
+    expect(l.decided).toMatchObject({ method: "none", areas: [{ name: "Easton", suburbs: ["Port Easton"] }, { name: "Westing", suburbs: ["Westville"] }] });
+    expect(l.decided.contributions).toMatchObject({ by: "app", doubts: [expect.stringMatching(/suburb list couldn't be read/)] });
+    expect(l.worked.problems.join()).toMatch(/Areas, contributions: check/);
+    expect(l.worked.pack!.contributions.filter((c) => c.area).map((c) => c.area!.name).sort()).toEqual(["Easton", "Westing"]);
+    expect(await confirmAreas(me.client, actor, id, "contributions")).toEqual({ ok: true });
+    const sure = await load(id);
+    expect(sure.decided.contributions).toMatchObject({ by: "person", doubts: [] });
+    expect(sure.worked.problems.join()).not.toMatch(/Areas, contributions/);
+    expect(await resetAreas(me.client, actor, id, "contributions")).toEqual({ ok: true });
+    expect((await load(id)).decided.contributions.by).toBe("app");
+  });
+  it("a corrected title keeps the decisions made on the document's rules", async () => {
+    const l = await load(id);
+    const open = l.worked.items.find((i) => i.state === "open" && i.kind === "rule")!;
+    expect(await decide(me.client, actor, id, open.key, { action: "accept" })).toEqual({ ok: true });
+    expect(await correctDocument(me.client, actor, id, l.documents[0].id, { type: "lep", title: "Madeup LEP, renamed" })).toEqual({ ok: true });
+    const after = (await load(id)).worked.items.find((i) => i.kind === "rule" && i.what === open.what && i.state === "reviewed");
+    expect(after).toMatchObject({ document: "Madeup LEP, renamed" });
+    expect(await correctDocument(me.client, actor, id, l.documents[0].id, { type: "dcp", title: "Madeup LEP, renamed" })).toMatchObject({ ok: false, error: expect.stringMatching(/has been read as this type/) });
+    expect(await deleteDraft(me.client, actor, id)).toEqual({ ok: true });
   });
 });
 

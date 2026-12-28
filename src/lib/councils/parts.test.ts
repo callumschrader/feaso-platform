@@ -66,3 +66,13 @@ describe("splitting into reads", () => {
   });
   it("a long topic is cut into even parts", () => expect(toReads([topic("A", 1, 50)]).map((x) => [x.topics[0], x.pages.length])).toEqual([["A (part 1 of 2)", 25], ["A (part 2 of 2)", 25]]));
 });
+
+it("a chapter of named places: only its pages about these dwellings (D5c)", () => {
+  const texts: Record<number, string> = { 1: "Madeup DCP", 2: "Contents\n1 Introduction 3\n2 Dual occupancy 4\n3 Commercial premises 6\n4 Specific Places 7\n5 Schedules 10", 3: "1 Introduction", 4: "2 Dual occupancy", 5: "x", 6: "3 Commercial premises", 7: "4 Specific Places", 8: "Hilltop: a dual occupancy must be set back.", 9: "Shops in the village.", 10: "5 Schedules" };
+  expect(suggestPages("dcp", texts, "R2").topics.at(-1)).toEqual({ label: "Controls for local areas", pages: [8] });
+});
+it("a long contributions plan: its rates, the land it's for, and the page that's only a map (D5c)", () => {
+  const texts: Record<number, string> = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [i + 1, "Works and schedules in words. ".repeat(12)]));
+  Object.assign(texts, { 8: "This plan applies to all land in Port Madeup.", 20: "A levy of 1% of the cost of the work applies. ".repeat(4), 55: "" });
+  expect(suggestPages("contributions", texts, "R2").topics.map((t) => t.pages)).toEqual([[20], [8, 55]]);
+});

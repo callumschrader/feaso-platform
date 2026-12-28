@@ -27,6 +27,9 @@ export const TOWN_CENTRES_LAYER = `${PLANNING_BASE}/Planning/SEPP_Housing_2021/M
 /** Suburb boundaries (suburbname; returnCentroid supported): adjoining suburbs for the sales research, nearest first (research improvements part 4, checked 19 Dec 2026). */
 export const SUBURB_LAYER = `${SPATIAL_BASE}/NSW_Administrative_Boundaries_Theme/FeatureServer/2`;
 
+/** Council boundaries (lganame, councilname), as they are today: former councils aren't in it (D5c, checked 28 Dec 2026). */
+export const COUNCIL_LAYER = `${SPATIAL_BASE}/NSW_Administrative_Boundaries_Theme/FeatureServer/8`;
+
 export const ATTRIBUTION = [
   "Planning data © State of New South Wales (Department of Planning, Housing and Infrastructure), CC BY 4.0.",
   "Addresses and cadastre © State of New South Wales (Spatial Services, a business unit of the Department of Customer Service NSW), CC BY 4.0.",

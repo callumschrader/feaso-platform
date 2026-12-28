@@ -12,7 +12,7 @@ import type { Band, BandBasis, ContributionArea, HeightBand, LevyBand, RuleValue
 import { MAX_QUOTE, MAX_QUOTES, type CouncilRead } from "./prompt.ts";
 import { ruleText } from "../rules/value.ts";
 import { figuresByUnit, levyRowFlags, placesOf, rangesIn, rowFlags, sameRange, stepOf } from "./rows.ts";
-import { slotOf, USES, type DocType, type Slot, type Use, USE_LABELS } from "./slots.ts";
+import { askedOf, slotOf, USES, type DocType, type Slot, type Use, USE_LABELS } from "./slots.ts";
 import { checkQuote, listOf, missingNumbers, numbersIn, zoneTable, type PageTexts, type QuoteCheck, type ZoneTable } from "./text.ts";
 
 type Obj = Record<string, unknown>;
@@ -51,7 +51,12 @@ export type PermissionRead = Found & { use: Use; value: "Permitted" | "Prohibite
 export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string; reviewed?: string; /** The land its plan covers, where the council has several plans. */ area?: ContributionArea };
 export type RoadList = Found & { setback: number; roads: { name: string; section?: string }[] };
 
+/** The land a contributions plan is for. `unread`: suburbs the pages' own text doesn't show, so they came from a map or a picture. */
+export type PlanLand = Found & { whole: boolean; name: string | null; suburbs: string[]; partly: string[]; unread: string[]; otherPlans: { title: string; land: string | null }[] };
+
 export type CouncilOutput = {
+  /** Not in readings made before this was asked (D5c). */
+  land?: PlanLand | null;
   document: { title: string; version: string | null };
   rules: Candidate[];
   none: NoneSaid[];
@@ -303,7 +308,7 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     if (!isObj(r)) continue;
     const slot = typeof r.slot === "string" ? slotOf(r.slot) : null;
     const name = typeof r.slot === "string" ? r.slot.slice(0, 40) : "?";
-    if (!slot || !slot.docs.includes(c.read.type)) {
+    if (!slot || !askedOf(slot, c.read.type)) {
       issues.push(`${name}: not something asked for in this document, ${KEEP_OUT}`);
       continue;
     }
@@ -376,6 +381,19 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
     majorRoads = { ...base, clause: text(m.clause, 100), quotes, flags, setback, roads };
   }
   const doc = isObj(a.document) ? a.document : {};
+  let land: PlanLand | null = null;
+  if (c.read.type === "contributions" && isObj(a.land)) {
+    const l = a.land;
+    const names = (v: unknown) => [...new Set(list(v).map((n) => text(n, 60)).filter(Boolean))].slice(0, 80);
+    const { quotes, flags } = readQuotes(l.quotes, c);
+    const page = c.pages.map((p) => c.texts[p] ?? "").join(" ").replace(/\s+/g, " ").toLowerCase();
+    const whole = l.whole === true;
+    const name = whole ? null : text(l.name, 60) || null;
+    const suburbs = whole ? [] : [...new Set([...names(l.suburbs), ...names(l.partly)])];
+    if (!whole && !name) flags.push("The land it's for isn't named");
+    if (name && !quotes.some((q) => q.quote.toLowerCase().includes(name.toLowerCase().replace(/^(?:the )?(?:former )?(?:city of )?/, "")))) flags.push(`"${name}" isn't in the quote`);
+    land = { ...base, clause: "", quotes, flags, whole, name, suburbs, partly: names(l.partly).filter((s) => suburbs.includes(s)), unread: suburbs.filter((s) => !page.includes(s.toLowerCase())), otherPlans: list(l.otherPlans).slice(0, 12).flatMap((o) => (isObj(o) && text(o.title, 160) ? [{ title: text(o.title, 160), land: text(o.land, 160) || null }] : [])) };
+  }
   return {
     output: {
       document: { title: text(doc.title, 160), version: text(doc.version, 100) || null },
@@ -384,6 +402,7 @@ export function validateCouncil(answer: unknown, c: Ctx): { output: CouncilOutpu
       permissions: c.read.type === "lep" ? permissionsOf(a.permissions, c) : [],
       levies,
       majorRoads,
+      land,
       elsewhere: list(a.elsewhere).map((e) => text(e, 200)).filter(Boolean).slice(0, 40),
       unreadable: list(a.unreadable).flatMap((p) => (typeof p === "number" && c.pages[p - 1] !== undefined ? [c.pages[p - 1]] : [])),
     },

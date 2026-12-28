@@ -17,6 +17,13 @@ Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for A
   - The row check reads "1 or 2 bedrooms" and "Up to and including $100,000". Planted errors: none of the 1,102 on the Randwick and Canterbury readings would be published, the same as before; levies are now planted too, and all are flagged.
   - **Contributions areas:** a council with several contributions plans lists each one's suburbs and plan. The draft isn't ready while a plan has no area, an area has no plan or test address, or two plans are kept for the same land.
   - A plan the search found being replaced shows at Ready to publish and is kept with the rules as a gap.
+- **Simpler flow after the first preview** (owner, 28 Dec 2026: "the app decides, I review exceptions"). Migration `20261228200000_d5_council_read_all`, staging only so far:
+  - **One upload box:** drop every file at once. The app works out each one's type (now also Technical specification), name and version from its text, or from the file's name when the cover is a picture, and says which. A person can correct it.
+  - **Read all:** one button and one total, likely and at most, for every document. Up to three batches run at once, and never past the approved maximum. If the page is closed, batches under way finish and "Continue reading" does the rest with no new approval. "Read every page" has its own cost.
+  - **The pages chosen, and why,** are in a closed panel, "What the app decided", where they can be changed.
+  - **Areas are answered by the app,** with the clause and page: whether the rules differ by area, and which contributions plan covers which suburbs (checked against the State's suburb list). Doubts are asked about; a plan that's needed but not uploaded is flagged, with its link when the search found one.
+  - **Every section can be minimised,** remembered for each draft in the browser.
+  - **Errors name the cause:** the failure in the preview was the Anthropic Console's spending limit, not the PDF. The app now tells a limit, a busy service and a bad file apart.
 
 ## Inner West: old Marrickville DCP rules unconfirmed (27 Dec 2026, branch `iw-dcp-superseded`)
 

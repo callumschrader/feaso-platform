@@ -11,12 +11,12 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CountFn } from "../documents/call.ts";
 import { councilUploadProblem, OPEN_SECONDS, pagesText, parsePages, sniff } from "../documents/files.ts";
-import { keepPages, pdfPages } from "../documents/pdf.ts";
+import { keepPages, pageCutter, pdfPages } from "../documents/pdf.ts";
 import type { FetchFn } from "../planning/arcgis.ts";
 import { interpret } from "../planning/interpret.ts";
 import { lookUpPlanning } from "../planning/lookup.ts";
 import { CallError, type ClaudeFn } from "../research/call.ts";
-import { suburbAt } from "../research/suburbs.ts";
+import { councilSuburbs, suburbAt } from "../research/suburbs.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { PACKS } from "../rules/packs.ts";
 import type { RulePack } from "../rules/types.ts";
@@ -25,12 +25,16 @@ import { guardedUpdate, runSave, type Actor } from "../sites/save.ts";
 import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { MODEL_PRICES_USD_PER_MTOK, NO_USAGE, toAud, type CallUsage } from "../spend/pricing.ts";
+import { apiProblem } from "./api-problem.ts";
 import { AREA_METHODS, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "./areas.ts";
-import { parseDecision, STALE_ITEM, workOut, type Decisions, type DraftDocument, type DraftRead, type TestAddress, type Worked } from "./draft.ts";
+import { areaProblems, decideAreas, type AreaDecisions, type Decided } from "./decided.ts";
+import { inForce, parseDecision, retitled, STALE_ITEM, workOut, type Decisions, type DraftDocument, type DraftInput, type DraftRead, type TestAddress, type Worked } from "./draft.ts";
 import { FINDER_MODEL, FINDER_PROMPT_VERSION, FINDER_RESERVE_AUD, findDocuments, readFinder, validateFinder, type FinderResult } from "./finder.ts";
-import { suggestPages } from "./parts.ts";
+import { identify, tidyName, type DocumentFound } from "./identify.ts";
+import { suggestPages, toReads } from "./parts.ts";
 import { COUNCIL_PROMPT_VERSION, type CouncilRead } from "./prompt.ts";
 import { COUNCIL_MODEL, councilRequest, councilWorstAud, MAX_COUNCIL_PAGES, readCouncil } from "./read.ts";
+import { batchesOf, cents, laneOf, LANES, MAX_BATCH_BYTES, MAX_BATCHES, progressOf, readPlanOf, type Batch, type Mode, type Progress, type ReadPlan } from "./read-plan.ts";
 import { DOC_TYPES, type DocType } from "./slots.ts";
 import { pageTexts } from "./text.ts";
 import { validateCouncil, type CouncilOutput } from "./validate.ts";
@@ -48,16 +52,16 @@ const ADMINS = "Only Admins can work on council rules.";
 /** A one-time upload link works for 2 hours; past 3, the file can't arrive any more. */
 const ABANDONED_MS = 3 * 60 * 60_000;
 
-const DRAFT = "id, org_id, created_at, updated_at, council, lep, zone, base_pack_id, base_version, area_method, areas, test_addresses, decisions, status";
-const DOCUMENT = "id, draft_id, type, title, version_label, url, size_bytes, page_count, parts, scanned_pages, storage_path, status, created_at, updated_at";
+const DRAFT = "id, org_id, created_at, updated_at, council, lep, zone, base_pack_id, base_version, area_method, areas, test_addresses, decisions, decided, read_plan, status";
+const DOCUMENT = "id, draft_id, type, title, version_label, url, size_bytes, page_count, parts, scanned_pages, found, storage_path, status, created_at, updated_at";
 
 export type DraftRow = {
   id: string; org_id: string; created_at: string; updated_at: string; council: string; lep: string | null; zone: string; base_pack_id: string | null; base_version: number | null;
-  area_method: AreaMethod; areas: Area[]; test_addresses: TestAddress[]; decisions: Decisions; status: string;
+  area_method: AreaMethod; areas: Area[]; test_addresses: TestAddress[]; decisions: Decisions; decided: Decided; read_plan: ReadPlan | null; status: string;
 };
 export type CouncilDocumentRow = {
   id: string; draft_id: string; type: DocType; title: string; version_label: string | null; url: string | null; size_bytes: number; page_count: number | null; parts: DraftDocument["parts"][] | [];
-  scanned_pages: number[]; storage_path: string; status: "uploading" | "stored" | "deleted"; created_at: string; updated_at: string;
+  scanned_pages: number[]; found: DocumentFound; storage_path: string; status: "uploading" | "stored" | "deleted"; created_at: string; updated_at: string;
 };
 export type CouncilReadRow = { id: string; document_id: string; pages: number[]; status: "running" | "ok" | "partial" | "failed"; error: string | null; created_at: string; updated_at: string; output: CouncilOutput | null; issues: string[] };
 export type SearchRow = { id: string; status: "running" | "ok" | "partial" | "failed"; error: string | null; created_at: string; updated_at: string; result: FinderResult | null; issues: string[] };
@@ -144,7 +148,7 @@ export function saveAreas(db: SupabaseClient, actor: Actor, id: string, raw: unk
     if (failed(d)) return d;
     if (d.base_pack_id) return fail("The areas come from the pack being updated.");
     const setup = areasOf((raw ?? {}) as Record<string, unknown>);
-    return "error" in setup ? fail(setup.error) : patchDraft(db, d, { area_method: setup.method, areas: [...setup.areas, ...contributionsAreas(d.areas)] });
+    return "error" in setup ? fail(setup.error) : patchDraft(db, d, { area_method: setup.method, areas: [...setup.areas, ...contributionsAreas(d.areas)], decided: { ...d.decided, rules: "person" } });
   });
 }
 
@@ -172,7 +176,40 @@ export function saveContributionsAreas(db: SupabaseClient, actor: Actor, id: str
       if (areas.some((a) => a.name.toLowerCase() === name.toLowerCase())) return fail(`Two areas are called ${name}.`);
       areas.push({ name, suburbs, contributions: (Array.isArray(r.documents) ? r.documents : []).filter((x): x is string => known.has(x as string)), ...(r.part === true ? { part: true } : {}) });
     }
-    return patchDraft(db, d, { areas: [...ruleAreas(d.areas), ...areas] });
+    return patchDraft(db, d, { areas: [...ruleAreas(d.areas), ...areas], decided: { ...d.decided, contributions: "person" } });
+  });
+}
+
+const which = (v: unknown): "rules" | "contributions" | null => (v === "rules" || v === "contributions" ? v : null);
+
+/** "This is right": the app's answer, as it stands now, becomes the person's. */
+export function confirmAreas(db: SupabaseClient, actor: Actor, id: string, part: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const [p, l] = [which(part), await loadDraft(db, actor, id, now)];
+    if (!l || !p) return fail(NO_DRAFT);
+    const { draft: d, decided } = l;
+    if (decided[p].by !== "app" || decided[p].waiting) return fail(STALE_ITEM);
+    if (p === "rules") {
+      if (decided.method === "clause_map" && !ruleAreas(decided.areas).length) return fail("Choose which area this draft is for.");
+      return patchDraft(db, d, { area_method: decided.method, areas: [...ruleAreas(decided.areas), ...contributionsAreas(d.areas)], decided: { ...d.decided, rules: "person" } });
+    }
+    const areas = contributionsAreas(decided.areas);
+    const empty = areas.find((a) => !a.suburbs.length);
+    if (empty) return fail(`List the suburbs in ${empty.name} first.`);
+    return patchDraft(db, d, { areas: [...ruleAreas(d.areas), ...areas], decided: { ...d.decided, contributions: "person" } });
+  });
+}
+
+/** Back to the app's own answer. */
+export function resetAreas(db: SupabaseClient, actor: Actor, id: string, part: unknown): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const [p, d] = [which(part), await draftOf(db, actor, id)];
+    if (failed(d)) return d;
+    if (!p) return fail(AGAIN);
+    if (p === "rules" && d.base_pack_id) return fail("The areas come from the pack being updated.");
+    const decided = { ...d.decided };
+    delete decided[p];
+    return patchDraft(db, d, { decided, ...(p === "rules" ? { area_method: "none", areas: contributionsAreas(d.areas) } : { areas: ruleAreas(d.areas) }) });
   });
 }
 
@@ -246,20 +283,36 @@ const download = async (db: SupabaseClient, path: string): Promise<Uint8Array | 
   return f.data ? new Uint8Array(await f.data.arrayBuffer()) : null;
 };
 
-export async function startCouncilUpload(db: SupabaseClient, actor: Actor, id: string, file: { type: unknown; title: unknown; version?: unknown; url?: unknown; mime: unknown; size: unknown }, now = new Date()): Promise<{ ok: true; documentId: string; url: string } | Fail> {
+/** The link the search gave for a file with this name, so its source is known without typing it. */
+async function foundUrl(db: SupabaseClient, draftId: string, name: string): Promise<string> {
+  const r = await db.from("council_searches").select("result").eq("draft_id", draftId).not("result", "is", null).order("created_at", { ascending: false }).limit(1);
+  const last = (u: string) => {
+    try {
+      return tidyName(decodeURIComponent(new URL(u).pathname.split("/").at(-1) ?? "")).toLowerCase();
+    } catch {
+      return "";
+    }
+  };
+  const mine = tidyName(name).toLowerCase();
+  return readFinder(r.data?.[0]?.result)?.documents.find((x) => x.url && /\.pdf$/i.test(x.url) && last(x.url) === mine)?.url ?? "";
+}
+
+export async function startCouncilUpload(db: SupabaseClient, actor: Actor, id: string, file: { /** The file's name: the app then works out the type, title and version itself. */ name?: unknown; type?: unknown; title?: unknown; version?: unknown; url?: unknown; mime: unknown; size: unknown }, now = new Date()): Promise<{ ok: true; documentId: string; url: string } | Fail> {
   const d = await draftOf(db, actor, id);
   if (failed(d)) return d;
-  const type = DOC_TYPES.find((t) => t === file.type);
+  const name = typeof file.name === "string" ? file.name.slice(0, 200) : null;
+  // A first guess, from the name alone, until the file is here to be read.
+  const type = name !== null ? identify({}, name).type : DOC_TYPES.find((t) => t === file.type);
   if (!type) return fail("Choose what the document is.");
-  const title = str(file.title, 160);
+  const docId = randomUUID();
+  const title = name !== null ? `${tidyName(name).slice(0, 140) || "Document"} (${docId.slice(0, 8)})` : str(file.title, 160);
   if (title.length < 2) return fail("Give the document's name: it's shown as the source of every rule read from it.");
   const problem = councilUploadProblem(file.mime, file.size);
   if (problem) return fail(problem);
-  const url = str(file.url, 500);
+  const url = str(file.url, 500) || (name !== null ? await foundUrl(db, d.id, name) : "");
   if (url && !/^https?:\/\//i.test(url)) return fail("The web link should start with https://");
   const old = await db.from("council_documents").select(DOCUMENT).eq("draft_id", d.id).eq("status", "uploading");
   for (const x of (old.data ?? []) as unknown as CouncilDocumentRow[]) if (now.getTime() - Date.parse(x.created_at) > ABANDONED_MS) await discard(db, x);
-  const docId = randomUUID();
   const path = councilPath(d.org_id, d.id, docId);
   const row = await db.from("council_documents").insert({ id: docId, org_id: d.org_id, draft_id: d.id, uploaded_by: actor.userId, type, title, version_label: str(file.version, 100) || null, url: url || null, size_bytes: file.size, storage_path: path }).select("id");
   if (row.error) {
@@ -276,13 +329,13 @@ export async function startCouncilUpload(db: SupabaseClient, actor: Actor, id: s
   return { ok: true, documentId: docId, url: link.data.signedUrl };
 }
 
-/** Checks what arrived, then reads its own text (free) to suggest which pages to read. */
-export async function finishCouncilUpload(db: SupabaseClient, actor: Actor, id: string, documentId: string): Promise<{ ok: true; pages: number } | Fail> {
+/** Checks what arrived, then reads its own text (free) to say what it is and suggest which pages to read. `name`: as given when the upload started. */
+export async function finishCouncilUpload(db: SupabaseClient, actor: Actor, id: string, documentId: string, name?: string | null, fetchFn?: FetchFn): Promise<{ ok: true; pages: number; title: string; type: DocType } | Fail> {
   const d = await draftOf(db, actor, id);
   if (failed(d)) return d;
   const doc = await documentOf(db, d.id, documentId);
   if (!doc || doc.status === "deleted") return fail(NO_COUNCIL_FILE);
-  if (doc.status === "stored") return { ok: true, pages: doc.page_count ?? 1 };
+  if (doc.status === "stored") return { ok: true, pages: doc.page_count ?? 1, title: doc.title, type: doc.type };
   const refuse = async (error: string) => (await discard(db, doc), fail(error));
   const bytes = await download(db, doc.storage_path);
   if (!bytes) return refuse("The file didn't arrive. Upload it again.");
@@ -296,14 +349,102 @@ export async function finishCouncilUpload(db: SupabaseClient, actor: Actor, id: 
   const same = await db.from("council_documents").select("title").eq("draft_id", d.id).eq("sha256", sha256).eq("status", "stored").limit(1);
   if (same.data?.length) return refuse(`This file is already here as "${same.data[0].title}".`);
   let suggested: ReturnType<typeof suggestPages> = { topics: [], parts: [], scanned: [] };
+  let [type, title, version, found]: [DocType, string, string | null, DocumentFound] = [doc.type, doc.title, doc.version_label, {}];
   try {
-    suggested = suggestPages(doc.type, await pageTexts(bytes), d.zone);
+    const texts = await pageTexts(bytes);
+    const { type: t, title: n, version: v, ...rest } = identify(texts, name ?? doc.title);
+    found = rest;
+    if (name) [type, title, version] = [t, n, v];
+    suggested = suggestPages(type, texts, d.zone);
   } catch (e) {
     // The pages can still be typed in; reading checks the quotes against the text again.
     console.error("council page text failed:", e instanceof Error ? e.name : "unknown");
+    if (name) [type, title, found] = [identify({}, name).type, tidyName(name) || "Document", { from: "name" }];
   }
-  const r = await db.from("council_documents").update({ status: "stored", size_bytes: bytes.length, page_count: opened.pages, sha256, parts: [{ topics: suggested.topics, parts: suggested.parts }], scanned_pages: suggested.scanned }).eq("id", doc.id).eq("status", "uploading").select("id");
-  return r.error || !r.data.length ? fail(AGAIN) : { ok: true, pages: opened.pages };
+  const row = { status: "stored", type, version_label: version, found, size_bytes: bytes.length, page_count: opened.pages, sha256, parts: [{ topics: suggested.topics, parts: suggested.parts }], scanned_pages: suggested.scanned };
+  // Two chapters can call themselves the same: the second keeps its own name.
+  for (let n = 1; n <= MAX_DRAFT_FILES; n++) {
+    const own = n === 1 ? title : `${title.slice(0, 150)} (${n})`;
+    const r = await db.from("council_documents").update({ ...row, title: own }).eq("id", doc.id).eq("status", "uploading").select("id");
+    if (r.error?.code === "23505" && name) continue;
+    if (r.error || !r.data.length) return fail(AGAIN);
+    if (type === "contributions" && fetchFn) await keepSuburbs(db, actor, d.id, fetchFn);
+    return { ok: true, pages: opened.pages, title: own, type };
+  }
+  return fail(AGAIN);
+}
+
+/** The council's own suburbs, looked up once (free): what a contributions plan's suburbs are checked against. Never stops an upload. */
+async function keepSuburbs(db: SupabaseClient, actor: Actor, id: string, fetchFn: FetchFn): Promise<void> {
+  const d = await draftOf(db, actor, id);
+  if (failed(d) || d.decided.suburbs) return;
+  const suburbs = await councilSuburbs(fetchFn, d.council);
+  if (suburbs) await patchDraft(db, d, { decided: { ...d.decided, suburbs } });
+}
+
+/** An agreed total was for the documents as they were. */
+const dropPlan = (db: SupabaseClient, draftId: string) => db.from("council_drafts").update({ read_plan: null }).eq("id", draftId).not("read_plan", "is", null);
+
+/** Corrects what the app took a document to be. A new title carries over to every rule read from it, and to the decisions on them. */
+export function correctDocument(db: SupabaseClient, actor: Actor, id: string, documentId: string, raw: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const l = await loadDraft(db, actor, id, now);
+    const doc = l?.documents.find((x) => x.id === documentId && x.status === "stored");
+    if (!l || !doc) return fail(NO_COUNCIL_FILE);
+    if (await working(db, l.draft.id, now)) return fail(BUSY);
+    const o = (raw ?? {}) as Record<string, unknown>;
+    const type = DOC_TYPES.find((t) => t === o.type);
+    const title = str(o.title, 160);
+    if (!type) return fail("Choose what the document is.");
+    if (title.length < 2) return fail("Give the document's name: it's shown as the source of every rule read from it.");
+    const clash = l.documents.some((x) => x.id !== doc.id && x.title.toLowerCase() === title.toLowerCase());
+    if (clash) return fail(`This draft already has a document called "${title}".`);
+    const patch: Record<string, unknown> = { type, title, version_label: str(o.version, 100) || null };
+    if (type !== doc.type) {
+      // It was read as the other kind, so the answers are to the wrong questions.
+      if (l.reads.some((r) => r.document_id === doc.id && r.output)) return fail("It has been read as this type. Remove it and upload it again to change the type.");
+      const bytes = await download(db, doc.storage_path);
+      if (!bytes) return fail(NO_COUNCIL_FILE);
+      const s = suggestPages(type, await pageTexts(bytes), l.draft.zone);
+      const found = { ...doc.found };
+      delete found.chosen;
+      Object.assign(patch, { parts: [{ topics: s.topics, parts: s.parts }], scanned_pages: s.scanned, found });
+      await dropPlan(db, l.draft.id);
+    }
+    if (title !== doc.title && Object.keys(l.draft.decisions).length) {
+      // A decision is kept under its finding, which includes the title. Both are kept until the title is saved, so neither can be lost.
+      const fresh = await draftOf(db, actor, id);
+      if (failed(fresh)) return fresh;
+      const keys = (t: string) => workOut({ ...l.input, decisions: {}, documents: l.input.documents.map((x) => (x.id === doc.id ? { ...x, title: t } : x)), reads: l.input.reads.map((r) => (r.document_id === doc.id ? retitled(r, t) : r)) }).items.map((x) => x.key);
+      const [was, is] = [keys(doc.title), keys(title)];
+      const decisions = { ...fresh.decisions };
+      was.forEach((k, n) => {
+        if (decisions[k] && is[n]) decisions[is[n]] = decisions[k];
+      });
+      const moved = await patchDraft(db, fresh, { decisions });
+      if (!moved.ok) return moved;
+    }
+    return (await guardedUpdate(db, "council_documents", doc.id, doc.updated_at, patch)) ? { ok: true as const } : fail(DRAFT_CONFLICT);
+  });
+}
+
+/** The pages to read instead of the suggested ones; blank goes back to the suggestion. */
+export function choosePages(db: SupabaseClient, actor: Actor, id: string, documentId: string, typed: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const d = await draftOf(db, actor, id);
+    if (failed(d)) return d;
+    const doc = await documentOf(db, d.id, documentId);
+    if (doc?.status !== "stored") return fail(NO_COUNCIL_FILE);
+    if (await working(db, d.id, now)) return fail(BUSY);
+    const found = { ...doc.found };
+    if (typeof typed === "string" && typed.trim()) {
+      const p = parsePages(typed, doc.page_count ?? 1);
+      if (!p.ok) return p;
+      found.chosen = p.pages;
+    } else delete found.chosen;
+    await dropPlan(db, d.id);
+    return (await guardedUpdate(db, "council_documents", doc.id, doc.updated_at, { found })) ? { ok: true as const } : fail(DRAFT_CONFLICT);
+  });
 }
 
 /** A link that works for 60 seconds. Recorded first: no record, no link. */
@@ -328,6 +469,7 @@ export async function removeCouncilDocument(db: SupabaseClient, actor: Actor, id
   const doc = await documentOf(db, d.id, documentId);
   if (!doc) return { ok: true };
   if (await working(db, d.id, now)) return fail(BUSY);
+  await dropPlan(db, d.id);
   return (await discard(db, doc)) ? { ok: true } : fail("Couldn't delete the file. Try again.");
 }
 
@@ -389,7 +531,7 @@ async function finish(db: SupabaseClient, secret: SupabaseClient, orgId: string,
     end = await work((u, m) => ((usage = u), (used = m)));
   } catch (e) {
     if (e instanceof CallError) [usage, used] = [e.usage, e.model];
-    end = { status: "failed", error: "Claude didn't answer. Try again.", patch: {} };
+    end = { status: "failed", error: usage.byModel.length ? "Claude didn't answer. Try again." : apiProblem(e), patch: {} };
     console.error(`${table} failed:`, e instanceof Error ? e.name : "unknown");
   }
   try {
@@ -451,7 +593,7 @@ async function prepare(db: SupabaseClient, secret: SupabaseClient, count: CountF
     return { ok: true, doc, pages: chosen.pages, usualAud: usualAud(tokens, rate), mostAud: councilWorstAud(tokens, rate) };
   } catch (e) {
     console.error("council count failed:", e instanceof Error ? e.name : "unknown");
-    return fail("Claude couldn't open these pages. Try fewer pages, or a clearer copy.");
+    return fail(apiProblem(e));
   }
 }
 
@@ -500,10 +642,105 @@ export async function executeCouncilRead(db: SupabaseClient, secret: SupabaseCli
 }
 
 /* ------------------------------------------------------------------ */
+/* Read all                                                             */
+/* ------------------------------------------------------------------ */
+
+export type AllEstimate = { ok: true; mode: Mode; batches: number; pages: number; documents: number; usualAud: number; mostAud: number };
+
+/** Free: every document's pages still to read, counted by Claude and kept as one plan. Nothing is held until it's agreed. */
+export async function estimateAll(db: SupabaseClient, secret: SupabaseClient, count: CountFn, actor: Actor, id: string, mode: unknown, now = new Date()): Promise<AllEstimate | Fail> {
+  const l = await loadDraft(db, actor, id, now);
+  if (!l) return fail(NO_DRAFT);
+  const d = l.draft;
+  if (await working(db, d.id, now)) return fail(BUSY);
+  const how: Mode = mode === "every" ? "every" : "chosen";
+  const stored = l.documents.filter((x) => x.status === "stored");
+  const wanted = batchesOf(stored.map(draftDocument), l.reads as DraftRead[], how);
+  if (!wanted.length) return fail(how === "every" ? "Every page has been read." : "Every page the app chose has been read.");
+  if (wanted.length > MAX_BATCHES) return fail(`That's ${wanted.length} batches; the most at once is ${MAX_BATCHES}. Choose fewer pages.`);
+  const rate = await orgRate(secret, d.org_id);
+  if (!rate) return fail(AGAIN);
+  const batches: Batch[] = [];
+  try {
+    for (const doc of stored.filter((x) => wanted.some((b) => b.document === x.id))) {
+      const bytes = await download(db, doc.storage_path);
+      if (!bytes) return fail(NO_COUNCIL_FILE);
+      const cut = await pageCutter(bytes);
+      const queue = wanted.filter((b) => b.document === doc.id).map((b) => b.pages);
+      const sized: { pages: number[]; pdf: Uint8Array }[] = [];
+      while (queue.length) {
+        const pages = queue.shift()!;
+        const pdf = await cut(pages);
+        // Too big to send: two halves, in order.
+        if (pdf.length > MAX_BATCH_BYTES && pages.length > 1) queue.unshift(pages.slice(0, Math.ceil(pages.length / 2)), pages.slice(Math.ceil(pages.length / 2)));
+        else sized.push({ pages, pdf });
+      }
+      for (let n = 0; n < sized.length; n += 4) {
+        const tokens = await Promise.all(sized.slice(n, n + 4).map((b) => count(councilRequest(readOf(d, doc, b.pages), Buffer.from(b.pdf).toString("base64")))));
+        tokens.forEach((t, k) => batches.push({ document: doc.id, pages: sized[n + k].pages, usualAud: usualAud(t, rate), mostAud: councilWorstAud(t, rate) }));
+      }
+    }
+  } catch (e) {
+    console.error("council estimate failed:", e instanceof Error ? e.name : "unknown");
+    return fail(apiProblem(e));
+  }
+  if (batches.length > MAX_BATCHES) return fail(`That's ${batches.length} batches; the most at once is ${MAX_BATCHES}. Choose fewer pages.`);
+  const plan: ReadPlan = { mode: how, by: actor.userId, at: now.toISOString(), agreedAt: null, usualAud: cents(batches.reduce((t, b) => t + b.usualAud, 0)), mostAud: cents(batches.reduce((t, b) => t + b.mostAud, 0)), batches };
+  const saved = await patchDraft(db, d, { read_plan: plan });
+  return saved.ok ? { ok: true, mode: how, batches: batches.length, pages: batches.reduce((t, b) => t + b.pages.length, 0), documents: new Set(batches.map((b) => b.document)).size, usualAud: plan.usualAud, mostAud: plan.mostAud } : saved;
+}
+
+/** The person agrees to the most it could cost, exactly as shown. */
+export function agreeToRead(db: SupabaseClient, actor: Actor, id: string, shownAud: unknown, now = new Date()): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const d = await draftOf(db, actor, id);
+    if (failed(d)) return d;
+    const plan = readPlanOf(d.read_plan);
+    if (!plan || plan.agreedAt || typeof shownAud !== "number" || plan.mostAud !== shownAud) return fail("Something has changed. Check the cost again.");
+    if (await working(db, d.id, now)) return fail(BUSY);
+    return patchDraft(db, d, { read_plan: { ...plan, by: actor.userId, agreedAt: now.toISOString() } });
+  });
+}
+
+export type Continued = { ok: true; started: { id: string; usageId: string }[]; left: number } | Fail;
+
+/**
+ * Starts the agreed batches that can run now, one to a free lane; each holds
+ * its own worst case first. `again`: a person asked, so batches the service
+ * refused are tried once more.
+ */
+export async function continueReading(db: SupabaseClient, secret: SupabaseClient, actor: Actor, id: string, again: boolean, now = new Date()): Promise<Continued> {
+  const d = await draftOf(db, actor, id);
+  if (failed(d)) return d;
+  const plan = readPlanOf(d.read_plan);
+  if (!plan?.agreedAt) return fail("Check the cost first.");
+  // Closes any batch whose server went away.
+  await working(db, d.id, now);
+  const rows = await db.from("council_reads").select("document_id, pages, status, error, created_at").eq("draft_id", d.id);
+  if (rows.error) return fail(AGAIN);
+  const p = progressOf(plan, rows.data as unknown as DraftRead[])!;
+  if (p.stopped && !again) return fail(p.stopped);
+  const started: { id: string; usageId: string }[] = [];
+  let refused: Fail | null = null;
+  for (const n of p.next.slice(0, LANES)) {
+    const b = plan.batches[n];
+    const r = await begin(db, secret, actor, d, "council_reads", { document_id: b.document, pages: b.pages, lane: laneOf(n), prompt_version: COUNCIL_PROMPT_VERSION, model: COUNCIL_MODEL }, b.mostAud);
+    if (r.ok) started.push({ id: r.id, usageId: r.usageId });
+    // Another page got there first: that's the batch running, not a problem.
+    else if (r.error !== BUSY) {
+      refused = r;
+      break;
+    }
+  }
+  if (refused && !started.length && !p.running) return refused;
+  return { ok: true, started, left: p.left - started.length };
+}
+
+/* ------------------------------------------------------------------ */
 /* Review                                                               */
 /* ------------------------------------------------------------------ */
 
-export type LoadedDraft = { draft: DraftRow; documents: CouncilDocumentRow[]; reads: CouncilReadRow[]; searches: SearchRow[]; base: RulePack | null; /** The pack has moved on since this draft was started. */ baseMoved: number | null; worked: Worked; names: Map<string, string> };
+export type LoadedDraft = { draft: DraftRow; documents: CouncilDocumentRow[]; reads: CouncilReadRow[]; searches: SearchRow[]; base: RulePack | null; /** The pack has moved on since this draft was started. */ baseMoved: number | null; worked: Worked; names: Map<string, string>; /** What the app decided about areas. */ decided: AreaDecisions; progress: Progress | null; input: DraftInput };
 
 export async function loadDraft(db: SupabaseClient, actor: Actor, id: string, now = new Date()): Promise<LoadedDraft | null> {
   const draft = await draftOf(db, actor, id);
@@ -520,28 +757,36 @@ export async function loadDraft(db: SupabaseClient, actor: Actor, id: string, no
     return null;
   }
   const docs = documents.data as unknown as CouncilDocumentRow[];
-  const rows = (reads.data as unknown as CouncilReadRow[]).map((r) => (r.status === "running" && stale(r.updated_at, now) ? { ...r, status: "failed" as const, error: "It stopped before finishing. Read it again." } : r));
+  const rows = (reads.data as unknown as CouncilReadRow[]).map((r) => (r.status === "running" && stale(r.updated_at, now) ? { ...r, status: "failed" as const, error: "It stopped before finishing. Read it again." } : r)).map((r) => {
+    const title = docs.find((x) => x.id === r.document_id)?.title;
+    return title ? (retitled(r as DraftRead, title) as CouncilReadRow) : r;
+  });
   const base = draft.base_pack_id ? (packs.find((p) => p.id === draft.base_pack_id) ?? null) : null;
   const names = new Map((members.data ?? []).flatMap((m) => (m.display_name ? [[m.user_id as string, m.display_name as string] as const] : [])));
   const latest = (searches.data as unknown as SearchRow[]).map((s) => readFinder(s.result)).find((r) => r);
-  const worked = workOut({
+  const list = docs.map(draftDocument);
+  const decided = decideAreas({ council: draft.council, isUpdate: !!draft.base_pack_id, method: draft.area_method, areas: draft.areas, decided: draft.decided, addresses: draft.test_addresses, documents: docs.flatMap((x, n) => (x.status === "stored" ? [{ ...list[n], url: x.url, found: x.found }] : [])), reads: inForce(rows as DraftRead[]), finder: latest ?? null });
+  const input: DraftInput = {
+    areaNotes: areaProblems(decided),
     replacing: (latest?.replacing ?? []).map((r) => [r.what, r.status, r.date].filter(Boolean).join(". ")),
-    council: draft.council, lep: draft.lep, zone: draft.zone, areaMethod: draft.area_method, areas: draft.areas, addresses: draft.test_addresses, decisions: draft.decisions,
-    documents: docs.map(draftDocument),
+    council: draft.council, lep: draft.lep, zone: draft.zone, areaMethod: decided.method, areas: decided.areas, addresses: draft.test_addresses, decisions: draft.decisions,
+    documents: list,
     reads: rows as DraftRead[],
     base, names,
     hpc: PACKS.flatMap((p) => p.contributions).find((c) => c.id === "hpc") ?? null,
     packIds: packs.map((p) => p.id),
     today: sydneyDay(now),
-  });
+  };
   return {
-    draft, documents: docs, reads: rows, base, worked, names,
+    draft, documents: docs, reads: rows, base, names, decided, input,
+    worked: workOut(input),
+    progress: progressOf(readPlanOf(draft.read_plan), rows as DraftRead[]),
     searches: (searches.data as unknown as SearchRow[]).map((s) => ({ ...s, result: readFinder(s.result), ...(s.status === "running" && stale(s.updated_at, now) ? { status: "failed" as const, error: "It stopped before finishing. Search again." } : {}) })),
     baseMoved: base && base.version !== draft.base_version ? base.version : null,
   };
 }
 
-export const draftDocument = (d: CouncilDocumentRow): DraftDocument => ({ id: d.id, type: d.type, title: d.title, page_count: d.page_count, parts: d.parts[0] ?? null, scanned: d.scanned_pages });
+export const draftDocument = (d: CouncilDocumentRow): DraftDocument => ({ id: d.id, type: d.type, title: d.title, page_count: d.page_count, parts: d.found?.chosen ? { topics: [{ label: "Pages you chose", pages: d.found.chosen }], parts: toReads([{ label: "Pages you chose", pages: d.found.chosen }]) } : (d.parts[0] ?? null), scanned: d.scanned_pages });
 
 /** Records what a person decided about one item, against the draft as it stands now. `raw` null takes the decision back. */
 export function decide(db: SupabaseClient, actor: Actor, id: string, key: unknown, raw: unknown, now = new Date()): Promise<{ ok: true } | Fail> {

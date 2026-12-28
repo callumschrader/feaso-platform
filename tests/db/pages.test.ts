@@ -903,7 +903,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const admin = await cookieFor(me, { mfa: true });
       const [list, page, updating] = await Promise.all([...paths, `/admin/councils/${update.id}`].map((p) => get(p, admin)));
       for (const t of ['data-testid="council-drafts"', `data-draft="${made.id}"`, 'data-testid="new-council"', 'data-testid="update-council"', 'aria-current="page"']) expect(list.body, t).toContain(t);
-      for (const t of ['id="setup"', 'id="find"', "Find documents for", 'data-testid="council-documents"', 'data-testid="council-upload"', 'data-exceptions="tested"', 'data-testid="auto"', 'data-testid="ready"', 'data-ready="false"']) expect(page.body, t).toContain(t);
+      for (const t of ['id="setup"', 'id="find"', "Find documents for", 'data-testid="council-documents"', 'data-testid="council-upload"', 'data-testid="read-all"', 'data-testid="decided-pages"', 'data-area-answer="rules"', 'data-area-answer="contributions"', 'data-fold="open"', 'data-exceptions="tested"', 'data-testid="auto"', 'data-testid="ready"', 'data-ready="false"']) expect(page.body, t).toContain(t);
       expect(page.body.match(/data-exception="r:/g)).toHaveLength(1);
       expect(page.body).not.toMatch(/<button[^>]*>\s*Publish/);
       // Finding documents is only for a new council; the comparison only once something has been read.

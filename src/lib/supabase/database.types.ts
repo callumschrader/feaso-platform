@@ -147,6 +147,7 @@ export type Database = {
           created_at: string
           draft_id: string
           file_deleted_at: string | null
+          found: NonNullable<Json>
           id: string
           org_id: string
           page_count: number | null
@@ -168,6 +169,7 @@ export type Database = {
           created_at?: string
           draft_id: string
           file_deleted_at?: string | null
+          found?: NonNullable<Json>
           id?: string
           org_id: string
           page_count?: number | null
@@ -188,6 +190,7 @@ export type Database = {
           created_at?: string
           draft_id?: string
           file_deleted_at?: string | null
+          found?: NonNullable<Json>
           id?: string
           org_id?: string
           page_count?: number | null
@@ -223,11 +226,13 @@ export type Database = {
           council: string
           created_at: string
           created_by: string | null
+          decided: NonNullable<Json>
           decisions: NonNullable<Json>
           id: string
           lep: string | null
           org_id: string
           published_version: number | null
+          read_plan: Json | null
           status: string
           test_addresses: NonNullable<Json>
           updated_at: string
@@ -242,11 +247,13 @@ export type Database = {
           council: string
           created_at?: string
           created_by?: string | null
+          decided?: NonNullable<Json>
           decisions?: NonNullable<Json>
           id?: string
           lep?: string | null
           org_id: string
           published_version?: number | null
+          read_plan?: Json | null
           status?: string
           test_addresses?: NonNullable<Json>
           updated_at?: string
@@ -260,11 +267,13 @@ export type Database = {
           council?: string
           created_at?: string
           created_by?: string | null
+          decided?: NonNullable<Json>
           decisions?: NonNullable<Json>
           id?: string
           lep?: string | null
           org_id?: string
           published_version?: number | null
+          read_plan?: Json | null
           status?: string
           test_addresses?: NonNullable<Json>
           updated_at?: string
@@ -290,6 +299,7 @@ export type Database = {
           finished_at: string | null
           id: string
           issues: NonNullable<Json>
+          lane: number
           model: string | null
           org_id: string
           output: Json | null
@@ -309,6 +319,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           issues?: NonNullable<Json>
+          lane?: number
           model?: string | null
           org_id: string
           output?: Json | null
@@ -327,6 +338,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           issues?: NonNullable<Json>
+          lane?: number
           model?: string | null
           org_id?: string
           output?: Json | null

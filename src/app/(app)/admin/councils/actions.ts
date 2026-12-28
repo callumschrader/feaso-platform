@@ -2,7 +2,8 @@
 
 import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
-import { addAddress, createDraft, decide, deleteDraft, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, openCouncilDocument, removeAddress, removeCouncilDocument, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch, type Estimate } from "@/lib/councils/draft-run";
+import { addAddress, agreeToRead, choosePages, confirmAreas, continueReading, correctDocument, createDraft, decide, deleteDraft, estimateAll, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, openCouncilDocument, removeAddress, removeCouncilDocument, resetAreas, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch, type AllEstimate, type Estimate } from "@/lib/councils/draft-run";
+import type { DocType } from "@/lib/councils/slots";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { claudeConfigured, serverClaude, serverDocumentClaude } from "@/lib/research/client.server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -65,14 +66,60 @@ export async function searchAction(id: string): Promise<Done> {
   return { ok: true };
 }
 
-export async function startUploadAction(id: string, file: { type: string; title: string; version: string; url: string; mime: string; size: number }): Promise<{ ok: true; documentId: string; url: string } | Failed> {
+export async function startUploadAction(id: string, file: { name: string; mime: string; size: number }): Promise<{ ok: true; documentId: string; url: string } | Failed> {
   const { actor, db } = await context();
-  return startCouncilUpload(db, actor, str(id), { type: file?.type, title: file?.title, version: file?.version, url: file?.url, mime: file?.mime, size: file?.size });
+  return startCouncilUpload(db, actor, str(id), { name: str(file?.name), mime: file?.mime, size: file?.size });
 }
 
-export async function finishUploadAction(id: string, documentId: string): Promise<{ ok: true; pages: number } | Failed> {
+/** Says what the document is, from its own text (free). */
+export async function finishUploadAction(id: string, documentId: string, name: string): Promise<{ ok: true; pages: number; title: string; type: DocType } | Failed> {
   const { actor, db } = await context();
-  return finishCouncilUpload(db, actor, str(id), str(documentId));
+  return finishCouncilUpload(db, actor, str(id), str(documentId), str(name).slice(0, 200), serverFetch);
+}
+
+export async function correctDocumentAction(id: string, documentId: string, raw: unknown): Promise<Done> {
+  const { actor, db } = await context();
+  return correctDocument(db, actor, str(id), str(documentId), raw);
+}
+
+export async function choosePagesAction(id: string, documentId: string, pages: string): Promise<Done> {
+  const { actor, db } = await context();
+  return choosePages(db, actor, str(id), str(documentId), str(pages));
+}
+
+export async function confirmAreasAction(id: string, part: string): Promise<Done> {
+  const { actor, db } = await context();
+  return confirmAreas(db, actor, str(id), part);
+}
+
+export async function resetAreasAction(id: string, part: string): Promise<Done> {
+  const { actor, db } = await context();
+  return resetAreas(db, actor, str(id), part);
+}
+
+export async function estimateAllAction(id: string, mode: string): Promise<AllEstimate | Failed> {
+  const { actor, db } = await context();
+  if (!claudeConfigured()) return NOT_SET_UP;
+  return estimateAll(db, createSupabaseAdminClient(), serverDocumentClaude().count, actor, str(id), mode);
+}
+
+export async function agreeAction(id: string, shownAud: number): Promise<Done> {
+  const { actor, db } = await context();
+  return agreeToRead(db, actor, str(id), shownAud);
+}
+
+/** Starts the agreed batches that can run now, up to three; they carry on after the response. */
+export async function continueAction(id: string, again: boolean): Promise<Done> {
+  const { actor, db } = await context();
+  if (!claudeConfigured()) return NOT_SET_UP;
+  const secret = createSupabaseAdminClient();
+  const r = await continueReading(db, secret, actor, str(id), again === true);
+  if (!r.ok) return r;
+  const { send } = serverDocumentClaude();
+  after(async () => {
+    await Promise.all(r.started.map((x) => executeCouncilRead(db, secret, send, actor, str(id), x.id, x.usageId)));
+  });
+  return { ok: true };
 }
 
 /** A link to the file that works for 60 seconds (audited). */

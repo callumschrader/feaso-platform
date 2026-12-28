@@ -3,10 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
-import { areasIn, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "@/lib/councils/areas";
+import { areasIn, contributionsAreas, type Area } from "@/lib/councils/areas";
 import type { TestAddress } from "@/lib/councils/draft";
-import { addAddressAction, deleteDraftAction, removeAddressAction, saveAreasAction, searchAction } from "../actions";
-import { AreaFields } from "../area-fields";
+import { addAddressAction, deleteDraftAction, removeAddressAction, searchAction } from "../actions";
 import { useAction } from "../use-action";
 
 /** While Claude works, the page asks again every 5 seconds. */
@@ -20,17 +19,10 @@ export function Poll({ on }: { on: boolean }) {
   return null;
 }
 
-const areaText = (method: AreaMethod, areas: Area[]) => (method === "suburbs" ? areas.map((a) => `${a.name}: ${(a.suburbs ?? []).join(", ")}`).join("\n") : (areas[0]?.name ?? ""));
-
-export function Setup({ draftId, isUpdate, method, areas: every, addresses }: { draftId: string; isUpdate: boolean; method: AreaMethod; areas: Area[]; addresses: TestAddress[] }) {
-  const areas = ruleAreas(every);
+export function Setup({ draftId, areas: every, addresses }: { draftId: string; areas: Area[]; addresses: TestAddress[] }) {
   const plans = contributionsAreas(every);
   const look = useAction();
-  const save = useAction();
   const [address, setAddress] = useState("");
-  const [m, setM] = useState(method);
-  const [area, setArea] = useState(areaText(method, areas));
-  const changed = m !== method || area.trim() !== areaText(method, areas);
   return (
     <div className="space-y-4 rounded-lg border-2 border-olive/10 bg-white/50 p-4">
       <form
@@ -65,19 +57,6 @@ export function Setup({ draftId, isUpdate, method, areas: every, addresses }: { 
             </li>
           ))}
         </ul>
-      )}
-      {isUpdate ? (
-        <p className="text-sm text-olive/75">{areas[0] ? `For ${areas[0].name} only.` : "Areas stay as they are in the current pack."}</p>
-      ) : (
-        <div className="space-y-3 border-t border-olive/10 pt-3">
-          <AreaFields method={m} area={area} onMethod={(x) => (setM(x), setArea(x === method ? areaText(method, areas) : ""))} onArea={setArea} />
-          {changed && (
-            <button type="button" className={buttonClass.secondary} disabled={save.pending} onClick={() => save.run(() => saveAreasAction(draftId, { areaMethod: m, area }))}>
-              {save.pending ? "Saving…" : "Save areas"}
-            </button>
-          )}
-          {save.error && <Notice tone="error">{save.error}</Notice>}
-        </div>
       )}
     </div>
   );

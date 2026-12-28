@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PACKS, packById } from "../rules/packs.ts";
 import { packIssues } from "../rules/validate.ts";
 import { baseRules } from "./changes.ts";
-import { baseKey, inForce, packIdFor, pagesLeft, parseDecision, readyLine, workOut, type Decision, type DraftInput, type DraftRead, type Item, type TestAddress } from "./draft.ts";
+import { baseKey, inForce, packIdFor, pagesLeft, parseDecision, readyLine, retitled, workOut, type Decision, type DraftInput, type DraftRead, type Item, type TestAddress } from "./draft.ts";
 import { LEP_ANSWER, LEP_PAGES, LEP_READ, LEP_TEXTS, rule } from "./test-answers.ts";
 import { validateCouncil } from "./validate.ts";
 
@@ -245,3 +245,9 @@ describe("contributions by area", () => {
     expect(w.pack!.gaps).toContain("Being replaced: Six plans, by one draft plan. On exhibition");
   });
 });
+
+it("a corrected title is the source of every rule read from the document", () => {
+  const w = workOut(input({ documents: [{ ...LEP, title: "Madeup LEP 2021" }], reads: [retitled(read(LEP_ANSWER), "Madeup LEP 2021")] }));
+  expect(new Set(w.items.filter((i) => i.document).map((i) => [i.document, i.documentId].join()))).toEqual(new Set([`Madeup LEP 2021,${LEP.id}`]));
+});
+it("a question about the app's area answer holds the draft", () => expect(workOut(input({ areaNotes: ["Areas, rules: check"] }))).toMatchObject({ ready: false, problems: expect.arrayContaining(["Areas, rules: check"]) }));

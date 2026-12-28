@@ -4,29 +4,33 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SourceLink } from "@/components/source-link";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
+import { TYPE_LABELS } from "@/lib/councils/identify";
 import type { DocType } from "@/lib/councils/slots";
 import { councilUploadProblem } from "@/lib/documents/files";
-import { estimateAction, finishUploadAction, openDocumentAction, readAction, removeDocumentAction, startUploadAction } from "../actions";
+import { choosePagesAction, correctDocumentAction, estimateAction, finishUploadAction, openDocumentAction, readAction, removeDocumentAction, startUploadAction } from "../actions";
 import { useAction, WRONG } from "../use-action";
-
-const TYPES: Record<DocType, string> = { lep: "LEP", dcp: "DCP chapter", contributions: "Contributions plan" };
 
 export type DocumentView = {
   id: string; type: DocType; title: string; version: string | null; url: string | null; pages: number; uploaded: string; scanned: string;
+  /** Its first pages have no text, so its type and title came from the file's name. */
+  fromName: boolean;
+  /** What the first pages said. */
+  by: string | null;
   topics: { label: string; pages: string }[];
-  suggested: { topics: string[]; pages: string }[];
+  /** Typed by a person instead of the suggestion. */
+  chosen: string | null;
   reads: { id: string; pages: string; status: "running" | "ok" | "partial" | "failed"; error: string | null; issues: string[]; at: string }[];
   readPages: string;
-  /** Suggested pages not read yet. */
+  /** Chosen pages not read yet. */
   left: string;
 };
 
-export function CouncilDocuments({ draftId, documents, busy, available }: { draftId: string; documents: DocumentView[]; busy: boolean; available: boolean }) {
+export function CouncilDocuments({ draftId, documents, busy }: { draftId: string; documents: DocumentView[]; busy: boolean }) {
   if (!documents.length) return null;
   return (
-    <ul className="space-y-4" data-testid="council-documents">
+    <ul className="space-y-3" data-testid="council-documents">
       {documents.map((d) => (
-        <Document key={d.id} draftId={draftId} d={d} busy={busy} available={available} />
+        <Document key={d.id} draftId={draftId} d={d} busy={busy} />
       ))}
     </ul>
   );
@@ -61,97 +65,181 @@ export function FileLink({ draftId, documentId, page, label = "Get file link" }:
   );
 }
 
-function Document({ draftId, d, busy, available }: { draftId: string; d: DocumentView; busy: boolean; available: boolean }) {
+function Document({ draftId, d, busy }: { draftId: string; d: DocumentView; busy: boolean }) {
   const a = useAction();
   const [sure, setSure] = useState(false);
+  const [edit, setEdit] = useState<{ type: DocType; title: string; version: string } | null>(null);
   return (
-    <li className="space-y-3 rounded-lg border-2 border-olive/10 bg-white/50 p-4 text-sm" data-document={d.id}>
+    <li className="space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-4 text-sm" data-document={d.id} data-type={d.type}>
       <div>
         <h3 className="text-base font-semibold break-words">{d.title}</h3>
         <p className="text-olive/75">
-          {[TYPES[d.type], d.version, `${d.pages} pages`, `uploaded ${d.uploaded}`].filter(Boolean).join(" · ")} <SourceLink url={d.url} />
+          {[TYPE_LABELS[d.type], d.version, `${d.pages} pages`, `uploaded ${d.uploaded}`].filter(Boolean).join(" · ")} <SourceLink url={d.url} />
         </p>
+        {d.fromName && <p>Its first pages are pictures, so the type and name came from the file&apos;s name. Check them.</p>}
         {d.scanned && <p>Scanned pages, with no text to check quotes against: {d.scanned}. Anything read from them comes to you to check.</p>}
+        {d.readPages && <p>Read: pages {d.readPages}.</p>}
       </div>
-      {d.topics.length > 0 ? (
-        <div>
-          <p className="font-medium">Suggested from the contents list</p>
-          <ul className="list-disc pl-5">
-            {d.topics.map((t) => (
-              <li key={t.label}>
-                {t.label}: pages {t.pages}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <p>No pages could be suggested. Open the file, then type the pages to read.</p>
-      )}
-      {d.reads.length > 0 && (
-        <ul className="space-y-1" data-testid="reads">
-          {d.reads.map((r) => (
-            <li key={r.id} data-read={r.status}>
-              <span className="font-medium">
-                Pages {r.pages}: {r.status === "running" ? "Claude is reading (a few minutes)…" : r.status === "failed" ? `not read. ${r.error ?? ""}` : `read ${r.at}`}
-              </span>
-              {r.issues.length > 0 && (
-                <details>
-                  <summary className="min-h-11 cursor-pointer py-2.5">Left out or unclear ({r.issues.length})</summary>
-                  <ul className="list-disc pl-5">
-                    {r.issues.map((x, i) => (
-                      <li key={i}>{x}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="space-y-3 border-t border-olive/10 pt-3">
-        {d.suggested.map((s, i) => (
-          <ReadPages key={i} draftId={draftId} d={d} pages={s.pages} topics={s.topics} busy={busy} available={available} />
-        ))}
-        {d.suggested.length === 0 ? <ReadPages draftId={draftId} d={d} pages="" topics={[]} busy={busy} available={available} /> : (
-          <details>
-            <summary className="min-h-11 cursor-pointer py-2.5 font-medium">Read other pages</summary>
-            <ReadPages draftId={draftId} d={d} pages="" topics={[]} busy={busy} available={available} />
-          </details>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-olive/10 pt-2">
-        <FileLink draftId={draftId} documentId={d.id} />
-        {sure ? (
-          <>
-            <button type="button" className={buttonClass.danger} disabled={a.pending} onClick={() => a.run(() => removeDocumentAction(draftId, d.id))}>
-              Remove it and everything read from it
+      {edit ? (
+        <form
+          className="grid gap-2 border-t border-olive/10 pt-3 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            a.run(() => correctDocumentAction(draftId, d.id, edit), () => setEdit(null));
+          }}
+        >
+          <label className="space-y-1">
+            <span className="block font-medium">What is it?</span>
+            <select className={inputClass} value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value as DocType })}>
+              {(Object.keys(TYPE_LABELS) as DocType[]).map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block font-medium">Version or date</span>
+            <input className={inputClass} value={edit.version} onChange={(e) => setEdit({ ...edit, version: e.target.value })} maxLength={100} />
+          </label>
+          <label className="space-y-1 sm:col-span-2">
+            <span className="block font-medium">Name, shown as the source of its rules</span>
+            <input className={inputClass} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} maxLength={160} required />
+          </label>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <button type="submit" className={buttonClass.primary} disabled={a.pending || busy || edit.title.trim().length < 2}>
+              {a.pending ? "Saving…" : "Save"}
             </button>
-            <button type="button" className={buttonClass.quiet} onClick={() => setSure(false)}>
+            <button type="button" className={buttonClass.quiet} onClick={() => setEdit(null)}>
               Cancel
             </button>
-          </>
-        ) : (
-          <button type="button" className={buttonClass.quiet} disabled={busy} onClick={() => setSure(true)}>
-            Remove document…
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={buttonClass.quiet} disabled={busy} onClick={() => setEdit({ type: d.type, title: d.title, version: d.version ?? "" })}>
+            Correct type or name
           </button>
-        )}
-      </div>
+          <FileLink draftId={draftId} documentId={d.id} />
+          {sure ? (
+            <>
+              <button type="button" className={buttonClass.danger} disabled={a.pending} onClick={() => a.run(() => removeDocumentAction(draftId, d.id))}>
+                Remove it and everything read from it
+              </button>
+              <button type="button" className={buttonClass.quiet} onClick={() => setSure(false)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button type="button" className={buttonClass.quiet} disabled={busy} onClick={() => setSure(true)}>
+              Remove document…
+            </button>
+          )}
+        </div>
+      )}
       {a.error && <Notice tone="error">{a.error}</Notice>}
     </li>
   );
 }
 
-function ReadPages({ draftId, d, pages: start, topics, busy, available }: { draftId: string; d: DocumentView; pages: string; topics: string[]; busy: boolean; available: boolean }) {
-  const a = useAction();
-  const [pages, setPages] = useState(start);
-  const [cost, setCost] = useState<{ pages: string; count: number; usualAud: number; mostAud: number } | null>(null);
-  const done = !!start && d.reads.some((r) => (r.status === "ok" || r.status === "partial") && r.pages === start);
+/** Which pages the app chose and why, each document's own reads, and the way to change them. Closed until it's wanted. */
+export function DecidedPages({ draftId, documents, busy, available }: { draftId: string; documents: DocumentView[]; busy: boolean; available: boolean }) {
+  if (!documents.length) return null;
   return (
-    <div className="space-y-2" data-read-row={start || "other"}>
-      {topics.length > 0 && <p>{topics.join("; ")}</p>}
+    <details className="rounded-lg border-2 border-olive/10 bg-white/50 px-4 text-sm" data-testid="decided-pages">
+      <summary className="min-h-11 cursor-pointer py-2.5 font-medium">What the app decided: pages to read</summary>
+      <ul className="divide-y divide-olive/10 pb-3">
+        {documents.map((d) => (
+          <li key={d.id} className="space-y-2 py-3" data-pages={d.id}>
+            <p className="font-semibold break-words">{d.title}</p>
+            <p className="text-olive/75">
+              Taken as: {TYPE_LABELS[d.type]}
+              {d.by && ` (its first pages say "${d.by}")`}
+            </p>
+            {d.topics.length > 0 ? (
+              <ul className="list-disc pl-5">
+                {d.topics.map((t) => (
+                  <li key={t.label}>
+                    {t.label}: pages {t.pages}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No pages could be chosen from its text. Type the pages to read.</p>
+            )}
+            <ChoosePages key={d.chosen ?? ""} draftId={draftId} d={d} busy={busy} />
+            {d.reads.length > 0 && (
+              <ul className="space-y-1" data-testid="reads">
+                {d.reads.map((r) => (
+                  <li key={r.id} data-read={r.status}>
+                    <span className="font-medium">
+                      Pages {r.pages}: {r.status === "running" ? "Claude is reading (a few minutes)…" : r.status === "failed" ? `not read. ${r.error ?? ""}` : `read ${r.at}`}
+                    </span>
+                    {r.issues.length > 0 && (
+                      <details>
+                        <summary className="min-h-11 cursor-pointer py-2.5">Left out or unclear ({r.issues.length})</summary>
+                        <ul className="list-disc pl-5">
+                          {r.issues.map((x, i) => (
+                            <li key={i}>{x}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {d.readPages && (
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2.5">Read some pages again</summary>
+                <ReadAgain draftId={draftId} d={d} busy={busy} available={available} />
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const PAGES = "Pages to read (the file's page numbers)";
+
+function ChoosePages({ draftId, d, busy }: { draftId: string; d: DocumentView; busy: boolean }) {
+  const a = useAction();
+  const start = d.chosen ?? "";
+  const [pages, setPages] = useState(start);
+  return (
+    <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1">
-          <span className="block font-medium">Pages to read (the file&apos;s page numbers)</span>
+          <span className="block font-medium">{d.chosen ? PAGES : "Read other pages instead"}</span>
+          <input className={`${inputClass} max-w-72`} value={pages} onChange={(e) => setPages(e.target.value)} placeholder="e.g. 4-24, 30" maxLength={600} />
+        </label>
+        {pages.trim() !== start && (
+          <button type="button" className={buttonClass.secondary} disabled={a.pending || busy} onClick={() => a.run(() => choosePagesAction(draftId, d.id, pages))}>
+            {a.pending ? "Saving…" : "Save pages"}
+          </button>
+        )}
+        {d.chosen && (
+          <button type="button" className={buttonClass.quiet} disabled={a.pending || busy} onClick={() => a.run(() => choosePagesAction(draftId, d.id, ""))}>
+            Back to the app&apos;s pages
+          </button>
+        )}
+      </div>
+      {a.error && <Notice tone="error">{a.error}</Notice>}
+    </div>
+  );
+}
+
+function ReadAgain({ draftId, d, busy, available }: { draftId: string; d: DocumentView; busy: boolean; available: boolean }) {
+  const a = useAction();
+  const [pages, setPages] = useState("");
+  const [cost, setCost] = useState<{ count: number; usualAud: number; mostAud: number } | null>(null);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="space-y-1">
+          <span className="block font-medium">{PAGES}</span>
           <input className={`${inputClass} max-w-72`} value={pages} onChange={(e) => (setPages(e.target.value), setCost(null))} placeholder="e.g. 4-24, 30" maxLength={200} />
         </label>
         {cost ? (
@@ -164,106 +252,84 @@ function ReadPages({ draftId, d, pages: start, topics, busy, available }: { draf
             if (r.ok) setCost(r);
             return r;
           })}>
-            {a.pending ? "Checking…" : done ? "Check the cost to read again" : "Check the cost"}
+            {a.pending ? "Checking…" : "Check the cost"}
           </button>
         )}
       </div>
       {cost && (
         <p role="status" data-testid="cost">
-          {cost.count} page{cost.count === 1 ? "" : "s"}: about A${cost.usualAud.toFixed(2)}, at most A${cost.mostAud.toFixed(2)}, from this month&apos;s research budget.
-          {busy && " Claude is busy with this draft: start this one when it has finished."}
+          About A${cost.usualAud.toFixed(2)}, at most A${cost.mostAud.toFixed(2)}, from this month&apos;s research budget.
         </p>
       )}
-      {!available && <p>Claude isn&apos;t set up on this server.</p>}
       {a.error && <Notice tone="error">{a.error}</Notice>}
     </div>
   );
 }
 
-type Chosen = { file: File; type: DocType; title: string; version: string; url: string };
-const guess = (name: string): DocType => (/local environmental|\blep\b/i.test(name) ? "lep" : /contribution|7\.1[12]|94a?\b/i.test(name) ? "contributions" : "dcp");
-const tidy = (name: string) => name.replace(/\.pdf$/i, "").replace(/[_+]+|%20/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+type Row = { name: string; state: "waiting" | "sending" | "done" | "failed"; said: string };
 
+/** One box for everything: files are sent as soon as they're dropped, and the app says what each one is. */
 export function UploadDocuments({ draftId }: { draftId: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<Chosen[]>([]);
+  const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const set = (i: number, patch: Partial<Chosen>) => setFiles((l) => l.map((f, n) => (n === i ? { ...f, ...patch } : f)));
+  const [over, setOver] = useState(false);
 
-  const send = async (c: Chosen): Promise<string | null> => {
-    const problem = councilUploadProblem(c.file.type, c.file.size);
-    if (problem) return problem;
-    const start = await startUploadAction(draftId, { type: c.type, title: c.title, version: c.version, url: c.url, mime: c.file.type, size: c.file.size });
-    if (!start.ok) return start.error;
-    const put = await fetch(start.url, { method: "PUT", headers: { "content-type": c.file.type }, body: c.file }).catch(() => null);
+  const send = async (file: File): Promise<Omit<Row, "name">> => {
+    const bad = (said: string) => ({ state: "failed" as const, said });
+    const problem = councilUploadProblem(file.type, file.size);
+    if (problem) return bad(problem);
+    const start = await startUploadAction(draftId, { name: file.name, mime: file.type, size: file.size });
+    if (!start.ok) return bad(start.error);
+    const put = await fetch(start.url, { method: "PUT", headers: { "content-type": file.type }, body: file }).catch(() => null);
     // The server looks either way: a failed upload is cleared there.
-    const end = await finishUploadAction(draftId, start.documentId);
-    return end.ok ? null : put?.ok ? end.error : "The upload didn't finish. Try again.";
+    const end = await finishUploadAction(draftId, start.documentId, file.name);
+    return end.ok ? { state: "done", said: `${TYPE_LABELS[end.type]}: ${end.title} (${end.pages} pages)` } : bad(put?.ok ? end.error : "The upload didn't finish. Try again.");
   };
 
-  // One failing doesn't stop the rest; the ones that failed stay in the list to fix.
-  const upload = async () => {
+  // One failing doesn't stop the rest.
+  const upload = async (files: File[]) => {
+    if (!files.length || busy) return;
     setBusy(true);
-    setMessage(null);
-    const failed: Chosen[] = [];
-    const said: string[] = [];
-    for (const c of files) {
-      const error = await send(c).catch(() => WRONG.error);
-      if (!error) continue;
-      failed.push(c);
-      said.push(`${c.title}: ${error}`);
+    setRows(files.map((f) => ({ name: f.name, state: "waiting", said: "Waiting" })));
+    const set = (n: number, r: Omit<Row, "name">) => setRows((l) => l.map((x, k) => (k === n ? { ...x, ...r } : x)));
+    for (const [n, f] of files.entries()) {
+      set(n, { state: "sending", said: "Uploading and working out what it is…" });
+      set(n, await send(f).catch(() => ({ state: "failed" as const, said: WRONG.error })));
+      router.refresh();
     }
-    const sent = files.length - failed.length;
-    setFiles(failed);
     if (input.current) input.current.value = "";
     setBusy(false);
-    setMessage(said.length ? { tone: "error", text: `${sent} of ${files.length} uploaded. ${said.join(" ")}` } : { tone: "success", text: `${sent === 1 ? "Uploaded" : `${sent} uploaded`}. Check the suggested pages above. Nothing has been read by Claude yet.` });
-    router.refresh();
   };
 
   return (
-    <div className="space-y-3 rounded-lg border-2 border-olive/10 bg-white/50 p-4 text-sm" data-testid="council-upload">
-      <h3 className="text-base font-semibold">Upload documents</h3>
-      <label className="block space-y-1">
-        <span className="block font-medium">PDFs, up to 50 MB each, several at once</span>
-        <input ref={input} type="file" multiple accept="application/pdf" disabled={busy} className="min-h-11 max-w-full file:mr-3 file:min-h-11 file:rounded-md file:border-2 file:border-olive file:bg-transparent file:px-4 file:font-medium"
-          onChange={(e) => (setMessage(null), setFiles([...(e.target.files ?? [])].map((file) => ({ file, type: guess(file.name), title: tidy(file.name), version: "", url: "" }))))} />
+    <div
+      className={`space-y-3 rounded-lg border-2 border-dashed p-6 text-sm ${over ? "border-olive bg-white" : "border-olive/30 bg-white/50"}`}
+      data-testid="council-upload"
+      onDragOver={(e) => (e.preventDefault(), setOver(true))}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        void upload([...e.dataTransfer.files]);
+      }}
+    >
+      <label className="block space-y-2">
+        <span className="block text-base font-semibold">Drop all the council&apos;s documents here</span>
+        <span className="block text-olive/80">LEP, DCP, contributions plans and technical specifications: PDFs, up to 50 MB each, all at once. The app works out what each one is.</span>
+        <input ref={input} type="file" multiple accept="application/pdf" disabled={busy} className="min-h-11 max-w-full file:mr-3 file:min-h-11 file:rounded-md file:border-2 file:border-olive file:bg-transparent file:px-4 file:font-medium" onChange={(e) => void upload([...(e.target.files ?? [])])} />
       </label>
-      {files.map((f, i) => (
-        <fieldset key={`${f.file.name}-${i}`} className="grid gap-2 border-t border-olive/10 pt-3 sm:grid-cols-2" disabled={busy}>
-          <legend className="sr-only">{f.file.name}</legend>
-          <label className="space-y-1">
-            <span className="block font-medium">What is it?</span>
-            <select className={inputClass} value={f.type} onChange={(e) => set(i, { type: e.target.value as DocType })}>
-              {(Object.keys(TYPES) as DocType[]).map((t) => (
-                <option key={t} value={t}>
-                  {TYPES[t]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1">
-            <span className="block font-medium">Name, shown as the source of its rules</span>
-            <input className={inputClass} value={f.title} onChange={(e) => set(i, { title: e.target.value })} maxLength={160} required />
-          </label>
-          <label className="space-y-1">
-            <span className="block font-medium">Version or date (optional)</span>
-            <input className={inputClass} value={f.version} onChange={(e) => set(i, { version: e.target.value })} maxLength={100} placeholder="e.g. in force from 1 July 2026" />
-          </label>
-          <label className="space-y-1">
-            <span className="block font-medium">Where it came from (optional)</span>
-            <input className={inputClass} type="url" value={f.url} onChange={(e) => set(i, { url: e.target.value })} maxLength={500} placeholder="https://" />
-          </label>
-        </fieldset>
-      ))}
-      {files.length > 0 && (
-        <button type="button" className={buttonClass.primary} disabled={busy || files.some((f) => f.title.trim().length < 2)} onClick={() => void upload()}>
-          {busy ? "Uploading…" : `Upload ${files.length} file${files.length === 1 ? "" : "s"}`}
-        </button>
+      {rows.length > 0 && (
+        <ul className="space-y-1" aria-live="polite" data-testid="uploads">
+          {rows.map((r, n) => (
+            <li key={n} className="break-words" data-upload={r.state}>
+              <span className="font-medium">{r.state === "done" ? "✓ " : r.state === "failed" ? "✕ " : ""}{r.name}</span>
+              <span className="block text-olive/80">{r.said}</span>
+            </li>
+          ))}
+        </ul>
       )}
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
     </div>
   );
 }

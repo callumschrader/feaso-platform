@@ -15,9 +15,8 @@ export function ContributionsAreas({ draftId, areas, plans }: { draftId: string;
   const [rows, setRows] = useState<Row[]>(start);
   const set = (i: number, patch: Partial<Row>) => setRows((l) => l.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   return (
-    <section id="contributions-areas" aria-label="Contributions areas" className="scroll-mt-4 space-y-3 rounded-lg border-2 border-olive/10 bg-white/50 p-4 text-sm" data-testid="contributions-areas">
-      <h3 className="text-base font-semibold">Contributions areas</h3>
-      <p>Only for a council with more than one contributions plan, such as one for each former council. The NSW planning maps don&apos;t show these areas, so list each one&apos;s suburbs. An address&apos;s suburb comes from the NSW suburb boundaries.</p>
+    <section id="contributions-areas" aria-label="Contributions areas" className="scroll-mt-4 space-y-3 pt-2 text-sm" data-testid="contributions-areas">
+      <p>One area for each contributions plan&apos;s land, by suburb: the NSW planning maps don&apos;t show these areas. With no areas, one set of contributions applies across the council.</p>
       {rows.map((r, i) => (
         <fieldset key={i} className="space-y-2 border-t border-olive/10 pt-3" disabled={a.pending}>
           <legend className="sr-only">Area {i + 1}</legend>

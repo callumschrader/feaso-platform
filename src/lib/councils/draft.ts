@@ -49,6 +49,8 @@ export type DraftInput = {
   hpc: Contribution | null;
   /** Plans being replaced, as the last search for documents found them. */
   replacing?: readonly string[];
+  /** What a person still has to say about the app's area answers. */
+  areaNotes?: readonly string[];
   /** Display names, by user id. */
   names: ReadonlyMap<string, string>;
   /** Pack ids a route may point at. */
@@ -110,6 +112,14 @@ export type Worked = {
 export function inForce(reads: readonly DraftRead[]): DraftRead[] {
   const good = reads.filter((r) => r.output && (r.status === "ok" || r.status === "partial")).sort((a, b) => a.created_at.localeCompare(b.created_at));
   return good.filter((r, i) => !good.slice(i + 1).some((later) => later.document_id === r.document_id && r.pages.every((p) => later.pages.includes(p))));
+}
+
+/** The readings under the document's title as it is now, so a corrected title is every rule's source. */
+export function retitled(r: DraftRead, title: string): DraftRead {
+  if (!r.output) return r;
+  const named = <T extends { instrument: string }>(x: T): T => ({ ...x, instrument: title });
+  const o = r.output;
+  return { ...r, output: { ...o, rules: o.rules.map(named), none: o.none.map(named), permissions: o.permissions.map(named), levies: o.levies.map(named), majorRoads: o.majorRoads && named(o.majorRoads), land: o.land && named(o.land) } };
 }
 
 /** Suggested or chosen pages of a document that no read has covered. */
@@ -328,6 +338,7 @@ export function workOut(i: DraftInput): Worked {
     if (other) problems.push(`${b.rule.label} is kept from the current pack, and ${said(other.value, slotOf(other.slot)!.unit)} was read for some of the same uses: remove one.`);
   }
   if (i.areaMethod === "clause_map" && !area) problems.push("Name the Clause Application Map area this draft is for.");
+  problems.push(...(i.areaNotes ?? []));
   const plans = contributionsAreas(i.areas);
   problems.push(...areaOverlaps(i.areas));
   for (const a of plans) {

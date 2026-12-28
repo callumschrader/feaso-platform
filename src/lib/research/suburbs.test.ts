@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FetchFn } from "../planning/arcgis.ts";
-import { nearbySuburbs, rankSuburbs, suburbName, suburbQueryUrl } from "./suburbs.ts";
+import { councilSuburbs, nearbySuburbs, rankSuburbs, suburbName, suburbQueryUrl } from "./suburbs.ts";
 
 const SITE = { lng: 151.1253, lat: -33.9236 };
 const f = (name: string, x: number, y: number) => ({ attributes: { suburbname: name }, centroid: { x, y } });
@@ -54,5 +54,22 @@ describe("nearbySuburbs", () => {
   it("gives none when the service fails", async () => {
     const fetchFn: FetchFn = async () => ({ ok: false, status: 500, text: async () => "" });
     expect(await nearbySuburbs(fetchFn, SITE, null)).toEqual({ own: null, nearby: [] });
+  });
+});
+
+describe("councilSuburbs (D5c)", () => {
+  const square = [[[151, -34], [151.1, -34], [151.1, -33.9], [151, -33.9], [151, -34]]];
+  const reply = (features: unknown[]) => new Response(JSON.stringify({ features }), { headers: { "content-type": "application/json" } });
+  const fetchFn = (lga: unknown[]): FetchFn => async (url) => (String(url).includes("/8/query") ? reply(lga) : reply([f("PORT EASTON", 151.05, -33.95), f("BORDER", 151.2, -33.95), f("EASTON", 151.02, -33.98)]));
+  const MADEUP = { attributes: { lganame: "MADEUP" }, geometry: { rings: square } };
+  it("those centred inside the council, and those beside it", async () => {
+    expect(await councilSuburbs(fetchFn([MADEUP]), "Madeup City Council, Area 2")).toEqual({ inside: ["Easton", "Port Easton"], near: ["Border"] });
+    // The exact name wins over one that only contains it.
+    expect(await councilSuburbs(fetchFn([{ ...MADEUP, attributes: { lganame: "NEW MADEUP" }, geometry: { rings: [] } }, MADEUP]), "Madeup")).toMatchObject({ near: ["Border"] });
+  });
+  it("none when the council isn't found or the layer doesn't answer", async () => {
+    expect(await councilSuburbs(fetchFn([]), "Madeup")).toBeNull();
+    expect(await councilSuburbs(async () => new Response("no", { status: 400 }), "Madeup")).toBeNull();
+    expect(await councilSuburbs(fetchFn([MADEUP]), "City Council")).toBeNull();
   });
 });

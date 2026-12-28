@@ -110,6 +110,9 @@ function lepTopics(texts: PageTexts, count: number, zone: string): Topic[] {
 
 const OTHER = /multi[- ]dwelling|residential flat|apartment|shop[- ]top|secondary dwelling|boarding|co-living|seniors|student|livable|commercial|industrial|centres?\b|manor house/i;
 const LEAVE = /alterations and additions|swimming|spa pool|fenc(?:e|ing)|ancillary|^[\d.\s]*outbuilding|appendix|glossary|definitions|weed|penalt|clothes|antenna|air conditioning|bicycle/i;
+/** A chapter of controls for named places. Only its pages about these dwellings are read. */
+const LOCAL = /specific places|special (?:character )?areas?|character areas?|localit(?:y|ies)|precincts?\b|site[- ]specific|local area/i;
+const DWELLINGS = /dual occupanc|semi-? ?detached|dwelling houses?\b|low[- ]density residential/i;
 const DCP_TOPICS: readonly { label: string; is: RegExp }[] = [
   { label: "Low density housing, dual occupancy and semi-detached, and their subdivision", is: /dual occupanc|semi-? ?detached|low density|dwelling houses?\b|torrens|subdivision/i },
   { label: "Car parking and access", is: /parking|vehic|driveway|garage|car ?ports?\b|site access/i },
@@ -137,6 +140,9 @@ function dcpTopics(texts: PageTexts, count: number): Topic[] {
       const pages = uniq(all.filter((e) => t.is.test(e.title) && !LEAVE.test(e.title) && !other(e)).flatMap((e) => e.pages));
       return pages.length ? [{ label: t.label, pages }] : [];
     });
+    const taken = new Set(out.flatMap((t) => t.pages));
+    const local = uniq(all.filter((e) => LOCAL.test(e.title)).flatMap((e) => e.pages)).filter((p) => !taken.has(p) && DWELLINGS.test(texts[p] ?? ""));
+    if (local.length) out.push({ label: "Controls for local areas", pages: local });
     if (out.length) return out;
   } else if (whole.length) return [{ label: whole.map((t) => t.label).join("; "), pages: range(1, count) }];
   // No usable contents list: pages with a short heading on the topic, and the page after.
@@ -149,8 +155,17 @@ function dcpTopics(texts: PageTexts, count: number): Topic[] {
 
 function planTopics(texts: PageTexts, count: number): Topic[] {
   if (count <= MAX_COUNCIL_PAGES) return [{ label: "The whole plan", pages: range(1, count) }];
+  // The sentence on its land, and the map: a page with little but a caption.
+  const land = range(1, count).filter((p) => {
+    const t = (texts[p] ?? "").replace(/\s+/g, " ");
+    return /plan appl(?:y|ies) to (?:all )?(?:the )?land|land to which (?:this|the) plan applies|to what land does this plan apply|another contributions? plan|contributions? plan \d{4}[^.]{0,80}(?:came into effect|repeals)/i.test(t) || (t.length < 500 && /\b(?:map|figure|appendix|schedule)\b/i.test(t) && /\b(?:land|area|locality|catchment)\b/i.test(t) && /appl|plan|boundar/i.test(t));
+  }).slice(0, 10);
+  // In a plan that's otherwise text, a page with none is usually its map.
+  const pictures = range(1, count).filter((p) => isScanned(texts[p]));
+  if (pictures.length <= 6) land.push(...pictures.filter((p) => !land.includes(p)));
+  land.sort((a, b) => a - b);
   const rates = range(1, count).filter((p) => /\d(?:\.\d+)?\s?%|per (?:additional )?(?:dwelling|lot)|contribution rates?|levy rate/i.test(texts[p] ?? ""));
-  return rates.length ? [{ label: "Pages with rates", pages: rates.slice(0, MAX_COUNCIL_PAGES) }] : [];
+  return [...(rates.length ? [{ label: "Pages with rates", pages: rates.filter((p) => !land.includes(p)).slice(0, MAX_COUNCIL_PAGES - land.length) }] : []), ...(land.length ? [{ label: "The land it applies to", pages: land }] : [])];
 }
 
 /** Packs topics into reads of at most 40 pages, in page order, so a read is never cut in the middle of a topic that fits. */
@@ -176,6 +191,6 @@ export function toReads(topics: readonly Topic[], max = MAX_COUNCIL_PAGES): Read
 
 export function suggestPages(type: DocType, texts: PageTexts, zone: string): Suggestion {
   const count = Object.keys(texts).length;
-  const topics = (type === "lep" ? lepTopics(texts, count, zone) : type === "dcp" ? dcpTopics(texts, count) : planTopics(texts, count)).filter((t) => t.pages.length);
+  const topics = (type === "lep" ? lepTopics(texts, count, zone) : type === "contributions" ? planTopics(texts, count) : dcpTopics(texts, count)).filter((t) => t.pages.length);
   return { topics, parts: toReads(topics), scanned: range(1, count).filter((p) => isScanned(texts[p])) };
 }
