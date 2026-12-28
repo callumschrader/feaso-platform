@@ -1,6 +1,6 @@
 # Package D5: council onboarding tool — plan
 
-Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead. D5b is live. D5c is built (28 Dec 2026), with the owner's two changes of that day (§6, §16).
+Status: **approved by the owner** (27 Dec 2026), with the answers in §15. D5a is built, tested and accepted by the owner (`docs/research/council-reader-test/README.md`); each later phase and every paid run needs its own go-ahead. D5b is live. D5c is built (28 Dec 2026), with the owner's changes of that day (§6, §16); preview passed, migrations on production.
 
 ## 1. What the code allows today
 - Packs are six JSON files, loaded once as a fixed list (`PACKS`). About ten modules read that list directly, some of them in the browser. In-app packs mean passing packs in with the site instead.
@@ -187,3 +187,4 @@ The council's DCP takes effect on 1 Jan 2027, not the 4 Jan in `feedback-round-1
 
 **After the first preview (owner, 28 Dec 2026):** "The flow should feel like giving the documents to Claude in chat: the app decides, I review exceptions." One upload box, one Read all with one approved total, areas answered by the app with evidence, sections that minimise. Bayside is read once, on production, after D5d.
 - **For D5d:** publish the areas `decideAreas` gives (`LoadedDraft.decided`), not the draft's stored `areas`, which hold only what a person set.
+- **For D5d:** a levy's note must keep the land its plan leaves out. In the Randwick preview the reviewed levy said only "on land the plan applies to"; the current pack names K2K and Bundock Street. Carry each `contributions.missing` plan into the pack's notes and gaps.

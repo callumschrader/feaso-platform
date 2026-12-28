@@ -2,7 +2,7 @@
 
 ## Package D5c: add or update a council (28 Dec 2026, branch `package-d5c-council-drafts`)
 
-Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for Admins with 2FA. Nothing can be published yet (D5d), and no site, verdict or saved result changes. Migration `20261228120000_d5_council_drafts`: staging only so far. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation.
+Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for Admins with 2FA. Nothing can be published yet (D5d), and no site, verdict or saved result changes. Migration `20261228120000_d5_council_drafts`: staging and production (28 Dec 2026, both with the owner's approval; production types identical to staging's, as for the two later migrations below). No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation.
 - **Drafts:** a new council, or an update of a council that has a pack. Saved as they go, and several can be open. The LEP's name and the map area labels come from the free planning lookup at a test address, never typed.
 - **Find the documents** (new council): one Claude web search returns a checklist of what to download (LEP, DCP and its chapters, contributions plan), with links, dates, and a warning if a plan is being replaced. A link the search never saw is left out. No rule comes from it. The most it should cost is shown first and held against the month's budget.
 - **Upload:** several PDFs at once, to a private bucket. The document's own text (free) suggests the pages to read; the Admin confirms or changes them, sees the page count and cost, then reads. One read at a time for each draft.
@@ -13,17 +13,18 @@ Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for A
 - **Spend:** a new kind, "Council documents", under the same monthly cap and in the usage report.
 - **Paid check** (28 Dec 2026, with the owner's go-ahead): A$1.26. A made-up LEP, DCP and contributions plan: A$0.30, 11 of 11 facts right, two correct tables flagged for a person by the row check. One search, for Bayside: A$0.96, all six kinds of document found and two replacements flagged. It showed long section lists being cut short: fixed.
 - **After the paid check** (owner, 28 Dec 2026):
-  - Council documents can be up to 50 MB (`20261228160000_d5_council_file_size`, staging only so far); files on a site stay at 20 MB. Bayside's 605-page, 34.9 MB DCP opens and suggests its pages.
+  - Council documents can be up to 50 MB (`20261228160000_d5_council_file_size`, staging and production, 28 Dec 2026); files on a site stay at 20 MB. Bayside's 605-page, 34.9 MB DCP opens and suggests its pages.
   - The row check reads "1 or 2 bedrooms" and "Up to and including $100,000". Planted errors: none of the 1,102 on the Randwick and Canterbury readings would be published, the same as before; levies are now planted too, and all are flagged.
   - **Contributions areas:** a council with several contributions plans lists each one's suburbs and plan. The draft isn't ready while a plan has no area, an area has no plan or test address, or two plans are kept for the same land.
   - A plan the search found being replaced shows at Ready to publish and is kept with the rules as a gap.
-- **Simpler flow after the first preview** (owner, 28 Dec 2026: "the app decides, I review exceptions"). Migration `20261228200000_d5_council_read_all`, staging only so far:
+- **Simpler flow after the first preview** (owner, 28 Dec 2026: "the app decides, I review exceptions"). Migration `20261228200000_d5_council_read_all`, staging and production, 28 Dec 2026:
   - **One upload box:** drop every file at once. The app works out each one's type (now also Technical specification), name and version from its text, or from the file's name when the cover is a picture, and says which. A person can correct it.
   - **Read all:** one button and one total, likely and at most, for every document. Up to three batches run at once, and never past the approved maximum. If the page is closed, batches under way finish and "Continue reading" does the rest with no new approval. "Read every page" has its own cost.
   - **The pages chosen, and why,** are in a closed panel, "What the app decided", where they can be changed.
   - **Areas are answered by the app,** with the clause and page: whether the rules differ by area, and which contributions plan covers which suburbs (checked against the State's suburb list). Doubts are asked about; a plan that's needed but not uploaded is flagged, with its link when the search found one.
   - **Every section can be minimised,** remembered for each draft in the browser.
   - **Errors name the cause:** the failure in the preview was the Anthropic Console's spending limit, not the PDF. The app now tells a limit, a busy service and a bad file apart.
+  - **Preview passed** (owner, 28 Dec 2026) with Randwick's DCP C1 and B7 and its s7.12 plan: A$2.53 for 101 pages (estimate A$3.00, at most A$9.70). It quoted the K2K and Bundock Street exclusions and listed both plans as needed but not uploaded.
 
 ## Inner West: old Marrickville DCP rules unconfirmed (27 Dec 2026, branch `iw-dcp-superseded`)
 
