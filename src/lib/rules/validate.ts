@@ -121,6 +121,7 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
   }
   for (const id of ids) if (!used.has(id)) bad(`${id}: not used by any route`);
   for (const c of p.contributions) {
+    if (c.area && (!isText(c.area.name) || !c.area.suburbs?.length || !c.area.suburbs.every(isText))) bad(`${c.id}: an area needs a name and its suburbs`);
     const b = c.percentOfCost;
     if (b && (c.perAdditionalDwelling !== null || !b.length || b.some((x, i) => !isNum(x.percent) || x.percent > 100 || (x.upTo === undefined) !== (i === b.length - 1) || (i > 0 && x.upTo !== undefined && x.upTo <= b[i - 1].upTo!)))) bad(`${c.id}: a levy needs rates by cost, in order, the last one open, and no amount per dwelling`);
   }

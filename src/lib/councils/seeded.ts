@@ -46,3 +46,31 @@ export function seedErrors(answer: { rules: Obj[] }, ctx: Parameters<typeof vali
   }
   return out;
 }
+
+/** The same for a contributions plan's levies: every rate and cost step, moved and swapped. */
+export function seedLevyErrors(answer: { levies: Obj[] }, ctx: Parameters<typeof validateCouncil>[1], how: "nearby" | "swapped"): Seeded {
+  const out: Seeded = { tried: 0, caught: 0, published: [], unnamed: [] };
+  for (const original of answer.levies) {
+    const levy = structuredClone(original);
+    const run = () => validateCouncil({ ...answer, rules: [], none: [], permissions: [], levies: [levy], majorRoads: null }, ctx).output.levies[0];
+    const before = run();
+    if (!before) continue;
+    const printed = numbersIn((levy.quotes as { quote: string }[]).map((q) => q.quote).join(" "));
+    for (const { at, key, path } of [...spots(levy.bands, "bands"), ...(typeof levy.amount === "number" ? [{ at: levy, key: "amount", path: "amount" }] : [])]) {
+      const was = at[key] as number;
+      for (const n of new Set(how === "nearby" ? (was ? [0.9, 1.1, 1.5].map((m) => Math.round(was * m * 100) / 100) : [0.5, 1]) : [...printed, 0])) {
+        if (Math.abs(n - was) < 1e-6) continue;
+        at[key] = n;
+        const after = run();
+        out.tried += 1;
+        const name = `levy ${path} ${was} → ${n}`;
+        // Steps out of order can't be used at all, so nothing is published.
+        if (!after || after.flags.some((f) => !before.flags.includes(f))) out.caught += 1;
+        else if (passes({ flags: after.flags })) out.published.push(name);
+        else out.unnamed.push(name);
+      }
+      at[key] = was;
+    }
+  }
+  return out;
+}

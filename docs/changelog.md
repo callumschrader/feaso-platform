@@ -12,6 +12,11 @@ Plan in `docs/plans/package-d5-council-onboarding.md`. Admin → Councils, for A
 - **Ready to publish:** counts of confirmed rules and open exceptions, and what's still to do.
 - **Spend:** a new kind, "Council documents", under the same monthly cap and in the usage report.
 - **Paid check** (28 Dec 2026, with the owner's go-ahead): A$1.26. A made-up LEP, DCP and contributions plan: A$0.30, 11 of 11 facts right, two correct tables flagged for a person by the row check. One search, for Bayside: A$0.96, all six kinds of document found and two replacements flagged. It showed long section lists being cut short: fixed.
+- **After the paid check** (owner, 28 Dec 2026):
+  - Council documents can be up to 50 MB (`20261228160000_d5_council_file_size`, staging only so far); files on a site stay at 20 MB. Bayside's 605-page, 34.9 MB DCP opens and suggests its pages.
+  - The row check reads "1 or 2 bedrooms" and "Up to and including $100,000". Planted errors: none of the 1,102 on the Randwick and Canterbury readings would be published, the same as before; levies are now planted too, and all are flagged.
+  - **Contributions areas:** a council with several contributions plans lists each one's suburbs and plan. The draft isn't ready while a plan has no area, an area has no plan or test address, or two plans are kept for the same land.
+  - A plan the search found being replaced shows at Ready to publish and is kept with the rules as a gap.
 
 ## Inner West: old Marrickville DCP rules unconfirmed (27 Dec 2026, branch `iw-dcp-superseded`)
 

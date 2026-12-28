@@ -155,7 +155,12 @@ export type Pathway = { permission?: Permission; detachedPermission?: Permission
 export type LevyBand = { upTo?: number; percent: number };
 
 /** A fixed amount for each additional dwelling, or a percentage of the cost of the work (`percentOfCost`). */
-export type Contribution = { id: string; label: string; perAdditionalDwelling: number | null; percentOfCost?: LevyBand[]; status: RuleStatus; checked: string; note: string };
+/**
+ * A contributions plan's own land, where a council has several (D5c): its suburbs, as no map layer gives it.
+ * `part`: the plan covers only part of them, so a person checks the plan's map.
+ */
+export type ContributionArea = { name: string; suburbs: string[]; part?: true };
+export type Contribution = { /** Only for a site in this area. */ area?: ContributionArea;  id: string; label: string; perAdditionalDwelling: number | null; percentOfCost?: LevyBand[]; status: RuleStatus; checked: string; note: string };
 
 /** Streets a DCP gives a deeper front setback; `section` is the stretch it applies to, to confirm by hand. */
 export type MajorRoads = { setback: number; clause: string; roads: { name: string; section?: string }[] };

@@ -92,7 +92,7 @@ export function lookedFor(b: BaseRule, rules: readonly Candidate[], read: readon
 export type ChangeLine = { what: string; was: string; now: string; remark: string | null };
 
 const isHpc = (c: Contribution) => c.id === "hpc";
-const levyWords = (c: Contribution) => (c.percentOfCost ? levyText(c.percentOfCost) : c.perAdditionalDwelling !== null ? `$${c.perAdditionalDwelling.toLocaleString("en-AU")} for each additional dwelling` : "No amount");
+const levyWords = (c: Contribution) => (c.area ? `${c.area.name}: ` : "") + (c.percentOfCost ? levyText(c.percentOfCost) : c.perAdditionalDwelling !== null ? `$${c.perAdditionalDwelling.toLocaleString("en-AU")} for each additional dwelling` : "No amount");
 
 export type UpdateInput = {
   base: RulePack;

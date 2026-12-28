@@ -8,7 +8,7 @@
  */
 import { stripContacts } from "../documents/money.ts";
 import { valueIssues } from "../rules/validate.ts";
-import type { Band, BandBasis, HeightBand, LevyBand, RuleValue } from "../rules/types.ts";
+import type { Band, BandBasis, ContributionArea, HeightBand, LevyBand, RuleValue } from "../rules/types.ts";
 import { MAX_QUOTE, MAX_QUOTES, type CouncilRead } from "./prompt.ts";
 import { ruleText } from "../rules/value.ts";
 import { figuresByUnit, levyRowFlags, placesOf, rangesIn, rowFlags, sameRange, stepOf } from "./rows.ts";
@@ -48,7 +48,7 @@ export type Candidate = Found & {
 };
 export type NoneSaid = Found & { slot: string; uses: Use[] };
 export type PermissionRead = Found & { use: Use; value: "Permitted" | "Prohibited" | "Check"; term: string; reviewed?: string };
-export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string; reviewed?: string };
+export type Levy = Found & { bands: LevyBand[] | null; amount: number | null; applies: string; reviewed?: string; /** The land its plan covers, where the council has several plans. */ area?: ContributionArea };
 export type RoadList = Found & { setback: number; roads: { name: string; section?: string }[] };
 
 export type CouncilOutput = {

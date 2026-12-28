@@ -4,7 +4,7 @@
  * decisions. Claude is replayed and the planning services are recordings.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addAddress, BUSY, COUNCIL_BUCKET, createDraft, decide, deleteDraft, DRAFT_CONFLICT, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, listDrafts, loadDraft, NO_DRAFT, openCouncilDocument, removeAddress, removeCouncilDocument, saveAreas, startCouncilRead, startCouncilUpload, startSearch } from "@/lib/councils/draft-run";
+import { addAddress, BUSY, COUNCIL_BUCKET, createDraft, decide, deleteDraft, DRAFT_CONFLICT, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, listDrafts, loadDraft, NO_DRAFT, openCouncilDocument, removeAddress, removeCouncilDocument, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch } from "@/lib/councils/draft-run";
 import { FINDER_ANSWER, FINDER_MESSAGE, LEP_ANSWER, rule } from "@/lib/councils/test-answers";
 import { LEP_DOCUMENT, textPdf } from "@/lib/councils/test-documents";
 import { FIXTURES, replayFetch } from "@/lib/planning/test-fetch";
@@ -134,6 +134,33 @@ describe("documents", () => {
     expect(o).toMatchObject({ ok: true });
     if (o.ok) expect((await fetch(o.url)).headers.get("content-type")).toBe("application/pdf");
     expect(must(await w.admin.from("audit_log").select("detail").eq("entity_id", lep).eq("action", "export"), "audit")).toHaveLength(1);
+  });
+});
+
+describe("contributions areas", () => {
+  it("are kept apart from the areas the rules differ by, with only this draft's contributions plans", async () => {
+    const p = await upload(draft, await blankPdf(2, 500), { type: "contributions", title: "Madeup East Plan" });
+    if (!p.ok) throw new Error(p.error);
+    const row = { name: "Former East", suburbs: "Eastville, Port Eastville\nEastville", documents: [p.documentId, lep], part: true };
+    expect(await saveContributionsAreas(me.client, actor, draft, [{ ...row, suburbs: " " }])).toMatchObject({ ok: false, error: expect.stringMatching(/suburbs in Former East/) });
+    expect(await saveContributionsAreas(me.client, actor, draft, [row])).toEqual({ ok: true });
+    const area = { name: "Former East", suburbs: ["Eastville", "Port Eastville"], contributions: [p.documentId], part: true };
+    expect((await load()).draft.areas).toEqual([area]);
+    expect(await saveAreas(me.client, actor, draft, { areaMethod: "suburbs", area: "North: Northville" })).toEqual({ ok: true });
+    expect((await load()).draft.areas).toEqual([{ name: "North", suburbs: ["Northville"] }, area]);
+    expect(await saveAreas(me.client, actor, draft, { areaMethod: "none" })).toEqual({ ok: true });
+    expect(await saveContributionsAreas(me.client, actor, draft, [])).toEqual({ ok: true });
+    expect(await removeCouncilDocument(me.client, actor, draft, p.documentId)).toEqual({ ok: true });
+  });
+  it("a file can be recorded up to 50 MB, and no more", async () => {
+    const at = (size: number) => startCouncilUpload(me.client, actor, draft, { type: "dcp", title: "Whole DCP", mime: "application/pdf", size });
+    expect(await at(50 * 1024 * 1024 + 1)).toMatchObject({ ok: false, error: expect.stringMatching(/50 MB/) });
+    const r = await at(50 * 1024 * 1024);
+    if (!r.ok) throw new Error(r.error);
+    expect((await me.client.from("council_documents").update({ size_bytes: 50 * 1024 * 1024 + 1 }).eq("id", r.documentId)).error).not.toBeNull();
+    expect(await removeCouncilDocument(me.client, actor, draft, r.documentId)).toEqual({ ok: true });
+    expect((await w.admin.storage.getBucket(COUNCIL_BUCKET)).data?.file_size_limit).toBe(50 * 1024 * 1024);
+    expect((await w.admin.storage.getBucket("site-documents")).data?.file_size_limit).toBe(20 * 1024 * 1024);
   });
 });
 

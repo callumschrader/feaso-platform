@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
-import type { AreaMethod } from "@/lib/councils/areas";
-import type { Area, TestAddress } from "@/lib/councils/draft";
+import { areasIn, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "@/lib/councils/areas";
+import type { TestAddress } from "@/lib/councils/draft";
 import { addAddressAction, deleteDraftAction, removeAddressAction, saveAreasAction, searchAction } from "../actions";
 import { AreaFields } from "../area-fields";
 import { useAction } from "../use-action";
@@ -22,7 +22,9 @@ export function Poll({ on }: { on: boolean }) {
 
 const areaText = (method: AreaMethod, areas: Area[]) => (method === "suburbs" ? areas.map((a) => `${a.name}: ${(a.suburbs ?? []).join(", ")}`).join("\n") : (areas[0]?.name ?? ""));
 
-export function Setup({ draftId, isUpdate, method, areas, addresses }: { draftId: string; isUpdate: boolean; method: AreaMethod; areas: Area[]; addresses: TestAddress[] }) {
+export function Setup({ draftId, isUpdate, method, areas: every, addresses }: { draftId: string; isUpdate: boolean; method: AreaMethod; areas: Area[]; addresses: TestAddress[] }) {
+  const areas = ruleAreas(every);
+  const plans = contributionsAreas(every);
   const look = useAction();
   const save = useAction();
   const [address, setAddress] = useState("");
@@ -54,7 +56,7 @@ export function Setup({ draftId, isUpdate, method, areas, addresses }: { draftId
               <span className="min-w-0">
                 <span className="font-medium break-words">{a.address}</span>
                 <span className="block text-olive/75">
-                  {[a.lep, a.zone, a.localProvisions && `Clause map: ${a.localProvisions}`, a.fsr.length && `FSR Map: ${a.fsr.join(", ")}`, a.lotSize.length && `Lot Size Map: ${a.lotSize.join(", ")}`].filter(Boolean).join(" · ")}
+                  {[a.lep, a.zone, a.localProvisions && `Clause map: ${a.localProvisions}`, a.fsr.length && `FSR Map: ${a.fsr.join(", ")}`, a.lotSize.length && `Lot Size Map: ${a.lotSize.join(", ")}`, a.suburb && `Suburb: ${a.suburb}`, plans.length > 0 && `Contributions: ${areasIn(plans, a.suburb).map((x) => (x.part ? `${x.name} (part of the suburb: check the plan's map)` : x.name)).join(" or ") || "in none of the areas"}`].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <button type="button" className={buttonClass.quiet} disabled={look.pending} onClick={() => look.run(() => removeAddressAction(draftId, a.address))} aria-label={`Remove ${a.address}`}>

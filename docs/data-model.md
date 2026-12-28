@@ -274,12 +274,12 @@ Migration `20261228120000_d5_council_drafts`: applied to staging (28 Dec 2026, w
 
 | Table | Holds |
 | --- | --- |
-| `council_drafts` | `council`; `lep` (from the planning lookup; null until an address is looked up); `zone`; `base_pack_id`, `base_version` (an update); `area_method` (`none`, `clause_map`, `lep_maps`, `suburbs`), `areas`; `test_addresses`; `decisions` (by item: action, reason, edit, the doubts seen, who, when); `status`, `published_version` (D5d) |
-| `council_documents` | `type` (`lep`, `dcp`, `contributions`), `title` (unique in the draft; the source shown on its rules), `version_label`, `url`, size, `page_count`, `parts` (suggested pages), `scanned_pages`, `sha256`, `storage_path`, `status`. At most 30 in a draft |
+| `council_drafts` | `council`; `lep` (from the planning lookup; null until an address is looked up); `zone`; `base_pack_id`, `base_version` (an update); `area_method` (`none`, `clause_map`, `lep_maps`, `suburbs`), `areas` (also the contributions areas: `{name, suburbs, contributions: [document ids], part}`); `test_addresses`; `decisions` (by item: action, reason, edit, the doubts seen, who, when); `status`, `published_version` (D5d) |
+| `council_documents` | up to 50 MB (`20261228160000_d5_council_file_size`: staging 28 Dec 2026; production not yet); `type` (`lep`, `dcp`, `contributions`), `title` (unique in the draft; the source shown on its rules), `version_label`, `url`, size, `page_count`, `parts` (suggested pages), `scanned_pages`, `sha256`, `storage_path`, `status`. At most 30 in a draft |
 | `council_reads` | one paid read: `pages` (1 to 40), `status`, `prompt_version`, `model`, `output` (what the checks kept), `issues`, `usage_id` |
 | `council_searches` | one "Find the documents" search: `result` (the checklist), `issues`, `usage_id` |
 
-One read and one search can run at a time in a draft. The rules, exceptions and readiness are worked out on read (`src/lib/councils/draft.ts`), never stored. Files: private bucket `council-documents`, PDF, 20 MB, `<org>/<draft>/<id>.pdf`; they're deleted before their draft. `api_usage.kind` and `reserve_spend` accept `council` (Admins only, no site or run).
+One read and one search can run at a time in a draft. The rules, exceptions and readiness are worked out on read (`src/lib/councils/draft.ts`), never stored. Files: private bucket `council-documents`, PDF, 50 MB, `<org>/<draft>/<id>.pdf`; they're deleted before their draft. `api_usage.kind` and `reserve_spend` accept `council` (Admins only, no site or run).
 
 ### pathway_history (Package D3)
 Migration `20261227180000_d3_pathway_history`: applied to staging and production (27 Dec 2026, both with the owner's approval). Why a site's recommended pathway changed. Added when someone who can edit the site opens it; never edited.

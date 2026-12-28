@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth/session";
-import { addAddress, createDraft, decide, deleteDraft, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, openCouncilDocument, removeAddress, removeCouncilDocument, saveAreas, startCouncilRead, startCouncilUpload, startSearch, type Estimate } from "@/lib/councils/draft-run";
+import { addAddress, createDraft, decide, deleteDraft, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, openCouncilDocument, removeAddress, removeCouncilDocument, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch, type Estimate } from "@/lib/councils/draft-run";
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { claudeConfigured, serverClaude, serverDocumentClaude } from "@/lib/research/client.server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -35,6 +35,11 @@ export async function deleteDraftAction(id: string): Promise<Done> {
 export async function saveAreasAction(id: string, raw: unknown): Promise<Done> {
   const { actor, db } = await context();
   return saveAreas(db, actor, str(id), raw);
+}
+
+export async function saveContributionsAreasAction(id: string, raw: unknown): Promise<Done> {
+  const { actor, db } = await context();
+  return saveContributionsAreas(db, actor, str(id), raw);
 }
 
 export async function addAddressAction(id: string, address: string): Promise<Done> {

@@ -5,6 +5,7 @@ import { Section } from "@/components/feaso/bits";
 import { SourceLink } from "@/components/source-link";
 import { buttonClass, Notice } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/session";
+import { contributionsAreas } from "@/lib/councils/areas";
 import { pagesLeft, readPages, readyLine, type Change } from "@/lib/councils/draft";
 import { draftDocument, loadDraft, type LoadedDraft } from "@/lib/councils/draft-run";
 import { FINDER_RESERVE_AUD, FINDER_USUAL, NEED_LABELS, NEEDS, type FinderResult } from "@/lib/councils/finder";
@@ -16,6 +17,7 @@ import { AdminNav } from "../../admin-nav";
 import { CouncilDocuments, UploadDocuments, type DocumentView } from "./documents";
 import { DeleteDraft, Poll, Search, Setup } from "./setup";
 import { Review } from "./review";
+import { ContributionsAreas } from "./contributions-areas";
 
 export const metadata: Metadata = { title: "Council draft · Admin · JACulator" };
 /** Reading and searching carry on after the response. */
@@ -79,6 +81,7 @@ async function Draft({ params }: Props) {
       <Section title={`${isNew ? 3 : 2}. Documents`} id="documents" intro="Upload the LEP, the DCP chapters and the contributions plan. Each one's contents list is read free to suggest the pages; you confirm them and see the cost before Claude reads anything.">
         <CouncilDocuments draftId={draft.id} documents={documents} busy={busy} available={available} />
         <UploadDocuments draftId={draft.id} />
+        {l.documents.some((d) => d.type === "contributions") && <ContributionsAreas key={JSON.stringify(contributionsAreas(draft.areas))} draftId={draft.id} areas={contributionsAreas(draft.areas)} plans={l.documents.filter((d) => d.type === "contributions" && d.status === "stored").map((d) => ({ id: d.id, title: d.title }))} />}
       </Section>
 
       <Section title={`${isNew ? 4 : 3}. Review`} id="review" intro="Only what the checks couldn't settle is listed. Whatever you accept, edit or dismiss is published as Confirmed, with your name and the date.">
@@ -206,6 +209,7 @@ function Changes({ changes }: { changes: Change[] }) {
 
 function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
   const { counts: c, problems, ready } = l.worked;
+  const replacing = l.searches.find((s) => s.result)?.result?.replacing ?? [];
   const rows: [string, number][] = [
     ["Confirmed by the checks", c.byChecks],
     ["Confirmed by a person's review", c.byYou],
@@ -227,6 +231,19 @@ function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
           </div>
         ))}
       </dl>
+      {replacing.length > 0 && (
+        <div data-testid="replacing">
+          <Notice tone="error">
+            <p className="font-semibold">Being replaced: check before publishing</p>
+            <ul className="list-disc pl-5">
+              {replacing.map((r, i) => (
+                <li key={i}>{[r.what, r.status, r.date].filter(Boolean).join(" · ")}</li>
+              ))}
+            </ul>
+            <p>This is kept with the draft&apos;s rules as a gap.</p>
+          </Notice>
+        </div>
+      )}
       {problems.length > 0 && (
         <div className="text-sm" data-testid="problems">
           <p className="font-semibold">Still to do</p>

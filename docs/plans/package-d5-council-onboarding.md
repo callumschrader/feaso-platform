@@ -179,4 +179,8 @@ The council's DCP takes effect on 1 Jan 2027, not the 4 Jan in `feedback-round-1
 - **Owner:** acting on an exception is the check; nothing reviewed comes back Unconfirmed (§6).
 - **Owner:** "Find the documents" for a new council, and pages suggested from each document's contents list.
 - Searches have their own table (`council_searches`); the draft keeps decisions only, and the rules are worked out from the reads each time.
+- **Owner:** council documents up to 50 MB, not 20 MB (§4): Bayside's whole DCP is one 34.9 MB PDF.
+- **Contributions areas** (owner, for Bayside: former Botany Bay, former Rockdale, Arncliffe and Banksia). No map layer gives them, so each is a list of suburbs with its plan. An address's suburb comes from the NSW suburb boundaries, never from how it was typed. An area can cover part of its suburbs (a precinct), and then a person checks the plan's map.
+- **For D5d, before any pack with contributions areas is published:** a site must use only its own area's contributions (`Contribution.area`) in the comparison, contributions list and Research page. Unconfirmed until a person confirms the area; where a precinct plan could apply, both are shown and neither is picked. Today those read every contribution in the pack.
+- **For the Bayside pack:** one draft plan is to replace six of its seven contributions plans (announced 10 Nov 2026), and DCP amendments went to the council's December meetings. Check both before publishing.
 - **For D5d:** the pack's list of gaps isn't rewritten by an update; an update started from a version that has since moved on says so, and is compared with the latest.

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SourceLink } from "@/components/source-link";
 import { buttonClass, inputClass, Notice } from "@/components/ui";
 import type { DocType } from "@/lib/councils/slots";
-import { uploadProblem } from "@/lib/documents/files";
+import { councilUploadProblem } from "@/lib/documents/files";
 import { estimateAction, finishUploadAction, openDocumentAction, readAction, removeDocumentAction, startUploadAction } from "../actions";
 import { useAction, WRONG } from "../use-action";
 
@@ -193,7 +193,7 @@ export function UploadDocuments({ draftId }: { draftId: string }) {
   const set = (i: number, patch: Partial<Chosen>) => setFiles((l) => l.map((f, n) => (n === i ? { ...f, ...patch } : f)));
 
   const send = async (c: Chosen): Promise<string | null> => {
-    const problem = c.file.type === "application/pdf" ? uploadProblem(c.file.type, c.file.size) : "Upload a PDF.";
+    const problem = councilUploadProblem(c.file.type, c.file.size);
     if (problem) return problem;
     const start = await startUploadAction(draftId, { type: c.type, title: c.title, version: c.version, url: c.url, mime: c.file.type, size: c.file.size });
     if (!start.ok) return start.error;
@@ -227,7 +227,7 @@ export function UploadDocuments({ draftId }: { draftId: string }) {
     <div className="space-y-3 rounded-lg border-2 border-olive/10 bg-white/50 p-4 text-sm" data-testid="council-upload">
       <h3 className="text-base font-semibold">Upload documents</h3>
       <label className="block space-y-1">
-        <span className="block font-medium">PDFs, up to 20 MB each, several at once</span>
+        <span className="block font-medium">PDFs, up to 50 MB each, several at once</span>
         <input ref={input} type="file" multiple accept="application/pdf" disabled={busy} className="min-h-11 max-w-full file:mr-3 file:min-h-11 file:rounded-md file:border-2 file:border-olive file:bg-transparent file:px-4 file:font-medium"
           onChange={(e) => (setMessage(null), setFiles([...(e.target.files ?? [])].map((file) => ({ file, type: guess(file.name), title: tidy(file.name), version: "", url: "" }))))} />
       </label>

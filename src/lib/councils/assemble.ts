@@ -98,7 +98,8 @@ export function assembleDraft(found: ReturnType<typeof combine>, info: DraftInfo
   const kept = rules.filter((r) => used.has(r.id));
   const contributions: Contribution[] = found.levies.map((l, i) => ({
     id: i ? `levy_${i + 1}` : "levy",
-    label: l.bands ? "s7.12 levy" : "Contribution",
+    ...(l.area ? { area: l.area } : {}),
+    label: `${l.bands ? "s7.12 levy" : "Contribution"}${l.area ? `, ${l.area.name}` : ""}`,
     perAdditionalDwelling: l.bands ? null : l.amount,
     ...(l.bands ? { percentOfCost: l.bands } : {}),
     status: passes(l) ? "Confirmed" : "VERIFY",

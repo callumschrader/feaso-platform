@@ -28,6 +28,8 @@ const plain = (s: string): string =>
     .replace(/>/g, " gt ")
     .replace(/</g, " lt ")
     .replace(/\s+/g, " ")
+    // "Up to and including $100,000" is "up to $100,000".
+    .replace(/\bup to and including\b/g, "up to")
     .replace(/\b(one|two|three|four|five|six)(?=[\s-]+(?:storeys?|bedrooms?|(?:car )?spaces?)\b)/g, (w) => DIGITS[w]);
 
 const FIG = String.raw`(\$?)(\d+(?:\.\d+)?|(?<!\d)\.\d+)\s*-?\s*(%|per ?cent\b|mm\b|m\s?2(?!\d)|m²|sqm\b|sq\.? ?m\b|square met(?:re|er)s?|met(?:re|er)s?\b|m(?![a-z0-9])|storeys?\b|(?:car )?spaces?\b|bedrooms?\b|:\s?1(?!\d))?`;
@@ -39,6 +41,10 @@ const figure = (money: string, n: string, u: string | undefined, at: number): Fi
 const NOT = String.raw`(?<!\b(?:no|not|not be|be no)\s)`;
 const PATTERNS: [RegExp, (m: RegExpExecArray, f: Figure[]) => Omit<Range, "at" | "end" | "unit">][] = [
   [new RegExp(String.raw`\b(ge|gt) ${FIG} (?:and|to) (?:up to )?(le|lt|less than) ${FIG}`, "g"), (m, f) => ({ lo: f[0].n, loIn: m[1] === "ge", hi: f[1].n, hiIn: m[5] === "le" })],
+  // "More than $100,000 and up to $200,000": from just above the first, to the second.
+  [new RegExp(String.raw`${NOT}\b(more than|greater than|over|above|at least) ${FIG},? (?:and|but|to) (up to|not more than|no more than|less than|under|below) ${FIG}`, "g"), (m, f) => ({ lo: f[0].n, loIn: m[1] === "at least", hi: f[1].n, hiIn: /^(up to|not? more)/.test(m[5]) })],
+  // "1 or 2 bedrooms": two sizes next to each other, never "2 or 4".
+  [/(?<![\d.,$])(\d) or (\d)\s*-?\s*bedrooms?\b/g, (m, f) => ({ lo: Number(m[2]) === Number(m[1]) + 1 ? f[0].n : NaN, loIn: true, hi: f[1].n, hiIn: true })],
   [new RegExp(String.raw`${FIG} (?:to|and|-) (?:less than|under|lt) ${FIG}`, "g"), (_, f) => ({ lo: f[0].n, loIn: true, hi: f[1].n, hiIn: false })],
   [new RegExp(String.raw`(?:\bbetween )?${FIG} ?(?:to|and|-) ${FIG}`, "g"), (_, f) => ({ lo: f[0].n, loIn: true, hi: f[1].n, hiIn: true })],
   [new RegExp(String.raw`${FIG} (?:or|and) (?:more|greater|above|over|larger|wider)\b`, "g"), (_, f) => ({ lo: f[0].n, loIn: true, hi: null, hiIn: false })],
@@ -72,7 +78,7 @@ function rangesOf(t: string): Range[] {
       // Nor is "up to 1.3:1" or "up to 50%": that's a limit, the rule's own figure.
       if (!f.length || units.length > 1 || units[0] === "ratio" || units[0] === "%") continue;
       const r = make(m as unknown as RegExpExecArray, f);
-      if (r.lo !== null && r.hi !== null && r.lo >= r.hi) continue;
+      if (r.lo !== null && r.hi !== null && !(r.lo < r.hi)) continue;
       out.push({ ...r, unit: units[0] ?? null, at, end });
     }
   return out.sort((a, b) => a.at - b.at);
@@ -117,7 +123,8 @@ type Edge = { upTo?: number; under?: number };
 /** The printed row starts where the last band ended: "301" or "above 300" after "up to 300". */
 function startsAt(r: Range, before: Edge | null, from: number | undefined, step: (n: number) => number): boolean {
   if (r.lo !== null && Number.isNaN(r.lo)) return before !== null;
-  if (!before) return from === undefined ? r.lo === null || r.lo === 0 : r.lo !== null && near(r.lo, from);
+  // Nothing is smaller than one bedroom, so a table that starts at 1 has no gap below it.
+  if (!before) return from === undefined ? r.lo === null || r.lo === 0 || (r.unit === "bedrooms" && r.lo === 1 && r.loIn) : r.lo !== null && near(r.lo, from);
   if (r.lo === null) return false;
   if (before.under !== undefined) return near(r.lo, before.under) && r.loIn;
   return r.loIn ? r.lo > before.upTo! && r.lo <= before.upTo! + step(before.upTo!) + 1e-6 : near(r.lo, before.upTo!);

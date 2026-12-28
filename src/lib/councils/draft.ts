@@ -16,7 +16,7 @@ import { dayText, sydneyDay } from "../rules/label.ts";
 import type { Contribution, LevyBand, RulePack, RuleValue } from "../rules/types.ts";
 import { packIssues } from "../rules/validate.ts";
 import { levyText, ruleText } from "../rules/value.ts";
-import type { AreaMethod } from "./areas.ts";
+import { areaOverlaps, areasIn, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "./areas.ts";
 import { assembleDraft } from "./assemble.ts";
 import { baseRules, lookedFor, pairUp, updatedPack, type ChangeLine, type Pair } from "./changes.ts";
 import type { Topic, ReadPart } from "./parts.ts";
@@ -25,8 +25,7 @@ import { slotOf, USE_LABELS, USES, type DocType, type SlotGroup, type Use } from
 import { clashes, merge, readValue, withConflicts, type Candidate, type Combined, type CouncilOutput, type Levy, type NoneSaid, type PermissionRead, type Quote } from "./validate.ts";
 
 /** What the free lookup returned for an address tried. */
-export type TestAddress = { address: string; lep: string | null; zone: string | null; localProvisions: string | null; fsr: string[]; lotSize: string[]; at: string };
-export type Area = { name: string; suburbs?: string[] };
+export type TestAddress = { address: string; lep: string | null; zone: string | null; localProvisions: string | null; fsr: string[]; lotSize: string[]; /** From the NSW suburb boundaries; null where they couldn't be read. */ suburb?: string | null; at: string };
 
 export const ACTIONS = ["accept", "edit", "reject", "dismiss", "enter", "none", "gap", "keep", "remove"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -48,6 +47,8 @@ export type DraftInput = {
   reads: DraftRead[];
   base: RulePack | null;
   hpc: Contribution | null;
+  /** Plans being replaced, as the last search for documents found them. */
+  replacing?: readonly string[];
   /** Display names, by user id. */
   names: ReadonlyMap<string, string>;
   /** Pack ids a route may point at. */
@@ -149,7 +150,7 @@ export function workOut(i: DraftInput): Worked {
   const docOf = new Map(i.documents.map((d) => [d.title, d]));
   const read = [...new Set(reads.flatMap((r) => i.documents.find((d) => d.id === r.document_id)?.type ?? []))];
   const who = (d: Decision) => `reviewed by ${i.names.get(d.by) ?? "an Admin"}, ${dayText(sydneyDay(new Date(d.at)))}`;
-  const area = i.areaMethod === "clause_map" ? (i.areas[0]?.name ?? null) : null;
+  const area = i.areaMethod === "clause_map" ? (ruleAreas(i.areas)[0]?.name ?? null) : null;
   const all = merge(reads.map((r) => r.output!));
   // Another area's rules belong in that area's own draft.
   const mine = (c: Candidate) => !area || c.areas?.map !== "clause" || c.areas.names.some((n) => n.toLowerCase() === area.toLowerCase());
@@ -215,12 +216,15 @@ export function workOut(i: DraftInput): Worked {
 
   const levies = found.levies.flatMap((l): Levy[] => {
     const ok = passes({ flags: l.flags });
-    const { state, decision: d } = add({ key: levyKey(l), kind: "levy", group: "Contributions", what: l.bands ? "s7.12 levy" : "Contribution", value: levySaid(l), unit: l.bands ? "%" : "$", raw: levyRaw(l), note: l.applies || null, ...from(l), why: ok ? null : whyOf(l.flags), actions: ok ? ["edit", "reject"] : ["accept", "edit", "reject", "dismiss"] }, ok);
+    const land = contributionsAreas(i.areas).filter((a) => a.contributions.includes(docOf.get(l.instrument)?.id ?? ""));
+    const { state, decision: d } = add({ key: levyKey(l), areas: land.map((a) => a.name).join(", ") || null, kind: "levy", group: "Contributions", what: l.bands ? "s7.12 levy" : "Contribution", value: levySaid(l), unit: l.bands ? "%" : "$", raw: levyRaw(l), note: l.applies || null, ...from(l), why: ok ? null : whyOf(l.flags), actions: ok ? ["edit", "reject"] : ["accept", "edit", "reject", "dismiss"] }, ok);
     if (state === "left_out") return [];
-    if (!d) return [l];
+    // One plan can cover several areas: each gets its own row in the pack.
+    const placed = (x: Levy): Levy[] => (land.length ? land.map((a) => ({ ...x, area: { name: a.name, suburbs: a.suburbs, ...(a.part ? { part: true as const } : {}) } })) : [x]);
+    if (!d) return placed(l);
     const now = { ...l, ...((d.edit?.value && levyOf(d.edit.value)) || {}), clause: d.edit?.clause ?? l.clause, flags: [], reviewed: who(d) };
     Object.assign(items.at(-1)!, { value: levySaid(now), raw: levyRaw(now), clause: now.clause });
-    return [now];
+    return placed(now);
   });
 
   let majorRoads = found.majorRoads;
@@ -310,6 +314,9 @@ export function workOut(i: DraftInput): Worked {
     unchanged = [...pairs.values()].filter((p) => p.same).length;
   } else pack = { ...draft.pack, applies: { lep: i.lep ?? "", ...(area ? { localProvisions: area } : {}), zones: [i.zone] } };
 
+  // Shown with the pack, so nobody takes a plan on its way out as settled.
+  pack.gaps = [...pack.gaps, ...(i.replacing ?? []).map((r) => `Being replaced: ${r}`)];
+
   /* What stands in the way */
   const problems: string[] = [];
   const any = reads.length > 0;
@@ -321,6 +328,19 @@ export function workOut(i: DraftInput): Worked {
     if (other) problems.push(`${b.rule.label} is kept from the current pack, and ${said(other.value, slotOf(other.slot)!.unit)} was read for some of the same uses: remove one.`);
   }
   if (i.areaMethod === "clause_map" && !area) problems.push("Name the Clause Application Map area this draft is for.");
+  const plans = contributionsAreas(i.areas);
+  problems.push(...areaOverlaps(i.areas));
+  for (const a of plans) {
+    if (!a.contributions.some((c) => i.documents.some((d) => d.id === c))) problems.push(`Choose the contributions plan for ${a.name}.`);
+    else if (!i.addresses.some((t) => areasIn([a], t.suburb).length)) problems.push(`No test address yet in ${a.name} (contributions).`);
+  }
+  const lands = new Map<string, Levy[]>();
+  for (const l of levies) lands.set(l.area?.name ?? "", [...(lands.get(l.area?.name ?? "") ?? []), l]);
+  for (const [name, list] of lands) {
+    const from = [...new Set(list.map((l) => l.instrument))];
+    if (plans.length && !name) problems.push(`Say which contributions area ${from.join(" and ")} ${from.length > 1 ? "are" : "is"} for.`);
+    else if (from.length > 1) problems.push(`${from.length} contributions plans are kept for ${name || "the same land"} (${from.join("; ")}): reject what doesn't apply to two dwellings${name ? "" : ", or set the contributions areas"}.`);
+  }
   const inZone = i.addresses.filter((a) => a.lep !== null && a.lep === i.lep);
   if (i.lep && !inZone.some((a) => !area || a.localProvisions === area)) problems.push(area ? `Look up at least one address in ${area}.` : "Look up at least one address in this council.");
   for (const [map, label, has] of [["fsr", "FSR Map", (a: TestAddress) => a.fsr], ["lot_size", "Lot Size Map", (a: TestAddress) => a.lotSize]] as const) {

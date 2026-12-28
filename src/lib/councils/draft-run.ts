@@ -10,12 +10,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CountFn } from "../documents/call.ts";
-import { OPEN_SECONDS, pagesText, parsePages, sniff, uploadProblem } from "../documents/files.ts";
+import { councilUploadProblem, OPEN_SECONDS, pagesText, parsePages, sniff } from "../documents/files.ts";
 import { keepPages, pdfPages } from "../documents/pdf.ts";
 import type { FetchFn } from "../planning/arcgis.ts";
 import { interpret } from "../planning/interpret.ts";
 import { lookUpPlanning } from "../planning/lookup.ts";
 import { CallError, type ClaudeFn } from "../research/call.ts";
+import { suburbAt } from "../research/suburbs.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { PACKS } from "../rules/packs.ts";
 import type { RulePack } from "../rules/types.ts";
@@ -24,8 +25,8 @@ import { guardedUpdate, runSave, type Actor } from "../sites/save.ts";
 import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { MODEL_PRICES_USD_PER_MTOK, NO_USAGE, toAud, type CallUsage } from "../spend/pricing.ts";
-import { AREA_METHODS, type AreaMethod } from "./areas.ts";
-import { parseDecision, STALE_ITEM, workOut, type Area, type Decisions, type DraftDocument, type DraftRead, type TestAddress, type Worked } from "./draft.ts";
+import { AREA_METHODS, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "./areas.ts";
+import { parseDecision, STALE_ITEM, workOut, type Decisions, type DraftDocument, type DraftRead, type TestAddress, type Worked } from "./draft.ts";
 import { FINDER_MODEL, FINDER_PROMPT_VERSION, FINDER_RESERVE_AUD, findDocuments, readFinder, validateFinder, type FinderResult } from "./finder.ts";
 import { suggestPages } from "./parts.ts";
 import { COUNCIL_PROMPT_VERSION, type CouncilRead } from "./prompt.ts";
@@ -143,7 +144,35 @@ export function saveAreas(db: SupabaseClient, actor: Actor, id: string, raw: unk
     if (failed(d)) return d;
     if (d.base_pack_id) return fail("The areas come from the pack being updated.");
     const setup = areasOf((raw ?? {}) as Record<string, unknown>);
-    return "error" in setup ? fail(setup.error) : patchDraft(db, d, { area_method: setup.method, areas: setup.areas });
+    return "error" in setup ? fail(setup.error) : patchDraft(db, d, { area_method: setup.method, areas: [...setup.areas, ...contributionsAreas(d.areas)] });
+  });
+}
+
+const MAX_CONTRIBUTIONS_AREAS = 12;
+/**
+ * Which contributions plan applies where, for a council with several (Bayside
+ * keeps one for each former council). No map layer gives these areas, so each
+ * is its suburbs. `raw`: `[{ name, suburbs, documents, part }]`; none for one
+ * plan across the council.
+ */
+export function saveContributionsAreas(db: SupabaseClient, actor: Actor, id: string, raw: unknown): Promise<{ ok: true } | Fail> {
+  return runSave(async () => {
+    const d = await draftOf(db, actor, id);
+    if (failed(d)) return d;
+    if (!Array.isArray(raw) || raw.length > MAX_CONTRIBUTIONS_AREAS) return fail(`Up to ${MAX_CONTRIBUTIONS_AREAS} contributions areas.`);
+    const docs = await db.from("council_documents").select("id").eq("draft_id", d.id).eq("type", "contributions").eq("status", "stored");
+    if (docs.error) return fail(AGAIN);
+    const known = new Set(docs.data.map((x) => x.id as string));
+    const areas: Area[] = [];
+    for (const r of raw as Record<string, unknown>[]) {
+      const name = str(r?.name, 60);
+      const suburbs = [...new Set((typeof r?.suburbs === "string" ? r.suburbs.slice(0, 4000) : "").split(/[,\n]/).map((s) => str(s, 60)).filter(Boolean))];
+      if (!name) return fail("Name each contributions area.");
+      if (!suburbs.length) return fail(`List the suburbs in ${name}, with commas between them.`);
+      if (areas.some((a) => a.name.toLowerCase() === name.toLowerCase())) return fail(`Two areas are called ${name}.`);
+      areas.push({ name, suburbs, contributions: (Array.isArray(r.documents) ? r.documents : []).filter((x): x is string => known.has(x as string)), ...(r.part === true ? { part: true } : {}) });
+    }
+    return patchDraft(db, d, { areas: [...ruleAreas(d.areas), ...areas] });
   });
 }
 
@@ -163,11 +192,11 @@ export function addAddress(db: SupabaseClient, actor: Actor, fetchFn: FetchFn, i
     if (d.lep && d.lep !== lep) return fail(`That address is under ${lep}. This draft is for ${d.lep}.`);
     const packs = await orgPacks(db, actor.orgId);
     if (!packs) return fail(AGAIN);
-    const area = d.area_method === "clause_map" ? (d.areas[0]?.name ?? null) : null;
+    const area = d.area_method === "clause_map" ? (ruleAreas(d.areas)[0]?.name ?? null) : null;
     const had = d.base_pack_id ? undefined : packs.find((p) => covers(p, lep, area));
     if (had) return fail(covered(had));
     const names = (l: { label: string | null; clause: string }[] | null) => [...new Set((l ?? []).map((a) => a.label ?? `No label: ${a.clause}`))];
-    const row: TestAddress = { address: look.address.matched ?? address, lep, zone: found.zone?.value ?? null, localProvisions: found.localProvisions?.value ?? null, fsr: names(found.areas.fsr), lotSize: names(found.areas.lotSize), at: now.toISOString() };
+    const row: TestAddress = { address: look.address.matched ?? address, lep, zone: found.zone?.value ?? null, localProvisions: found.localProvisions?.value ?? null, fsr: names(found.areas.fsr), lotSize: names(found.areas.lotSize), suburb: await suburbAt(fetchFn, look.address.point), at: now.toISOString() };
     return patchDraft(db, d, { ...(d.lep ? {} : { lep }), test_addresses: [...d.test_addresses.filter((a) => a.address !== row.address), row] });
   });
 }
@@ -224,8 +253,7 @@ export async function startCouncilUpload(db: SupabaseClient, actor: Actor, id: s
   if (!type) return fail("Choose what the document is.");
   const title = str(file.title, 160);
   if (title.length < 2) return fail("Give the document's name: it's shown as the source of every rule read from it.");
-  if (file.mime !== "application/pdf") return fail("Upload a PDF.");
-  const problem = uploadProblem(file.mime, file.size);
+  const problem = councilUploadProblem(file.mime, file.size);
   if (problem) return fail(problem);
   const url = str(file.url, 500);
   if (url && !/^https?:\/\//i.test(url)) return fail("The web link should start with https://");
@@ -259,7 +287,7 @@ export async function finishCouncilUpload(db: SupabaseClient, actor: Actor, id: 
   const bytes = await download(db, doc.storage_path);
   if (!bytes) return refuse("The file didn't arrive. Upload it again.");
   if (sniff(bytes) !== "application/pdf") return refuse("That isn't a PDF, whatever its name says.");
-  const size = uploadProblem("application/pdf", bytes.length);
+  const size = councilUploadProblem("application/pdf", bytes.length);
   if (size) return refuse(size);
   const opened = await pdfPages(bytes);
   if (!opened.ok) return refuse(opened.error);
@@ -495,7 +523,9 @@ export async function loadDraft(db: SupabaseClient, actor: Actor, id: string, no
   const rows = (reads.data as unknown as CouncilReadRow[]).map((r) => (r.status === "running" && stale(r.updated_at, now) ? { ...r, status: "failed" as const, error: "It stopped before finishing. Read it again." } : r));
   const base = draft.base_pack_id ? (packs.find((p) => p.id === draft.base_pack_id) ?? null) : null;
   const names = new Map((members.data ?? []).flatMap((m) => (m.display_name ? [[m.user_id as string, m.display_name as string] as const] : [])));
+  const latest = (searches.data as unknown as SearchRow[]).map((s) => readFinder(s.result)).find((r) => r);
   const worked = workOut({
+    replacing: (latest?.replacing ?? []).map((r) => [r.what, r.status, r.date].filter(Boolean).join(". ")),
     council: draft.council, lep: draft.lep, zone: draft.zone, areaMethod: draft.area_method, areas: draft.areas, addresses: draft.test_addresses, decisions: draft.decisions,
     documents: docs.map(draftDocument),
     reads: rows as DraftRead[],

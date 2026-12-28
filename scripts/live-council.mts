@@ -33,7 +33,7 @@ import { keepPages, pdfPages } from "../src/lib/documents/pdf.ts";
 import type { ClaudeFn } from "../src/lib/research/call.ts";
 import type { ClaudeMessage } from "../src/lib/research/transcript.ts";
 import { reviewOf, reviewText } from "../src/lib/councils/review.ts";
-import { seedErrors } from "../src/lib/councils/seeded.ts";
+import { seedErrors, seedLevyErrors } from "../src/lib/councils/seeded.ts";
 import { packById, PACKS } from "../src/lib/rules/packs.ts";
 import { packIssues } from "../src/lib/rules/validate.ts";
 import { costUsd, toAud } from "../src/lib/spend/pricing.ts";
@@ -185,7 +185,9 @@ for (const council of councils) {
   const seeded = (["nearby", "swapped"] as const).map((how) => {
     const each = mine.map((j) => {
       const s = load(j)!;
-      return seedErrors(s.answer as Parameters<typeof seedErrors>[0], { read: { type: j.read.type, title: j.read.title, zone: council.zone, pages: s.pages.length }, pages: s.pages, texts: j.texts }, how);
+      const ctx = { read: { type: j.read.type, title: j.read.title, zone: council.zone, pages: s.pages.length }, pages: s.pages, texts: j.texts };
+      const [r, l] = [seedErrors(s.answer as Parameters<typeof seedErrors>[0], ctx, how), seedLevyErrors(s.answer as Parameters<typeof seedLevyErrors>[0], ctx, how)];
+      return { tried: r.tried + l.tried, caught: r.caught + l.caught, published: [...r.published, ...l.published], unnamed: [...r.unnamed, ...l.unnamed] };
     });
     const sum = (k: "tried" | "caught") => each.reduce((t, e) => t + e[k], 0);
     const [published, unnamed] = [each.flatMap((e) => e.published), each.flatMap((e) => e.unnamed)];

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RuleValue } from "../rules/types.ts";
 import { levyRowFlags, rangesIn, rowFlags, stepOf } from "./rows.ts";
+import { seedLevyErrors } from "./seeded.ts";
+import { validateCouncil } from "./validate.ts";
 
 const pct = { unit: "%" };
 const bands = (...v: number[]): RuleValue => ({ type: "bands", basis: "whole_site", bands: [{ upTo: 310, value: v[0] }, { upTo: 460, value: v[1] }, { value: v[2] }] });
@@ -101,4 +103,36 @@ it("a condition is a step only when nothing but the range is left", () => {
   expect(stepOf("corner lots, 11m or greater")?.rest).toBe("corner");
   expect(stepOf("corner lots")).toBeNull();
   expect(stepOf("site coverage changes by more than 10%")).toBeNull();
+});
+
+describe("everyday wording (the paid check, 28 Dec 2026)", () => {
+  const spaces = (first: number, then: number) => ({ type: "bands" as const, basis: "bedrooms" as const, from: 1, bands: [{ upTo: 2, value: first }, { value: then }] });
+  const RATES = ["1 or 2 bedrooms | 1 space", "3 or more bedrooms | 2 spaces"];
+  it("1 or 2 bedrooms is a row of its own, right or wrong", () => {
+    expect(rowFlags(spaces(1, 2), RATES, { unit: "spaces" })).toEqual([]);
+    expect(rowFlags({ ...spaces(1, 2), from: undefined }, RATES, { unit: "spaces" })).toEqual([]);
+    for (const v of [spaces(2, 1), spaces(1, 3), { ...spaces(1, 2), bands: [{ upTo: 3, value: 1 }, { value: 2 }] }]) expect(rowFlags(v, RATES, { unit: "spaces" })).not.toEqual([]);
+  });
+  it("only two sizes next to each other, and only bedrooms", () => {
+    expect(rangesIn("1 or 2 bedrooms")).toMatchObject([{ lo: 1, hi: 2, unit: "bedrooms" }]);
+    for (const t of ["2 or 4 bedrooms", "3 or 2 bedrooms", "1 or 2 spaces", "1 or 2"]) expect(rangesIn(t), t).toEqual([]);
+  });
+  const LEVY = ["Up to and including $100,000 | Nil", "More than $100,000 and up to and including $200,000 | 0.5%", "More than $200,000 | 1%"];
+  const levy = (a: number, b: number, c: number, one = 100_000, two = 200_000) => [{ upTo: one, percent: a }, { upTo: two, percent: b }, { percent: c }];
+  it("a levy's usual steps match, and any wrong rate or step doesn't", () => {
+    expect(levyRowFlags(levy(0, 0.5, 1), LEVY)).toEqual([]);
+    for (const v of [levy(0.5, 0, 1), levy(0, 1, 0.5), levy(0, 0.5, 1, 100_000, 250_000), levy(0, 0.5, 1, 90_000)]) expect(levyRowFlags(v, LEVY)).not.toEqual([]);
+    expect(levyRowFlags(levy(0, 0.5, 1), [LEVY[0], "More than $150,000 and up to and including $200,000 | 0.5%", LEVY[2]])).not.toEqual([]);
+  });
+  it("planted errors in a levy: every one is caught", () => {
+    const text = `2.3 How much is the levy?\n${LEVY.join("\n").replaceAll(" |", "")}`;
+    const answer = { document: null, rules: [], none: [], permissions: [], elsewhere: [], unreadable: [], majorRoads: null, levies: [{ clause: "2.3", bands: levy(0, 0.5, 1), amount: null, applies: "All land", quotes: LEVY.map((quote) => ({ page: 1, quote })) }] };
+    const ctx = { read: { type: "contributions" as const, title: "Madeup plan", zone: "R2", pages: 1 }, pages: [2], texts: { 2: text } };
+    expect(validateCouncil(answer, ctx).output.levies[0].flags).toEqual([]);
+    for (const how of ["nearby", "swapped"] as const) {
+      const r = seedLevyErrors(answer, ctx, how);
+      expect(r.tried).toBeGreaterThan(8);
+      expect(r).toMatchObject({ caught: r.tried, published: [], unnamed: [] });
+    }
+  });
 });

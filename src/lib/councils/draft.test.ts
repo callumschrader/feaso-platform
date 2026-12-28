@@ -214,3 +214,34 @@ describe("updating a pack", () => {
 it("a pack's id comes from the council and area", () => {
   expect([packIdFor("City of Northern Madeup Council", null), packIdFor("Madeup", "Area 2")]).toEqual(["NORTHERN-MADEUP", "MADEUP-AREA-2"]);
 });
+
+describe("contributions by area", () => {
+  const plan = (id: string, title: string) => ({ ...LEP, id, type: "contributions" as const, title });
+  const QUOTES = ["Up to and including $100,000 | Nil", "More than $100,000 | 1%"];
+  const levyRead = (id: string, title: string): DraftRead =>
+    read({}, { id: `r-${id}`, document_id: id, output: validateCouncil({ rules: [], none: [], permissions: [], elsewhere: [], unreadable: [], levies: [{ clause: "2", bands: [{ upTo: 100_000, percent: 0 }, { percent: 1 }], amount: null, applies: "", quotes: QUOTES.map((quote) => ({ page: 1, quote })) }] }, { read: { type: "contributions", title, zone: "R2", pages: 1 }, pages: [1], texts: { 1: QUOTES.join("\n").replaceAll(" |", "") } }).output });
+  const [EAST, WEST] = [{ name: "Former East", suburbs: ["Eastville", "Port Eastville"], contributions: ["p1"] }, { name: "Former West", suburbs: ["Westville"], contributions: ["p2"] }];
+  const two = (over: Partial<DraftInput> = {}) => input({ documents: [LEP, plan("p1", "East Plan 2016"), plan("p2", "West Plan 2004")], reads: [read(LEP_ANSWER), levyRead("p1", "East Plan 2016"), levyRead("p2", "West Plan 2004")], ...over });
+  const at = (suburb: string): TestAddress => ({ ...home, address: `1 A St ${suburb}`, suburb });
+  it("two plans for the same land can't both stand", () => expect(workOut(two()).problems).toEqual([expect.stringMatching(/2 contributions plans are kept for the same land .*set the contributions areas/)]));
+  it("each area keeps its own plan's levy, and needs a test address", () => {
+    const w = workOut(two({ areas: [EAST, WEST], addresses: [at("Eastville")] }));
+    expect(w.pack!.contributions.map((c) => [c.label, c.area?.suburbs])).toEqual([["s7.12 levy, Former East", EAST.suburbs], ["s7.12 levy, Former West", WEST.suburbs]]);
+    expect(w.problems).toEqual(["No test address yet in Former West (contributions)."]);
+    expect(workOut(two({ areas: [EAST, WEST], addresses: [at("EASTVILLE"), at("Westville")] })).ready).toBe(true);
+  });
+  it("a plan with no area, an area with no plan, and a suburb in two whole areas all wait", () => {
+    const problems = (areas: DraftInput["areas"]) => workOut(two({ areas, addresses: [at("Eastville"), at("Westville")] })).problems.join();
+    expect(problems([EAST])).toMatch(/Say which contributions area West Plan 2004 is for/);
+    expect(problems([EAST, { ...WEST, contributions: [] }])).toMatch(/Choose the contributions plan for Former West/);
+    const both = { ...WEST, suburbs: ["Westville", "eastville"] };
+    expect(problems([EAST, both])).toMatch(/Eastville is in both Former East and Former West/);
+    // A precinct inside a suburb is fine: a person checks the plan's map.
+    expect(problems([EAST, { ...both, part: true }])).toBe("");
+  });
+  it("contributions areas never change which planning rules apply, and a plan being replaced is kept as a gap", () => {
+    const w = workOut(input({ areaMethod: "clause_map", areas: [{ ...EAST, contributions: [] }, { name: "Area 2" }], addresses: [{ ...home, localProvisions: "Area 2" }], replacing: ["Six plans, by one draft plan. On exhibition"] }));
+    expect(w.pack!.applies).toMatchObject({ localProvisions: "Area 2" });
+    expect(w.pack!.gaps).toContain("Being replaced: Six plans, by one draft plan. On exhibition");
+  });
+});
