@@ -1,5 +1,14 @@
 # Changelog
 
+## A draft held up by its contributions plans (29 Dec 2026, branch `d5d-bayside-blockers`)
+
+The first real council draft (Bayside) couldn't be published. No migration, `ENGINE_VERSION` change, recalculation or backfill; request hashes and benchmarks unchanged. `LIST_VERSION` 10: sites show "—" on the Sites list until next opened or saved.
+- **Only real failures hold a draft:** the rules failing their checks, an open exception a site is tested on, permissibility open, or no test address at all. The rest is listed under "For information".
+- **The app decides what each contributions plan is,** and shows why with the plan's own words. A s7.12 (s94A) plan is set aside where a s7.11 (s94) plan covers the same land; so are a superseded plan and a register uploaded by mistake. A precinct plan becomes a different plan for part of its suburbs. Each can be changed.
+- **One test address per council.** Map areas without one are listed as optional.
+- **A plan expected but not uploaded** is judged the same way, so deleting one no longer changes the answer. Where it may apply, its sites show their contributions as unconfirmed: Marginal at best, can be checked later, and only the Offer made gate waits.
+- **Fixed:** a plan's table of rates (by bedrooms, by precinct) would have been added up, about $600,000 for one dwelling. The dearest rate that applies is used, held to the plan's cap.
+
 ## Package D5d: publish a council's rules (29 Dec 2026, branch `package-d5d-publish`)
 
 Plan in `docs/plans/package-d5d-publish.md`. Migration `20261229090000_d5_publish_draft`: staging and production (29 Dec 2026, both with the owner's approval; production types identical to staging's). `LIST_VERSION` 9: sites show "—" on the Sites list until next opened or saved. No `ENGINE_VERSION` change, recalculation or backfill.

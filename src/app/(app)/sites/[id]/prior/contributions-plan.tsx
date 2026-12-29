@@ -22,6 +22,7 @@ export function ContributionsPlan({ siteId, token, today, view, source, editable
           <p className="font-semibold">Check which plan applies</p>
           <p>{view.open.charAt(0).toUpperCase() + view.open.slice(1)}.</p>
           {two && <p>Until then the dearer one is used.</p>}
+          {view.others.some((o) => o.missing && !o.ruledOut) && <p>Until then this site&apos;s contributions are unconfirmed. You can also accept it now and check later, from To resolve.</p>}
         </Notice>
       ) : (
         <p>
@@ -32,7 +33,7 @@ export function ContributionsPlan({ siteId, token, today, view, source, editable
       {view.charged.elsewhere && <Notice tone="info">The council&apos;s contribution isn&apos;t known: work it out from that plan and enter it in the list below. Pathway comparisons leave it out.</Notice>}
       {view.others.map((o) => (
         <p key={o.title} data-other-plan={o.title}>
-          <span className="font-medium">{o.title}</span>: different plan, not in this pack{o.land ? `. For ${o.land}` : o.part ? `. For only part of ${o.suburbs.join(", ")}` : ""}
+          <span className="font-medium">{o.title}</span>: {o.missing ? "a plan the council's rules expect but don't hold (not uploaded)" : "different plan, not in this pack"}{o.land ? `. For ${o.land}` : o.part ? `. For only part of ${o.suburbs.join(", ")}` : ""}
           {o.ruledOut ? `. Only land zoned ${o.zones!.join(", ")}, so not this site` : ""}. <SourceLink url={o.url} />
         </p>
       ))}

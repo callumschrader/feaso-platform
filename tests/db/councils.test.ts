@@ -4,9 +4,10 @@
  * decisions. Claude is replayed and the planning services are recordings.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { addAddress, agreeToRead, BUSY, choosePages, confirmAreas, continueReading, correctDocument, COUNCIL_BUCKET, createDraft, decide, deleteDraft, DRAFT_CONFLICT, estimateAll, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, listDrafts, loadDraft, NO_DRAFT, openCouncilDocument, removeAddress, removeCouncilDocument, resetAreas, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch } from "@/lib/councils/draft-run";
+import { addAddress, agreeToRead, BUSY, choosePages, confirmAreas, continueReading, correctDocument, COUNCIL_BUCKET, createDraft, decide, deleteDraft, DRAFT_CONFLICT, estimateAll, estimateRead, executeCouncilRead, executeSearch, finishCouncilUpload, keepPlanFacts, listDrafts, loadDraft, NO_DRAFT, openCouncilDocument, removeAddress, removeCouncilDocument, resetAreas, saveAreas, saveContributionsAreas, startCouncilRead, startCouncilUpload, startSearch } from "@/lib/councils/draft-run";
 import { FINDER_ANSWER, FINDER_MESSAGE, LEP_ANSWER, rule } from "@/lib/councils/test-answers";
 import { LEP_DOCUMENT, textPdf } from "@/lib/councils/test-documents";
+import type { FetchFn } from "@/lib/planning/arcgis";
 import { FIXTURES, replayFetch } from "@/lib/planning/test-fetch";
 import type { ClaudeFn } from "@/lib/research/call";
 import { guardedUpdate, type Actor } from "@/lib/sites/save";
@@ -215,6 +216,8 @@ describe("everything at once", () => {
     const a = said.includes("Easton Section") ? PLAN_ANSWER("Easton", ["Port Easton"]) : said.includes("Westing Section") ? PLAN_ANSWER("Westing", ["Westville"]) : ANSWER;
     return replay(a)(req);
   };
+  /** The suburb service, down. */
+  const noSuburbs = (async () => new Response("", { status: 503 })) as FetchFn;
   let id: string;
   const run = async (started: { id: string; usageId: string }[], send: ClaudeFn = answer) => Promise.all(started.map((s) => executeCouncilRead(me.client, w.admin, send, actor, id, s.id, s.usageId)));
   beforeAll(async () => {
@@ -285,16 +288,29 @@ describe("everything at once", () => {
     expect((await load(id)).progress).toMatchObject({ done: 3, left: 0, next: [], stopped: null });
     expect(await estimateAll(me.client, w.admin, count, actor, id, "chosen")).toMatchObject({ ok: false, error: expect.stringMatching(/has been read/) });
   });
-  it("then says which plan applies where; a doubt holds the draft until a person answers, and the app's answer can come back", async () => {
+  it("then says which plan applies where; a doubt is shown and holds nothing, and a person's answer and the app's can replace each other", async () => {
     const l = await load(id);
     expect(l.decided).toMatchObject({ method: "none", areas: [{ name: "Easton", suburbs: ["Port Easton"] }, { name: "Westing", suburbs: ["Westville"] }] });
     expect(l.decided.contributions).toMatchObject({ by: "app", doubts: [expect.stringMatching(/suburb list couldn't be read/)] });
-    expect(l.worked.problems.join()).toMatch(/Areas, contributions: check/);
+    expect(l.worked.notes.join()).toMatch(/suburb list couldn't be read/);
+    expect(l.worked.problems.join()).not.toMatch(/contribution/i);
     expect(l.worked.pack!.contributions.filter((c) => c.area).map((c) => c.area!.name).sort()).toEqual(["Easton", "Westing"]);
     expect(await confirmAreas(me.client, actor, id, "contributions")).toEqual({ ok: true });
     const sure = await load(id);
     expect(sure.decided.contributions).toMatchObject({ by: "person", doubts: [] });
-    expect(sure.worked.problems.join()).not.toMatch(/Areas, contributions/);
+    expect(sure.worked.notes.join()).not.toMatch(/suburb list/);
+    // Opening the page reads what each plan says about itself, once.
+    const plans = async () => (await load(id)).documents.filter((d) => d.type === "contributions");
+    expect((await load(id)).worked.notes.join()).toMatch(/its text couldn't be checked/);
+    await keepPlanFacts(w.users.aAnalyst1.client, { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" }, id, noSuburbs);
+    expect((await plans()).every((d) => !d.found?.plan)).toBe(true);
+    await keepPlanFacts(me.client, actor, id, noSuburbs);
+    const read = await plans();
+    expect(read.length).toBeGreaterThan(0);
+    expect(read.every((d) => d.found?.plan)).toBe(true);
+    expect((await load(id)).worked.notes.join()).not.toMatch(/its text couldn't be checked/);
+    await keepPlanFacts(me.client, actor, id, noSuburbs);
+    expect((await plans()).map((d) => d.updated_at)).toEqual(read.map((d) => d.updated_at));
     expect(await resetAreas(me.client, actor, id, "contributions")).toEqual({ ok: true });
     expect((await load(id)).decided.contributions.by).toBe("app");
   });

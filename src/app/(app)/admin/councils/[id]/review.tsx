@@ -93,9 +93,12 @@ function Settled({ draftId, testid, title, items, documents }: { draftId: string
                         {i.decision.text}
                         {i.decision.reason && `: ${i.decision.reason}`}
                       </span>
-                      <button type="button" className={buttonClass.quiet} disabled={a.pending} onClick={() => a.run(() => decideAction(draftId, i.key, null))}>
-                        Undo
-                      </button>
+                      {/* A rate left out with its whole plan: that's changed on the plan, in Areas. */}
+                      {i.actions.length > 0 && (
+                        <button type="button" className={buttonClass.quiet} disabled={a.pending} onClick={() => a.run(() => decideAction(draftId, i.key, null))}>
+                          Undo
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <details>

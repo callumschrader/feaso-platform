@@ -22,5 +22,5 @@ export const areasIn = (areas: readonly Area[], suburb: string | null | undefine
 /** Suburbs that two plans both cover in full, so nothing could say which applies. */
 export function areaOverlaps(areas: readonly Area[]): string[] {
   const list = contributionsAreas(areas).filter((a) => !a.part);
-  return list.flatMap((a, i) => list.slice(i + 1).flatMap((b) => a.suburbs.filter((s) => b.suburbs.some((x) => same(x, s))).map((s) => `${s} is in both ${a.name} and ${b.name}. Take it out of one, or mark the smaller as covering only part of its suburbs.`)));
+  return list.flatMap((a, i) => list.slice(i + 1).flatMap((b) => a.suburbs.filter((s) => b.suburbs.some((x) => same(x, s))).map((s) => `${s} is in both ${a.name} and ${b.name}. A site there is asked which applies, and the dearer is used until then.`)));
 }

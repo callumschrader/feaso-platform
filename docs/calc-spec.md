@@ -282,7 +282,7 @@ Optional site keys for the duplex module, sent only after a pathway is adopted. 
 - `omit`: leaves out tests the pathway has no rule for (`siteArea`, `frontage`, `subdivision`). A semi-detached pair never has the dual occupancy's minimum site area. Also sent, by either module, for a minimum recorded as "No minimum (council has none)" (owner, 24 Dec 2026): the test is left out rather than compared with 0.
 - `frontageBasis`: `"each"` tests half the frontage against the minimum for each lot (equal lots). `"width"` means `frontage` is the width at the building line.
 - `maxGfa`: a floor area limit for both dwellings, in place of site area × FSR. For complying development: 25% of the lot + 300 m² (the rule pack's formula), less 18 m² per dwelling for a second car space.
-- `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal.
+- `assumed`: `gfaEach` and/or `price` came from adopting and aren't confirmed. The floor area test shows Unconfirmed (one that fails still fails), and "Sale price has evidence for this product" is added as unresolved, so the verdict is at best Marginal. `contributions` (29 Dec 2026): the council's rules expect a contributions plan here that they don't hold, so "Contributions plan known for this land" is added as unresolved in the same way.
 - **Price on adopting:** adopting never changes the price (Package D2, 27 Dec 2026; before that it wrote a scaled one). See "Sale price" below.
 
 ### Planning outputs (Package D3, approved 27 Dec 2026)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { PlanLine } from "./plans.ts";
 import { packById } from "../rules/packs.ts";
 import { otherPlans, parseSettled, readSettled, withOtherPlans, type SettledPlan } from "./other-plans.ts";
 
@@ -6,6 +7,7 @@ const WHO = { by: "u", at: "2026-12-29T00:00:00Z" };
 const HARBOUR = "Harbour Contributions Plan 2020";
 const parse = (raw: object) => parseSettled({ title: HARBOUR, ...raw }, [HARBOUR], WHO);
 const plan = (over: Partial<SettledPlan> = {}): SettledPlan => ({ title: HARBOUR, land: "the harbour precinct", suburbs: ["Easton"], url: null, none: null, ...WHO, ...over });
+const line = (over: Partial<PlanLine> = {}): PlanLine => ({ documentId: null, title: HARBOUR, role: "other", by: "app", why: "", evidence: [], missing: true, land: "the harbour precinct", suburbs: ["Easton"], url: null, ...over });
 
 describe("what a person says about a plan", () => {
   it("its land, tidied", () => {
@@ -15,7 +17,7 @@ describe("what a person says about a plan", () => {
     const r = parse({ suburbs: "Easton", part: true });
     if (!r.ok) throw new Error(r.error);
     expect(r.plan.part).toBe(true);
-    const { kept } = otherPlans({ missing: [], settled: [r.plan], base: [], held: [] });
+    const { kept } = otherPlans([line({ by: "person", land: null, part: r.plan.part, suburbs: r.plan.suburbs })], []);
     expect(kept).toEqual([{ title: HARBOUR, land: null, suburbs: ["Easton"], part: true, url: null }]);
     expect(withOtherPlans(packById("RANDWICK")!, kept).gaps.join()).toMatch(/Harbour Contributions Plan 2020 \(part of Easton\)/);
   });
@@ -32,18 +34,23 @@ describe("what a person says about a plan", () => {
   it("anything malformed in the row is asked about again", () => expect(readSettled([plan(), { title: "x", suburbs: [] }, 3, null])).toEqual([plan()]));
 });
 
-describe("what the draft still needs", () => {
-  const missing = [{ title: HARBOUR, why: "found by the search", url: null }];
-  it("open until settled; one with no bearing is dropped", () => {
-    expect(otherPlans({ missing, settled: [], base: [], held: [] })).toMatchObject({ kept: [], open: missing });
-    expect(otherPlans({ missing, settled: [plan()], base: [], held: [] })).toMatchObject({ kept: [{ title: HARBOUR, suburbs: ["Easton"] }], open: [], dropped: [] });
-    expect(otherPlans({ missing, settled: [plan({ none: "Industrial", suburbs: [] })], base: [], held: [] })).toMatchObject({ kept: [], open: [], dropped: [{ none: "Industrial" }] });
+describe("what goes into the pack", () => {
+  it("another plan with its land, marked missing only where the app expected it and nobody has said", () => {
+    expect(otherPlans([line()], []).kept).toEqual([{ title: HARBOUR, land: "the harbour precinct", suburbs: ["Easton"], url: null, missing: true }]);
+    expect(otherPlans([line({ by: "person" })], []).kept[0]).not.toHaveProperty("missing");
+    expect(otherPlans([line({ missing: false, documentId: "d" })], []).kept[0]).not.toHaveProperty("missing");
+    // Its suburbs aren't known, so no site could be asked.
+    expect(otherPlans([line({ suburbs: [] })], []).kept).toEqual([]);
   });
-  it("an update carries the current pack's over, unless the plan is uploaded or answered again", () => {
-    const base = [{ title: HARBOUR, land: null, suburbs: ["Easton"], url: null }];
-    expect(otherPlans({ missing, settled: [], base, held: [] })).toMatchObject({ kept: base, open: [] });
-    expect(otherPlans({ missing: [], settled: [], base, held: [HARBOUR] }).kept).toEqual([]);
-    expect(otherPlans({ missing, settled: [plan({ none: "Repealed", suburbs: [] })], base, held: [] }).kept).toEqual([]);
+  it("one that doesn't apply, or is used, isn't another plan", () => {
+    expect(otherPlans([line({ role: "not_applicable" }), line({ title: "Used Plan 2016", role: "used", missing: false })], [])).toMatchObject({ kept: [], dropped: [{ title: HARBOUR }] });
+  });
+  it("an update keeps what the current pack says, unless the plan is uploaded or a person says otherwise", () => {
+    const base = [{ title: HARBOUR, land: null, suburbs: ["Easton"], part: true, url: null }];
+    expect(otherPlans([line({ suburbs: ["Weston"] })], base).kept).toEqual(base);
+    expect(otherPlans([line({ role: "used", missing: false, documentId: "d" })], base).kept).toEqual([]);
+    expect(otherPlans([line({ role: "not_applicable", by: "person" })], base).kept).toEqual([]);
+    expect(otherPlans([line({ by: "person", suburbs: ["Weston"] })], base).kept).toMatchObject([{ suburbs: ["Weston"] }]);
   });
 });
 

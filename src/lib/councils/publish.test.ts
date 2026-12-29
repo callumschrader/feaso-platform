@@ -71,13 +71,13 @@ it("the fingerprint moves with the pack, the date, the draft and any version add
 
 describe("kept with the version", () => {
   const item = (over: Partial<Item>) => ({ what: "Max building height", value: "9 m", document: "Madeup LEP", clause: "cl 4.3", page: 3, quotes: [{ page: 3, quote: "nine metres", state: "found" }], state: "auto", decision: null, ...over }) as Item;
-  it("where each rule came from and how it was settled; nothing still open", () => {
-    const e = evidenceOf("d1", { items: [item({}), item({ state: "reviewed", decision: { action: "dismiss", reason: "a heading", text: "Dismissed, reviewed by Sam" } }), item({ state: "open" })], others: { kept: [], open: [], dropped: [{ title: "Old Plan", none: "industrial land", land: null, suburbs: [], url: null, by: "u", at: TODAY }] } });
-    expect(e).toMatchObject({ draft: "d1", items: [{ how: "Confirmed by the checks", quotes: [{ page: 3, quote: "nine metres" }] }, { how: "Dismissed, reviewed by Sam: a heading" }], plans: [{ title: "Old Plan", none: "industrial land" }] });
+  it("where each rule came from and how it was settled; one nobody reviewed says so", () => {
+    const e = evidenceOf("d1", { items: [item({}), item({ state: "reviewed", decision: { action: "dismiss", reason: "a heading", text: "Dismissed, reviewed by Sam" } }), item({ state: "open" })], others: { kept: [], dropped: [{ title: "Old Plan", why: "industrial land", role: "not_applicable", documentId: null, evidence: [], missing: true, land: null, suburbs: [], url: null, by: "person" }] } });
+    expect(e).toMatchObject({ draft: "d1", items: [{ how: "Confirmed by the checks", quotes: [{ page: 3, quote: "nine metres" }] }, { how: "Dismissed, reviewed by Sam: a heading" }, { how: "Not reviewed: published as unconfirmed" }], plans: [{ title: "Old Plan", none: "industrial land" }] });
   });
   it("too long: the pages stay and the quotes go", () => {
     const long = Array.from({ length: 1000 }, () => item({ quotes: [{ page: 3, quote: "x".repeat(1200), state: "found" }] as Item["quotes"] }));
-    const e = evidenceOf("d1", { items: long, others: { kept: [], open: [], dropped: [] } });
+    const e = evidenceOf("d1", { items: long, others: { kept: [], dropped: [] } });
     expect(e.trimmed).toBe(true);
     expect(e.items[0]).toMatchObject({ page: 3, quotes: [] });
   });

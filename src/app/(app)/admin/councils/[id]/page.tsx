@@ -5,7 +5,8 @@ import { SourceLink } from "@/components/source-link";
 import { buttonClass, Notice } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/session";
 import { pagesLeft, readPages, readyLine, type Change } from "@/lib/councils/draft";
-import { draftDocument, loadDraft, type LoadedDraft } from "@/lib/councils/draft-run";
+import { serverFetch } from "@/lib/planning/server-fetch";
+import { draftDocument, keepPlanFacts, loadDraft, type LoadedDraft } from "@/lib/councils/draft-run";
 import { batchesOf } from "@/lib/councils/read-plan";
 import { FINDER_RESERVE_AUD, FINDER_USUAL, NEED_LABELS, NEEDS, type FinderResult } from "@/lib/councils/finder";
 import { missingTypes } from "@/lib/councils/decided";
@@ -50,7 +51,10 @@ export default function CouncilDraftPage({ params }: Props) {
 async function Draft({ params }: Props) {
   const me = await requireAdmin();
   const { id } = await params;
-  const l = await loadDraft(await createSupabaseServerClient(), { userId: me.id, orgId: me.membership.orgId, role: me.membership.role }, id);
+  const [db, actor] = [await createSupabaseServerClient(), { userId: me.id, orgId: me.membership.orgId, role: me.membership.role }];
+  // Free, and only the first time a contributions plan is seen: what it says about itself.
+  await keepPlanFacts(db, actor, id, serverFetch);
+  const l = await loadDraft(db, actor, id);
   if (!l) return <Notice tone="error">This draft isn&apos;t here. It may have been deleted.</Notice>;
   const { draft, worked: w } = l;
   if (draft.status !== "open") return <PublishedDraft l={l} />;
@@ -114,7 +118,7 @@ async function Draft({ params }: Props) {
       </Fold>
 
       <Fold draftId={draft.id} title={`${n("areas")}. Areas`} id="areas" intro="Worked out from the documents and the planning maps. Correct an answer only if it's wrong.">
-        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} others={w.pack || !isNew ? w.others : { kept: [], dropped: [], open: l.decided.contributions.missing }} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
+        <Areas draftId={draft.id} isUpdate={!isNew} decided={l.decided} others={w.others} charges={w.pack?.contributions.filter((c) => c.id !== "hpc") ?? []} plans={stored.filter((d) => d.type === "contributions").map((d) => ({ id: d.id, title: d.title }))} />
       </Fold>
 
       <Fold draftId={draft.id} title={`${n("review")}. Review`} id="review" intro="Only what the checks couldn't settle is listed. Whatever you accept, edit or dismiss is published as Confirmed, with your name and the date.">
@@ -271,7 +275,7 @@ function Changes({ changes }: { changes: Change[] }) {
 }
 
 function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
-  const { counts: c, problems, ready } = l.worked;
+  const { counts: c, problems, notes, ready } = l.worked;
   const replacing = l.searches.find((s) => s.result)?.result?.replacing ?? [];
   const rows: [string, number][] = [
     ["Confirmed by the checks", c.byChecks],
@@ -309,9 +313,19 @@ function Ready({ l, left }: { l: LoadedDraft; left: string[] }) {
       )}
       {problems.length > 0 && (
         <div className="text-sm" data-testid="problems">
-          <p className="font-semibold">Still to do</p>
+          <p className="font-semibold">Still to do before it can be published</p>
           <ul className="list-disc pl-5">
             {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {notes.length > 0 && (
+        <div className="text-sm" data-testid="notes">
+          <p className="font-semibold">For information (doesn&apos;t stop publishing)</p>
+          <ul className="list-disc pl-5">
+            {notes.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>

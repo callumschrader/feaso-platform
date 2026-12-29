@@ -65,7 +65,7 @@ export const OMITTABLE_TESTS = ["siteArea", "frontage", "subdivision"] as const;
 export type OmittableTestId = (typeof OMITTABLE_TESTS)[number];
 export const FRONTAGE_BASES = ["each", "width"] as const;
 export type FrontageBasis = (typeof FRONTAGE_BASES)[number];
-export const ASSUMED_KEYS = ["gfaEach", "price"] as const;
+export const ASSUMED_KEYS = ["gfaEach", "price", "contributions"] as const;
 export type AssumedKey = (typeof ASSUMED_KEYS)[number];
 /** The minimum each test that can be left out needs. */
 const OMIT_KEY: Readonly<Record<OmittableTestId, "minLot" | "minFront" | "minSub">> = { siteArea: "minLot", frontage: "minFront", subdivision: "minSub" };
@@ -172,9 +172,13 @@ export function duplexStandards(site: DuplexSite, gfaEach: number): StandardsTes
   const kept = omit.size ? tests.filter((t) => !omit.has(t.id)) : tests;
   const marked = markUndetermined(markUnconfirmed(markVariations(kept, new Set(s.variations ?? [])), unconfirmed, TEST_DEPENDS_ON), s.undetermined);
   if (!s.assumed?.length) return marked;
-  const out = s.assumed.includes("gfaEach") ? marked.map((t): StandardsTest => (t.id === "fsr" && t.status !== "fail" ? { ...t, status: "unresolved", unconfirmed: [...(t.unconfirmed ?? []), "gfaEach"] } : t)) : marked;
+  const out = s.assumed.includes("gfaEach") ? marked.map((t): StandardsTest => (t.id === "fsr" && t.status !== "fail" ? { ...t, status: "unresolved", unconfirmed: [...(t.unconfirmed ?? []), "gfaEach"] } : t)) : [...marked];
+  // The council's plan for this land isn't in the rules, so what it charges isn't known (D5d).
+  if (s.assumed.includes("contributions")) out.push({ id: CONTRIBUTIONS_TEST, label: "Contributions plan known for this land", status: "unresolved", detail: "Plan not in the rules", unconfirmed: ["contributions"] });
   return s.assumed.includes("price") ? [...out, { id: PRICE_TEST, label: "Sale price has evidence for this product", status: "unresolved", detail: "Scaled price, not sales", unconfirmed: ["price"] }] : out;
 }
 
 /** The extra test while an adopted pathway's price has no sales behind it. */
 export const PRICE_TEST = "priceEvidence";
+/** The extra test while a contributions plan that isn't in the rules may be the site's. */
+export const CONTRIBUTIONS_TEST = "contributionsPlan";

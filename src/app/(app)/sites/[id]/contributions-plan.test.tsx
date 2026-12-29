@@ -5,7 +5,7 @@ import { packById } from "@/lib/rules/packs";
 import type { RulePack } from "@/lib/rules/types";
 import { contributionsPlanOf } from "@/lib/sites/pathways";
 import { withPacks } from "@/lib/sites/pack-impact";
-import { CONTRIBUTIONS_PLAN_ITEM } from "@/lib/sites/to-resolve";
+import { CONTRIBUTIONS_PLAN_ITEM, MISSING_PLAN_ITEM } from "@/lib/sites/to-resolve";
 
 vi.mock("next/navigation", () => import("./test-nav"));
 vi.mock("./actions", () => new Proxy({}, { get: (_t, k) => (k === "then" ? undefined : async () => ({ ok: true })) }));
@@ -36,6 +36,18 @@ describe.each(["quick", "full"] as const)("at %s", (mode) => {
     for (const i of mine) expect([i.id, lands(i.href)]).toEqual([i.id, null]);
     for (const k of ["quick", "full"] as const) expect(gates[k].items.flatMap((i) => i.items.map((x) => x.id))).not.toContain(CONTRIBUTIONS_PLAN_ITEM);
   });
+});
+
+it.each(["quick", "full"] as const)("at %s, a plan the rules expect but don't hold lands too, and holds neither gate", async (mode) => {
+  const p = { ...pack(), otherPlans: [{ title: "Harbour Plan 2020", land: null, suburbs: ["Earlwood"], url: null, missing: true as const }] };
+  const b = withPacks(await siteFor(CASES.find((c) => c.lookup === "earlwood" && !c.townhouses)!, mode, "looked up"), [p]);
+  const { resolve, gates } = stageOf(b);
+  const item = resolve.items.find((i) => i.id === MISSING_PLAN_ITEM)!;
+  expect(landing(b)(item.href)).toBeNull();
+  for (const k of ["quick", "full"] as const) expect(gates[k].items.flatMap((i) => i.items.map((x) => x.id))).not.toContain(MISSING_PLAN_ITEM);
+  const html = renderToStaticMarkup(<ContributionsPlan siteId="s" token="t" today="2026-12-29" view={contributionsPlanOf(b)!} source={null} editable />);
+  expect(html).toContain("not uploaded");
+  expect(html).toContain("contributions are unconfirmed");
 });
 
 it("the Contributions section says what's open, names the plan not in the pack with its link, and gives the choice only to editors", async () => {
