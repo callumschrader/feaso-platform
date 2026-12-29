@@ -84,6 +84,11 @@ describe("adopted pathways (P4): optional keys", () => {
     expect(duplexStandards(s, 225.5).find((t) => t.id === "fsr")!.status).toBe("fail");
   });
 
+  it("a contributions plan that isn't known is one more unresolved test, and the rest don't move", () => {
+    const tests = duplexStandards(valid({ assumed: ["contributions"] }), 150);
+    expect(tests.at(-1)).toMatchObject({ id: "contributionsPlan", status: "unresolved" });
+    expect(tests.slice(0, -1)).toEqual(duplexStandards(valid({}), 150));
+  });
   it("an assumed floor area and price are unresolved", () => {
     const tests = duplexStandards(valid({ assumed: ["gfaEach", "price"] }), 150);
     expect(tests.find((t) => t.id === "fsr")).toMatchObject({ status: "unresolved", unconfirmed: ["gfaEach"] });

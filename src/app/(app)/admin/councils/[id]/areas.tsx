@@ -4,17 +4,18 @@ import { useState, type ReactNode } from "react";
 import { buttonClass, Notice } from "@/components/ui";
 import { contributionsAreas, ruleAreas, type Area, type AreaMethod } from "@/lib/councils/areas";
 import type { AreaAnswer, AreaDecisions } from "@/lib/councils/decided";
-import type { OtherPlans as Others } from "@/lib/councils/other-plans";
+import type { Contribution } from "@/lib/rules/types";
+import type { OtherPlans } from "@/lib/councils/other-plans";
 import { confirmAreasAction, resetAreasAction, saveAreasAction } from "../actions";
 import { AreaFields } from "../area-fields";
 import { useAction } from "../use-action";
 import { ContributionsAreas } from "./contributions-areas";
-import { OtherPlans } from "./other-plans";
+import { ContributionsPlans } from "./other-plans";
 
 const BY: Record<AreaAnswer["by"], string> = { app: "Decided by the app", person: "Set by a person", pack: "From the current pack" };
 
 /** What the app decided about areas, with its evidence. A person changes it only where it's wrong. */
-export function Areas({ draftId, isUpdate, decided, others, plans }: { draftId: string; isUpdate: boolean; decided: AreaDecisions; others: Others; plans: { id: string; title: string }[] }) {
+export function Areas({ draftId, isUpdate, decided, others, charges, plans }: { draftId: string; isUpdate: boolean; decided: AreaDecisions; others: OtherPlans; charges: Contribution[]; plans: { id: string; title: string }[] }) {
   const land = contributionsAreas(decided.areas);
   return (
     <div className="space-y-4">
@@ -24,7 +25,7 @@ export function Areas({ draftId, isUpdate, decided, others, plans }: { draftId: 
       <Answer draftId={draftId} part="contributions" question="Which contributions plan applies where?" a={decided.contributions}>
         <ContributionsAreas key={JSON.stringify(land)} draftId={draftId} areas={land} plans={plans} />
       </Answer>
-      <OtherPlans draftId={draftId} {...others} />
+      <ContributionsPlans draftId={draftId} plans={decided.contributions.plans} charges={charges} carried={others.kept.filter((k) => !decided.contributions.plans.some((p) => p.title === k.title))} />
     </div>
   );
 }
@@ -53,7 +54,7 @@ function Answer({ draftId, part, question, a, fixed, children }: { draftId: stri
       {a.doubts.length > 0 && (
         <div data-testid="area-doubts">
           <Notice tone="info">
-            <p className="font-semibold">Check this</p>
+            <p className="font-semibold">{part === "rules" ? "Check this" : "Worth checking (doesn't stop publishing)"}</p>
             <ul className="list-disc pl-5">
               {a.doubts.map((d) => (
                 <li key={d}>{d}</li>

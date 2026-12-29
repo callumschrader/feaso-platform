@@ -3,6 +3,7 @@ import { PACKS, packById } from "../rules/packs.ts";
 import { packIssues } from "../rules/validate.ts";
 import { baseRules } from "./changes.ts";
 import { baseKey, inForce, packIdFor, pagesLeft, parseDecision, readyLine, retitled, workOut, type Decision, type DraftInput, type DraftRead, type Item, type TestAddress } from "./draft.ts";
+import type { PlanLine } from "./plans.ts";
 import { LEP_ANSWER, LEP_PAGES, LEP_READ, LEP_TEXTS, rule } from "./test-answers.ts";
 import { validateCouncil } from "./validate.ts";
 
@@ -142,11 +143,11 @@ describe("before it's ready", () => {
     expect(workOut(input({ addresses: [] })).problems).toEqual(["Look up at least one address in this council."]);
     expect(workOut(input({ reads: [] }))).toMatchObject({ ready: false, pack: null });
   });
-  it("needs an address in each map area the rules name", () => {
+  it("one address in the council is enough: map areas without one are for information", () => {
     const area = rule({ slot: "fsr", uses: ["semi"], value: { type: "number", value: 0.44 }, areas: { map: "fsr", names: ["Area 5"] }, quotes: [{ page: 2, quote: "Dual occupancies (attached) up to 910m2 0.44:1" }] });
     const i = input({ reads: [read(withRules(area))] });
-    expect(workOut(i).problems).toEqual(["No test address yet in Area 5 (FSR Map)."]);
-    expect(workOut({ ...i, addresses: [{ ...home, fsr: ["Area 5"] }] }).problems).toEqual([]);
+    expect(workOut(i)).toMatchObject({ problems: [], notes: [expect.stringMatching(/No test address in Area 5 \(FSR Map\)\. Optional/)] });
+    expect(workOut({ ...i, addresses: [{ ...home, fsr: ["Area 5"] }] }).notes).toEqual([]);
   });
   it("a draft for one Clause Application Map area leaves out another area's rules", () => {
     const of = (name: string, clause: string) => rule({ slot: "lot_result", uses: ["semi"], clause, areas: { map: "clause", names: [name] } });
@@ -223,21 +224,29 @@ describe("contributions by area", () => {
   const [EAST, WEST] = [{ name: "Former East", suburbs: ["Eastville", "Port Eastville"], contributions: ["p1"] }, { name: "Former West", suburbs: ["Westville"], contributions: ["p2"] }];
   const two = (over: Partial<DraftInput> = {}) => input({ documents: [LEP, plan("p1", "East Plan 2016"), plan("p2", "West Plan 2004")], reads: [read(LEP_ANSWER), levyRead("p1", "East Plan 2016"), levyRead("p2", "West Plan 2004")], ...over });
   const at = (suburb: string): TestAddress => ({ ...home, address: `1 A St ${suburb}`, suburb });
-  it("two plans for the same land can't both stand", () => expect(workOut(two()).problems).toEqual([expect.stringMatching(/2 contributions plans are kept for the same land .*set the contributions areas/)]));
-  it("each area keeps its own plan's levy, and needs a test address", () => {
+  it("two plans for the same land are never added up: the dearest is charged, unconfirmed, and nothing waits", () => {
+    const w = workOut(two());
+    expect(w).toMatchObject({ ready: true, problems: [], notes: [expect.stringMatching(/More than one contributions plan .*East Plan 2016; West Plan 2004/)] });
+    expect(w.pack!.contributions).toMatchObject([{ status: "VERIFY", note: expect.stringMatching(/dearest of the plans/) }]);
+  });
+  it("each area keeps its own plan's levy; a test address in each is optional", () => {
     const w = workOut(two({ areas: [EAST, WEST], addresses: [at("Eastville")] }));
     expect(w.pack!.contributions.map((c) => [c.label, c.area?.suburbs])).toEqual([["s7.12 levy, Former East", EAST.suburbs], ["s7.12 levy, Former West", WEST.suburbs]]);
-    expect(w.problems).toEqual(["No test address yet in Former West (contributions)."]);
+    expect(w).toMatchObject({ ready: true, problems: [], notes: ["No test address in Former West (contributions). Optional."] });
     expect(workOut(two({ areas: [EAST, WEST], addresses: [at("EASTVILLE"), at("Westville")] })).ready).toBe(true);
   });
-  it("a plan with no area, an area with no plan, and a suburb in two whole areas all wait", () => {
-    const problems = (areas: DraftInput["areas"]) => workOut(two({ areas, addresses: [at("Eastville"), at("Westville")] })).problems.join();
-    expect(problems([EAST])).toMatch(/Say which contributions area West Plan 2004 is for/);
-    expect(problems([EAST, { ...WEST, contributions: [] }])).toMatch(/Choose the contributions plan for Former West/);
+  it("a plan with no area is left out, and a suburb in two areas is asked about on its sites: both said, neither waits", () => {
+    const said = (areas: DraftInput["areas"]) => {
+      const w = workOut(two({ areas, addresses: [at("Eastville"), at("Westville")] }));
+      expect(w).toMatchObject({ ready: true, problems: [] });
+      return w.notes.join();
+    };
+    expect(workOut(two({ areas: [EAST] })).pack!.contributions.map((c) => c.area?.name)).toEqual(["Former East"]);
+    expect(said([EAST])).toMatch(/West Plan 2004 doesn't say which land it's for, so its contribution isn't in these rules/);
     const both = { ...WEST, suburbs: ["Westville", "eastville"] };
-    expect(problems([EAST, both])).toMatch(/Eastville is in both Former East and Former West/);
+    expect(said([EAST, both])).toMatch(/Eastville is in both Former East and Former West/);
     // A precinct inside a suburb is fine: a person checks the plan's map.
-    expect(problems([EAST, { ...both, part: true }])).toBe("");
+    expect(said([EAST, { ...both, part: true }])).toBe("");
   });
   it("contributions areas never change which planning rules apply, and a plan being replaced is kept as a gap", () => {
     const w = workOut(input({ areaMethod: "clause_map", areas: [{ ...EAST, contributions: [] }, { name: "Area 2" }], addresses: [{ ...home, localProvisions: "Area 2" }], replacing: ["Six plans, by one draft plan. On exhibition"] }));
@@ -252,25 +261,37 @@ it("a corrected title is the source of every rule read from the document", () =>
 });
 it("a question about the app's area answer holds the draft", () => expect(workOut(input({ areaNotes: ["Areas, rules: check"] }))).toMatchObject({ ready: false, problems: expect.arrayContaining(["Areas, rules: check"]) }));
 
-describe("publishing needs these settled (D5d)", () => {
-  const missingPlans = [{ title: "Harbour Contributions Plan 2020", why: "found by the search", url: null }];
-  it("a contributions plan needed but not uploaded holds the draft until a person says what it's for", () => {
-    const w = workOut(input({ missingPlans }));
-    expect(w.ready).toBe(false);
-    expect(w.problems.join()).toMatch(/Harbour Contributions Plan 2020 is needed but not uploaded/);
-    const plan = { title: missingPlans[0].title, land: null, suburbs: ["Easton"], url: null, by: ME, at: AT };
-    const kept = workOut(input({ missingPlans, settledPlans: [{ ...plan, none: null }] }));
-    expect(kept).toMatchObject({ ready: true, pack: { otherPlans: [{ title: plan.title }] } });
-    const dropped = workOut(input({ missingPlans, settledPlans: [{ ...plan, suburbs: [], none: "Industrial land" }] }));
-    expect(dropped.ready).toBe(true);
-    expect(dropped.pack).not.toHaveProperty("otherPlans");
+describe("contributions plans never hold a draft (D5d)", () => {
+  const line = (over: Partial<PlanLine>): PlanLine => ({ documentId: null, title: "Harbour Contributions Plan 2020", role: "other", by: "app", why: "Found by the search", evidence: [], missing: true, land: null, suburbs: ["Easton"], url: null, ...over });
+  it("a plan expected but not uploaded never holds the draft: it goes into the pack for sites to be asked about", () => {
+    const w = workOut(input({ plans: [line({})] }));
+    expect(w).toMatchObject({ ready: true, problems: [], notes: [expect.stringMatching(/Harbour Contributions Plan 2020 isn't uploaded\. Sites in Easton are asked/)], pack: { otherPlans: [{ title: "Harbour Contributions Plan 2020", missing: true }] } });
+    expect(packIssues(w.pack!, PACKS.map((p) => p.id))).toEqual([]);
+    const out = workOut(input({ plans: [line({ role: "not_applicable", why: "Industrial land", suburbs: [] })] }));
+    expect(out).toMatchObject({ ready: true, notes: [] });
+    expect(out.pack).not.toHaveProperty("otherPlans");
+  });
+  it("a plan that isn't used charges nothing: its rates are left out together, with why", () => {
+    const doc = { ...LEP, id: "p9", type: "contributions" as const, title: "Old Levy Plan 2008" };
+    const levy = { instrument: doc.title, doc: "contributions" as const, clause: "2", quotes: [], flags: [], bands: null, amount: 9000, applies: "" };
+    const reads = [read(LEP_ANSWER), read({}, { id: "r9", document_id: "p9", output: { ...read(LEP_ANSWER).output!, rules: [], none: [], permissions: [], majorRoads: null, levies: [levy] } })];
+    const w = workOut(input({ documents: [LEP, doc], reads, plans: [line({ documentId: "p9", title: doc.title, role: "not_applicable", why: "Superseded by another.", missing: false, suburbs: [] })] }));
+    expect(w.items.find((i) => i.kind === "levy")).toMatchObject({ state: "left_out", actions: [], decision: { reason: "Superseded by another." } });
+    expect(w.pack!.contributions).toEqual([]);
+  });
+  it("an exception that tests no site doesn't hold it, and is published as unconfirmed", () => {
+    const note = rule({ slot: "storeys", uses: ["semi"], value: { type: "number", value: 2 }, quotes: [{ page: 2, quote: "words that aren't there" }] });
+    const w = workOut(input({ reads: [read(withRules(note))] }));
+    expect(w.items.filter((i) => i.state === "open")).toMatchObject([{ tested: false }]);
+    expect(w).toMatchObject({ ready: true, counts: { openInfo: 1, blocking: 0 }, notes: [expect.stringMatching(/1 open exception isn't tested on sites/)] });
+    expect(w.pack!.rules.some((r) => r.status === "VERIFY")).toBe(true);
   });
   it("an update can correct a plan's land with nothing read: every rule is carried over", () => {
     const base = structuredClone(packById("RANDWICK")!);
     base.otherPlans = [{ title: "Harbour Contributions Plan 2020", land: null, suburbs: ["Easton"], url: null }];
     const nothing = { base, reads: [], documents: [], decisions: {} };
     expect(workOut(input(nothing)).pack).toBeNull();
-    const w = workOut(input({ ...nothing, lep: base.applies!.lep, addresses: input().addresses.map((a) => ({ ...a, lep: base.applies!.lep })), settledPlans: [{ ...base.otherPlans[0], part: true, none: null, by: ME, at: AT }] }));
+    const w = workOut(input({ ...nothing, lep: base.applies!.lep, addresses: input().addresses.map((a) => ({ ...a, lep: base.applies!.lep })), plans: [line({ by: "person", part: true })] }));
     expect(w.problems).toEqual([]);
     expect(w).toMatchObject({ ready: true, pack: { otherPlans: [{ part: true }] } });
     // Everything but the plans and what's said about them is the current pack's.

@@ -6,8 +6,10 @@ import { packById, PACKS } from "../rules/packs";
 import type { Contribution, RulePack } from "../rules/types";
 import { packIssues } from "../rules/validate";
 import { contributionFlags, suggestedItems } from "./contributions";
-import { planAnswer, siteSuburb, suburbOfAddress } from "./contributions-plan";
+import { missingPlansHere, planAnswer, siteSuburb, suburbOfAddress } from "./contributions-plan";
+import { MISSING_PLAN_ITEM, withCheckLater } from "./check-later";
 import { siteGates } from "./gates";
+import { offerConditions } from "./offer-conditions";
 import { siteImpact, sortImpacts, withPacks } from "./pack-impact";
 import { contributionsPlanOf, levyDrift, pathwayEvaluation } from "./pathways";
 import { packChanges, planFill, planningProposals } from "./proposals";
@@ -105,6 +107,60 @@ it("on land under a plan the pack doesn't hold, the council's amount is left out
   expect(suggestedItems(done, TODAY).map((i) => i.id)).toEqual(["hpc"]);
   expect(levyDrift(done)).toBeNull();
   expect(items(done)).not.toContain(PLAN);
+});
+
+describe("a plan the council's rules expected but don't hold", () => {
+  const missing = (over: object = {}) => on(next((p) => (p.otherPlans = [{ title: "Harbour Plan 2020", land: null, suburbs: ["Earlwood"], part: true, url: null, missing: true, ...over }])));
+  const verdict = (b: SiteBundle) => evaluateSite(b, NOW).standards?.find((t) => t.id === "contributionsPlan")?.status;
+  const later = (b: SiteBundle): SiteBundle => {
+    const { resolve } = siteGates(b, evaluateSite(b, NOW), TODAY);
+    const item = resolve.items.find((i) => i.id === MISSING_PLAN_ITEM)!;
+    return { ...b, site: { ...b.site, check_later: withCheckLater(b, resolve.checkLater, item, { by: "u1", at: AT }) as unknown as Json } };
+  };
+  it("leaves its contributions unconfirmed, and only the Offer made gate waits", () => {
+    const b = missing();
+    expect(items(b)).toContain(MISSING_PLAN_ITEM);
+    expect(items(b)).not.toContain(PLAN);
+    expect(buildEngineRequest(b).site.assumed).toEqual(["contributions"]);
+    const { gates } = siteGates(b, evaluateSite(b, NOW), TODAY);
+    const holds = (k: "quick" | "full" | "offer") => gates[k].items.filter((i) => i.items.some((x) => x.id === MISSING_PLAN_ITEM)).map((i) => i.id);
+    expect([holds("quick"), holds("full"), holds("offer")]).toEqual([[], [], ["offer.contributions"]]);
+  });
+  it("the request is the same without the lookup, as the Sites list builds it", () => {
+    const b = missing();
+    expect(requestHash(buildEngineRequest({ ...b, planning: null }))).toBe(requestHash(buildEngineRequest(b)));
+  });
+  it("can be put on the Check later list, where it stays unconfirmed and is a condition of the offer", () => {
+    const b = missing();
+    const kept = later(b);
+    const { resolve, evaluation, gates } = siteGates(kept, evaluateSite(kept, NOW), TODAY);
+    expect(resolve.items.map((i) => i.id)).not.toContain(MISSING_PLAN_ITEM);
+    expect(resolve.checkLater.map((i) => i.id)).toContain(MISSING_PLAN_ITEM);
+    expect(requestHash(buildEngineRequest(kept))).toBe(requestHash(buildEngineRequest(b)));
+    expect(offerConditions(kept, resolve, evaluation, TODAY).find((c) => c.covers.includes(MISSING_PLAN_ITEM))).toMatchObject({ include: true, text: expect.stringMatching(/^Subject to confirming: contributions/) });
+    expect(gates.offer.items.find((i) => i.id === "offer.contributions")).toMatchObject({ state: "open" });
+  });
+  it("a person's answer settles it, even where the boundaries and the address name different suburbs", () => {
+    const b = missing();
+    const done = answer(b, "pack");
+    expect(items(done)).not.toContain(MISSING_PLAN_ITEM);
+    expect(requestHash(buildEngineRequest(done))).toBe(requestHash(buildEngineRequest(site)));
+    const facts = done.site.facts as { contributionsArea: { value: object } };
+    const beside = { ...done, site: { ...done.site, facts: { ...facts, contributionsArea: { ...facts.contributionsArea, value: { plan: "pack", suburb: "Clemton Park" } } } as unknown as Json } };
+    expect(missingPlansHere(beside)).toEqual([]);
+    // Matched to another place since: the answer was for the old one.
+    const meta = beside.site.field_meta as { location: object };
+    const moved = { ...beside, site: { ...beside.site, field_meta: { ...meta, location: { ...meta.location, at: "2026-12-30T00:00:00.000Z" } } as unknown as Json } };
+    expect(missingPlansHere(moved)).toEqual(["Harbour Plan 2020"]);
+  });
+  it("means nothing elsewhere: another suburb, another zone, or a plan a person has placed", () => {
+    for (const over of [{ suburbs: ["Kiama"] }, { zones: ["E2"] }, { missing: undefined }]) {
+      const b = missing(over);
+      expect(items(b)).not.toContain(MISSING_PLAN_ITEM);
+      expect(requestHash(buildEngineRequest(b)), JSON.stringify(over)).toBe(requestHash(buildEngineRequest(site)));
+    }
+    expect(verdict(site)).toBeUndefined();
+  });
 });
 
 it("today's packs: no plan to choose, and nothing new to resolve", () => {

@@ -162,9 +162,9 @@ export async function decideAction(id: string, key: string, decision: unknown): 
 
 /* ---------------- Publishing and rechecking (D5d) ---------------- */
 
-export async function settlePlanAction(id: string, title: string, raw: unknown): Promise<Done> {
+export async function settlePlanAction(id: string, title: string, raw: unknown, documentId: string | null = null): Promise<Done> {
   const { actor, db } = await context();
-  return settlePlan(db, actor, str(id), str(title), raw ?? null, new Date(), serverFetch);
+  return settlePlan(db, actor, str(id), str(title), raw ?? null, new Date(), serverFetch, typeof documentId === "string" ? documentId : null);
 }
 
 export async function closeGapAction(id: string, text: string, closed: boolean): Promise<Done> {

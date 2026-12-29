@@ -37,6 +37,7 @@ import { COUNCIL_PROMPT_VERSION, type CouncilRead } from "./prompt.ts";
 import { COUNCIL_MODEL, councilRequest, councilWorstAud, MAX_COUNCIL_PAGES, readCouncil } from "./read.ts";
 import { batchesOf, cents, laneOf, LANES, MAX_BATCH_BYTES, MAX_BATCHES, progressOf, readPlanOf, type Batch, type Mode, type Progress, type ReadPlan } from "./read-plan.ts";
 import { DOC_TYPES, type DocType } from "./slots.ts";
+import { factsStale, planFacts } from "./plans.ts";
 import { pageTexts } from "./text.ts";
 import { validateCouncil, type CouncilOutput } from "./validate.ts";
 
@@ -208,8 +209,8 @@ export function confirmAreas(db: SupabaseClient, actor: Actor, id: string, part:
   });
 }
 
-/** What a person says about a contributions plan the draft needs but doesn't have (D5d); `raw` null asks about it again. */
-export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: unknown, raw: unknown, now = new Date(), fetchFn?: FetchFn): Promise<{ ok: true } | Fail> {
+/** What a person says about a contributions plan, uploaded (`documentId`) or not (D5d); `raw` null goes back to the app's own answer. */
+export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: unknown, raw: unknown, now = new Date(), fetchFn?: FetchFn, documentId: string | null = null): Promise<{ ok: true } | Fail> {
   return runSave(async () => {
     // What the suburbs typed are checked against (free). If it can't be read, they're taken as typed.
     if (fetchFn && raw !== null) await keepSuburbs(db, actor, id, fetchFn);
@@ -217,11 +218,14 @@ export function settlePlan(db: SupabaseClient, actor: Actor, id: string, title: 
     if (!l) return fail(NO_DRAFT);
     if (l.draft.status !== "open") return fail(PUBLISHED);
     const had = readSettled(l.draft.decided?.otherPlans);
-    const rest = had.filter((p) => p.title !== title);
+    const rest = had.filter((p) => (documentId ? p.documentId !== documentId : p.title !== title || !!p.documentId));
+    const document = documentId ? l.documents.find((d) => d.id === documentId && d.status === "stored" && d.type === "contributions" && d.title === title) : null;
+    if (documentId && !document) return fail(STALE_ITEM);
+    if (!documentId && (raw as { use?: unknown } | null)?.use) return fail("Upload it first: these rules can only use a plan that has been read.");
     if (raw === null) return patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: rest } });
-    const titles = [...new Set([...l.decided.contributions.missing.map((m) => m.title), ...had.map((p) => p.title), ...(l.base?.otherPlans ?? []).map((p) => p.title)])];
+    const titles = [...new Set([...(document ? [document.title] : l.decided.contributions.missing.map((m) => m.title)), ...had.map((p) => p.title), ...(l.base?.otherPlans ?? []).map((p) => p.title)])];
     const p = parseSettled({ ...(raw as object), title }, titles, { by: actor.userId, at: now.toISOString() }, l.draft.decided?.suburbs ?? null);
-    return p.ok ? patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: [...rest, p.plan] } }) : p;
+    return p.ok ? patchDraft(db, l.draft, { decided: { ...l.draft.decided, otherPlans: [...rest, { ...p.plan, ...(document ? { documentId: document.id } : {}) }] } }) : p;
   });
 }
 
@@ -417,6 +421,29 @@ async function keepSuburbs(db: SupabaseClient, actor: Actor, id: string, fetchFn
   if (failed(d) || d.decided.suburbs) return;
   const suburbs = await councilSuburbs(fetchFn, d.council);
   if (suburbs) await patchDraft(db, d, { decided: { ...d.decided, suburbs } });
+}
+
+/**
+ * What each contributions plan says about itself, read once from its own text
+ * when the draft is opened (free). It's kept with the document, so a plan
+ * uploaded before this was asked is read too. Never stops the page: a plan
+ * that can't be opened is decided from its title and its reading.
+ */
+export async function keepPlanFacts(db: SupabaseClient, actor: Actor, id: string, fetchFn: FetchFn): Promise<void> {
+  try {
+    const plans = async () => ((await db.from("council_documents").select(DOCUMENT).eq("draft_id", id).eq("type", "contributions").eq("status", "stored").order("created_at")).data ?? []) as unknown as CouncilDocumentRow[];
+    if (failed(await openDraft(db, actor, id)) || !(await plans()).length) return;
+    await keepSuburbs(db, actor, id, fetchFn);
+    const d = await openDraft(db, actor, id);
+    if (failed(d)) return;
+    const names = d.decided.suburbs ? [...d.decided.suburbs.inside, ...d.decided.suburbs.near] : [];
+    for (const doc of (await plans()).filter((x) => factsStale(x.found?.plan, names.length))) {
+      const bytes = await download(db, doc.storage_path);
+      if (bytes) await guardedUpdate(db, "council_documents", doc.id, doc.updated_at, { found: { ...doc.found, plan: planFacts(await pageTexts(bytes), names) } });
+    }
+  } catch (e) {
+    console.error("contributions plan text failed:", e instanceof Error ? e.name : "unknown");
+  }
 }
 
 /** An agreed total was for the documents as they were. */
@@ -808,8 +835,13 @@ export async function loadDraft(db: SupabaseClient, actor: Actor, id: string, no
   const decided = decideAreas({ council: draft.council, isUpdate: !!draft.base_pack_id, method: draft.area_method, areas: draft.areas, decided: draft.decided, addresses: draft.test_addresses, documents: docs.flatMap((x, n) => (x.status === "stored" ? [{ ...list[n], url: x.url, found: x.found }] : [])), reads: inForce(rows as DraftRead[]), finder: latest ?? null });
   const input: DraftInput = {
     areaNotes: areaProblems(decided),
-    missingPlans: decided.contributions.waiting ? [] : decided.contributions.missing,
-    settledPlans: readSettled(draft.decided?.otherPlans),
+    planNotes: [
+      ...decided.contributions.doubts,
+      // Read when the page is opened: still missing here, its file or text couldn't be read, so its cap and what it replaces aren't known.
+      ...docs.filter((d) => d.type === "contributions" && d.status === "stored" && !d.found?.plan).map((d) => `${d.title}: its text couldn't be checked, so what it charges is unconfirmed. Reload the page to try again.`),
+    ],
+    plans: decided.contributions.plans,
+    planFacts: Object.fromEntries(docs.map((d) => [d.id, d.found?.plan])),
     gapsClosed: Array.isArray(draft.decided?.gapsClosed) ? draft.decided.gapsClosed : [],
     replacing: (latest?.replacing ?? []).map((r) => [r.what, r.status, r.date].filter(Boolean).join(". ")),
     council: draft.council, lep: draft.lep, zone: draft.zone, areaMethod: decided.method, areas: decided.areas, addresses: draft.test_addresses, decisions: draft.decisions,

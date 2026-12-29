@@ -61,10 +61,10 @@ describe("which contributions plan applies where?", () => {
     ["a plan that names no suburbs", land("Port Madeup", []), W, /doesn't name its suburbs/],
     ["one for the whole council beside one for part", land(null, []), W, /covers the whole council. Check whether it applies in City of Oldtown/],
     ["a quote that wasn't found", { ...E, flags: ["Quote not found on page 3"] }, W, /Quote not found/],
-  ])("%s is asked about", (_, a, b, said) => {
+  ])("%s is said, and holds nothing", (_, a, b, said) => {
     const r = two(a, b);
     expect(r.contributions.doubts.join(" ")).toMatch(said);
-    expect(areaProblems(r)).toHaveLength(1);
+    expect(areaProblems(r)).toEqual([]);
   });
   it("says when the suburbs couldn't be checked", () => expect(two(E, W, { decided: {} }).contributions.doubts).toEqual([expect.stringMatching(/suburb list couldn't be read/)]));
   it("a plan that's needed but not uploaded is flagged, from the search with its link and from another plan's own words", () => {
@@ -75,7 +75,7 @@ describe("which contributions plan applies where?", () => {
     expect(r.contributions.doubts.join()).not.toMatch(/uploaded/);
     // A person may know better: their answer clears the question, and the flag stays in sight.
     const done = two(E, W, { finder, decided: { suburbs, contributions: "person" }, areas: [{ name: "East", suburbs: ["Easton"], contributions: ["e"] }] });
-    expect(done).toMatchObject({ areas: [{ name: "East" }], contributions: { by: "person", doubts: [] } });
+    expect(done).toMatchObject({ areas: [{ name: "East" }, { name: "City of Oldtown", suburbs: ["Westville"], contributions: ["w"], part: true }], contributions: { by: "person", doubts: [] } });
     expect(done.contributions.missing).toHaveLength(1);
   });
 });

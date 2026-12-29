@@ -101,6 +101,11 @@ None to build, test or preview. Once live, "Check for updates" is about A$1 a co
 
 The staging Bayside draft can't be moved to production.
 
+**Settled 29 Dec 2026** (branch `d5d-bayside-blockers`), from the plans themselves:
+- Former Rockdale: the s94 plan 2004 applies to added dwellings, so the s94A plan 2008 doesn't. Former Botany: the s7.11 plan 2016, not the s94A plan.
+- "Rockdale Contributions Plan 2016" was for the Urban Renewal Area only (Wolli Creek and Bonar Street). The Bonar Street Precincts plan 2019 supersedes it, and is a different plan for part of Wolli Creek and Arncliffe.
+- Only one test address is needed, and the draft no longer waits for the plans above.
+
 ## 11. Build and tests
 1. Migration to staging (on approval), types, database tests.
 2. Contributions by area and the new items, with a pinned check that all six packs give the same figures as today.

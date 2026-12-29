@@ -26,7 +26,8 @@ import { possibleDuplicates } from "../research/dedupe.ts";
 import { adoptedOf, assumedGfa, configForSite } from "./adopted.ts";
 import { isPolicyItem, mapAnswer, notCleared, POLICY_TOPICS, type PolicyTopic } from "./certificate-policy.ts";
 import { answerKind } from "./permission-meta.ts";
-import { canCheckLater, isCheckLater, LOT_SIZE_KEYS, PRICE_EVIDENCE_ITEM } from "./check-later.ts";
+import { canCheckLater, isCheckLater, LOT_SIZE_KEYS, MISSING_PLAN_ITEM, PRICE_EVIDENCE_ITEM } from "./check-later.ts";
+import { missingPlansHere } from "./contributions-plan.ts";
 import { devTypeOf } from "./dev-types.ts";
 import { evidenceNeeded } from "./price-evidence.ts";
 import { APPRAISAL_LABELS, appraisalStale, readAppraisal } from "./sale-price.ts";
@@ -88,7 +89,7 @@ export type ToResolve = {
 /** The To resolve field of the pathway assessment (not "pathway", which is the approval pathway). */
 export const PATHWAY_FIELD = "pathwayOptions";
 
-export { PRICE_EVIDENCE_ITEM };
+export { MISSING_PLAN_ITEM, PRICE_EVIDENCE_ITEM };
 /** The appraisal behind the price is over 3 months old (D2). Never blocks a gate (owner, 27 Dec 2026). */
 export const STALE_APPRAISAL_ITEM = "flags:appraisal:stale";
 
@@ -403,7 +404,10 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   // Contributions, quotes and lender terms (C2a): only once something is itemised or applied.
   const today = opts.today ?? sydneyDay(new Date());
   const plan = contributionsPlanOf(bundle);
-  if (plan?.open) add({ id: CONTRIBUTIONS_PLAN_ITEM, group: "gaps", field: CONTRIBUTIONS_FIELD, text: `Contributions plan: ${plan.open}`, short: "Contributions — check which plan applies", status: "Couldn't check", href: `${priorHref(id)}#contributions` });
+  // One the rules don't hold holds the verdict too (engine-request.ts), so it can be put on the Check later list.
+  const absent = devType === "duplex" ? missingPlansHere(bundle) : [];
+  if (absent.length) add({ id: MISSING_PLAN_ITEM, group: "unconfirmed", field: CONTRIBUTIONS_FIELD, text: `Contributions: ${absent.join(" and ")} may apply here, and ${absent.length > 1 ? "aren't" : "isn't"} in the council's rules. Check with the council, then choose the plan`, short: "Contributions — a plan that may apply isn't in the rules", status: "Unconfirmed", href: `${priorHref(id)}#contributions` });
+  else if (plan?.open) add({ id: CONTRIBUTIONS_PLAN_ITEM, group: "gaps", field: CONTRIBUTIONS_FIELD, text: `Contributions plan: ${plan.open}`, short: "Contributions — check which plan applies", status: "Couldn't check", href: `${priorHref(id)}#contributions` });
   for (const f of contributionFlags(bundle)) add({ id: `flags:contrib:${f.kind}`, group: "flags", field: CONTRIBUTIONS_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#contributions` });
   for (const f of quoteFlags(bundle, today)) add({ id: `flags:quote:${f.quoteId}:${f.kind}`, group: "flags", field: QUOTES_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#quotes` });
   for (const f of termsFlags(bundle, today)) add({ id: `flags:terms:${f.kind}`, group: "flags", field: TERMS_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#lender-terms` });

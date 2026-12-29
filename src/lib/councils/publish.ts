@@ -78,12 +78,12 @@ const MAX_EVIDENCE = 900_000;
 
 /** Kept with the version: where each rule came from and how it was settled. */
 export function evidenceOf(draftId: string, w: Pick<Worked, "items" | "others">): Evidence {
-  const items = w.items.filter((i) => i.state !== "open").map((i) => ({
+  const items = w.items.map((i) => ({
     what: i.what, value: i.value, document: i.document, clause: i.clause, page: i.page,
     quotes: i.quotes.map((q) => ({ page: q.page, quote: q.quote })),
-    how: i.decision ? [i.decision.text, i.decision.reason].filter(Boolean).join(": ") : "Confirmed by the checks",
+    how: i.decision ? [i.decision.text, i.decision.reason].filter(Boolean).join(": ") : i.state === "open" ? "Not reviewed: published as unconfirmed" : "Confirmed by the checks",
   }));
-  const all: Evidence = { draft: draftId, items, plans: w.others.dropped.map((p) => ({ title: p.title, none: p.none! })) };
+  const all: Evidence = { draft: draftId, items, plans: w.others.dropped.map((p) => ({ title: p.title, none: p.why })) };
   if (JSON.stringify(all).length <= MAX_EVIDENCE) return all;
   // The page stays, so the words can still be found in the document.
   return { ...all, items: items.map((i) => ({ ...i, quotes: [] })), trimmed: true };

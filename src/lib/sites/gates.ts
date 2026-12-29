@@ -45,7 +45,7 @@ import { blankControls } from "./engine-request.ts";
 import { fieldHref, fullHref, planningHref, priorHref, quickHref, researchHref } from "./routes.ts";
 import { gatesCrossed, type GateKey, type SiteStatus } from "./stages.ts";
 import { adoptedOf, priceNeedsEvidence } from "./adopted.ts";
-import { ALLOWANCE_ITEM, CONTRIBUTIONS_FIELD, CONTRIBUTIONS_PLAN_ITEM, DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM, TERMS_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
+import { ALLOWANCE_ITEM, CONTRIBUTIONS_FIELD, CONTRIBUTIONS_PLAN_ITEM, DOCUMENTS_FIELD, MISSING_PLAN_ITEM, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM, TERMS_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const WAIVABLE_ITEMS = [
@@ -243,7 +243,7 @@ export function gateFor(key: Exclude<GateKey, "offer">, bundle: SiteBundle, resu
   }
 
   const differences = by((i) => i.group === "differences" && i.field !== DOCUMENTS_FIELD);
-  const unconfirmed = by((i) => i.group === "unconfirmed" && i.field !== "sales");
+  const unconfirmed = by((i) => i.group === "unconfirmed" && i.field !== "sales" && i.id !== MISSING_PLAN_ITEM);
   const couldnt = by((i) => i.status === "Couldn't check" && i.field !== PATHWAY_FIELD && i.id !== CONTRIBUTIONS_PLAN_ITEM);
   const sales = confirmedSalesInPrice(bundle);
   const override = hasPriceOverride(bundle);
@@ -338,7 +338,10 @@ export function offerGate(bundle: SiteBundle, results: StoredResults | null, res
   const noGo = { detail: results?.full?.verdict === "no-go" ? results.full.reasons.join("; ") : stops.length ? stops.map((i) => i.short).join("; ") : "No verdict yet", href: stops[0]?.href ?? fullHref(id, "finance", "results"), items: stops };
 
   const readings = by((i) => i.field === DOCUMENTS_FIELD);
-  const contributions = readContributions(bundle.scenario?.contributions)?.items.length ? (by((i) => i.id === CONTRIBUTIONS_PLAN_ITEM)[0]?.text ?? contributionFlags(bundle)[0]?.text) : "Contributions: not itemised yet";
+  const inOffer = carried(offerConditions(bundle, resolve, ev, today));
+  // Which plan applies is settled on Prior to offer, so only this gate waits for it. On the Check later list, its ticked condition carries it.
+  const planOpen = [...resolve.items, ...resolve.checkLater].find((i) => (i.id === CONTRIBUTIONS_PLAN_ITEM || i.id === MISSING_PLAN_ITEM) && !inOffer.has(i.id));
+  const contributions = readContributions(bundle.scenario?.contributions)?.items.length ? (planOpen?.text ?? contributionFlags(bundle)[0]?.text) : "Contributions: not itemised yet";
   const terms = appliedTerms(bundle) ? termsFlags(bundle, today)[0]?.text : "No lender terms applied yet";
   const flags = quoteFlags(bundle, today);
   const quote = (scope: "demolition" | "build"): string | undefined => {
@@ -354,7 +357,6 @@ export function offerGate(bundle: SiteBundle, results: StoredResults | null, res
   const flood = floodLines(bundle, floodLayerStatus(bundle)).done;
 
   const ownRow = new Set(flags.filter((f) => appliedQuotes(bundle).some((q) => q.id === f.quoteId && q.scope !== "allowance")).map((f) => `flags:quote:${f.quoteId}:${f.kind}`));
-  const inOffer = carried(offerConditions(bundle, resolve, ev, today));
   // Checked later means before the offer binds: confirmed, or a ticked condition like anything else (owner, 27 Dec 2026).
   const others = [...resolve.items, ...resolve.checkLater].filter((i) => !isDealBreaker(i.id) && !i.id.startsWith(ALLOWANCE_ITEM) && i.id !== STALE_APPRAISAL_ITEM && !(i.id === PRICE_EVIDENCE_ITEM && !adopted && waivers["full.sales"]) && ![DOCUMENTS_FIELD, CONTRIBUTIONS_FIELD, TERMS_FIELD].includes(i.field) && !ownRow.has(i.id) && !(i.field === PATHWAY_FIELD && pathway.noPack));
   const open = others.filter((i) => !inOffer.has(i.id));
@@ -380,7 +382,7 @@ export function offerGate(bundle: SiteBundle, results: StoredResults | null, res
       { id: "offer.certificate", label: "s10.7 certificate read and applied", done: documentReviewed(bundle, "certificate"), detail: documentReviewed(bundle, "certificate") ? "Applied" : "No s10.7 certificate applied yet", href: at("documents") },
       { id: "offer.contract", label: "Vendor's contract read and applied", done: documentReviewed(bundle, "contract"), detail: documentReviewed(bundle, "contract") ? "Applied" : "No contract reviewed yet", href: at("documents") },
       { id: "offer.readings", label: "No reading waiting for review", done: !readings.length, ...summarise(readings, "None waiting") },
-      { id: "offer.contributions", label: "Contributions itemised", done: !contributions, detail: contributions ?? "Itemised, and equal to the feasibility's figure", href: at("contributions"), items: by((i) => i.field === CONTRIBUTIONS_FIELD) },
+      { id: "offer.contributions", label: "Contributions itemised", done: !contributions, detail: contributions ?? "Itemised, and equal to the feasibility's figure", href: at("contributions"), items: [...new Set([...by((i) => i.field === CONTRIBUTIONS_FIELD), ...(planOpen ? [planOpen] : [])])] },
       { id: "offer.terms", label: "Lender terms applied and in date", done: !terms, detail: terms ?? "Applied", href: at("lender-terms"), items: by((i) => i.field === TERMS_FIELD) },
       { id: "offer.demolition", label: "Demolition quote applied and in date", done: !demolition, detail: demolition ?? (demolish ? "Applied" : "No demolition cost"), href: at("quotes") },
       { id: "offer.build", label: "Build quote applied and in date", done: !build, detail: build ?? "Applied", href: at("quotes") },

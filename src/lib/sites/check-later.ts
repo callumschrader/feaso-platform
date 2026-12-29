@@ -23,6 +23,7 @@
  * hashes the value accepted: when the value changes, the item opens again.
  * Viewers can read it, so it never holds a sale or anything from a document.
  */
+import { missingPlansHere } from "./contributions-plan.ts";
 import { canonicalJson, hash53 } from "./results.ts";
 import { priceInUse, productGfa } from "./sale-price.ts";
 import type { ResolveItem } from "./to-resolve.ts";
@@ -34,6 +35,8 @@ const LABEL_MAX = 120;
 
 /** The sale price has too little evidence behind it (P4, D2): holds the `full.sales` gate item. */
 export const PRICE_EVIDENCE_ITEM = "unconfirmed:adoptedPrice";
+/** A contributions plan the rules expect but don't hold may be the site's (D5d): the verdict is Marginal at best until a person says which applies. */
+export const MISSING_PLAN_ITEM = "unconfirmed:contributionsPlan";
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const at = (json: unknown, key: string): unknown => (isObj(json) ? json[key] : undefined);
@@ -90,6 +93,8 @@ function valueOf(bundle: SiteBundle, field: string): unknown {
       return s[field];
     case "sales":
       return [priceInUse(bundle), productGfa(bundle.scenario)];
+    case "contributions":
+      return missingPlansHere(bundle);
     case "gfaEach":
       return at(bundle.scenario?.inputs, "gfaEach") ?? null;
     default:

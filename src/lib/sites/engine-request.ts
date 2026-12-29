@@ -13,6 +13,8 @@
  * - townhouses (4c): the same, with the townhouse controls (incl. site area
  *   per dwelling), the product's title on the site, townhouse defaults and the
  *   townhouse target margin.
+ * - a contributions plan the council's rules expect but don't hold, which may
+ *   be the site's, adds "contributions" to `assumed` (D5d).
  * - an adopted pathway (P4) adds its own site keys (adopted.ts); without one
  *   the request is byte for byte as before.
  */
@@ -25,6 +27,7 @@ import type { RulePack } from "../rules/types.ts";
 import { packsOf } from "../rules/versions.ts";
 import { adoptedRequest, controlKeysOf } from "./adopted.ts";
 import { isNotKnownLater } from "./check-later.ts";
+import { missingPlansHere } from "./contributions-plan.ts";
 import { configFor, devTypeOf, productFromJson, type AppDevType } from "./dev-types.ts";
 import { permissionUnconfirmed } from "./permission-meta.ts";
 import { compsOf, requestPrice } from "./sale-price.ts";
@@ -236,6 +239,9 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   // Absent unless someone has accepted a blank lot minimum to check later, so no other request changes.
   const unknown = notKnown(bundle).map((k) => NONE_TEST[k]!);
   if (unknown.length) siteInput.undetermined = unknown;
+
+  // Only where the council's rules expect a plan they don't hold (D5d), so no other request changes.
+  if (devType === "duplex" && missingPlansHere(bundle).length) siteInput.assumed = [...((siteInput.assumed as string[] | undefined) ?? []), "contributions"];
 
   return { inputs, site: siteInput, checks: readChecks(site.checks) };
 }

@@ -19,8 +19,8 @@ import { levyText, ruleText } from "../rules/value.ts";
 import { areaOverlaps, areasIn, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "./areas.ts";
 import { assembleDraft } from "./assemble.ts";
 import { baseRules, lookedFor, pairUp, updatedPack, type ChangeLine, type Pair } from "./changes.ts";
-import type { Missing } from "./decided.ts";
-import { otherPlans, withOtherPlans, type OtherPlans, type SettledPlan } from "./other-plans.ts";
+import { otherPlans, withOtherPlans, type OtherPlans } from "./other-plans.ts";
+import { chargeOf, type PlanFacts, type PlanLine } from "./plans.ts";
 import type { Topic, ReadPart } from "./parts.ts";
 import { gapsOf, informationOnly, passes, whyOf, type Gap, type Why } from "./review.ts";
 import { slotOf, USE_LABELS, USES, type DocType, type SlotGroup, type Use } from "./slots.ts";
@@ -53,9 +53,12 @@ export type DraftInput = {
   replacing?: readonly string[];
   /** What a person still has to say about the app's area answers. */
   areaNotes?: readonly string[];
-  /** Contributions plans needed but not uploaded, and what a person said about each (D5d). */
-  missingPlans?: readonly Missing[];
-  settledPlans?: readonly SettledPlan[];
+  /** The app's questions about contributions: shown, never in the way. */
+  planNotes?: readonly string[];
+  /** Every contributions plan, uploaded or expected, and what it is to two dwellings (decided.ts). */
+  plans?: readonly PlanLine[];
+  /** What each plan's text says, by document. */
+  planFacts?: Readonly<Record<string, PlanFacts | undefined>>;
   /** The current pack's gaps a person says are answered now (D5d). */
   gapsClosed?: readonly string[];
   /** Display names, by user id. */
@@ -106,12 +109,15 @@ export type Worked = {
   unchanged: number;
   carried: string[];
   pack: RulePack | null;
+  /** What has to be fixed before it can be published. */
   problems: string[];
+  /** Worth knowing; never in the way. */
+  notes: string[];
   /** Contributions plans this pack won't hold (D5d). */
   others: OtherPlans;
   /** The current pack's gaps, carried over unless closed (D5d). */
   baseGaps: { text: string; closed: boolean }[];
-  counts: { byChecks: number; byYou: number; leftOut: number; openTested: number; openInfo: number; baseOpen: number };
+  counts: { byChecks: number; byYou: number; leftOut: number; openTested: number; openInfo: number; baseOpen: number; /** Of those open, the ones publishing waits for. */ blocking: number };
   ready: boolean;
 };
 
@@ -235,17 +241,28 @@ export function workOut(i: DraftInput): Worked {
     return add({ key: noneKey(n), kind: "none", group: slotOf(n.slot)!.group, what: slotOf(n.slot)!.label, uses: n.uses, value: "The document says there is none", ...from(n), why: ok ? null : whyOf(n.flags), actions: ok ? ["reject"] : ["accept", "reject", "dismiss"] }, ok).state !== "left_out";
   });
 
+  const roleOf = new Map((i.plans ?? []).flatMap((p) => (p.documentId ? [[p.documentId, p] as const] : [])));
+  const edited = new Set<Levy>();
   const levies = found.levies.flatMap((l): Levy[] => {
     const ok = passes({ flags: l.flags });
+    const plan = roleOf.get(docOf.get(l.instrument)?.id ?? "");
+    if (plan && plan.role !== "used") {
+      // The whole plan is left out, with why; changing that is done on the plan (Areas), not rate by rate.
+      add({ key: levyKey(l), kind: "levy", group: "Contributions", what: l.bands ? "s7.12 levy" : "Contribution", value: levySaid(l), unit: l.bands ? "%" : "$", raw: levyRaw(l), note: l.applies || null, ...from(l), flags: [], tested: false, actions: [] }, true);
+      Object.assign(items.at(-1)!, { state: "left_out", decision: { action: "reject", reason: plan.why, text: plan.role === "other" ? "A different plan, not in these rules" : "Not applicable to two dwellings" }, reopened: false });
+      return [];
+    }
     const land = contributionsAreas(i.areas).filter((a) => a.contributions.includes(docOf.get(l.instrument)?.id ?? ""));
     const { state, decision: d } = add({ key: levyKey(l), areas: land.map((a) => a.name).join(", ") || null, kind: "levy", group: "Contributions", what: l.bands ? "s7.12 levy" : "Contribution", value: levySaid(l), unit: l.bands ? "%" : "$", raw: levyRaw(l), note: l.applies || null, ...from(l), why: ok ? null : whyOf(l.flags), actions: ok ? ["edit", "reject"] : ["accept", "edit", "reject", "dismiss"] }, ok);
     if (state === "left_out") return [];
     // One plan can cover several areas: each gets its own row in the pack.
     const placed = (x: Levy): Levy[] => (land.length ? land.map((a) => ({ ...x, area: { name: a.name, suburbs: a.suburbs, ...(a.part ? { part: true as const } : {}) } })) : [x]);
     if (!d) return placed(l);
-    const now = { ...l, ...((d.edit?.value && levyOf(d.edit.value)) || {}), clause: d.edit?.clause ?? l.clause, flags: [], reviewed: who(d) };
+    const now: Levy = { ...l, ...((d.edit?.value && levyOf(d.edit.value)) || {}), clause: d.edit?.clause ?? l.clause, flags: [], reviewed: who(d) };
     Object.assign(items.at(-1)!, { value: levySaid(now), raw: levyRaw(now), clause: now.clause });
-    return placed(now);
+    const rows = placed(now);
+    if (d.action === "edit") for (const x of rows) edited.add(x);
+    return rows;
   });
 
   let majorRoads = found.majorRoads;
@@ -316,13 +333,36 @@ export function workOut(i: DraftInput): Worked {
     const uses = c.uses.filter((u) => !covered.get(c)?.has(u));
     return uses.length ? [{ ...c, uses }] : [];
   });
+  /** Worth knowing, never in the way (owner, 29 Dec 2026). */
+  const notes: string[] = [...(i.planNotes ?? [])];
+  // With areas set, a charge on no area's land would be added to every area's: it's placed by its plan, or left out and said so.
+  const unlisted: string[] = [];
+  if (contributionsAreas(i.areas).length)
+    for (const l of levies.splice(0)) {
+      const land = l.area ? [] : contributionsAreas(i.areas).filter((a) => a.contributions.includes(docOf.get(l.instrument)?.id ?? ""));
+      if (l.area) levies.push(l);
+      else if (land.length) levies.push(...land.map((a) => ({ ...l, area: { name: a.name, suburbs: a.suburbs, ...(a.part ? { part: true as const } : {}) } })));
+      else if (!unlisted.includes(l.instrument)) unlisted.push(l.instrument);
+    }
+  // A plan's rates by size and place are alternatives: one row for each plan and area, never a sum.
+  const sets = new Map<string, Levy[]>();
+  for (const l of levies) sets.set(JSON.stringify([l.area?.name ?? null, l.instrument]), [...(sets.get(JSON.stringify([l.area?.name ?? null, l.instrument])) ?? []), l]);
+  let charges = [...sets.values()].flatMap((list) => chargeOf(list, i.planFacts?.[docOf.get(list[0].instrument)?.id ?? ""]?.cap, edited));
+  const dearness = (l: Levy) => l.amount ?? l.bands!.at(-1)!.percent;
+  const unplaced = charges.filter((l) => !l.area);
+  if (new Set(unplaced.map((l) => l.instrument)).size > 1) {
+    // Nothing says which plan's land is which, so the dearest is used and said to be.
+    const top = unplaced.filter((l) => unplaced.every((x) => x.amount === null) || l.amount !== null).reduce((a, b) => (dearness(b) > dearness(a) ? b : a));
+    charges = [...charges.filter((l) => !unplaced.includes(l)), { ...top, reviewed: undefined, flags: ["Several plans"], applies: `${top.applies}${top.applies && !/\.$/.test(top.applies) ? ". " : " "}The dearest of the plans for the same land: ${[...new Set(unplaced.map((l) => l.instrument))].join("; ")}.`.trim() }];
+    notes.push(`More than one contributions plan is in use for the same land, so the dearest is charged, unconfirmed: ${[...new Set(unplaced.map((l) => l.instrument))].join("; ")}. Set each one's suburbs in Areas to tell them apart.`);
+  }
   const id = i.base?.id ?? packIdFor(i.council, area);
-  const draft = assembleDraft({ rules: [...standIn.values(), ...extra], none, permissions, levies, majorRoads }, { id, name: i.base?.name ?? [i.council, area].filter(Boolean).join(", "), lep: i.lep ?? "", zone: i.zone, today: i.today, hpc: i.hpc });
+  const draft = assembleDraft({ rules: [...standIn.values(), ...extra], none, permissions, levies: charges, majorRoads }, { id, name: i.base?.name ?? [i.council, area].filter(Boolean).join(", "), lep: i.lep ?? "", zone: i.zone, today: i.today, hpc: i.hpc });
   let pack: RulePack;
   let changes: Change[] | null = null;
   let unchanged = 0;
   if (i.base) {
-    const u = updatedPack({ base: i.base, today: i.today, pairs, draft, standIn, removed, kept: keptBase, permissionsRead: permissions.length > 0, leviesRead: levies.length > 0, roadsRead: !!majorRoads });
+    const u = updatedPack({ base: i.base, today: i.today, pairs, draft, standIn, removed, kept: keptBase, permissionsRead: permissions.length > 0, leviesRead: charges.length > 0, roadsRead: !!majorRoads });
     pack = u.pack;
     changes = [
       ...[...pairs.values()].filter((p) => !p.same).map((p: Pair): Change => ({ kind: "changed", what: p.base.rule.label, was: ruleText(p.base.rule), now: said(p.candidate.value, p.base.rule.unit), remark: p.remark })),
@@ -339,14 +379,14 @@ export function workOut(i: DraftInput): Worked {
   const closed = new Set(i.gapsClosed ?? []);
   const baseGaps = (i.base?.gaps ?? []).map((text) => ({ text, closed: closed.has(text) }));
   pack.gaps = [...new Set([...pack.gaps.filter((g) => !i.base || !closed.has(g)), ...(i.replacing ?? []).map((r) => `Being replaced: ${r}`)])];
-  const held = i.documents.filter((d) => d.type === "contributions").map((d) => d.title);
-  const others = otherPlans({ missing: i.missingPlans ?? [], settled: i.settledPlans ?? [], base: i.base?.otherPlans ?? [], held });
+  const others = otherPlans(i.plans ?? [], i.base?.otherPlans ?? []);
   pack = withOtherPlans(pack, others.kept);
 
   /* What stands in the way */
+  // Only what would make the pack wrong (owner, 29 Dec 2026). Everything else is a note, or a question on the sites it matters to.
   const problems: string[] = [];
   // An update can also only correct a plan's land: every rule is carried over, so nothing has to be read.
-  const any = reads.length > 0 || (!!i.base && !!i.settledPlans?.length);
+  const any = reads.length > 0 || (!!i.base && !!i.plans?.some((p) => p.by === "person"));
   if (!i.lep) problems.push("Look up an address in the council, so the LEP's name is known exactly as the Planning Portal gives it.");
   const pairsOf = rules.flatMap((a, n) => rules.slice(n + 1).filter((b) => clashes(a, b) && !a.condition && !b.condition).map((b) => [a, b] as const));
   for (const [a, b] of pairsOf) problems.push(`Two answers are kept for ${slotOf(a.slot)!.label.toLowerCase()} (${said(a.value, slotOf(a.slot)!.unit)}, ${a.instrument} ${a.clause}; ${said(b.value, slotOf(b.slot)!.unit)}, ${b.instrument} ${b.clause}): reject one, or edit which uses each is for.`);
@@ -357,32 +397,34 @@ export function workOut(i: DraftInput): Worked {
   if (i.areaMethod === "clause_map" && !area) problems.push("Name the Clause Application Map area this draft is for.");
   problems.push(...(i.areaNotes ?? []));
   const plans = contributionsAreas(i.areas);
-  problems.push(...areaOverlaps(i.areas));
-  for (const o of others.open) problems.push(`${o.title} is needed but not uploaded: upload it, or say in Areas which land it's for.`);
+  notes.push(...areaOverlaps(i.areas));
+  for (const o of others.kept.filter((x) => x.missing)) notes.push(`${o.title} isn't uploaded. Sites in ${o.suburbs.length > 6 ? `${o.suburbs.length} suburbs` : o.suburbs.join(", ")} are asked which plan applies, and stay Marginal at best until someone answers.`);
+  for (const p of (i.plans ?? []).filter((x) => x.role === "other" && !x.suburbs.length)) notes.push(`${p.title}: which suburbs it's for isn't known, so no site is asked about it. List them in Areas.`);
   for (const a of plans) {
-    if (!a.contributions.some((c) => i.documents.some((d) => d.id === c))) problems.push(`Choose the contributions plan for ${a.name}.`);
-    else if (!i.addresses.some((t) => areasIn([a], t.suburb).length)) problems.push(`No test address yet in ${a.name} (contributions).`);
+    if (!i.addresses.some((t) => areasIn([a], t.suburb).length)) notes.push(`No test address in ${a.name} (contributions). Optional.`);
   }
-  const lands = new Map<string, Levy[]>();
-  for (const l of levies) lands.set(l.area?.name ?? "", [...(lands.get(l.area?.name ?? "") ?? []), l]);
-  for (const [name, list] of lands) {
-    const from = [...new Set(list.map((l) => l.instrument))];
-    if (plans.length && !name) problems.push(`Say which contributions area ${from.join(" and ")} ${from.length > 1 ? "are" : "is"} for.`);
-    else if (from.length > 1) problems.push(`${from.length} contributions plans are kept for ${name || "the same land"} (${from.join("; ")}): reject what doesn't apply to two dwellings${name ? "" : ", or set the contributions areas"}.`);
+  for (const p of (i.plans ?? []).filter((x) => x.role === "used" && x.documentId && reads.some((r) => r.document_id === x.documentId))) {
+    const placed = levies.some((l) => docOf.get(l.instrument)?.id === p.documentId);
+    if (!placed && !unlisted.includes(p.title)) notes.push(`${p.title}: no contribution was found in the pages read, so it adds nothing to these rules.`);
   }
+  for (const t of unlisted) notes.push(`${t} doesn't say which land it's for, so its contribution isn't in these rules. Set its area in Areas to add it.`);
   const inZone = i.addresses.filter((a) => a.lep !== null && a.lep === i.lep);
   if (i.lep && !inZone.some((a) => !area || a.localProvisions === area)) problems.push(area ? `Look up at least one address in ${area}.` : "Look up at least one address in this council.");
   for (const [map, label, has] of [["fsr", "FSR Map", (a: TestAddress) => a.fsr], ["lot_size", "Lot Size Map", (a: TestAddress) => a.lotSize]] as const) {
     const wanted = [...new Set(rules.flatMap((c) => (c.areas?.map === map ? c.areas.names : [])))];
     const unseen = wanted.filter((n) => !inZone.some((a) => has(a).some((x) => x.toLowerCase() === n.toLowerCase())));
-    if (unseen.length) problems.push(`No test address yet in ${unseen.join(", ")} (${label}).`);
+    if (unseen.length) notes.push(`No test address in ${unseen.join(", ")} (${label}). Optional: one address in the council is enough.`);
   }
   if (any && i.lep) problems.push(...packIssues(pack, [...new Set([...i.packIds, pack.id])]).map((m) => `The pack isn't valid: ${m.replace(`${pack.id}: `, "")}`));
 
   const at = (state: ItemState) => items.filter((x) => x.state === state);
   const open = at("open").filter((x) => x.kind !== "base");
-  const counts = { byChecks: at("auto").length, byYou: at("reviewed").filter((x) => !["gap", "dismiss", "none"].includes(x.decision!.action) || x.kind !== "gap").length, leftOut: at("left_out").length, openTested: open.filter((x) => x.tested).length, openInfo: open.filter((x) => !x.tested).length, baseOpen: at("open").length - open.length };
-  return { items, changes, unchanged, carried, pack: any ? pack : null, problems, others, baseGaps, counts, ready: any && !at("open").length && !problems.length && pack.rules.length > 0 };
+  // An exception on a rule sites are tested on, or on permissibility. Anything else open is published as VERIFY, or as a gap.
+  const blocking = at("open").filter((x) => x.kind === "permission" || (x.kind === "gap" && x.group === "Permissibility") || (x.kind === "rule" && x.tested) || (x.kind === "base" && x.tested)).length;
+  const waiting = at("open").length - blocking;
+  if (waiting) notes.push(`${waiting} open ${waiting === 1 ? "exception isn't" : "exceptions aren't"} tested on sites. ${waiting === 1 ? "It's" : "They're"} published as unconfirmed, or as a gap, until reviewed.`);
+  const counts = { byChecks: at("auto").length, byYou: at("reviewed").filter((x) => !["gap", "dismiss", "none"].includes(x.decision!.action) || x.kind !== "gap").length, leftOut: at("left_out").length, openTested: open.filter((x) => x.tested).length, openInfo: open.filter((x) => !x.tested).length, baseOpen: at("open").length - open.length, blocking };
+  return { items, changes, unchanged, carried, pack: any ? pack : null, problems, notes, others, baseGaps, counts, ready: any && !blocking && !problems.length && pack.rules.length > 0 };
 }
 
 /** "Northern Beaches", "Area 2" → "NORTHERN-BEACHES-AREA-2". */

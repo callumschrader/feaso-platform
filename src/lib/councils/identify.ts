@@ -5,6 +5,7 @@
  *
  * A scanned cover has no text, so the file's name is used and `from` says so.
  */
+import type { PlanFacts } from "./plans.ts";
 import type { DocType } from "./slots.ts";
 import type { PageTexts } from "./text.ts";
 
@@ -23,7 +24,7 @@ export type Identity = {
   place: Said | null;
 };
 /** Kept with the document: what was found, and the pages a person chose instead of the suggested ones. */
-export type DocumentFound = Partial<Omit<Identity, "type" | "title" | "version">> & { chosen?: number[] };
+export type DocumentFound = Partial<Omit<Identity, "type" | "title" | "version">> & { chosen?: number[]; /** What a contributions plan says about itself; read once from its text (free). */ plan?: PlanFacts };
 
 export const TYPE_LABELS: Record<DocType, string> = { lep: "LEP", dcp: "DCP", contributions: "Contributions plan", spec: "Technical specification" };
 
@@ -43,7 +44,7 @@ const CORE: Record<DocType, RegExp> = {
 const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
 const DATE = `(?:\\d{1,2} )?${MONTH} \\d{4}`;
 const STOP = new RegExp(`\\b(?:D\\d{6,}|adopted|effective|effected|final|draft|prepared|version|website|page|amended|incorporating|as in force|current|${DATE})\\b|[(|]|https?:|www\\.`, "i");
-const flat = (t: string | undefined) => (t ?? "").replace(/[\u00ad\ufffe]/g, "-").replace(/\s+/g, " ").trim();
+export const flat = (t: string | undefined) => (t ?? "").replace(/[\u00ad\ufffe]/g, "-").replace(/\s+/g, " ").trim();
 export const tidyName = (name: string): string => name.replace(/\.pdf$/i, "").replace(/%20|[_+]+/g, " ").replace(/\s*\(\d+\)$/, "").replace(/-(?=[A-Za-z])|(?<=[A-Za-z,\d])-(?=\D)|(?<=[A-Za-z,])-(?=\d)/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
 
 function kindOf(text: string): { type: DocType; at: number; said: string } | null {
@@ -126,15 +127,17 @@ export function identify(texts: PageTexts, fileName: string): Identity {
 /* ------------------------------------------------------------------ */
 
 const COMMON = /\b(?:the|of|and|for|city|council|shire|former|development|local|infrastructure|contributions?|plan|section|sect|s|amendment|no|incorporating|amendments|draft|nsw|\d{1,2})\b/g;
-const section = (s: string) => (/(?<!\d)(?:94a|7\.12)\b/i.test(s) ? "12" : /(?<!\d)(?:94|7\.11)\b/i.test(s) ? "11" : null);
-const words = (s: string) => new Set(s.toLowerCase().replace(/7\.1[12]|\b94a?\b/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\bs\b/g, " ").replace(COMMON, " ").replace(/\b(?:19|20)\d\d\b/g, " ").split(/\s+/).filter(Boolean));
+/** "11": s7.11 (once s94), a rate for each dwelling. "12": s7.12 (once s94A), a levy on cost. */
+export const planSection = (s: string): "11" | "12" | null => (/(?<!\d)(?:94a|7\.12)\b/i.test(s) ? "12" : /(?<!\d)(?:94|7\.11)\b/i.test(s) ? "11" : null);
+/** What's left of a title once every word any plan could have is out: its place. */
+export const placeWords = (s: string): Set<string> => new Set(s.toLowerCase().replace(/7\.1[12]|\b94a?\b/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\bs\b/g, " ").replace(COMMON, " ").replace(/\b(?:19|20)\d\d\b/g, " ").split(/\s+/).filter(Boolean));
 const years = (s: string) => (s.match(/\b(?:19|20)\d\d\b/g) ?? []).slice(0, 1);
 
 /** Whether two titles are the same plan, however each source words it: same year, same section, and a place in common. */
 export function samePlan(a: string, b: string): boolean {
-  const [ya, yb, sa, sb] = [years(a)[0], years(b)[0], section(a), section(b)];
+  const [ya, yb, sa, sb] = [years(a)[0], years(b)[0], planSection(a), planSection(b)];
   if ((ya && yb && ya !== yb) || (sa && sb && sa !== sb)) return false;
-  const [x, y] = [words(a), words(b)];
+  const [x, y] = [placeWords(a), placeWords(b)];
   if (!x.size || !y.size) return ya !== undefined && ya === yb;
   return [...x].filter((w) => y.has(w)).length / Math.min(x.size, y.size) >= 0.5;
 }
