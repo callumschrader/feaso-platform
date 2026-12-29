@@ -12,7 +12,7 @@
  * `archived` is what was open, and the figures, when the site was set to Not
  * proceeding: `sinceArchived` says what has changed since.
  */
-import { packExpired, sydneyDay } from "../rules/label.ts";
+import { leviesExpired, packExpired, sydneyDay } from "../rules/label.ts";
 import type { RulePack } from "../rules/types.ts";
 import { packsOf } from "../rules/versions.ts";
 import { buildEngineRequest } from "./engine-request.ts";
@@ -30,7 +30,7 @@ import type { SiteBundle } from "./types.ts";
  * needed: the list shows "—" for older blocks, and each site saves a fresh one
  * when it's next opened or saved (`recalc:results -- --list-only` is optional).
  */
-export const LIST_VERSION = 8;
+export const LIST_VERSION = 9;
 
 export type ArchivedSnapshot = {
   at: string;
@@ -90,7 +90,7 @@ const IGNORED = ["org_id", "created_by", "name", "status", "gate_waivers", "not_
 
 /** The rule packs a block depends on: its council's and the state's; every pack when no council pack covers the site yet. */
 function packsKey(packs: readonly RulePack[], packId: string | null, today: string): string[] {
-  return packs.filter((p) => p.kind === "state" || packId === null || p.id === packId).map((p) => `${p.id}:${p.version}:${packExpired(p, today)}`);
+  return packs.filter((p) => p.kind === "state" || packId === null || p.id === packId).map((p) => `${p.id}:${p.version}:${packExpired(p, today)}${leviesExpired(p) ? ":levies" : ""}`);
 }
 
 const staleAppraisal = (b: BasisBundle, today: string): boolean => {

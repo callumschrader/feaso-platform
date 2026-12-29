@@ -6,7 +6,7 @@ import { claudeConfigured, serverDocumentClaude } from "@/lib/research/client.se
 import { applyReview, deleteDocument, executeRead, finishUpload, openDocument, startRead, startUpload, undoReview, type UploadStart } from "@/lib/sites/document-run";
 import { applyAppraisal, applyQuote, applyTerms, previewContributions, previewQuote, previewTerms, removeAppraisal, saveContributions, setAsideReading, undoContributions, undoQuote, undoTerms, type MoneyPreview, type TermsPreview } from "@/lib/sites/money-run";
 import { serverFetch } from "@/lib/planning/server-fetch";
-import { previewFloodMap, previewPole, previewProposedLots, previewStreetLots, removeEvidence, saveBydaDone, saveFloodMap, savePole, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
+import { previewFloodMap, previewPlan, previewPole, previewProposedLots, previewStreetLots, removeEvidence, saveBydaDone, saveFloodMap, savePlan, savePole, saveProposedLots, saveStreetLots, surveyStreetLots, type EvidencePreview } from "@/lib/sites/evidence-run";
 import { openPack, saveOffer, savePack } from "@/lib/sites/offer-run";
 import type { SaveResult } from "@/lib/sites/save";
 import type { StreetLots } from "@/lib/sites/site-evidence";
@@ -209,4 +209,16 @@ export async function savePoleAction(siteId: string, token: string, request: unk
 export async function bydaDoneAction(siteId: string, token: string): Promise<SaveResult> {
   const { actor, db } = await context();
   return saveBydaDone(db, actor, str(siteId), str(token));
+}
+
+/* ---------------- Which contributions plan applies (D5d) ---------------- */
+
+export async function previewPlanAction(siteId: string, token: string, request: unknown): Promise<EvidencePreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewPlan(db, actor, str(siteId), str(token), request);
+}
+
+export async function savePlanAction(siteId: string, token: string, request: unknown): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return savePlan(db, actor, str(siteId), str(token), request);
 }

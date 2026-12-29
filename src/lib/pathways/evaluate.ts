@@ -15,12 +15,13 @@ import { compStats } from "../engine/core/comps.ts";
 import { costs } from "../engine/core/costs.ts";
 import { residualLandValue } from "../engine/core/solvers.ts";
 import type { CoreInputs } from "../engine/core/types.ts";
-import { packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
+import { chargedPack, leviedOn, type Charged } from "../rules/contributions.ts";
+import { leviesExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { majorRoadAt, type MajorRoad } from "../rules/major-roads.ts";
 import { packById } from "../rules/packs.ts";
 import { routeRules, ruleApplies } from "../rules/resolve.ts";
 import type { EnvelopeRole, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
-import { levyOn, levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts";
+import { levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts";
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { chapterExclusions, chapterTest, onLand, permissionOf, type PermissionAnswer } from "./permission.ts";
 import { baseText, scaledPrice, type PriceBase } from "./price.ts";
@@ -361,13 +362,21 @@ export const levyCost = (core: CoreInputs): number => costs(core, 0, 0).buildNet
  * Contributions: the fixed amounts for one additional dwelling, plus any levy
  * on the building cost. Without a cost, the fixed amounts only.
  */
-export function contributionsOf(pack: RulePack, cost: number | null = null): { total: number; fixed: number; levy: { percent: number; amount: number; cost: number } | null; confirmed: boolean } {
-  const priced = pack.contributions.filter((c) => c.perAdditionalDwelling !== null);
-  const bands = pack.contributions.find((c) => c.percentOfCost)?.percentOfCost;
-  const levy = bands && cost !== null ? { ...levyOn(bands, cost), cost } : null;
-  const fixed = sum(priced.map((c) => c.perAdditionalDwelling!));
-  const used = pack.contributions.filter((c) => c.perAdditionalDwelling !== null || c.percentOfCost);
-  return { total: fixed + (levy?.amount ?? 0), fixed, levy, confirmed: used.length > 0 && used.every((c) => c.status === "Confirmed") };
+export function contributionsOf(pack: RulePack, cost: number | null = null, extra = 1): { total: number; fixed: number; levy: { percent: number; amount: number; cost: number } | null; confirmed: boolean } {
+  const { rows, dearerOf, total, fixed, levy } = leviedOn(pack, cost, extra);
+  const used = rows.filter((c) => c.perAdditionalDwelling !== null || c.percentOfCost);
+  return { total, fixed, levy, confirmed: used.length > 0 && !dearerOf.length && !leviesExpired(pack) && used.every((c) => c.status === "Confirmed") };
+}
+
+/** The contributions in words, for the evaluation's assumptions. */
+function contributionsText(pack: RulePack, charged: Charged | undefined): string {
+  if (charged?.elsewhere) return "The council's own contributions are left out: this land is under a plan these rules don't hold, so its amount isn't known. Enter it by hand.";
+  const c = contributionsOf(pack);
+  const { dearerOf } = leviedOn(pack, null);
+  if (dearerOf.length) return `Contributions: the dearer of ${dearerOf.join(" and ")}, until someone checks which applies (unconfirmed).`;
+  const levy = pack.contributions.find((x) => x.percentOfCost)?.percentOfCost;
+  const plan = charged?.areas.length === 1 ? ` (${charged.areas[0]})` : "";
+  return `Contributions${plan} of $${c.fixed.toLocaleString("en-AU")} for the additional dwelling${levy ? `, plus a levy for every option: ${levyText(levy)}` : ""}${c.confirmed ? "" : " (unconfirmed)"}.${levy ? "" : " None for a single house: its s7.12 levy isn't known."}`;
 }
 
 /**
@@ -462,7 +471,8 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
   const state: OptionState = gate?.result === "fail" ? "not-available" : planning !== "no-go" && gate && (site.lmr === "check" || site.lmr === "unread") ? "not-checked" : planning;
   const variation = (state === "marginal" || state === "not-checked") && tests.some((t) => t.result === "variation");
   const g = p.programme;
-  const c = contributionsOf(pack, money.core && y.gfa.length ? levyCost(builtCore(money.core, y.gfa)) : null);
+  // A single house adds no dwelling, so it pays only a levy on its cost.
+  const c = contributionsOf(pack, money.core && y.gfa.length ? levyCost(builtCore(money.core, y.gfa)) : null, pathway === "kdr" ? 0 : 1);
   const viaSepp = !!perm && answer?.via === "sepp";
   const chapter = p.rules.find((r) => r.chapter);
   const unchecked = site.permission?.confirmed ? [] : viaSepp ? answer!.unchecked : chapter ? chapterExclusions(chapter, site).unchecked : [];
@@ -480,8 +490,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
       approve: (variation ? g?.approveWithVariation : undefined) ?? g?.approve ?? money.core?.mApprove ?? 0,
       subdivision: p.twoStep && pathway === "dual_occ_torrens" ? (g?.subdivision ?? 0) : 0,
     },
-    // A single house adds no dwelling, so it pays only a levy on its cost.
-    contributions: pathway === "kdr" ? (c.levy?.amount ?? 0) : c.total,
+    contributions: c.total,
     ...(c.levy ? { levy: c.levy } : {}),
     checks: [
       ...(p.major ? [p.major.text] : []),
@@ -513,15 +522,13 @@ function basisText(b: PriceBase): string {
 export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: string = sydneyDay(new Date())): PathwayEvaluation {
   const j = site.jurisdiction;
   if (!j.pack) return { state: "no-pack", reason: j.reason };
-  const { pack } = j;
+  const pack = chargedPack(j.pack, site.charged);
   if (!pack.applies!.zones.includes(site.zone)) return { state: "no-pack", reason: `The ${pack.name} rule pack covers ${pack.applies!.zones.join(", ")} only.` };
   const { base } = money;
   const options = OPTIONS.flatMap(([pathway, route]) => evaluateOption(site, pack, pathway, route, money, today) ?? []);
   const ranking = rankOptions(options);
   const best = options.find((o) => o.key === ranking[0]) ?? null;
   const passes = options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
-  const c = contributionsOf(pack);
-  const levy = pack.contributions.find((x) => x.percentOfCost)?.percentOfCost;
   return {
     state: "evaluated",
     options,
@@ -536,7 +543,7 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
     assumptions: [
       "Each option is built to the largest floor area allowed, over two storeys.",
       site.lots ? `Lots of ${n2(site.lots[0])} and ${n2(site.lots[1])} m².` : "Two equal lots.",
-      `Contributions of $${c.fixed.toLocaleString("en-AU")} for the additional dwelling${levy ? `, plus a levy for every option: ${levyText(levy)}` : ""}${c.confirmed ? "" : " (unconfirmed)"}.${levy ? "" : " None for a single house: its s7.12 levy isn't known."}`,
+      contributionsText(pack, site.charged),
       "Wall height, setbacks and parking layout aren't tested.",
     ],
   };

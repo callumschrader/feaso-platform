@@ -251,3 +251,39 @@ it("a corrected title is the source of every rule read from the document", () =>
   expect(new Set(w.items.filter((i) => i.document).map((i) => [i.document, i.documentId].join()))).toEqual(new Set([`Madeup LEP 2021,${LEP.id}`]));
 });
 it("a question about the app's area answer holds the draft", () => expect(workOut(input({ areaNotes: ["Areas, rules: check"] }))).toMatchObject({ ready: false, problems: expect.arrayContaining(["Areas, rules: check"]) }));
+
+describe("publishing needs these settled (D5d)", () => {
+  const missingPlans = [{ title: "Harbour Contributions Plan 2020", why: "found by the search", url: null }];
+  it("a contributions plan needed but not uploaded holds the draft until a person says what it's for", () => {
+    const w = workOut(input({ missingPlans }));
+    expect(w.ready).toBe(false);
+    expect(w.problems.join()).toMatch(/Harbour Contributions Plan 2020 is needed but not uploaded/);
+    const plan = { title: missingPlans[0].title, land: null, suburbs: ["Easton"], url: null, by: ME, at: AT };
+    const kept = workOut(input({ missingPlans, settledPlans: [{ ...plan, none: null }] }));
+    expect(kept).toMatchObject({ ready: true, pack: { otherPlans: [{ title: plan.title }] } });
+    const dropped = workOut(input({ missingPlans, settledPlans: [{ ...plan, suburbs: [], none: "Industrial land" }] }));
+    expect(dropped.ready).toBe(true);
+    expect(dropped.pack).not.toHaveProperty("otherPlans");
+  });
+  it("an update can correct a plan's land with nothing read: every rule is carried over", () => {
+    const base = structuredClone(packById("RANDWICK")!);
+    base.otherPlans = [{ title: "Harbour Contributions Plan 2020", land: null, suburbs: ["Easton"], url: null }];
+    const nothing = { base, reads: [], documents: [], decisions: {} };
+    expect(workOut(input(nothing)).pack).toBeNull();
+    const w = workOut(input({ ...nothing, lep: base.applies!.lep, addresses: input().addresses.map((a) => ({ ...a, lep: base.applies!.lep })), settledPlans: [{ ...base.otherPlans[0], part: true, none: null, by: ME, at: AT }] }));
+    expect(w.problems).toEqual([]);
+    expect(w).toMatchObject({ ready: true, pack: { otherPlans: [{ part: true }] } });
+    // Everything but the plans and what's said about them is the current pack's.
+    const rest = (p: typeof base) => ({ ...p, version: 0, checked: "", gaps: [], contributions: [], otherPlans: [] });
+    expect(rest(w.pack!)).toEqual(rest(base));
+    expect(w.pack!.contributions.map((c) => ({ ...c, note: "" }))).toEqual(base.contributions.map((c) => ({ ...c, note: "" })));
+  });
+  it("an update carries the current pack's gaps, once each, except those answered now", () => {
+    const base = structuredClone(packById("RANDWICK")!);
+    base.gaps = ["Trees", "Side setbacks", "Being replaced: Madeup DCP 2021"];
+    const w = workOut(input({ base, gapsClosed: ["Trees"], replacing: ["Madeup DCP 2021"] }));
+    expect(w.baseGaps.map((g) => g.closed)).toEqual([true, false, false]);
+    expect(w.pack!.gaps).not.toContain("Trees");
+    expect(w.pack!.gaps.filter((g) => g === "Side setbacks" || /Being replaced/.test(g))).toEqual(["Side setbacks", "Being replaced: Madeup DCP 2021"]);
+  });
+});

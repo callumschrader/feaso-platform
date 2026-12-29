@@ -19,6 +19,8 @@ import { levyText, ruleText } from "../rules/value.ts";
 import { areaOverlaps, areasIn, contributionsAreas, ruleAreas, type Area, type AreaMethod } from "./areas.ts";
 import { assembleDraft } from "./assemble.ts";
 import { baseRules, lookedFor, pairUp, updatedPack, type ChangeLine, type Pair } from "./changes.ts";
+import type { Missing } from "./decided.ts";
+import { otherPlans, withOtherPlans, type OtherPlans, type SettledPlan } from "./other-plans.ts";
 import type { Topic, ReadPart } from "./parts.ts";
 import { gapsOf, informationOnly, passes, whyOf, type Gap, type Why } from "./review.ts";
 import { slotOf, USE_LABELS, USES, type DocType, type SlotGroup, type Use } from "./slots.ts";
@@ -51,6 +53,11 @@ export type DraftInput = {
   replacing?: readonly string[];
   /** What a person still has to say about the app's area answers. */
   areaNotes?: readonly string[];
+  /** Contributions plans needed but not uploaded, and what a person said about each (D5d). */
+  missingPlans?: readonly Missing[];
+  settledPlans?: readonly SettledPlan[];
+  /** The current pack's gaps a person says are answered now (D5d). */
+  gapsClosed?: readonly string[];
   /** Display names, by user id. */
   names: ReadonlyMap<string, string>;
   /** Pack ids a route may point at. */
@@ -100,6 +107,10 @@ export type Worked = {
   carried: string[];
   pack: RulePack | null;
   problems: string[];
+  /** Contributions plans this pack won't hold (D5d). */
+  others: OtherPlans;
+  /** The current pack's gaps, carried over unless closed (D5d). */
+  baseGaps: { text: string; closed: boolean }[];
   counts: { byChecks: number; byYou: number; leftOut: number; openTested: number; openInfo: number; baseOpen: number };
   ready: boolean;
 };
@@ -325,11 +336,17 @@ export function workOut(i: DraftInput): Worked {
   } else pack = { ...draft.pack, applies: { lep: i.lep ?? "", ...(area ? { localProvisions: area } : {}), zones: [i.zone] } };
 
   // Shown with the pack, so nobody takes a plan on its way out as settled.
-  pack.gaps = [...pack.gaps, ...(i.replacing ?? []).map((r) => `Being replaced: ${r}`)];
+  const closed = new Set(i.gapsClosed ?? []);
+  const baseGaps = (i.base?.gaps ?? []).map((text) => ({ text, closed: closed.has(text) }));
+  pack.gaps = [...new Set([...pack.gaps.filter((g) => !i.base || !closed.has(g)), ...(i.replacing ?? []).map((r) => `Being replaced: ${r}`)])];
+  const held = i.documents.filter((d) => d.type === "contributions").map((d) => d.title);
+  const others = otherPlans({ missing: i.missingPlans ?? [], settled: i.settledPlans ?? [], base: i.base?.otherPlans ?? [], held });
+  pack = withOtherPlans(pack, others.kept);
 
   /* What stands in the way */
   const problems: string[] = [];
-  const any = reads.length > 0;
+  // An update can also only correct a plan's land: every rule is carried over, so nothing has to be read.
+  const any = reads.length > 0 || (!!i.base && !!i.settledPlans?.length);
   if (!i.lep) problems.push("Look up an address in the council, so the LEP's name is known exactly as the Planning Portal gives it.");
   const pairsOf = rules.flatMap((a, n) => rules.slice(n + 1).filter((b) => clashes(a, b) && !a.condition && !b.condition).map((b) => [a, b] as const));
   for (const [a, b] of pairsOf) problems.push(`Two answers are kept for ${slotOf(a.slot)!.label.toLowerCase()} (${said(a.value, slotOf(a.slot)!.unit)}, ${a.instrument} ${a.clause}; ${said(b.value, slotOf(b.slot)!.unit)}, ${b.instrument} ${b.clause}): reject one, or edit which uses each is for.`);
@@ -341,6 +358,7 @@ export function workOut(i: DraftInput): Worked {
   problems.push(...(i.areaNotes ?? []));
   const plans = contributionsAreas(i.areas);
   problems.push(...areaOverlaps(i.areas));
+  for (const o of others.open) problems.push(`${o.title} is needed but not uploaded: upload it, or say in Areas which land it's for.`);
   for (const a of plans) {
     if (!a.contributions.some((c) => i.documents.some((d) => d.id === c))) problems.push(`Choose the contributions plan for ${a.name}.`);
     else if (!i.addresses.some((t) => areasIn([a], t.suburb).length)) problems.push(`No test address yet in ${a.name} (contributions).`);
@@ -364,7 +382,7 @@ export function workOut(i: DraftInput): Worked {
   const at = (state: ItemState) => items.filter((x) => x.state === state);
   const open = at("open").filter((x) => x.kind !== "base");
   const counts = { byChecks: at("auto").length, byYou: at("reviewed").filter((x) => !["gap", "dismiss", "none"].includes(x.decision!.action) || x.kind !== "gap").length, leftOut: at("left_out").length, openTested: open.filter((x) => x.tested).length, openInfo: open.filter((x) => !x.tested).length, baseOpen: at("open").length - open.length };
-  return { items, changes, unchanged, carried, pack: any ? pack : null, problems, counts, ready: any && !at("open").length && !problems.length && pack.rules.length > 0 };
+  return { items, changes, unchanged, carried, pack: any ? pack : null, problems, others, baseGaps, counts, ready: any && !at("open").length && !problems.length && pack.rules.length > 0 };
 }
 
 /** "Northern Beaches", "Area 2" → "NORTHERN-BEACHES-AREA-2". */

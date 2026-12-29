@@ -1,19 +1,20 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { SourceLink } from "@/components/source-link";
 import { buttonClass, Notice } from "@/components/ui";
 import { contributionsAreas, ruleAreas, type Area, type AreaMethod } from "@/lib/councils/areas";
 import type { AreaAnswer, AreaDecisions } from "@/lib/councils/decided";
+import type { OtherPlans as Others } from "@/lib/councils/other-plans";
 import { confirmAreasAction, resetAreasAction, saveAreasAction } from "../actions";
 import { AreaFields } from "../area-fields";
 import { useAction } from "../use-action";
 import { ContributionsAreas } from "./contributions-areas";
+import { OtherPlans } from "./other-plans";
 
 const BY: Record<AreaAnswer["by"], string> = { app: "Decided by the app", person: "Set by a person", pack: "From the current pack" };
 
 /** What the app decided about areas, with its evidence. A person changes it only where it's wrong. */
-export function Areas({ draftId, isUpdate, decided, plans }: { draftId: string; isUpdate: boolean; decided: AreaDecisions; plans: { id: string; title: string }[] }) {
+export function Areas({ draftId, isUpdate, decided, others, plans }: { draftId: string; isUpdate: boolean; decided: AreaDecisions; others: Others; plans: { id: string; title: string }[] }) {
   const land = contributionsAreas(decided.areas);
   return (
     <div className="space-y-4">
@@ -23,20 +24,7 @@ export function Areas({ draftId, isUpdate, decided, plans }: { draftId: string; 
       <Answer draftId={draftId} part="contributions" question="Which contributions plan applies where?" a={decided.contributions}>
         <ContributionsAreas key={JSON.stringify(land)} draftId={draftId} areas={land} plans={plans} />
       </Answer>
-      {decided.contributions.missing.length > 0 && (
-        <div data-testid="missing-plans">
-          <Notice tone="error">
-            <p className="font-semibold">Needed, but not uploaded</p>
-            <ul className="space-y-1">
-              {decided.contributions.missing.map((m) => (
-                <li key={m.title}>
-                  {m.title} <span className="text-olive/80">({m.why})</span> <SourceLink url={m.url} label="Download" />
-                </li>
-              ))}
-            </ul>
-          </Notice>
-        </div>
-      )}
+      <OtherPlans draftId={draftId} {...others} />
     </div>
   );
 }

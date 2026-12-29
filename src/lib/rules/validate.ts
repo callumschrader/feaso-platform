@@ -125,6 +125,15 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     const b = c.percentOfCost;
     if (b && (c.perAdditionalDwelling !== null || !b.length || b.some((x, i) => !isNum(x.percent) || x.percent > 100 || (x.upTo === undefined) !== (i === b.length - 1) || (i > 0 && x.upTo !== undefined && x.upTo <= b[i - 1].upTo!)))) bad(`${c.id}: a levy needs rates by cost, in order, the last one open, and no amount per dwelling`);
   }
+  const others = p.otherPlans ?? [];
+  for (const o of others) {
+    if (!isText(o.title) || !Array.isArray(o.suburbs) || !o.suburbs.length || !o.suburbs.every(isText)) bad(`${isText(o.title) ? o.title : "another plan"}: a plan the pack doesn't hold needs its name and suburbs`);
+    if (o.part !== undefined && typeof o.part !== "boolean") bad(`${o.title}: "only part" is yes or no`);
+    if (o.zones && (!o.zones.length || !o.zones.every(isText))) bad(`${o.title}: zones can't be empty`);
+    if (o.url !== null && !/^https?:\/\//i.test(o.url)) bad(`${o.title}: its link must start with https://`);
+  }
+  if (new Set(others.map((o) => o.title)).size !== others.length) bad("a plan the pack doesn't hold is listed twice");
+  if (p.newer) bad("newer documents are kept apart from the pack");
   if (p.majorRoads && (!(p.majorRoads.setback > 0) || !isText(p.majorRoads.clause) || !p.majorRoads.roads.length || new Set(p.majorRoads.roads.map((r) => roadKey(r.name))).size !== p.majorRoads.roads.length)) bad("major roads need a setback, a clause and each road once");
   for (const c of p.priorChecks ?? []) {
     if (!isText(c.item) || !isText(c.answeredBy)) bad("a check before an offer needs what answers it");

@@ -162,6 +162,12 @@ export type LevyBand = { upTo?: number; percent: number };
 export type ContributionArea = { name: string; suburbs: string[]; part?: true };
 export type Contribution = { /** Only for a site in this area. */ area?: ContributionArea;  id: string; label: string; perAdditionalDwelling: number | null; percentOfCost?: LevyBand[]; status: RuleStatus; checked: string; note: string };
 
+/** A contributions plan this pack doesn't hold, and the land it's for (D5d): a site there pays under that plan instead. `zones`: only land in these, where the plan says so. */
+export type OtherPlan = { title: string; land: string | null; suburbs: string[]; /** True: only part of these suburbs, so a person checks its map. False: all of them. Missing: nobody said, so it's asked too. */ part?: boolean; zones?: string[]; url: string | null };
+
+/** A document newer than the ones the pack was read from, found by "Check for updates" (D5d). */
+export type NewerDocument = { kind: "lep" | "dcp" | "contributions"; title: string; date: string | null; url: string | null; note: string | null };
+
 /** Streets a DCP gives a deeper front setback; `section` is the stretch it applies to, to confirm by hand. */
 export type MajorRoads = { setback: number; clause: string; roads: { name: string; section?: string }[] };
 
@@ -172,7 +178,7 @@ export type RulePack = {
   name: string;
   /** The day the pack was last checked (YYYY-MM-DD). */
   checked: string;
-  /** From this day its values show Unconfirmed until it's checked again (YYYY-MM-DD). */
+  /** A state pack's values show Unconfirmed from this day. A council pack is due for "Check for updates" then, and nothing else changes (D5d). */
   recheckBy: string | null;
   recheckNote?: string;
   /** Council packs: which LEP, and which Clause Application area, they cover. */
@@ -186,6 +192,9 @@ export type RulePack = {
   rules: Rule[];
   pathways: Partial<Record<PathwayId, Pathway>>;
   contributions: Contribution[];
+  otherPlans?: OtherPlan[];
+  /** Added when the pack is read, never stored with it: see pack-checks.ts. */
+  newer?: NewerDocument[];
   majorRoads?: MajorRoads;
   /** DCP chapters and plans the pack already holds, so research doesn't look for them. */
   covered?: string[];

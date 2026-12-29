@@ -71,7 +71,8 @@ describe("which contributions plan applies where?", () => {
     const finder: FinderResult = { documents: [{ need: "contributions", title: "Port Madeup s7.11 Contributions Plan 2016", sections: null, url: "https://x.gov.au/a.pdf", sourceUrl: null, date: null, note: null }, { need: "contributions", title: "Oldtown Section 94A Contributions Plan 2008", sections: null, url: "https://x.gov.au/b.pdf", sourceUrl: null, date: null, note: null }], replacing: [], missing: [] };
     const r = two(E, { ...W, otherPlans: [{ title: "Hill and Dale Contributions Plan 2020", land: "the Hill and Dale precincts" }] }, { finder });
     expect(r.contributions.missing).toMatchObject([{ title: "Oldtown Section 94A Contributions Plan 2008", url: "https://x.gov.au/b.pdf" }, { title: "Hill and Dale Contributions Plan 2020", why: expect.stringMatching(/precincts/), url: null }]);
-    expect(r.contributions.doubts.join()).toMatch(/aren't uploaded/);
+    // Each is settled by itself in Areas (D5d), so it isn't also a doubt about the areas.
+    expect(r.contributions.doubts.join()).not.toMatch(/uploaded/);
     // A person may know better: their answer clears the question, and the flag stays in sight.
     const done = two(E, W, { finder, decided: { suburbs, contributions: "person" }, areas: [{ name: "East", suburbs: ["Easton"], contributions: ["e"] }] });
     expect(done).toMatchObject({ areas: [{ name: "East" }], contributions: { by: "person", doubts: [] } });

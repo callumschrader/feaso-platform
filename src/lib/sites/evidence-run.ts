@@ -21,7 +21,9 @@ import { versionToken } from "./edit.ts";
 import { readFacts, writeFacts, type FactKey } from "./facts.ts";
 import { loadSiteBundle } from "./load.ts";
 import { storedAnalysis } from "./planning-view.ts";
-import { pathwayEvaluation } from "./pathways.ts";
+import { contributionFlags } from "./contributions.ts";
+import { planAnswer } from "./contributions-plan.ts";
+import { contributionsPlanOf, pathwayEvaluation } from "./pathways.ts";
 import { CONFLICT, guardedUpdate, loadForEdit, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
 import {
   parseFlood,
@@ -243,5 +245,35 @@ export function saveBydaDone(db: SupabaseClient, actor: Actor, siteId: string, t
     if (!f.ok) return f;
     const p = checked(planBydaDone(f.bundle, sydneyDay(now)));
     return p.ok ? write(db, f.bundle, p.patch, now) : p;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Which of the council's contributions plans applies (D5d)              */
+/* ------------------------------------------------------------------ */
+
+const answered = (bundle: SiteBundle, raw: unknown, actor: Actor, now: Date) => {
+  const p = planAnswer(bundle, contributionsPlanOf(bundle), raw, { userId: actor.userId, at: now.toISOString(), today: sydneyDay(now) });
+  return p.ok ? p : fail(p.errors.join(". "), p.errors);
+};
+
+export function previewPlan(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<EvidencePreview | Fail> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const p = answered(f.bundle, raw, actor, now);
+    if (!p.ok) return p;
+    const notes = contributionFlags(p.bundle).filter((x) => x.kind === "plan").map((x) => x.text);
+    return { ok: true as const, before: evidenceFigures(f.bundle, now), after: evidenceFigures(p.bundle, now), notes };
+  });
+}
+
+/** Saves the answer only: the contributions list, and so the feasibility, changes when a person saves the list. */
+export function savePlan(db: SupabaseClient, actor: Actor, siteId: string, token: string, raw: unknown, now = new Date()): Promise<SaveResult> {
+  return runSave(async () => {
+    const f = await fresh(db, actor, siteId, token);
+    if (!f.ok) return f;
+    const p = answered(f.bundle, raw, actor, now);
+    return p.ok ? write(db, f.bundle, { facts: p.bundle.site.facts }, now) : p;
   });
 }

@@ -35,9 +35,10 @@ import { readCertificate, readFacts, unconfirmedFacts } from "./facts.ts";
 import { FIELD_META_KEYS, readFieldMeta, type FieldMetaKey } from "./field-meta.ts";
 import { stillToResolve } from "./flags.ts";
 import { allowanceText, money } from "./format.ts";
-import { levyDrift, openMeasures, packNoMinimum, packOffers, pathwayAssessment, pathwayEvaluation, permissibilityOf } from "./pathways.ts";
+import { contributionsPlanOf, levyDrift, openMeasures, packNoMinimum, packOffers, pathwayAssessment, pathwayEvaluation, permissibilityOf } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
+import { packChanges } from "./proposals.ts";
 import { readResearchRun } from "./research-run-view.ts";
 import type { StoredResults } from "./results.ts";
 import { latestRuns } from "./documents-view.ts";
@@ -95,6 +96,8 @@ export const STALE_APPRAISAL_ITEM = "flags:appraisal:stale";
 export const DOCUMENTS_FIELD = "documents";
 /** Prior to offer rows (C2a): no Full feasibility step. */
 export const CONTRIBUTIONS_FIELD = "contributions";
+/** Which of the council's contributions plans applies (D5d). */
+export const CONTRIBUTIONS_PLAN_ITEM = "gaps:contributions:plan";
 export const QUOTES_FIELD = "quotes";
 export const TERMS_FIELD = "lenderTerms";
 
@@ -128,7 +131,7 @@ const META_LABELS: Record<FieldMetaKey, string> = {
 };
 
 const unitOf = (k: string) => (k === "maxFSR" ? ":1" : k === "minFront" || k === "maxHt" || k === "frontage" ? " m" : " m²");
-const showValue = (k: string, v: number) => (k === "maxFSR" ? `${v}:1` : `${v.toLocaleString("en-AU")}${unitOf(k)}`);
+export const showValue = (k: string, v: number) => (k === "maxFSR" ? `${v}:1` : `${v.toLocaleString("en-AU")}${unitOf(k)}`);
 /** The source's name only ("NSW Planning Portal, Land Zoning (…), 12 Dec 2026" → "NSW Planning Portal"): one line per item; the full source is at the field. */
 export function shortSource(source: string | null | undefined): string {
   const t = source?.trim();
@@ -176,6 +179,14 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       status: "Differs",
       href: researchHref(id, "differences"),
     });
+  }
+
+  // The council's rules have changed since the site was last looked up (D5d): only a lookup offers the new value.
+  for (const c of packChanges(bundle, opts.today)) {
+    if (items.some((i) => i.field === c.control)) continue;
+    const label = cfg.controlLabels[c.control] ?? c.control;
+    const says = `the ${c.pack.name} rule pack now says ${showValue(c.control, c.value)}`;
+    add({ id: `differences:pack:${c.control}`, group: "differences", field: c.control, text: `${label}: ${says}, this site has ${c.current === null ? "no minimum" : showValue(c.control, c.current)}: look up planning again`, short: `${label} — ${says}: look up planning again`, status: "Differs", href: planningHref(id, mode) });
   }
 
   for (const run of latestRuns(bundle.documentRuns ?? []).values()) {
@@ -386,11 +397,13 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
   // An itemised list (C2a) has its own flags, so the adopted pathway's levy check stands aside.
   const levy = readContributions(bundle.scenario?.contributions)?.items.length ? null : levyDrift(bundle);
   if (levy) {
-    add({ id: "flags:contrib", group: "flags", field: "contrib", text: `Contributions: the council's levy follows the building cost, which now gives ${money(levy.now)}. The site has ${money(levy.was)}`, short: `Contributions — costs now give ${money(levy.now)}`, status: "Flag", href: fieldHref(id, "full", "contrib") });
+    add({ id: "flags:contrib", group: "flags", field: "contrib", text: `Contributions: ${levy.plan ? "the council's plan for this site" : "the council's levy follows the building cost, which"} now gives ${money(levy.now)}. The site has ${money(levy.was)}`, short: `Contributions — costs now give ${money(levy.now)}`, status: "Flag", href: fieldHref(id, "full", "contrib") });
   }
 
   // Contributions, quotes and lender terms (C2a): only once something is itemised or applied.
   const today = opts.today ?? sydneyDay(new Date());
+  const plan = contributionsPlanOf(bundle);
+  if (plan?.open) add({ id: CONTRIBUTIONS_PLAN_ITEM, group: "gaps", field: CONTRIBUTIONS_FIELD, text: `Contributions plan: ${plan.open}`, short: "Contributions — check which plan applies", status: "Couldn't check", href: `${priorHref(id)}#contributions` });
   for (const f of contributionFlags(bundle)) add({ id: `flags:contrib:${f.kind}`, group: "flags", field: CONTRIBUTIONS_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#contributions` });
   for (const f of quoteFlags(bundle, today)) add({ id: `flags:quote:${f.quoteId}:${f.kind}`, group: "flags", field: QUOTES_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#quotes` });
   for (const f of termsFlags(bundle, today)) add({ id: `flags:terms:${f.kind}`, group: "flags", field: TERMS_FIELD, text: f.text, short: f.short, status: "Flag", href: `${priorHref(id)}#lender-terms` });

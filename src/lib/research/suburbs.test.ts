@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FetchFn } from "../planning/arcgis.ts";
-import { councilSuburbs, nearbySuburbs, rankSuburbs, suburbName, suburbQueryUrl } from "./suburbs.ts";
+import { councilSuburbs, nearbySuburbs, rankSuburbs, suburbAt, suburbName, suburbQueryUrl } from "./suburbs.ts";
 
 const SITE = { lng: 151.1253, lat: -33.9236 };
 const f = (name: string, x: number, y: number) => ({ attributes: { suburbname: name }, centroid: { x, y } });
@@ -72,4 +72,12 @@ describe("councilSuburbs (D5c)", () => {
     expect(await councilSuburbs(async () => new Response("no", { status: 400 }), "Madeup")).toBeNull();
     expect(await councilSuburbs(fetchFn([MADEUP]), "City Council")).toBeNull();
   });
+});
+
+it("a suburb service that doesn't answer is tried twice, briefly, so it can't hold up a lookup", async () => {
+  let tries = 0;
+  const from = performance.now();
+  expect(await suburbAt(async () => (tries++, new Response("no", { status: 502 })), { lat: -33.9, lng: 151.2 })).toBeNull();
+  expect(tries).toBe(2);
+  expect(performance.now() - from).toBeLessThan(2000);
 });

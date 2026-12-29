@@ -42,7 +42,8 @@ export default defineConfig({
         projectRefFromUrl(prodEnv.NEXT_PUBLIC_SUPABASE_URL) ?? "",
     },
     fileParallelism: false,
-    testTimeout: 30_000,
+    // Some tests make 400 requests over the internet, and a slow patch lasts 20 s or more. A real hang still fails.
+    testTimeout: 90_000,
     hookTimeout: 120_000,
   },
 });

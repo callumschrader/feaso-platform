@@ -4,9 +4,11 @@
  *
  * A control filled from a pack carries the source
  *   "From rule pack CB-Area2: Canterbury-Bankstown LEP 2023 cl 4.1A(5), checked 12 Dec 2026"
- * so its pack can be found again. From the pack's recheck-by date, values
- * checked before that date read as Unconfirmed, until the pack is checked
- * again (a later date in its file) or someone ticks the value again.
+ * so its pack can be found again. Values read as Unconfirmed, until the pack
+ * is updated or someone ticks the value again:
+ *   state packs    from the recheck-by date (a known amendment starts then)
+ *   council packs  once "Check for updates" has found a newer LEP or DCP; the
+ *                  recheck date alone only reminds an Admin (owner, 29 Dec 2026)
  */
 import type { Rule, RulePack } from "./types.ts";
 
@@ -35,7 +37,9 @@ export function packOfSource(source: string | null | undefined, packs: readonly 
   return id ? (packs.find((p) => p.id === id) ?? null) : null;
 }
 
-export const packExpired = (pack: RulePack, today: string): boolean => pack.recheckBy !== null && today >= pack.recheckBy;
+export const packExpired = (pack: RulePack, today: string): boolean => (pack.kind === "council" ? !!pack.newer?.some((n) => n.kind !== "contributions") : pack.recheckBy !== null && today >= pack.recheckBy);
+/** A newer contributions plan was found: only what the pack charges is in doubt. */
+export const leviesExpired = (pack: RulePack): boolean => !!pack.newer?.some((n) => n.kind === "contributions");
 
 /** Confirmed only while the pack is in date; VERIFY never is. */
 export const ruleConfirmed = (pack: RulePack, rule: Rule, today: string): boolean => rule.status === "Confirmed" && !packExpired(pack, today);
@@ -48,13 +52,16 @@ function lastChecked(source: string): string | null {
 }
 
 /**
- * True when a control came from a pack whose recheck-by date has come, and
- * the value hasn't been checked since. Without `today` the clock is read only
- * for packs that have a recheck-by date, so nothing else depends on it.
+ * True when a control came from an out-of-date pack, and the value hasn't been
+ * checked since. Without `today` the clock is read only for state packs, so
+ * nothing else depends on it.
  */
 export function sourceExpired(source: string | null | undefined, packs: readonly RulePack[], today?: string): boolean {
   const pack = packOfSource(source, packs);
-  if (!source || !pack?.recheckBy) return false;
+  if (!source || !pack) return false;
+  // Ticked again since the newer document was found: the tick stands. The pack's own "checked" date never does.
+  if (pack.kind === "council") return packExpired(pack, "") && !/, rechecked \d/.test(source);
+  if (!pack.recheckBy) return false;
   if (!packExpired(pack, today ?? sydneyDay(new Date()))) return false;
   const last = lastChecked(source);
   return last === null || last < pack.recheckBy;

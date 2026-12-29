@@ -18,6 +18,7 @@
  *   arrives unconfirmed.
  */
 import type { RulePack } from "../rules/types.ts";
+import { packsOf } from "../rules/versions.ts";
 import { addressPointSource } from "./location.ts";
 import { SITE_TYPE_TEXT } from "../planning/boundaries.ts";
 import { WIDTH_SHOWN_AT_M } from "../planning/findings.ts";
@@ -31,8 +32,8 @@ import { AUTHORITY_RANK, AUTHORITY_TEXT, certificateSource, columnAuthority, rea
 import { checkText } from "./format.ts";
 import { readFieldMeta, writeFieldMeta, type FieldMeta, type MetaEntry } from "./field-meta.ts";
 import { VIA_SEPP } from "../pathways/permission.ts";
-import { packNone, packValues } from "./pack-proposals.ts";
-import { permissibilityOf } from "./pathways.ts";
+import { packNone, packValues, type PackValue } from "./pack-proposals.ts";
+import { packOffers, permissibilityOf } from "./pathways.ts";
 import { answerKind } from "./permission-meta.ts";
 import { canonicalJson } from "./results.ts";
 import { NO_MINIMUM, type ControlKey, type Json, type SiteBundle, type SiteRow } from "./types.ts";
@@ -383,6 +384,23 @@ export function acceptPatch(site: SiteRow, p: Proposal, runId: string, at: strin
   write(site, meta, patch, p, runId, at);
   patch.field_meta = writeFieldMeta(meta);
   return patch;
+}
+
+/**
+ * Values today's rule pack gives that aren't the site's, and that its last
+ * lookup didn't offer: the pack has changed since (D5d). Not the ones an
+ * adopted pathway or an s10.7 set, nor one a person has already seen.
+ */
+export function packChanges(bundle: SiteBundle, today?: string): (PackValue & { /** Null: the site has "No minimum". */ current: number | null })[] {
+  const setByPathway = new Set(Object.keys(adoptedOf(bundle)?.decision.wrote.rules.values ?? {}));
+  const seen = readProposals(bundle.planning?.proposals);
+  const controls = readControls(bundle.site.controls, packsOf(bundle));
+  return packOffers(bundle, today).flatMap((v) => {
+    const c = controls[v.control];
+    const current = typeof c?.value === "number" ? c.value : null;
+    if ((current === null && !c?.none) || current === v.value || setByPathway.has(v.control) || certificateSource(c?.source)) return [];
+    return seen.some((p) => p.field === v.control && p.value === v.value) ? [] : [{ ...v, current }];
+  });
 }
 
 /** Reads research_runs.proposals, dropping anything malformed. */

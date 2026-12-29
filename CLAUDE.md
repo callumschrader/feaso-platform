@@ -93,6 +93,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      test-documents.ts (made-up answers)
 │     ├─ councils/           Reading a council's LEP, DCP and contributions plan into a draft rule pack (D5a). Pure + tested: slots (what to look for),
 │     │                      prompt (COUNCIL_PROMPT_VERSION), read, text (quote and Land Use Table checks), rows (figure in its own row), validate, review (exceptions), assemble, compare, seeded (planted errors); parts (pages to read), finder (what to download), draft, changes, identify, decided, read-plan, api-problem (D5c); draft-run.ts (tested against staging); test-councils.ts, test-answers.ts, test-documents.ts
+│     │                      publish, publish-run, recheck-run, other-plans (D5d)
 │     ├─ auth/               session.ts (requireUser/requireAdmin), members.ts (secret-key auth ops),
 │     │                      pure + tested: paths, mfa, invite, links, site-url
 │     ├─ planning/           Planning lookup (5a), pure + tested on recorded fixtures: layers (endpoints), arcgis, findings (4 states)
@@ -225,7 +226,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - Status is Confirmed (read from the instrument, or two or more precedents) or VERIFY. VERIFY always shows as Unconfirmed, never hidden.
 - **Choosing a pack** (`resolvePack`): Canterbury-Bankstown by Clause Application area; Inner West by FSR Map and Lot Size Map area labels; Randwick by its LEP name alone (no rules by map area). The suburb is only a fallback when the FSR Map couldn't be read, and never confirms anything. FSR Map Area 8 has no label on the map service: the pack names it by clause.
 - **Controls** (`packValues`): two-dwelling sites in R2 only, `minSub` only for Torrens. One proposal per control: the pack's replaces the map's. Confirmed rules arrive ticked only when the sub-area came from the map (and, for FSR by site area, the area is confirmed). Permissibility comes from `permissionOf` (D3), not from `packValues`.
-- The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value past the pack's `recheckBy` as unconfirmed.
+- The source label ("From rule pack <id>: …, checked <date>") is how a value is tied to its pack: don't reword it without a data change. `readControls` treats a value as unconfirmed once `packExpired`: a State pack by its `recheckBy`, a council pack only when a check found a newer LEP or DCP (D5d).
 - **Published packs (D5b):** `rule_pack_versions` (add-only) holds an organisation's own versions, over the built-in files. Read a site's packs only through `packsOf(bundle)` (`versions.ts`); use `PACKS` / `packById` directly only for state packs, benchmarks, precedents and tests. **Never keep them in a module variable or shared cache on the server:** they belong to one organisation. A hand-made partial bundle must carry `rulePacks` (spread the bundle), or a published pack is silently missed.
 - A stored pack that fails `packIssues`, or covers another pack's land, isn't used (`storedPacks`). After changing how packs are read, run `scripts/check-pack-versions.mts` with old and new code: staging only, read only.
 - **Recheck both state packs on 1 Feb 2027** (Codes SEPP No 691, Housing SEPP No 692): check the values, then update `checked` on the rules and pack and move `recheckBy`.
@@ -344,14 +345,14 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Council drafts (Package D5c)
 
-- **Admin → Councils**, Admins with 2FA only (`requireAdmin()`, and RLS). A draft never touches a site or a pack; publishing is D5d.
+- **Admin → Councils**, Admins with 2FA only (`requireAdmin()`, and RLS). A draft never touches a site or a pack until it's published (D5d).
 - **Acting on an exception is the check** (owner, 28 Dec 2026): accept, edit, dismiss (reason) and typed-in rules are Confirmed, with who and when in the source. Never make a reviewed rule VERIFY. Reject needs a reason only if it replaces a rule in the current pack.
 - **`workOut` (`draft.ts`) is the only place** the items, pack, changes, problems and readiness come from. Only reads and decisions are stored. A decision holds until the item has a flag that wasn't there when it was made.
 - **An accepted condition stays:** shown, never tested, until Edit clears it. A permissibility the two readings disagree on must be chosen.
 - **Updating a pack** keeps its own wiring (`updatedPack`). A rule not found is a person's to keep or remove; one nobody looked for is carried over. Never drop one silently. A new pack's rule ids must map to a slot (`SLOT_OF_ID`, `changes.ts`).
 - **The LEP's name and area labels** come from a test address's lookup, never typed and never from Claude.
-- **`finder.ts`** only lists what to download. A link must be one the search saw; the LEP's only the legislation site. Send only the council's name. Bump `FINDER_PROMPT_VERSION` when the prompt or format changes.
-- **Contributions areas** (`areas.ts`): suburbs with their plan, kept in the draft's `areas` beside the rule areas. Read them only through `ruleAreas` / `contributionsAreas`. A suburb comes from the boundary layer (`suburbAt`), never from typed text. **Never publish a pack with `Contribution.area` until sites choose by it (D5d).**
+- **`finder.ts`** only lists what to download. A link must be one the search saw; the LEP's only the legislation site. Send only the council's name and, for an update, its pack's document titles (`holdsOf`: titles only, since a note can hold an address). Bump `FINDER_PROMPT_VERSION` when the prompt or format changes.
+- **Contributions areas** (`areas.ts`): suburbs with their plan, kept in the draft's `areas` beside the rule areas. Read them only through `ruleAreas` / `contributionsAreas`. A suburb comes from the boundary layer (`suburbAt`), never from typed text. Sites choose by it through `sitePlan` (D5d).
 - **The app decides, a person corrects** (owner, 28 Dec 2026). A document's type, title and version come from `identify` (`identify.ts`); the pages from `suggestPages`, unless `found.chosen`; the areas from `decideAreas` (`decided.ts`), which must give its evidence and turn any uncertainty into a doubt. Read areas through `LoadedDraft.decided`, never the draft row's `areas` (only what a person set).
 - **Read all** (`read-plan.ts`): `estimateAll` → `agreeToRead` (only the total shown) → `continueReading`, up to three batches at once, one per `lane`. A batch that may have cost something never runs again by itself. Never reserve more than its agreed maximum.
 - **API errors go through `apiProblem`** (`api-problem.ts`): an account limit arrives as a 400, so never call a 400 a bad file.
@@ -359,6 +360,17 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **50 MB** for council documents (`councilUploadProblem`), 20 MB for a site's files.
 - **Paid calls** use kind `council` through `begin` / `finish` (`draft-run.ts`), never for more than the cost shown.
 - `/admin/councils/*` needs PDFium's files traced (`next.config.ts`).
+
+## Publishing a council's rules (Package D5d)
+
+- **Publish, go back, cancel and withdraw only through `publish`** (`publish-run.ts`), with the `print` from `previewPublish`: it refuses if anything shown has moved. Each adds a version. A draft goes through the `publish_council_draft` function, so version and draft are saved together.
+- **Refusals** come from `refusals` (`publish.ts`), on the exact JSON to be stored. Versions still waiting for their day come only from `overtaken`.
+- **Before and after** is `siteImpact` (`src/lib/sites/pack-impact.ts`): "now" is what the new rules do alone, "acted" needs a person to look up again and accept. It never writes.
+- **A council's date never turns values Unconfirmed** (owner, 29 Dec 2026). It raises "Check for updates" (`recheck-run.ts`); only a newer LEP or DCP that was found does (`newer`, runtime only, added by `withNewer` when packs are loaded; never stored in a pack). A newer contributions plan puts only the contributions in doubt. State packs keep their date.
+- **Which contributions plan a site is under** comes only from `contributionsPlanOf(bundle)`; read a pack's charges through `chargedPack`, never `pack.contributions` directly for a site. Two possible plans: the dearer, labelled, until `facts.contributionsArea` answers it (`savePlan`). The item `gaps:contributions:plan` holds only the Offer made gate.
+- **`otherPlans[].part`:** true asks about each site there, false puts the whole suburb under that plan, missing means nobody said and is asked. Never read missing as false.
+- **The suburb** is the lookup's own, else read from the official matched address; never the typed one.
+- **`differences:pack:<control>`** (`packChanges`) says the rules in force differ from the site's value. Nothing fills by itself.
 
 ## Services and easements (Package D4)
 
@@ -458,6 +470,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Package D5d (branch `package-d5d-publish`):** migration `20261229090000_d5_publish_draft` is applied to staging and production (29 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (29 Dec 2026). `LIST_VERSION` 9; no recalculation or backfill. The "Check for updates" prompt hasn't been run live: a paid check needs the owner's go-ahead. Next: Bayside, read once on production (plan §10).
 - **Package D5c (branch `package-d5c-council-drafts`):** migrations `20261228120000_d5_council_drafts`, `20261228160000_d5_council_file_size` and `20261228200000_d5_council_read_all` are applied to staging and production (28 Dec 2026, all with the owner's approval; production types identical to staging's). The owner checked the preview with Randwick C1, B7 and the s7.12 plan (28 Dec 2026): A$2.53. Bayside is read once, on production, after D5d. No recalculation, backfill or `LIST_VERSION` change. The paid check (`live:council-draft -- --confirm-spend`) ran on 28 Dec 2026 with the owner's go-ahead: A$1.26 (made-up documents A$0.30, 11 of 11 facts right; the Bayside search A$0.96). Running it again needs the owner's go-ahead.
 - **Inner West DCP (branch `iw-dcp-superseded`):** the pack's three Marrickville DCP 2011 rules are VERIFY and noted as superseded from 1 Jan 2027. Don't confirm them again: replace them from the new DCP, with the owner's approval. No migration and no recalculation.
 - **Package D5a (branch `package-d5-council-onboarding`):** no migration, recalculation or `LIST_VERSION` change. The paid run (`live:council -- --confirm-spend`, Randwick and Canterbury-Bankstown Ch 5.2) ran on 27 Dec 2026 with the owner's go-ahead: A$3.93, no wrong values (`docs/research/council-reader-test/README.md`). Running it again needs the owner's go-ahead. The owner accepted the results the same day. **D5b** (branch `package-d5b-pack-versions`, plan in `docs/plans/package-d5b-pack-versions.md`): migration `20261228090000_d5_rule_pack_versions` is applied to staging and production (27 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (27 Dec 2026). Before and after on staging: identical. No recalculation or backfill.
@@ -522,6 +535,8 @@ Notes:
 - The CLI's environment label (e.g. "production", "unverified") has varied between runs and we don't know how it's chosen, so don't rely on it. Check the project ref before confirming.
 - `.env.test.local` (git-ignored, filled in by the owner) holds the staging URL and keys plus `SUPABASE_STAGING_PROJECT_REF` and `SUPABASE_PRODUCTION_PROJECT_REF`. The test fixtures refuse to run against production.
 - Tests create and remove throwaway `rls-*` orgs and users in staging.
+- **Full staging run:** about 30 minutes. Keep the PC awake (standby freezes tests and looks like staging timeouts) and never run two at once. Read the result before committing or pushing; never chain them onto the test command.
+- **An optional query in a lookup** (the suburb) gets two short tries, so it can't hold the lookup up.
 
 ## Deploying (Vercel)
 

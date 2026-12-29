@@ -113,6 +113,7 @@ function RulePackSection({ pack }: { pack: PackView }) {
                     {!r.confirmed && <span className="rounded border border-[#8f3a25] px-1.5 text-xs text-[#8f3a25]">Unconfirmed</span>}
                   </span>
                   {r.note && <span className="block text-olive/80">{r.note}</span>}
+                  {r.url && <SourceLink url={r.url} />}
                   <span className="block text-xs text-olive/70">
                     {r.clause && <>{r.clause}, </>}checked {r.checked}
                   </span>

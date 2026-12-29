@@ -45,7 +45,7 @@ import { blankControls } from "./engine-request.ts";
 import { fieldHref, fullHref, planningHref, priorHref, quickHref, researchHref } from "./routes.ts";
 import { gatesCrossed, type GateKey, type SiteStatus } from "./stages.ts";
 import { adoptedOf, priceNeedsEvidence } from "./adopted.ts";
-import { ALLOWANCE_ITEM, CONTRIBUTIONS_FIELD, DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM, TERMS_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
+import { ALLOWANCE_ITEM, CONTRIBUTIONS_FIELD, CONTRIBUTIONS_PLAN_ITEM, DOCUMENTS_FIELD, PATHWAY_FIELD, PRICE_EVIDENCE_ITEM, STALE_APPRAISAL_ITEM, TERMS_FIELD, toResolve, type ResolveItem, type ToResolve } from "./to-resolve.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
 export const WAIVABLE_ITEMS = [
@@ -244,7 +244,7 @@ export function gateFor(key: Exclude<GateKey, "offer">, bundle: SiteBundle, resu
 
   const differences = by((i) => i.group === "differences" && i.field !== DOCUMENTS_FIELD);
   const unconfirmed = by((i) => i.group === "unconfirmed" && i.field !== "sales");
-  const couldnt = by((i) => i.status === "Couldn't check" && i.field !== PATHWAY_FIELD);
+  const couldnt = by((i) => i.status === "Couldn't check" && i.field !== PATHWAY_FIELD && i.id !== CONTRIBUTIONS_PLAN_ITEM);
   const sales = confirmedSalesInPrice(bundle);
   const override = hasPriceOverride(bundle);
   const dupMap = possibleDuplicates(bundle.sales);
@@ -338,7 +338,7 @@ export function offerGate(bundle: SiteBundle, results: StoredResults | null, res
   const noGo = { detail: results?.full?.verdict === "no-go" ? results.full.reasons.join("; ") : stops.length ? stops.map((i) => i.short).join("; ") : "No verdict yet", href: stops[0]?.href ?? fullHref(id, "finance", "results"), items: stops };
 
   const readings = by((i) => i.field === DOCUMENTS_FIELD);
-  const contributions = readContributions(bundle.scenario?.contributions)?.items.length ? contributionFlags(bundle)[0]?.text : "Contributions: not itemised yet";
+  const contributions = readContributions(bundle.scenario?.contributions)?.items.length ? (by((i) => i.id === CONTRIBUTIONS_PLAN_ITEM)[0]?.text ?? contributionFlags(bundle)[0]?.text) : "Contributions: not itemised yet";
   const terms = appliedTerms(bundle) ? termsFlags(bundle, today)[0]?.text : "No lender terms applied yet";
   const flags = quoteFlags(bundle, today);
   const quote = (scope: "demolition" | "build"): string | undefined => {

@@ -16,9 +16,11 @@ import { permissionOf, type PermissionAnswer } from "../pathways/permission.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
 import { siteRoads } from "../rules/major-roads.ts";
+import { chargedPack, type PlanView } from "../rules/contributions.ts";
 import { packsOf } from "../rules/versions.ts";
 import type { RulePack } from "../rules/types.ts";
 import { adoptedOf, EVIDENCE_SALES, evaluationBasis, type Adopted } from "./adopted.ts";
+import { sitePlan } from "./contributions-plan.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
 import { lmrOf, readCertificate, readFacts, readPole, type CertificateFinding } from "./facts.ts";
@@ -132,6 +134,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
   const lotSize = layers.find((l) => l.key === "lotSize")?.status;
   const recorded = lmrOf(s);
   const lmr: LmrAnswer = recorded?.value ?? screen?.state ?? "unread";
+  const plan = at.jurisdiction.pack ? sitePlan(stored, at.jurisdiction.pack, at.zone) : null;
 
   return {
     site: {
@@ -154,6 +157,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       roads: siteRoads(storedAnalysis(isObj(lookup.site) ? lookup.site.analysis : null), text(address.matched) || s.address),
       // The street lot survey and proposed lots (C2b), when saved.
       ...evidenceExtras(bundle),
+      ...(plan ? { charged: plan.charged } : {}),
       ...extras,
     },
     money: { core: coreOf(bundle), elasticity: elasticityFrom(bundle.orgDefaults), base: priceBase(bundle), provisional: confirmedSalesInPrice(bundle) < EVIDENCE_SALES && !appraisalSupports(bundle) },
@@ -165,10 +169,17 @@ export function pathwayEvaluation(bundle: SiteBundle, today: string = sydneyDay(
   return x && evaluatePathways(x.site, x.money, today);
 }
 
-/** The council pack covering a duplex site in its zone, from the planning lookup; null otherwise (and for Viewers, who can't read it). */
+/** The council pack covering a duplex site in its zone, from the planning lookup, with only the contributions that may apply to it (D5d); null otherwise (and for Viewers, who can't read it). */
 function coveringPack(x: ReturnType<typeof pathwayInputs>): RulePack | null {
   const pack = x?.site.jurisdiction.pack;
-  return x && pack?.applies!.zones.includes(x.site.zone) ? pack : null;
+  return x && pack?.applies!.zones.includes(x.site.zone) ? chargedPack(pack, x.site.charged) : null;
+}
+
+/** Which of the council's contributions plans the site is under (D5d); null where its rules have one plan, or no pack covers it. */
+export function contributionsPlanOf(bundle: SiteBundle): PlanView | null {
+  const r = landRead(bundle);
+  const pack = r?.at.jurisdiction.pack;
+  return r && pack?.applies!.zones.includes(r.at.zone) ? sitePlan(bundle, pack, r.at.zone) : null;
 }
 
 /** The council rule pack covering the site, or null. */
@@ -243,7 +254,7 @@ export const LEVY_DRIFT = 100;
  * where the council charges a percentage of the cost. Null when they agree,
  * no pathway is adopted, or someone has entered their own figure.
  */
-export function levyDrift(bundle: SiteBundle): { was: number; now: number } | null {
+export function levyDrift(bundle: SiteBundle): { was: number; now: number; /** The council has several plans, so the plan may be what moved it. */ plan?: true } | null {
   const a = adoptedOf(bundle);
   if (!a) return null;
   const was = a.decision.wrote.inputs.contrib;
@@ -251,7 +262,9 @@ export function levyDrift(bundle: SiteBundle): { was: number; now: number } | nu
   const pack = coveringPack(x);
   if (!pack || !x?.money.core || typeof was !== "number" || x.money.core.contrib !== was) return null;
   const c = contributionsOf(pack, levyCost(x.money.core));
-  return c.levy && Math.abs(c.total - was) >= LEVY_DRIFT ? { was, now: c.total } : null;
+  const { charged } = x.site;
+  // On land under another plan the council's own amount isn't known, so there's nothing to compare.
+  return !charged?.elsewhere && (c.levy || charged) && Math.abs(c.total - was) >= LEVY_DRIFT ? { was, now: c.total, ...(charged ? { plan: true as const } : {}) } : null;
 }
 
 export const STATE_TEXT: Record<OptionState, string> = { go: "Go", marginal: "Marginal", "no-go": "No-go", "not-checked": "Couldn't check", "not-available": "Not available" };

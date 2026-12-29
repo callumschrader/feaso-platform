@@ -6,6 +6,8 @@ import { SourceLink } from "@/components/source-link";
 import { Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
 import { packDisagreement } from "@/lib/precedents/pack-check";
+import { packsOf } from "@/lib/rules/versions";
+import { loadRulePacks } from "@/lib/sites/load";
 import { lotsText, OUTCOME_LABELS, PATHWAY_LABELS, ROUTE_LABELS, streetText, type Precedent } from "@/lib/precedents/precedents";
 import { canAddPrecedent, canChangePrecedent, listPrecedents, sitesByStreet } from "@/lib/precedents/store";
 import { siteHref } from "@/lib/sites/routes";
@@ -30,10 +32,10 @@ async function PrecedentsContent() {
   await connection();
   const user = await requireUser();
   const db = await createSupabaseServerClient();
-  const [all, sites] = await Promise.all([listPrecedents(db), sitesByStreet(db)]);
+  const [all, sites, packs] = await Promise.all([listPrecedents(db), sitesByStreet(db), loadRulePacks(db, [user.membership.orgId])]);
   if (!all) return <Notice tone="error">Couldn&apos;t load the precedents. Reload to try again.</Notice>;
   const actor = { userId: user.id, role: user.membership.role };
-  const prompt = actor.role === "admin" ? packDisagreement(all) : null;
+  const prompt = actor.role === "admin" ? packDisagreement(all, packsOf({ rulePacks: packs.get(user.membership.orgId) })) : null;
   const streets = [...new Set(all.map((p) => p.street_key))].sort();
   return (
     <div className="space-y-6" data-testid="precedents">

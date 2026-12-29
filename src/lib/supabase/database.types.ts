@@ -1561,6 +1561,19 @@ export type Database = {
         }
         Returns: string
       }
+      publish_council_draft: {
+        Args: {
+          p_draft: string
+          p_evidence: Json
+          p_note: string
+          p_pack: Json
+          p_pack_id: string
+          p_starts_on: string
+          p_updated_at: string
+          p_version: number
+        }
+        Returns: string
+      }
       release_spend: { Args: { p_id: string }; Returns: undefined }
       reserve_spend: {
         Args: {

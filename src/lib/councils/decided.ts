@@ -11,10 +11,11 @@ import { AREA_LABELS, contributionsAreas, ruleAreas, type Area, type AreaMethod,
 import type { DraftDocument, DraftRead, TestAddress } from "./draft.ts";
 import type { FinderResult } from "./finder.ts";
 import { samePlan, type DocumentFound } from "./identify.ts";
+import type { SettledPlan } from "./other-plans.ts";
 import type { DocType } from "./slots.ts";
 
 /** Kept with the draft: which answers a person has given, and the council's suburbs. */
-export type Decided = { rules?: "person"; contributions?: "person"; suburbs?: CouncilSuburbs | null };
+export type Decided = { rules?: "person"; contributions?: "person"; suburbs?: CouncilSuburbs | null; /** Plans needed but not uploaded, as a person settled them (D5d). */ otherPlans?: SettledPlan[]; /** The current pack's gaps a person says are answered now (D5d). */ gapsClosed?: string[] };
 /** From the NSW boundaries. `near`: suburbs beside it, whose centre is outside. */
 export type CouncilSuburbs = { inside: string[]; near: string[] };
 
@@ -153,7 +154,6 @@ function decideContributions(i: DecideInput): { areas: ContributionsArea[] } & A
   const stored = contributionsAreas(i.areas);
   if (i.decided.contributions === "person" || stored.length) return { areas: stored, by: "person", waiting: false, answer: stored.length ? `${stored.length} areas: ${and(stored.map((a) => a.name))}.` : "One set of contributions for the whole council.", evidence, doubts: [], missing };
   if (!answered) return { areas: [], by: "app", waiting: true, answer: docs.length ? "Not known until the contributions plans are read." : "No contributions plan uploaded yet.", evidence, doubts: [], missing };
-  if (missing.length) doubts.push(`${and(missing.map((m) => m.title))} ${missing.length > 1 ? "aren't" : "isn't"} uploaded.`);
   if (!groups.size) return { areas: [], by: "app", waiting: false, answer: "One set of contributions for the whole council.", evidence, doubts, missing };
 
   const list = [...groups.values()];
