@@ -267,7 +267,7 @@ Migration `20261228090000_d5_rule_pack_versions`: applied to staging and product
 | `evidence` | page and quote for each rule, from public documents |
 | `note`, `restored_from` | why; the earlier version this one repeats |
 
-D5d (`20261229090000_d5_publish_draft`, staging only, 29 Dec 2026) adds `publish_council_draft`, which adds the version and closes its draft in one step, as the caller.
+D5d (`20261229090000_d5_publish_draft`, staging and production 29 Dec 2026, both with the owner's approval) adds `publish_council_draft`, which adds the version and closes its draft in one step, as the caller.
 
 `organisations.defaults.packChecks` holds each pack's checks, by version: `{version, checkedOn, by, next, newer: [{kind, title, date, url, note}], note, search}`. `newer` is what turns that council's values Unconfirmed.
 

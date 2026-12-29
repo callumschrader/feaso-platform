@@ -1,6 +1,6 @@
 # Package D5d: publish a council draft — plan
 
-Status: **approved and built** (29 Dec 2026; the owner's answers are in §9). Branch `package-d5d-publish`. Follows `package-d5-council-onboarding.md` §6, §7, §10 and §16. One correction to that plan: D5d does need a migration (§7).
+Status: **approved, built and preview passed** (29 Dec 2026; the owner's answers are in §9). Branch `package-d5d-publish`. Follows `package-d5-council-onboarding.md` §6, §7, §10 and §16. One correction to that plan: D5d does need a migration (§7).
 
 ## 1. Before and after
 Shown under "Ready to publish" once the draft is ready, and before every rollback or withdrawal. Worked out read-only from saved lookups, with the packs in force on the start date against those same packs plus this version. No NSW or Claude calls.
@@ -73,7 +73,7 @@ Admin → Councils gains **Rule packs in use**: council, version, start date, re
 2. A published draft can't be changed or deleted, in the database as well as the app.
 3. `publish_council_draft`: adds the version and closes the draft in one step. Runs as the caller, so Admins with 2FA only; refuses a past start date or a draft changed since it was previewed.
 
-No existing row changes. Tested on a throwaway local Postgres with stand-ins for the auth helpers: 15 checks, all as intended. Applied to staging (29 Dec 2026, with the owner's approval). **Not applied to production.**
+No existing row changes. Tested on a throwaway local Postgres with stand-ins for the auth helpers: 15 checks, all as intended. Applied to staging and production (29 Dec 2026, both with the owner's approval).
 
 ## 8. Costs
 None to build, test or preview. Once live, "Check for updates" is about A$1 a council, at most A$3, only when an Admin starts it.

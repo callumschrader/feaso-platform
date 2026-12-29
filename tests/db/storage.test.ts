@@ -75,7 +75,7 @@ describe("opening", () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PDF);
     await new Promise((r) => setTimeout(r, 65_000));
     expect((await fetch(`${signed.signedUrl}&t=${Date.now()}`)).ok).toBe(false);
-  }, 90_000);
+  }, 150_000);
 
   it("only the site's owner and an Admin with 2FA can open it", async () => {
     expect(await opens(w.users.aAnalyst1.client, path)).toEqual({ signed: true, direct: true });

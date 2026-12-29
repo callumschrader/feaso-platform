@@ -62,12 +62,12 @@ export async function nearbySuburbs(fetchFn: FetchFn, site: Point, matchedAddres
   }
 }
 
-/** The suburb a point is inside, from the same boundaries; null if they couldn't be read. */
+/** The suburb a point is inside, from the same boundaries; null if they couldn't be read. Two short tries, so it never holds up a lookup. */
 export async function suburbAt(fetchFn: FetchFn, p: Point, q?: Parameters<typeof queryFeatures>[2]): Promise<string | null> {
   const u = new URL(suburbQueryUrl(p));
   for (const k of ["distance", "units", "returnCentroid", "outSR"]) u.searchParams.delete(k);
   try {
-    const name = (await queryFeatures(fetchFn, u.toString(), q))[0]?.attributes.suburbname;
+    const name = (await queryFeatures(fetchFn, u.toString(), { attempts: q?.attempts ?? 2, timeoutMs: q?.timeoutMs ?? 8000, backoffMs: q?.backoffMs ?? 500 }))[0]?.attributes.suburbname;
     return typeof name === "string" && name.trim() ? suburbName(name.trim()) : null;
   } catch {
     return null;

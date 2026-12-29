@@ -270,7 +270,7 @@ export function addAddress(db: SupabaseClient, actor: Actor, fetchFn: FetchFn, i
     const had = d.base_pack_id ? undefined : packs.find((p) => covers(p, lep, area));
     if (had) return fail(covered(had));
     const names = (l: { label: string | null; clause: string }[] | null) => [...new Set((l ?? []).map((a) => a.label ?? `No label: ${a.clause}`))];
-    const row: TestAddress = { address: look.address.matched ?? address, lep, zone: found.zone?.value ?? null, localProvisions: found.localProvisions?.value ?? null, fsr: names(found.areas.fsr), lotSize: names(found.areas.lotSize), suburb: await suburbAt(fetchFn, look.address.point), at: now.toISOString() };
+    const row: TestAddress = { address: look.address.matched ?? address, lep, zone: found.zone?.value ?? null, localProvisions: found.localProvisions?.value ?? null, fsr: names(found.areas.fsr), lotSize: names(found.areas.lotSize), suburb: look.suburb ?? await suburbAt(fetchFn, look.address.point), at: now.toISOString() };
     return patchDraft(db, d, { ...(d.lep ? {} : { lep }), test_addresses: [...d.test_addresses.filter((a) => a.address !== row.address), row] });
   });
 }
