@@ -58,13 +58,14 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
-│  ├─ app/                   App Router routes (admin/: users, sites (delete), councils (D5c), settings and spend, with the Users | Sites | Councils | Settings | Spend menu)
+│  ├─ app/                   App Router routes (admin/: users, sites (delete), councils (D5c), feedback, settings and spend, with the Users | Sites | Councils | Feedback | Settings | Spend menu)
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
 │  │  ├─ login/              password + sign-in link (public)
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
 │  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (the log, C2b),
+│  │                          feedback/ (My feedback, the header's Feedback button),
 │  │                          sites/[id] (overview; quick/, full/[step]/, prior/ (documents, money, site evidence; [runId]/ reviews one), research/; site-data.ts loads every
 │  │                          site page, site-chrome.tsx the header: Overview/Research links and the stage tracker), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
@@ -82,7 +83,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     ├─ spend/              monthly spend cap (5c-1). Pure + tested: pricing (US$ per model, cost from usage),
 │     │                      budget (limits, month summary, bands, messages), report (financial years, monthly totals, CSV).
 │     │                      report.server.ts (server-only: names/emails). Tested against staging: ledger.ts
-│     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
+│     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts, limits.ts (per person)
+│     ├─ feedback/           In-app feedback: feedback (captured details, checks, filters) and support (the sign-in pages' contact), pure + tested; feedback-run.ts (tested against staging)
 │     ├─ research/           Claude research (5c-2). Pure + tested on fixtures/: prompt (system prompt, schema,
 │     │                      PROMPT_VERSION), call (request + pause_turn loop, ClaudeFn), split (planning and sales calls side by side),
 │     │                      transcript (usage, sources seen, searches, JSON), validate (the checks, near misses), link-match (is a link about its sale), comps (address key,
@@ -179,6 +181,16 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Before any paid API call** (Claude research, paste extraction), reserve its worst case with `reserveSpend` (`src/lib/spend/ledger.ts`, `RESERVE_AUD`: A$12 research, A$1 paste) using the **secret-key** client; refuse the call if the reservation is refused (`refusalMessage`: no figures for Analysts). After the call, `settleSpend` with the usage (priced per model by `pricing.ts`, so a refusal fallback's model is priced at its own rates); if no call was made, `releaseSpend`. Never call the API without a reservation.
 - Spend lives in `api_usage`, written only by the `reserve_spend` / `settle_spend` / `release_spend` functions (service_role only) and read by Admins only. Analysts see only `spend_band()` (`SpendNotice`); Viewers see nothing.
 - **Prices** in `pricing.ts` come from the pricing page (8 Dec 2026). Update the table and its test when prices change. Budget (A$0–1,000 whole dollars) and rate (1.0–2.5) are set on `/admin/settings`; the Spend page is `/admin/spend`, with a usage report by financial year (1 July–30 June, Sydney) and an audited CSV export (`/admin/spend/export?fy=`). Label anything showing costs as a usage report, not a tax invoice (`REPORT_LABEL`). The Anthropic Console limits (production US$70, staging US$10) are the backstop.
+
+- **A limit per person** (owner, 30 Dec 2026): checked inside `reserve_spend`, before the organisation's cap. A call may start while the person is **under** their limit, so the last can go over; the cap stays strict. Analysts default to `organisations.analyst_monthly_limit_aud` (A$20), Admins to none; `user_spend_limits` overrides. Word a refusal only with `refusedMessage`. Test organisations get A$1,000 (`createWorld`).
+
+## Feedback
+
+- **Never keep a query string, file name or full browser string.** The page goes through `pageOf`; the site's name and stage come from the database.
+- **A stored page is someone else's input:** link to it only through `sourceHref`.
+- **Sending never refreshes the page** (no `revalidatePath` in `sendFeedbackAction`): there may be unsaved changes behind the form.
+- **Senders change nothing directly:** column grants and the database functions decide. Remove a screenshot's file before its row.
+- **Pages with no database access** (sign-in, invite, two-factor, no access) show `SupportLine` instead. The address is public, set only on Admin → Settings: never put one in a migration or code (owner, 30 Dec 2026).
 
 ## Claude research (Phase 5c-2)
 
@@ -474,6 +486,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Feedback and limits (branch `package-feedback`):** migrations `20261230090000_feedback` and `20261230100000_user_spend_limits` are applied to staging (30 Dec 2026, with the owner's approval). **Production pending:** dry run, then the owner's approval, before the merge. Production's `support_email` is blank until the owner sets it on Settings. No recalculation, backfill or `LIST_VERSION` change.
 - **Bayside blockers (branch `d5d-bayside-blockers`):** no migration, recalculation or backfill. `LIST_VERSION` 10. Request hashes and benchmarks unchanged. The owner checked the preview (29 Dec 2026). Next: the owner publishes the Bayside draft on production, after this is live.
 - **Package D5d (branch `package-d5d-publish`):** migration `20261229090000_d5_publish_draft` is applied to staging and production (29 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (29 Dec 2026). `LIST_VERSION` 9; no recalculation or backfill. The "Check for updates" prompt hasn't been run live: a paid check needs the owner's go-ahead. Next: Bayside, read once on production (plan §10).
 - **Package D5c (branch `package-d5c-council-drafts`):** migrations `20261228120000_d5_council_drafts`, `20261228160000_d5_council_file_size` and `20261228200000_d5_council_read_all` are applied to staging and production (28 Dec 2026, all with the owner's approval; production types identical to staging's). The owner checked the preview with Randwick C1, B7 and the s7.12 plan (28 Dec 2026): A$2.53. Bayside is read once, on production, after D5d. No recalculation, backfill or `LIST_VERSION` change. The paid check (`live:council-draft -- --confirm-spend`) ran on 28 Dec 2026 with the owner's go-ahead: A$1.26 (made-up documents A$0.30, 11 of 11 facts right; the Bayside search A$0.96). Running it again needs the owner's go-ahead.

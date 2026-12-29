@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { requireAdmin } from "@/lib/auth/session";
+import { countNew } from "@/lib/feedback/feedback-run";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-/** Users | Sites | Councils | Settings | Spend, shown at the top of each Admin page. Links only: each page checks requireAdmin() itself. */
-export function AdminNav({ current }: { current: "users" | "sites" | "councils" | "settings" | "spend" }) {
+/** Users | Sites | Councils | Feedback | Settings | Spend, shown at the top of each Admin page. Links only: each page checks requireAdmin() itself. */
+export function AdminNav({ current }: { current: "users" | "sites" | "councils" | "feedback" | "settings" | "spend" }) {
   const items = [
     ["users", "/admin/users", "Users"],
     ["sites", "/admin/sites", "Sites"],
     ["councils", "/admin/councils", "Councils"],
+    ["feedback", "/admin/feedback", "Feedback"],
     ["settings", "/admin/settings", "Settings"],
     ["spend", "/admin/spend", "Spend"],
   ] as const;
@@ -21,8 +26,25 @@ export function AdminNav({ current }: { current: "users" | "sites" | "councils" 
           }`}
         >
           {label}
+          {key === "feedback" && (
+            <Suspense fallback={null}>
+              <NewCount />
+            </Suspense>
+          )}
         </Link>
       ))}
     </nav>
+  );
+}
+
+async function NewCount() {
+  const me = await requireAdmin();
+  const n = await countNew(await createSupabaseServerClient(), me.membership.orgId);
+  if (!n) return null;
+  return (
+    <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-olive px-1.5 text-xs font-semibold text-cream" data-testid="new-feedback">
+      {n}
+      <span className="sr-only"> new</span>
+    </span>
   );
 }

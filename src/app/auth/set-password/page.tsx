@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { SupportLine } from "@/components/support-line";
 import { AuthShell, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
+import { FeedbackControl } from "../../(app)/feedback/feedback-control";
 import { PasswordForm } from "./password-form";
 
 export const metadata: Metadata = { title: "Set password · JACulator" };
@@ -29,6 +31,8 @@ async function SetPassword() {
       <Link href="/" className={`${buttonClass.quiet} -ml-3`}>
         Back
       </Link>
+      {/* The database gives an Admin nothing before 2FA, so they get the contact line instead. */}
+      {user.mfa === "none" ? <FeedbackControl className={buttonClass.quiet} /> : <SupportLine />}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
+import { saveSupportEmail } from "@/lib/feedback/support";
 import { saveDefaultAllowances, saveTargetMargin } from "@/lib/sites/settings";
 import { saveSpendSettings } from "@/lib/spend/settings";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -49,10 +50,23 @@ export async function saveBudget(_prev: SettingsState, form: FormData): Promise<
   const result = await saveSpendSettings(
     supabase,
     { orgId: me.membership.orgId, role: me.membership.role },
-    { cap: form.get("capAud"), rate: form.get("usdAudRate") },
+    { cap: form.get("capAud"), rate: form.get("usdAudRate"), analystLimit: form.get("analystLimitAud") },
     typeof seen === "string" ? seen : "",
   );
   if (!result.ok) return { error: result.error };
   revalidatePath("/", "layout");
   return { ok: `Saved. Monthly research budget A$${result.capAud.toLocaleString("en-AU")}, rate A$${result.rate} per US$.` };
+}
+
+export type SupportState = { error?: string; ok?: string; typed?: string } | null;
+
+/** Saves the contact address on the sign-in pages (blank hides the line). */
+export async function saveSupport(_prev: SupportState, form: FormData): Promise<SupportState> {
+  const me = await requireAdmin();
+  const seen = form.get("seen");
+  const raw = form.get("supportEmail");
+  const r = await saveSupportEmail(await createSupabaseServerClient(), me.membership.orgId, raw, typeof seen === "string" ? seen : "");
+  if (!r.ok) return { error: r.error, typed: typeof raw === "string" ? raw : "" };
+  revalidatePath("/", "layout");
+  return { ok: r.value ? `Saved. The sign-in pages now show ${r.value}.` : "Saved. The sign-in pages show no contact." };
 }

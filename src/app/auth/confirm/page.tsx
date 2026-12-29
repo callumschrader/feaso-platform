@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/submit-button";
+import { SupportLine } from "@/components/support-line";
 import { AuthShell, Notice, buttonClass } from "@/components/ui";
 import { confirmLink } from "../actions";
 
@@ -12,6 +13,9 @@ export default function ConfirmPage({ searchParams }: PageProps<"/auth/confirm">
     <AuthShell title="Continue to JACulator">
       <Suspense fallback={<p className="text-olive/70">Loading…</p>}>
         <ConfirmForm searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SupportLine />
       </Suspense>
     </AuthShell>
   );

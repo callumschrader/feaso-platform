@@ -16,6 +16,7 @@ import {
   unbanAuthUser,
 } from "@/lib/auth/members";
 import { getSiteUrl, requireAdmin, type Member } from "@/lib/auth/session";
+import { saveUserLimit } from "@/lib/spend/limits";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type InviteState = { error?: string; link?: string; sentTo?: string; note?: string } | null;
@@ -184,6 +185,18 @@ export async function setRole(_prev: RowState, form: FormData): Promise<RowState
 
   revalidatePath(PAGE);
   return { ok: role === "admin" ? "Now an Admin. They'll be asked to set up 2FA at their next visit." : "Role saved." };
+}
+
+/** A person's own monthly limit on paid calls, or back to their role's default. */
+export async function setLimit(_prev: RowState, form: FormData): Promise<RowState> {
+  const me = await requireAdmin();
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  if (membership.role === "viewer") return { error: "Viewers can't make paid calls." };
+  const r = await saveUserLimit(await createSupabaseServerClient(), me.membership.orgId, membership.user_id, form.get("choice"), form.get("amount"));
+  if (!r.ok) return { error: r.error };
+  revalidatePath(PAGE);
+  return { ok: "Limit saved." };
 }
 
 /** Remove = delete the membership (instant loss of access via RLS) + ban the sign-in. */

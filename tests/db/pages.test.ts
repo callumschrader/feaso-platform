@@ -1368,6 +1368,71 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
   });
 
+  describe("Feedback", () => {
+    const BUTTON = 'data-testid="feedback-button"';
+
+    it("the button is on every signed-in page, for every role; not on the sign-in or 2FA pages", async () => {
+      const site = w.a.sharedSite;
+      const all = ["/", "/precedents", "/feedback", "/auth/set-password", `/sites/${site}`, quick(site), full(site, "costs"), `/sites/${site}/prior`];
+      for (const [cookie, pages] of [
+        [await cookieFor(w.users.aViewer), all],
+        [await cookieFor(w.users.aAnalyst1), [...all, "/sites/new", `/sites/${site}/research`]],
+        [await cookieFor(w.users.aAdmin, { mfa: true }), ["/", "/admin/users", "/admin/sites", "/admin/councils", "/admin/feedback", "/admin/settings", "/admin/spend"]],
+      ] as const) {
+        for (const p of pages) expect((await get(p, cookie)).body, p).toContain(BUTTON);
+      }
+      const pending = await cookieFor(w.users.aAdmin);
+      for (const [p, c] of [["/login", undefined], ["/auth/confirm", undefined], ["/auth/mfa", pending], ["/auth/set-password", pending]] as const) expect((await get(p, c)).body, p).not.toContain(BUTTON);
+    });
+
+    it("Admin → Feedback: the New count, filters and a link back; Analysts, Viewers and an Admin without 2FA don't get it", async () => {
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      expect((await get("/admin/users", admin)).body).not.toContain('data-testid="new-feedback"');
+      const me = w.users.aViewer;
+      const row = must(await me.client.from("feedback").insert({ org_id: w.orgA, type: "idea", importance: "annoying", description: "Sort by suburb please", page: `/sites/${w.a.sharedSite}/quick#q-zone`, site_id: w.a.sharedSite, step: "Quick screen" }).select("id").single(), "feedback");
+      expect((await get("/admin/users", admin)).body).toContain('data-testid="new-feedback"');
+      const page = (await get("/admin/feedback", admin)).body;
+      expect(page).toContain("Sort by suburb please");
+      expect(page).toMatch(/aViewer(<!-- -->)? · /);
+      expect(page).toContain(`href="/sites/${w.a.sharedSite}/quick#q-zone"`);
+      expect((await get("/admin/feedback?status=new&type=idea&importance=annoying", admin)).body).toContain("Sort by suburb please");
+      expect((await get("/admin/feedback?type=bug", admin)).body).not.toContain("Sort by suburb please");
+      for (const c of [await cookieFor(w.users.aAnalyst1), await cookieFor(me), await cookieFor(w.users.aAdmin)]) expect((await get("/admin/feedback", c)).body).not.toContain("Sort by suburb please");
+
+      // The reply reaches its sender, with a badge, and nobody else.
+      const viewer = await cookieFor(me);
+      expect((await get("/", viewer)).body).not.toContain('data-testid="reply-badge"');
+      must(await w.users.aAdmin.client.from("feedback").update({ status: "accepted", reply: "Coming next month" }).eq("id", row.id).select("id"), "reply");
+      expect((await get("/", viewer)).body).toContain('data-testid="reply-badge"');
+      const mine = (await get("/feedback", viewer)).body;
+      expect(mine).toContain("Coming next month");
+      expect(mine).toContain("New reply");
+      const other = await cookieFor(w.users.aAnalyst1);
+      expect((await get("/feedback", other)).body).not.toContain("Sort by suburb please");
+      expect((await get("/", other)).body).not.toContain('data-testid="reply-badge"');
+    });
+
+    it("Settings has the Analysts' limit and the contact; Users has each person's limit; the contact shows on the sign-in pages", async () => {
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      const settings = (await get("/admin/settings", admin)).body;
+      expect(settings).toContain('name="analystLimitAud"');
+      expect(settings).toContain('name="supportEmail"');
+      expect((await get("/admin/users", admin)).body).toContain('data-testid="user-limit"');
+      const jac = must(await w.admin.from("organisations").select("support_email").not("support_email", "is", null).order("created_at").limit(1), "contact") as { support_email: string }[];
+      if (!jac.length) expect((await get("/login")).body).not.toContain("Trouble signing in?");
+      ok(await w.admin.from("organisations").update({ support_email: "help@example.com" }).eq("id", w.orgA), "contact");
+      try {
+        for (const [p, c] of [["/login", undefined], ["/auth/confirm", undefined], ["/auth/mfa", await cookieFor(w.users.aAdmin)]] as const) {
+          const body = (await get(p, c)).body;
+          expect(body, p).toContain("Trouble signing in?");
+          expect(body, p).toContain(`mailto:${jac[0]?.support_email ?? "help@example.com"}`);
+        }
+      } finally {
+        ok(await w.admin.from("organisations").update({ support_email: null }).eq("id", w.orgA), "contact back");
+      }
+    });
+  });
+
   it("signed-in user visiting /login is sent home", async () => {
     const res = await get("/login", await cookieFor(w.users.aViewer));
     expect(res.status).toBe(307);

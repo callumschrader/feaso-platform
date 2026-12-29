@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { Menu } from "@/components/menu";
 import { SubmitButton } from "@/components/submit-button";
 import { requireUser } from "@/lib/auth/session";
+import { FeedbackControl } from "./feedback/feedback-control";
 import { signOut } from "../auth/actions";
 
 /**
@@ -39,6 +40,7 @@ async function HeaderNav() {
         <NavLink href="/">Sites</NavLink>
         <NavLink href="/precedents">Precedents</NavLink>
         {user.membership.role === "admin" && <NavLink href="/admin/users">Admin</NavLink>}
+        <FeedbackControl className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 font-medium hover:bg-cream/10" compact />
       </nav>
       {/* Wide screens: name, Password and Sign out in the bar. Phones: an Account menu (opens without JavaScript; closes on outside tap and Escape). */}
       <div className="hidden items-center gap-1 text-sm sm:flex">

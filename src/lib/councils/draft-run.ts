@@ -22,7 +22,7 @@ import { PACKS } from "../rules/packs.ts";
 import type { RulePack } from "../rules/types.ts";
 import { PACK_VERSION_COLUMNS, packsOf, storedPacks, type PackVersionRow } from "../rules/versions.ts";
 import { guardedUpdate, runSave, type Actor } from "../sites/save.ts";
-import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
+import { refusedMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { MODEL_PRICES_USD_PER_MTOK, NO_USAGE, toAud, type CallUsage } from "../spend/pricing.ts";
 import { apiProblem } from "./api-problem.ts";
@@ -578,7 +578,7 @@ async function begin(db: SupabaseClient, secret: SupabaseClient, actor: Actor, d
   const r = await reserveSpend(secret, { orgId: d.org_id, siteId: null, runId: null, userId: actor.userId, kind: "council", amountAud: amount });
   if (!r.ok) {
     await db.from(table).delete().eq("id", id);
-    return fail(r.refused ? refusalMessage(true, r.spentAud, r.capAud, amount) : r.error);
+    return fail(r.refused ? refusedMessage(true, r, amount) : r.error);
   }
   await db.from(table).update({ usage_id: r.usageId }).eq("id", id);
   return { ok: true, id, usageId: r.usageId };

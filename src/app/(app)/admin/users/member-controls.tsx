@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice, buttonClass, inputClass } from "@/components/ui";
 import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
-import { inviteMember, newLink, removeMember, setRole } from "./actions";
+import type { LimitChoice } from "@/lib/spend/limits";
+import { inviteMember, newLink, removeMember, setLimit, setRole } from "./actions";
 
 const ROLE_HELP = {
   admin: "Admin: everything, plus users and settings. Needs 2FA.",
@@ -97,6 +98,48 @@ export function RoleForm({ membershipId, role, disabled }: { membershipId: strin
           Save
         </SubmitButton>
       )}
+      {state?.error && <p role="alert" className="w-full text-sm text-olive">⚠ {state.error}</p>}
+      {state?.ok && <p role="status" className="w-full text-sm text-olive/80">{state.ok}</p>}
+    </form>
+  );
+}
+
+/** This month's paid calls, and the limit on them. */
+export function LimitForm({ membershipId, role, limit, analystDefault, spent }: { membershipId: string; role: string; limit: { choice: LimitChoice; aud: number | null }; analystDefault: number; spent: number }) {
+  const [state, setState] = useState<Awaited<ReturnType<typeof setLimit>>>(null);
+  const [choice, setChoice] = useState<LimitChoice>(limit.choice);
+  const [amount, setAmount] = useState(limit.choice === "own" ? String(limit.aud) : "");
+  const [pending, start] = useTransition();
+  const id = `limit-${membershipId}`;
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 md:col-span-full"
+      data-testid="user-limit"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        start(async () => setState(await setLimit(null, form).catch(() => ({ error: "Couldn't save the limit. Try again." }))));
+      }}
+    >
+      <input type="hidden" name="membershipId" value={membershipId} />
+      <p className="w-full text-sm text-olive/80">
+        Paid calls this month: A${spent.toFixed(2)}
+        {limit.aud === null ? ", no limit" : ` of A$${limit.aud}`}
+      </p>
+      <label className="text-sm font-medium" htmlFor={id}>
+        Monthly limit
+      </label>
+      <select id={id} name="choice" value={choice} onChange={(e) => setChoice(e.target.value as LimitChoice)} className={`${inputClass} w-auto!`}>
+        <option value="default">{role === "analyst" ? `Default (A$${analystDefault})` : "Default (no limit)"}</option>
+        <option value="own">Their own</option>
+        <option value="none">No limit</option>
+      </select>
+      {choice === "own" && (
+        <input name="amount" inputMode="numeric" aria-label="Their monthly limit in A$" placeholder="A$" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inputClass} w-28!`} />
+      )}
+      <button type="submit" className={buttonClass.secondary} disabled={pending}>
+        {pending ? "Saving…" : "Save limit"}
+      </button>
       {state?.error && <p role="alert" className="w-full text-sm text-olive">⚠ {state.error}</p>}
       {state?.ok && <p role="status" className="w-full text-sm text-olive/80">{state.ok}</p>}
     </form>

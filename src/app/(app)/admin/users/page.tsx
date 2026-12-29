@@ -5,7 +5,8 @@ import { getAuthUser, hasSignedIn, hasVerifiedTotp } from "@/lib/auth/members";
 import { requireAdmin } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
-import { InviteForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
+import { limitFor, loadUserLimits } from "@/lib/spend/limits";
+import { InviteForm, LimitForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
 
 export const metadata: Metadata = { title: "Users · Admin · JACulator" };
 
@@ -40,13 +41,14 @@ async function Members() {
   const me = await requireAdmin();
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: org }, { data: rows, error }] = await Promise.all([
+  const [{ data: org }, { data: rows, error }, limits] = await Promise.all([
     supabase.from("organisations").select("name").eq("id", me.membership.orgId).single(),
     supabase
       .from("memberships")
       .select("id, user_id, role, display_name, created_at")
       .eq("org_id", me.membership.orgId)
       .order("created_at"),
+    loadUserLimits(supabase, me.membership.orgId),
   ]);
   if (error) throw new Error(`Couldn't load members: ${error.message}`);
 
@@ -85,6 +87,15 @@ async function Members() {
                 </div>
                 <RoleForm membershipId={m.id as string} role={m.role as string} disabled={isMe} />
                 {!isMe && <RemoveForm membershipId={m.id as string} label={label} />}
+                {limits && m.role !== "viewer" && (
+                  <LimitForm
+                    membershipId={m.id as string}
+                    role={m.role as string}
+                    limit={limitFor(limits, m.user_id as string, m.role as string)}
+                    analystDefault={limits.analystDefault}
+                    spent={limits.spent.get(m.user_id as string) ?? 0}
+                  />
+                )}
               </li>
             );
           })}

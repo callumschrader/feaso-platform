@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Notice } from "@/components/ui";
-import { bandMessage } from "@/lib/spend/budget";
-import { spendBand } from "@/lib/spend/ledger";
+import { bandMessage, userBandMessage } from "@/lib/spend/budget";
+import { mySpendBand, spendBand } from "@/lib/spend/ledger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -11,7 +11,9 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  */
 export async function SpendNotice({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
   const supabase = await createSupabaseServerClient();
-  const message = bandMessage(await spendBand(supabase, orgId));
+  const [org, mine] = await Promise.all([spendBand(supabase, orgId), mySpendBand(supabase, orgId)]);
+  // The organisation's budget running out matters to everyone, so it goes first.
+  const message = org === "used" ? bandMessage(org) : (mine === "used" ? userBandMessage(mine) : null) ?? bandMessage(org) ?? userBandMessage(mine);
   if (!message) return null;
   return (
     <div data-testid="spend-notice">

@@ -10,6 +10,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseCap, parseRate } from "./budget.ts";
+import { LIMIT_ERROR, parseLimitAud } from "./limits.ts";
 
 export const SPEND_SETTINGS_CONFLICT = "Someone else changed the settings. Reload to see their changes.";
 export const SPEND_SETTINGS_NOT_ALLOWED = "Only Admins can change settings.";
@@ -20,7 +21,7 @@ export type SpendSettingsResult = { ok: true; capAud: number; rate: number } | {
 export async function saveSpendSettings(
   db: SupabaseClient,
   actor: { orgId: string; role: "admin" | "analyst" | "viewer" },
-  raw: { cap: unknown; rate: unknown },
+  raw: { cap: unknown; rate: unknown; analystLimit?: unknown },
   seenUpdatedAt: string,
 ): Promise<SpendSettingsResult> {
   if (actor.role !== "admin") return { ok: false, error: SPEND_SETTINGS_NOT_ALLOWED };
@@ -28,10 +29,13 @@ export async function saveSpendSettings(
   if (!cap.ok) return cap;
   const rate = parseRate(raw.rate);
   if (!rate.ok) return rate;
+  // Left out: unchanged.
+  const analyst = raw.analystLimit === undefined ? undefined : parseLimitAud(raw.analystLimit);
+  if (analyst === null) return { ok: false, error: `Analyst ${LIMIT_ERROR.charAt(0).toLowerCase()}${LIMIT_ERROR.slice(1)}` };
   try {
     const res = await db
       .from("organisations")
-      .update({ monthly_spend_cap_aud: cap.value, usd_aud_rate: rate.value })
+      .update({ monthly_spend_cap_aud: cap.value, usd_aud_rate: rate.value, ...(analyst === undefined ? {} : { analyst_monthly_limit_aud: analyst }) })
       .eq("id", actor.orgId)
       .eq("updated_at", seenUpdatedAt)
       .select("id");

@@ -1,5 +1,17 @@
 # Changelog
 
+## In-app feedback, and a spending limit per person (30 Dec 2026, branch `package-feedback`)
+
+Plan in `docs/plans/package-feedback.md`. Migrations `20261230090000_feedback` and `20261230100000_user_spend_limits`: staging (30 Dec 2026, with the owner's approval); production pending. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation or backfill.
+- **Feedback button** in the header of every signed-in page and on the Password page. The form opens over the page, so unsaved changes stay. It shows what's captured (page, site, stage, step, version, browser, screen) before sending. Anything after `?` in the address is dropped.
+- **Screenshots** are redrawn in the browser, which removes hidden data such as a photo's location, and checked again on the server. The text is saved first.
+- **My feedback:** status and replies, with a badge for a reply not yet read. An item can be deleted while it's New.
+- **Admin → Feedback:** filters, status, one reply, a link back to the page, and a count of New in the Admin menu.
+- **Monthly limit per person:** A$20 for each Analyst, changed for everyone on Settings or for one person on Users. Anyone under their limit can start a paid call, so the last one can go over; the organisation's budget stays strict. Admins have no limit unless one is set. Analysts see "near" or "reached", never figures.
+- **"Trouble signing in? Email …"** on the sign-in, invite, two-factor and no-access pages. Set on Admin → Settings; hidden while blank.
+- **Fixed in testing:** a second try at a screenshot could be checked against the first file, from storage's cache.
+- **Tests:** 3,120 unit tests. The full staging suite ran once: 474 of 476. The two failures (the form's file picker in every page's HTML; a wrong expectation in a new test) were fixed, and the feedback, page and browser tests passed on the rebuilt app. The browser check also found the reply badge not always clearing: a read reply is now marked by its own time, never the server's clock.
+
 ## A draft held up by its contributions plans (29 Dec 2026, branch `d5d-bayside-blockers`)
 
 The first real council draft (Bayside) couldn't be published. No migration, `ENGINE_VERSION` change, recalculation or backfill; request hashes and benchmarks unchanged. `LIST_VERSION` 10: sites show "—" on the Sites list until next opened or saved.

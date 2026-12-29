@@ -23,7 +23,7 @@ import { DOCUMENT_PROMPT_VERSION } from "../documents/prompt.ts";
 import { SERVICES_PROMPT_VERSION, validateServices } from "../documents/services.ts";
 import { validateDocument } from "../documents/validate.ts";
 import { CallError, type ClaudeFn } from "../research/call.ts";
-import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
+import { refusedMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { NO_USAGE, type CallUsage } from "../spend/pricing.ts";
 import { fileGone } from "./document-files.ts";
@@ -226,7 +226,7 @@ export async function startRead(db: SupabaseClient, secret: SupabaseClient, coun
   const r = await reserveSpend(secret, { orgId: actor.orgId, siteId, runId, userId: actor.userId, kind: "document", amountAud: amount });
   if (!r.ok) {
     await db.from("research_runs").update({ status: "failed", error: r.refused ? "Research budget used." : "Budget check failed.", finished_at: new Date().toISOString() }).eq("id", runId);
-    return fail(r.refused ? refusalMessage(actor.role === "admin", r.spentAud, r.capAud, amount) : r.error);
+    return fail(r.refused ? refusedMessage(actor.role === "admin", r, amount) : r.error);
   }
   return { ok: true, runId, usageId: r.usageId };
 }

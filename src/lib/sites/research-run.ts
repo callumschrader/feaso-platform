@@ -21,7 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchFn } from "../planning/arcgis.ts";
 import type { Interpreted } from "../planning/interpret.ts";
 import type { PlanningLookup } from "../planning/lookup.ts";
-import { refusalMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
+import { refusedMessage, STALE_RESERVATION_MINUTES } from "../spend/budget.ts";
 import { releaseSpend, reserveSpend, settleSpend } from "../spend/ledger.ts";
 import { costUsd, NO_USAGE, RESERVE_AUD, type CallUsage } from "../spend/pricing.ts";
 import { RESEARCH_MODEL, type CallSettings, type ClaudeFn } from "../research/call.ts";
@@ -99,7 +99,7 @@ export async function startResearch(
 
   const r = await reserveSpend(secret, { orgId: actor.orgId, siteId, runId, userId: actor.userId, kind: "research", amountAud: RESERVE_AUD.research });
   if (!r.ok) {
-    const error = r.refused ? refusalMessage(actor.role === "admin", r.spentAud, r.capAud, RESERVE_AUD.research) : r.error;
+    const error = r.refused ? refusedMessage(actor.role === "admin", r, RESERVE_AUD.research) : r.error;
     await db.from("research_runs").update({ status: "failed", error: r.refused ? "Research budget used." : "Budget check failed.", finished_at: new Date().toISOString() }).eq("id", runId);
     return { ok: false, error };
   }
