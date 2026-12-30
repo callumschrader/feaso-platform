@@ -1,5 +1,12 @@
 # Changelog
 
+## Editing members and Admin-sent resets (30 Dec 2026, branch `package-feedback`)
+
+No migration.
+- **Admin → Users → Edit:** a member's name and email. An email change asks for the Admin's 2FA code again; the member's password, 2FA and open sessions stay. Not your own email, and not one already in use. The Admin gets a ready-to-send notice for the old address.
+- **Send password reset** for each member who has signed in, with a confirm step and a one-minute wait between emails. "Sent", or "Couldn't send — see Logs → Auth in Supabase."
+- **Audit:** every name, email and role change, old to new, and every reset sent or failed.
+
 ## Sharing, view-only sites and password reset (30 Dec 2026, branch `package-feedback`)
 
 Migration `20261230120000_site_shares`: staging (30 Dec 2026, with the owner's approval); production pending, with the branch's other two. No recalculation or backfill.

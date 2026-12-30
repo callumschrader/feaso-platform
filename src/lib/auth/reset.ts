@@ -11,6 +11,9 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 export const RESET_SENT = "If that email has an account, we've sent a link.";
 export const RESET_PATH = "/auth/reset";
 
+/** Where a used link lands: a session is there, and the password comes next. */
+export const RESET_READY = `${RESET_PATH}?ready=1`;
+
 export type ResetFailure = { at: string; why: string };
 
 /** Supabase's reason, in words an Admin can act on. */

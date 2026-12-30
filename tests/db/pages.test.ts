@@ -1493,12 +1493,20 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
   });
 
+  it("Admin → Users: Edit for everyone; Send password reset for those who have signed in", async () => {
+    const body = (await get("/admin/users", await cookieFor(w.users.aAdmin, { mfa: true }))).body;
+    expect(body.match(/data-testid="edit-member"/g)).toHaveLength(4);
+    expect(body.match(/data-testid="send-reset"/g)).toHaveLength(4);
+    expect(body).toContain("You can&#x27;t change your own email here. Ask another Admin.");
+  });
+
   it("Forgot password: linked from sign-in and open signed out; a dead link says so; a password session goes to the Password page", async () => {
     expect((await get("/login")).body).toContain('href="/auth/forgot"');
     expect((await get("/auth/forgot")).body).toContain("Send reset link");
     expect((await get("/auth/reset?code=abc")).body).toContain("Continue to choose a new password");
     for (const p of ["/auth/reset", "/auth/reset?error=access_denied&error_code=otp_expired"]) expect((await get(p)).body, p).toContain("Get a new link");
-    const signedIn = (await get("/auth/reset", await cookieFor(w.users.aViewer))).body;
+    expect((await get("/auth/reset?ready=1")).body).toContain("Get a new link");
+    const signedIn = (await get("/auth/reset?ready=1", await cookieFor(w.users.aViewer))).body;
     expect(signedIn).toContain("/auth/set-password");
     expect(signedIn).not.toContain("Any other device");
   });

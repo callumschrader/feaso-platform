@@ -2,6 +2,7 @@ import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { buildConfirmLink } from "./links";
+import { findByEmail } from "./member-run";
 
 /**
  * Supabase Auth operations that need the secret key. Server only, and only
@@ -18,18 +19,7 @@ export async function getAuthUser(userId: string): Promise<User | null> {
   return data.user ?? null;
 }
 
-/** Small user base (≤ a few dozen), so a scan is fine. */
-export async function findAuthUserByEmail(email: string): Promise<User | null> {
-  const admin = createSupabaseAdminClient();
-  for (let page = 1; page <= 20; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(`listUsers failed: ${error.message}`);
-    const hit = data.users.find((u) => u.email?.toLowerCase() === email);
-    if (hit) return hit;
-    if (data.users.length < 200) return null;
-  }
-  return null;
-}
+export const findAuthUserByEmail = (email: string): Promise<User | null> => findByEmail(createSupabaseAdminClient(), email);
 
 export function isBanned(user: User): boolean {
   return Boolean(user.banned_until && new Date(user.banned_until).getTime() > Date.now());

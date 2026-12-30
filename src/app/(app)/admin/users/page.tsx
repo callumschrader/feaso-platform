@@ -7,7 +7,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
 import { limitFor, loadUserLimits } from "@/lib/spend/limits";
-import { InviteForm, LimitForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
+import { EditMember, InviteForm, LimitForm, NewLinkForm, RemoveForm, RoleForm, SendResetForm } from "./member-controls";
 
 export const metadata: Metadata = { title: "Users · Admin · JACulator" };
 
@@ -93,6 +93,12 @@ async function Members() {
                     );
                   })()}
                   {invited && !isMe && <NewLinkForm membershipId={m.id as string} />}
+                  {m.auth?.email && (
+                    <div className="mt-2 flex flex-wrap items-start gap-2">
+                      <EditMember membershipId={m.id as string} name={m.display_name as string | null} email={m.auth.email} isMe={isMe} />
+                      {!invited && <SendResetForm membershipId={m.id as string} label={label} email={m.auth.email} />}
+                    </div>
+                  )}
                 </div>
                 <RoleForm membershipId={m.id as string} role={m.role as string} disabled={isMe} />
                 {!isMe && <RemoveForm membershipId={m.id as string} label={label} />}

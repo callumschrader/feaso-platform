@@ -107,3 +107,7 @@ The organisation's cap keeps rule A either way, so total spending can't pass it.
 - Existing organisation-shared sites start unshared. Archived sites are view only for everyone, Admins included, until restored.
 - `site_shares` (view or edit, per named person); shared by Admins and the site's creator. Migration `20261230120000_site_shares`: staging 30 Dec 2026; production with the other two, just before the merge.
 - Password reset: always the same answer; failed sends shown to Admins on Users (no migration).
+
+## Added 30 Dec 2026 (approved): editing members and Admin-sent resets
+
+No migration. Admins edit a member's name and email, and send a password reset, from Admin → Users. The notice to the old address is a ready-to-send email until email delivery is set up.

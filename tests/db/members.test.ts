@@ -1,0 +1,131 @@
+/** Admin → Users: editing a member and sending a reset, against staging. No email is sent: the sender is passed in. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { anonClient, createWorld, destroyWorld, must, ok, signInFresh, type World } from "./fixtures";
+import { totp } from "./totp";
+import { OWN_EMAIL } from "@/lib/auth/member-edit";
+import { BAD_CODE, changeRole, editMember, EMAIL_TAKEN, JUST_SENT, NOT_SENT, OTHER_ORG, sendMemberReset, type Membership } from "@/lib/auth/member-run";
+import { cameFromLink, readResetFailure } from "@/lib/auth/reset";
+
+let w: World;
+const me = () => ({ id: w.users.aAdmin.id, orgId: w.orgA });
+const member = async (id: string) => must(await w.admin.from("memberships").select("id, user_id, role, display_name").eq("user_id", id).eq("org_id", w.orgA).single(), "member") as Membership;
+const user = async (id: string) => must(await w.admin.auth.admin.getUserById(id), "user").user!;
+const audit = async (id: string) =>
+  (must(await w.admin.from("audit_log").select("user_id, detail").eq("entity", "memberships").eq("entity_id", id).eq("action", "share").order("created_at"), "audit") as { user_id: string; detail: Record<string, unknown> }[]).map((r) => ({ by: r.user_id, ...r.detail }));
+const code = () => totp(w.users.aAdmin.totpSecret!);
+
+async function edit(id: string, change: { name?: string; email?: string; code?: string }, db = w.users.aAdmin.client) {
+  const m = await member(id);
+  const email = (await user(id)).email!;
+  return editMember(db, w.admin, me(), m, { name: m.display_name ?? "", nameWas: m.display_name ?? "", email, emailWas: email, code: "", ...change });
+}
+
+beforeAll(async () => {
+  w = await createWorld();
+}, 120_000);
+afterAll(() => destroyWorld(w), 60_000);
+
+describe("editing a member", () => {
+  it("name and role are saved and recorded, old to new", async () => {
+    const id = w.users.aViewer.id;
+    expect(await edit(id, { name: "Vera" })).toMatchObject({ ok: true, changed: true, emailTo: null });
+    expect(await changeRole(w.users.aAdmin.client, me(), await member(id), "analyst")).toEqual({ ok: true });
+    expect(await member(id)).toMatchObject({ display_name: "Vera", role: "analyst" });
+    expect(await audit((await member(id)).id)).toEqual([
+      { by: w.users.aAdmin.id, event: "member_changed", user_id: id, field: "name", from: "aViewer", to: "Vera" },
+      { by: w.users.aAdmin.id, event: "member_changed", user_id: id, field: "role", from: "viewer", to: "analyst" },
+    ]);
+  });
+
+  it("a wrong code, a taken email or your own changes nothing", async () => {
+    const id = w.users.aAnalyst2.id;
+    const before = (await user(id)).email;
+    expect(await edit(id, { name: "Not saved", email: `${w.runId}-x@example.com`, code: "000000" })).toEqual({ ok: false, error: BAD_CODE });
+    expect(await edit(id, { email: w.users.bAnalyst.email.toUpperCase(), code: code() })).toEqual({ ok: false, error: EMAIL_TAKEN });
+    expect(await edit(w.users.aAdmin.id, { email: `${w.runId}-x@example.com`, code: code() })).toEqual({ ok: false, error: OWN_EMAIL });
+    ok(await w.admin.from("memberships").insert({ org_id: w.orgB, user_id: id, role: "viewer" }), "second org");
+    expect(await edit(id, { email: `${w.runId}-x@example.com`, code: code() })).toEqual({ ok: false, error: OTHER_ORG });
+    ok(await w.admin.from("memberships").delete().eq("org_id", w.orgB).eq("user_id", id), "leave it");
+    expect((await user(id)).email).toBe(before);
+    expect((await member(id)).display_name).toBe("aAnalyst2");
+    expect(await audit((await member(id)).id)).toEqual([]);
+  });
+
+  it("an email change keeps the password, open sessions and 2FA; a link sent to the old address dies", async () => {
+    const u = w.users.aAnalyst1;
+    const open = await signInFresh(u);
+    const enrolled = must(await open.auth.mfa.enroll({ factorType: "totp", friendlyName: "phone" }), "enrol") as { id: string; totp: { secret: string } };
+    must(await open.auth.mfa.challengeAndVerify({ factorId: enrolled.id, code: totp(enrolled.totp.secret) }), "2FA on");
+    const link = must(await w.admin.auth.admin.generateLink({ type: "recovery", email: u.email }), "old link");
+    const to = `${w.runId}-moved@example.com`;
+
+    expect(await edit(u.id, { email: to, code: code() })).toEqual({ ok: true, emailFrom: u.email, emailTo: to, invited: false, changed: true });
+
+    const after = await user(u.id);
+    expect(after.email).toBe(to);
+    expect(after.email_confirmed_at).toBeTruthy();
+    expect(after.factors?.filter((f) => f.status === "verified").map((f) => f.id)).toEqual([enrolled.id]);
+    must(await open.auth.refreshSession(), "the open session still works");
+    expect((await anonClient().auth.signInWithPassword({ email: u.email, password: u.password })).error).not.toBeNull();
+    must(await anonClient().auth.signInWithPassword({ email: to, password: u.password }), "new address, same password");
+    expect((await anonClient().auth.verifyOtp({ token_hash: link.properties!.hashed_token, type: "recovery" })).error).not.toBeNull();
+    expect(await audit((await member(u.id)).id)).toEqual([{ by: w.users.aAdmin.id, event: "member_changed", user_id: u.id, field: "email", from: u.email, to }]);
+    // The Admin's own session came through the code check.
+    expect((await w.users.aAdmin.client.auth.getClaims()).data!.claims.aal).toBe("aal2");
+  });
+
+  it("someone who isn't an Admin with 2FA can't change a name or role", async () => {
+    const id = w.users.aAnalyst2.id;
+    const noMfa = await signInFresh(w.users.aAdmin);
+    for (const db of [w.users.aAnalyst2.client, noMfa]) {
+      expect((await edit(id, { name: "Forged" }, db)).ok).toBe(false);
+      expect((await changeRole(db, me(), await member(id), "admin")).ok).toBe(false);
+    }
+    expect(await member(id)).toMatchObject({ display_name: "aAnalyst2", role: "analyst" });
+  });
+});
+
+describe("sending a reset", () => {
+  const send = async (id: string, sender: Parameters<typeof sendMemberReset>[4], now?: Date) => sendMemberReset(w.users.aAdmin.client, w.admin, me(), await member(id), sender, now);
+
+  it("sent, then the cooldown; recorded", async () => {
+    const id = w.users.aAnalyst2.id;
+    const to: string[] = [];
+    expect(await send(id, async (email) => (to.push(email), null))).toEqual({ ok: true });
+    expect(to).toEqual([w.users.aAnalyst2.email]);
+    // A generated link stamps the time as a real email does.
+    must(await w.admin.auth.admin.generateLink({ type: "recovery", email: w.users.aAnalyst2.email }), "stamp");
+    const at = Date.parse((await user(id)).recovery_sent_at!);
+    expect(await send(id, async (email) => (to.push(email), null), new Date(at + 50_000))).toEqual({ ok: false, error: JUST_SENT });
+    expect(await send(id, async (email) => (to.push(email), null), new Date(at + 61_000))).toEqual({ ok: true });
+    expect(to).toHaveLength(2);
+    expect((await audit((await member(id)).id)).filter((r) => (r as { event?: string }).event === "password_reset_email")).toHaveLength(2);
+  });
+
+  it("a failure says so, shows on Users and is recorded", async () => {
+    const id = w.users.aViewer.id;
+    expect(await send(id, async () => ({ code: "email_address_not_authorized", status: 400 }))).toEqual({ ok: false, error: NOT_SENT });
+    expect(readResetFailure((await user(id)).app_metadata)?.why).toContain("project team");
+    expect((await audit((await member(id)).id)).at(-1)).toMatchObject({ event: "password_reset_email_failed", reason: "email_address_not_authorized" });
+  });
+
+  it("not to someone who has never signed in", async () => {
+    const made = must(await w.admin.auth.admin.createUser({ email: `${w.runId}-new@example.com` }), "new").user!;
+    try {
+      ok(await w.admin.from("memberships").insert({ org_id: w.orgA, user_id: made.id, role: "viewer" }), "member");
+      expect(await send(made.id, async () => null)).toMatchObject({ ok: false, error: expect.stringContaining("invite link") });
+    } finally {
+      await w.admin.auth.admin.deleteUser(made.id);
+    }
+  });
+
+  it("the emailed link opens in any browser: its keys give a session that can only be a link's", async () => {
+    const link = must(await w.admin.auth.admin.generateLink({ type: "recovery", email: w.users.aAnalyst2.email }), "link");
+    const hop = await fetch(link.properties!.action_link, { redirect: "manual" });
+    const h = new URLSearchParams(new URL(hop.headers.get("location")!).hash.slice(1));
+    expect(h.get("type")).toBe("recovery");
+    const c = anonClient();
+    must(await c.auth.setSession({ access_token: h.get("access_token")!, refresh_token: h.get("refresh_token")! }), "session");
+    expect(cameFromLink((await c.auth.getClaims()).data!.claims.amr)).toBe(true);
+  });
+});

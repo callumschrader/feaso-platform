@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { parseInvite, parseRole } from "@/lib/auth/invite";
+import { changeNotice } from "@/lib/auth/member-edit";
+import { changeRole, editMember, sendMemberReset, type Membership } from "@/lib/auth/member-run";
 import {
   banAuthUser,
   createInviteLink,
@@ -16,6 +18,9 @@ import {
   unbanAuthUser,
 } from "@/lib/auth/members";
 import { getSiteUrl, requireAdmin, type Member } from "@/lib/auth/session";
+import { sendResetEmail } from "@/lib/auth/reset-email";
+import { loadSupportEmail } from "@/lib/feedback/support";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { saveUserLimit } from "@/lib/spend/limits";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,11 +35,11 @@ async function loadMembership(me: Member, membershipId: unknown) {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("memberships")
-    .select("id, user_id, role")
+    .select("id, user_id, role, display_name")
     .eq("id", membershipId)
     .eq("org_id", me.membership.orgId)
     .maybeSingle();
-  return data as { id: string; user_id: string; role: string } | null;
+  return data as Membership | null;
 }
 
 /**
@@ -176,15 +181,47 @@ export async function setRole(_prev: RowState, form: FormData): Promise<RowState
   if (membership.user_id === me.id) return { error: "You can't change your own role. Ask another Admin." };
   if (membership.role === role) return { ok: "No change." };
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.from("memberships").update({ role }).eq("id", membership.id).select("id");
-  if (error) {
-    return { error: /at least one admin/i.test(error.message) ? "The organisation must keep at least one Admin." : error.message };
-  }
-  if (!data?.length) return { error: "Couldn't change the role." };
+  const r = await changeRole(await createSupabaseServerClient(), { id: me.id, orgId: me.membership.orgId }, membership, role);
+  if (!r.ok) return { error: r.error };
 
   revalidatePath(PAGE);
   return { ok: role === "admin" ? "Now an Admin. They'll be asked to set up 2FA at their next visit." : "Role saved." };
+}
+
+export type EditState = { error?: string; ok?: string; notice?: { to: string; href: string } } | null;
+
+/** Name and email. An email change asks for the Admin's 2FA code again. */
+export async function saveMember(_prev: EditState, form: FormData): Promise<EditState> {
+  const me = await requireAdmin();
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  const r = await editMember(await createSupabaseServerClient(), createSupabaseAdminClient(), { id: me.id, orgId: me.membership.orgId }, membership, {
+    name: form.get("name"),
+    nameWas: form.get("nameWas"),
+    email: form.get("email"),
+    emailWas: form.get("emailWas"),
+    code: form.get("code"),
+  });
+  revalidatePath(PAGE);
+  if (!r.ok) return { error: r.error };
+  if (!r.emailFrom || !r.emailTo) return { ok: r.changed ? "Saved." : "No change." };
+  const by = me.membership.displayName ?? me.email ?? "An Admin";
+  return {
+    ok: r.invited
+      ? `Email changed to ${r.emailTo}. Any invite link they had no longer works: create a new one.`
+      : `Email changed to ${r.emailTo}. Their password and 2FA are the same, and they stay signed in.`,
+    notice: { to: r.emailFrom, href: changeNotice(r.emailFrom, r.emailTo, by, (await loadSupportEmail(createSupabaseAdminClient())) ?? by) },
+  };
+}
+
+export async function sendReset(_prev: RowState, form: FormData): Promise<RowState> {
+  const me = await requireAdmin();
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  const site = await getSiteUrl();
+  const r = await sendMemberReset(await createSupabaseServerClient(), createSupabaseAdminClient(), { id: me.id, orgId: me.membership.orgId }, membership, (email) => sendResetEmail(email, site));
+  revalidatePath(PAGE);
+  return r.ok ? { ok: "Sent" } : { error: r.error };
 }
 
 /** A person's own monthly limit on paid calls, or back to their role's default. */

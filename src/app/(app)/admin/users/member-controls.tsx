@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice, buttonClass, inputClass } from "@/components/ui";
 import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import type { LimitChoice } from "@/lib/spend/limits";
-import { inviteMember, newLink, removeMember, setLimit, setRole } from "./actions";
+import { inviteMember, newLink, removeMember, saveMember, sendReset, setLimit, setRole, type EditState } from "./actions";
 
 const ROLE_HELP = {
   admin: "Admin: everything, plus users and settings. Needs 2FA.",
@@ -159,6 +159,103 @@ export function NewLinkForm({ membershipId }: { membershipId: string }) {
         </SubmitButton>
       )}
       {state?.error && <p role="alert" className="text-sm">⚠ {state.error}</p>}
+    </form>
+  );
+}
+
+/** Name and email. Stays open after an email change, to offer the notice to the old address. */
+export function EditMember({ membershipId, name, email, isMe }: { membershipId: string; name: string | null; email: string; isMe: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [state, setState] = useState<EditState>(null);
+  const [typed, setTyped] = useState({ name: name ?? "", email });
+  const [pending, start] = useTransition();
+  const moved = typed.email.trim().toLowerCase() !== email.toLowerCase();
+  const id = `edit-${membershipId}`;
+  return (
+    <>
+      <button
+        type="button"
+        className={buttonClass.secondary}
+        data-testid="edit-member"
+        onClick={() => {
+          setState(null);
+          setTyped({ name: name ?? "", email });
+          dialog.current?.showModal();
+        }}
+      >
+        Edit
+      </button>
+      <dialog ref={dialog} aria-label={`Edit ${name ?? email}`} className="m-auto max-h-[92vh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-cream p-5 text-olive backdrop:bg-olive/50" data-testid="edit-dialog">
+        <form
+          className="space-y-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            start(async () => setState(await saveMember(null, form).catch(() => ({ error: "Couldn't reach the server. Reload to see what was saved." }))));
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold">Edit member</h2>
+            <button type="button" className={buttonClass.quiet} onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
+          <input type="hidden" name="membershipId" value={membershipId} />
+          <input type="hidden" name="nameWas" value={name ?? ""} />
+          <input type="hidden" name="emailWas" value={email} />
+          <Field id={`${id}-name`} name="name" label="Name" autoComplete="off" maxLength={80} value={typed.name} onChange={(e) => setTyped({ ...typed, name: e.target.value })} />
+          <Field
+            id={`${id}-email`}
+            name="email"
+            type="email"
+            label="Email"
+            autoComplete="off"
+            readOnly={isMe}
+            hint={isMe ? "You can't change your own email here. Ask another Admin." : "They sign in with this. Their password and 2FA stay the same."}
+            value={typed.email}
+            onChange={(e) => setTyped({ ...typed, email: e.target.value })}
+          />
+          {moved && <Field id={`${id}-code`} name="code" label="Your 2FA code" inputMode="numeric" autoComplete="one-time-code" hint="The 6 digits from your own authenticator app." />}
+          {state?.error && <Notice tone="error">{state.error}</Notice>}
+          {state?.ok && (
+            <Notice tone="success">
+              <p>{state.ok}</p>
+              {state.notice && (
+                <p className="mt-2" data-testid="change-notice">
+                  The app can&apos;t email them yet. Tell them at their old address:{" "}
+                  <a href={state.notice.href} className="break-all font-medium underline">
+                    {`Email ${state.notice.to}`}
+                  </a>
+                </p>
+              )}
+            </Notice>
+          )}
+          <button type="submit" className={buttonClass.primary} disabled={pending}>
+            {pending ? "Saving…" : "Save"}
+          </button>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+export function SendResetForm({ membershipId, label, email }: { membershipId: string; label: string; email: string }) {
+  const [state, action] = useActionState(sendReset, null);
+  return (
+    <form
+      action={action}
+      data-testid="send-reset"
+      onSubmit={(e) => {
+        if (!window.confirm(`Send ${label} a password reset email, to ${email}? Their current password works until they choose a new one.`)) e.preventDefault();
+      }}
+    >
+      <input type="hidden" name="membershipId" value={membershipId} />
+      <SubmitButton variant="secondary" pendingLabel="Sending…">
+        Send password reset
+      </SubmitButton>
+      {state?.error && <p role="alert" className="mt-1 text-sm">⚠ {state.error}</p>}
+      {state?.ok && <p role="status" className="mt-1 text-sm">{state.ok}</p>}
     </form>
   );
 }
