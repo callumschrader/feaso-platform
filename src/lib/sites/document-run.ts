@@ -32,7 +32,7 @@ import { versionToken } from "./edit.ts";
 import { siteGates } from "./gates.ts";
 import { isUuid, loadSiteBundle } from "./load.ts";
 import { evaluateSite, verdictFor } from "./results.ts";
-import { canEdit, CONFLICT, guardedUpdate, loadForEdit, NOT_ALLOWED, NOT_FOUND, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
+import { CONFLICT, editProblem, guardedUpdate, loadForEdit, mayEdit, NOT_ALLOWED, NOT_FOUND, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
 import { DOCUMENT_COLUMNS, type DocumentRow, type Json, type SiteBundle } from "./types.ts";
 
 type Fail = { ok: false; error: string };
@@ -44,11 +44,12 @@ export const CONFIRM_PROPERTY = "Confirm the document is for this property first
 /** An upload that never finished is cleared after this long: past the 2 hours its link works, so the file can't arrive later with no row. */
 const ABANDONED_MS = 3 * 60 * 60_000;
 
-/** The site, if this person may work with its documents. */
-async function editable(db: SupabaseClient, actor: Actor, siteId: string): Promise<{ ok: true; bundle: SiteBundle } | Fail> {
+/** The site, if this person may work with its documents. `reading`: opening a file, which an archived site still allows. */
+async function editable(db: SupabaseClient, actor: Actor, siteId: string, reading = false): Promise<{ ok: true; bundle: SiteBundle } | Fail> {
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: true });
   if (!bundle || bundle.site.org_id !== actor.orgId) return fail(NOT_FOUND);
-  return canEdit(actor, bundle.site) ? { ok: true, bundle } : fail(NOT_ALLOWED);
+  const problem = reading ? (mayEdit(actor, bundle) ? null : NOT_ALLOWED) : editProblem(actor, bundle);
+  return problem ? fail(problem) : { ok: true, bundle };
 }
 
 async function documentOf(db: SupabaseClient, siteId: string, documentId: string): Promise<DocumentRow | null> {
@@ -140,7 +141,7 @@ export async function finishUpload(db: SupabaseClient, actor: Actor, siteId: str
 
 /** A link that works for 60 seconds. Recorded in the audit log first: no record, no link. */
 export async function openDocument(db: SupabaseClient, actor: Actor, siteId: string, documentId: string): Promise<{ ok: true; url: string } | Fail> {
-  const site = await editable(db, actor, siteId);
+  const site = await editable(db, actor, siteId, true);
   if (!site.ok) return site;
   const doc = await documentOf(db, siteId, documentId);
   if (doc?.status !== "stored") return fail(NO_FILE);

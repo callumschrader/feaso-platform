@@ -17,6 +17,7 @@ import { resultsCurrent } from "@/lib/sites/staleness";
 import type { FetchFn } from "@/lib/planning/arcgis";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { MARRICKVILLE, PRODUCT, seedFeasoSites } from "./feaso-fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 const actor = (u: TestUser, role: Actor["role"], org?: string): Actor => ({ userId: u.id, orgId: org ?? w.orgA, role });
@@ -429,7 +430,7 @@ describe("accept and check later (D1)", () => {
   it("parks an unconfirmed value, refuses anything else, opens again on a change, and is audited", async () => {
     const db = w.users.aAnalyst1.client;
     const me = actor(w.users.aAnalyst1, "analyst");
-    const made = await createSite(db, me, { address: "12 Later St, Testville", siteArea: 650, frontage: 16, share: true });
+    const made = await createShared(db, me, { address: "12 Later St, Testville", siteArea: 650, frontage: 16 });
     if (!made.ok) throw new Error(made.error);
     const id = made.siteId;
     const site = async () => must(await w.admin.from("sites").select("name, address, check_later, site_area_accepted").eq("id", id).single(), "site") as { name: string; address: string; check_later: Record<string, unknown>; site_area_accepted: boolean };
@@ -716,11 +717,11 @@ describe("stages and gates (A2)", () => {
 describe("New site", () => {
   it("Analyst: private by default, created_by them, quick duplex scenario, unconfirmed empty controls, results stored", async () => {
     const db = w.users.aAnalyst2.client;
-    const r = await createSite(db, actor(w.users.aAnalyst2, "analyst"), { name: "N private", address: "5 Test St", siteArea: 650, frontage: 16, share: false });
+    const r = await createSite(db, actor(w.users.aAnalyst2, "analyst"), { name: "N private", address: "5 Test St", siteArea: 650, frontage: 16 });
     expect(r.ok).toBe(true);
     const id = (r as { siteId: string }).siteId;
     const site = await siteRow(id);
-    expect(site).toMatchObject({ created_by: w.users.aAnalyst2.id, visibility: "private", permissibility: "Check", status: "screening", site_area_m2: 650, frontage_m: 16 });
+    expect(site).toMatchObject({ created_by: w.users.aAnalyst2.id, permissibility: "Check", status: "screening", site_area_m2: 650, frontage_m: 16 });
     expect((site.controls as Record<string, { accepted: boolean; value: null }>).minFront).toEqual({ value: null, source: "Not yet entered", accepted: false });
     const scen = must(await w.admin.from("scenarios").select("id, dev_type, mode, results").eq("site_id", id).single(), "scenario") as { id: string; dev_type: string; mode: string; results: unknown };
     expect(site.active_scenario_id).toBe(scen.id);
@@ -730,11 +731,7 @@ describe("New site", () => {
     expect((await audit("sites", id)).map((x) => x.action)).toContain("create");
   });
 
-  it("shared when asked; Viewers can't create; a forged owner is refused by RLS and leaves nothing", async () => {
-    const shared = await createSite(w.users.aAnalyst2.client, actor(w.users.aAnalyst2, "analyst"), { name: "N shared", share: true });
-    expect(shared.ok).toBe(true);
-    expect((await siteRow((shared as { siteId: string }).siteId)).visibility).toBe("organisation");
-
+  it("Viewers can't create; a forged owner is refused by RLS and leaves nothing", async () => {
     expect(await createSite(w.users.aViewer.client, actor(w.users.aViewer, "viewer"), { name: "V" })).toEqual({ ok: false, error: "You can't add sites." });
     const forged = await createSite(w.users.aViewer.client, actor(w.users.aViewer, "analyst"), { name: "Forged viewer" });
     expect(forged.ok).toBe(false);
@@ -762,18 +759,18 @@ describe("New site clean-up (A1: Analysts can't delete sites)", () => {
   it("a half-made site is removed with the secret key, scoped to its creator; the Analyst's own delete would leave it", async () => {
     const me = actor(w.users.aAnalyst2, "analyst");
     const name = `${w.runId} half-made`;
-    const r = await createSite(failingScenarios(w.users.aAnalyst2.client), me, { name, share: false }, new Date(), (id) => removeHalfMadeSite(w.admin, me, id));
+    const r = await createSite(failingScenarios(w.users.aAnalyst2.client), me, { name }, new Date(), (id) => removeHalfMadeSite(w.admin, me, id));
     expect(r).toEqual({ ok: false, error: "Couldn't create the site. Try again." });
     expect(must(await w.admin.from("sites").select("id").eq("name", name), "gone")).toEqual([]);
 
     // With the default clean-up (the Analyst's own login), RLS keeps the site: the reason for the change.
     const kept = `${w.runId} half-made 2`;
-    await createSite(failingScenarios(w.users.aAnalyst2.client), me, { name: kept, share: false });
+    await createSite(failingScenarios(w.users.aAnalyst2.client), me, { name: kept });
     const left = must(await w.admin.from("sites").select("id").eq("name", kept), "left") as { id: string }[];
     expect(left).toHaveLength(1);
     // removeHalfMadeSite won't touch someone else's site, or a site with a scenario linked.
     expect(await removeHalfMadeSite(w.admin, actor(w.users.aAnalyst1, "analyst"), left[0].id)).toBe(false);
-    const whole = await createSite(w.users.aAnalyst2.client, me, { name: `${w.runId} whole`, share: false });
+    const whole = await createSite(w.users.aAnalyst2.client, me, { name: `${w.runId} whole` });
     expect(await removeHalfMadeSite(w.admin, me, (whole as { siteId: string }).siteId)).toBe(false);
     expect(await removeHalfMadeSite(w.admin, me, left[0].id)).toBe(true);
   });

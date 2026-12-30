@@ -8,6 +8,7 @@ import { SiteNotFound } from "./site-not-found";
 import { CheckLaterPanel } from "./check-later";
 import { LiveStage } from "./live-stage";
 import { AdoptionProvider } from "./pathway-adopt";
+import { ShareControl } from "./share";
 import { StageTracker } from "./stage-tracker";
 
 export type SitePageKey = "overview" | "quick" | "full" | "prior" | "research";
@@ -69,11 +70,16 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
   ];
   const trail = current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : current === "quick" ? ["Quick screen"] : current === "research" ? ["Research"] : [];
   return (
-    <LiveStage resolve={data.stage.resolve} gates={data.stage.gates} edit={data.editable ? { siteId: s.id, token: data.token } : null}>
+    <LiveStage resolve={data.stage.resolve} gates={data.stage.gates} edit={data.editable ? { siteId: s.id, token: data.token } : null} opensFiles={data.mayEdit}>
     <AdoptionProvider view={data.adoption} siteId={s.id} token={data.token}>
     <article className="space-y-6">
       <div className="space-y-3">
         <SitesCrumb name={s.name} trail={trail} />
+        {data.viewOnly && (
+          <p role="status" className="rounded-md border-2 border-tan bg-tan/15 px-4 py-3 font-medium break-words" data-testid="view-only">
+            {data.viewOnly}
+          </p>
+        )}
         <header className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h1 className="text-3xl font-semibold break-words sm:text-4xl">{s.name}</h1>
@@ -96,17 +102,24 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
               {facts.join(" · ")}
             </p>
           )}
-          <ul className="flex flex-wrap gap-2 text-sm" aria-label="Site details">
+          {data.createdBy && <p className="text-sm text-olive/75" data-testid="created-by">{`Created by ${data.createdBy}`}</p>}
+          <ul className="flex flex-wrap items-center gap-2 text-sm" aria-label="Site details">
             {data.bundle.scenario && (
               <li className="rounded-full bg-olive/10 px-3 py-1" data-testid="site-type">
                 {pathwayLabel(data.bundle.scenario.dev_type, data.adoption?.adopted?.label)}
               </li>
             )}
-            <li className="rounded-full bg-olive/10 px-3 py-1">{s.visibility === "organisation" ? "Shared with the organisation" : "Private"}</li>
+            {data.sharing ? (
+              <li>
+                <ShareControl siteId={s.id} view={data.sharing} />
+              </li>
+            ) : (
+              <li className="rounded-full bg-olive/10 px-3 py-1">Shared with you</li>
+            )}
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
-        <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.editable} page={current} archive={data.archive} />
+        <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.mayEdit} page={current} archive={data.archive} />
         <CheckLaterPanel />
       </div>
       {children}

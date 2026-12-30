@@ -7,6 +7,7 @@ import { countRows, importPlan } from "@/lib/import/apply";
 import { fakeExport } from "@/lib/import/fake-export";
 import { planImport, type ImportPlan } from "@/lib/import/legacy-site";
 import { createWorld, destroyWorld, must, ok, type World } from "./fixtures";
+import { shareWithAll } from "./share-fixtures";
 
 let w: World;
 let plan: ImportPlan;
@@ -79,7 +80,13 @@ describe("import", () => {
 });
 
 describe("who can see an imported site", () => {
-  it("Analysts and Viewers in the org see it; Viewers don't see its research", async () => {
+  it("only once it's shared; Viewers don't see its research", async () => {
+    // Unshared until an Admin shares it (site_shares, 30 Dec 2026).
+    for (const who of ["aAnalyst1", "aViewer"] as const) {
+      const rows = must(await w.users[who].client.from("sites").select("id").eq("id", plan.siteId), who);
+      expect(rows).toHaveLength(0);
+    }
+    await shareWithAll(plan.siteId);
     for (const who of ["aAnalyst1", "aViewer"] as const) {
       const rows = must(await w.users[who].client.from("sites").select("id").eq("id", plan.siteId), who);
       expect(rows).toHaveLength(1);

@@ -133,7 +133,6 @@ describe("site area and frontage Confirmed flags", () => {
       address: "1 Test Street",
       siteArea: 600,
       frontage: 15,
-      share: false,
     });
     expect(r).toMatchObject({ ok: true });
     if (!r.ok) return;

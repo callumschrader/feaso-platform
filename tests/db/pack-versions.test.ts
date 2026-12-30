@@ -14,9 +14,10 @@ import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { coveringPackOf } from "@/lib/sites/pathways";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { evaluateSite, requestHash } from "@/lib/sites/results";
-import { createSite, refreshListBlock, type Actor } from "@/lib/sites/save";
+import { refreshListBlock, type Actor } from "@/lib/sites/save";
 import { currencyOf } from "@/lib/sites/staleness";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let siteA: string;
@@ -35,7 +36,7 @@ beforeAll(async () => {
   w = await createWorld();
   const make = async (u: TestUser, org: string) => {
     const me: Actor = { userId: u.id, orgId: org, role: "analyst" };
-    const r = await createSite(u.client, me, { name: "Packs", address: FIXTURES.earlwood.address, share: true });
+    const r = await createShared(u.client, me, { name: "Packs", address: FIXTURES.earlwood.address });
     if (!r.ok) throw new Error(r.error);
     expect((await runPlanningLookup(u.client, me, r.siteId, replayFetch(["earlwood"]))).ok).toBe(true);
     return r.siteId;

@@ -23,7 +23,7 @@ import { interpret } from "../planning/interpret.ts";
 import { lookUpPlanning, type QueryOpts } from "../planning/lookup.ts";
 import { loadSiteBundle } from "./load.ts";
 import { acceptPatch, planFill, planningProposals, readProposals, type Proposal } from "./proposals.ts";
-import { CONFLICT, NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, loadForEdit, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
+import { CONFLICT, NOT_FOUND, editProblem, guardedUpdate, loadForEdit, refreshResults, runSave, type Actor, type SaveResult } from "./save.ts";
 import { devTypeOf } from "./dev-types.ts";
 import type { Json } from "./types.ts";
 
@@ -45,7 +45,8 @@ export async function runPlanningLookup(
   const now = opts.now ?? new Date();
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
   if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, error: NOT_FOUND };
-  if (!canEdit(actor, bundle.site)) return { ok: false, error: NOT_ALLOWED };
+  const problem = editProblem(actor, bundle);
+  if (problem) return { ok: false, error: problem };
   const address = bundle.site.address?.trim();
   if (!address) return { ok: false, error: NO_ADDRESS };
 

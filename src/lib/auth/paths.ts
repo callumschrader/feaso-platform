@@ -7,6 +7,8 @@ export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
     pathname === "/auth/confirm" ||
+    pathname === "/auth/forgot" ||
+    pathname === "/auth/reset" ||
     pathname.startsWith("/r/") // public report links (later phase)
   );
 }
@@ -25,7 +27,7 @@ export function safeNextPath(raw: string | null | undefined, fallback = "/"): st
     const url = new URL(value, base);
     if (url.origin !== base) return fallback;
     // Never bounce back into the sign-in flow.
-    if (url.pathname === "/login" || url.pathname === "/auth/confirm") return fallback;
+    if (url.pathname === "/login" || url.pathname === "/auth/confirm" || url.pathname === "/auth/forgot") return fallback;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return fallback;

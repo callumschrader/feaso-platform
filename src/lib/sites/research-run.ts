@@ -42,7 +42,7 @@ import { planFill, type Proposal } from "./proposals.ts";
 import { packForResearch, packValues } from "./pack-proposals.ts";
 import { researchProposals, saleDifference, type PortalValues } from "./research-proposals.ts";
 import { settleConstraints } from "./lookup-constraints.ts";
-import { NOT_ALLOWED, NOT_FOUND, canEdit, guardedUpdate, refreshResults, type Actor } from "./save.ts";
+import { NOT_FOUND, canEdit, editProblem, guardedUpdate, refreshResults, type Actor } from "./save.ts";
 import { readSteps, WAITING, type Steps } from "./research-steps.ts";
 import type { Json } from "./types.ts";
 
@@ -68,7 +68,8 @@ export async function startResearch(
   const now = opts.now ?? new Date();
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
   if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, error: NOT_FOUND };
-  if (!canEdit(actor, bundle.site)) return { ok: false, error: NOT_ALLOWED };
+  const problem = editProblem(actor, bundle);
+  if (problem) return { ok: false, error: problem };
   const address = bundle.site.address?.trim();
   if (!address) return { ok: false, error: NO_ADDRESS };
 
@@ -183,7 +184,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
 
   try {
     const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
-    if (!bundle || !canEdit(actor, bundle.site)) throw new Error("site not editable");
+    if (!bundle || !canEdit(actor, bundle)) throw new Error("site not editable");
     const address = bundle.site.address?.trim() ?? "";
     const devType = (devTypeOf(bundle) ?? "duplex") as DevTypeName;
     const run = await db.from("research_runs").select("inputs").eq("id", runId).maybeSingle();

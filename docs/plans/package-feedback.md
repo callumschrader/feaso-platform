@@ -101,3 +101,9 @@ The organisation's cap keeps rule A either way, so total spending can't pass it.
 
 ## 11. Added on approval: the support line
 "Trouble signing in? Email …" on the sign-in, invite, two-factor and "no access" pages, where the Feedback button can't work. The address is `organisations.support_email`, set on Admin → Settings; blank hides the line. It's public, so the server reads that one value with the secret key and no table is opened to signed-out visitors.
+
+## Added 30 Dec 2026 (approved): sharing, view-only sites, password reset
+
+- Existing organisation-shared sites start unshared. Archived sites are view only for everyone, Admins included, until restored.
+- `site_shares` (view or edit, per named person); shared by Admins and the site's creator. Migration `20261230120000_site_shares`: staging 30 Dec 2026; production with the other two, just before the merge.
+- Password reset: always the same answer; failed sends shown to Admins on Users (no migration).

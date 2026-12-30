@@ -18,6 +18,7 @@ import { createSite, NOT_ALLOWED, saveEdit, setVariation, type Actor } from "@/l
 import { saveTargetMargin } from "@/lib/sites/settings";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { seedFeasoSites } from "./feaso-fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let site: string; // townhouse site, created by aAnalyst1, shared
@@ -46,12 +47,11 @@ afterAll(async () => {
 
 describe("New site: townhouses", () => {
   it("an Analyst creates one: townhouse scenario, product with the dwelling count, townhouse controls, results stored, audited", async () => {
-    const r = await createSite(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "analyst"), {
+    const r = await createShared(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "analyst"), {
       name: `${w.runId} townhouses`,
       address: "1 Example St",
       siteArea: 1000,
       frontage: 20,
-      share: true,
       devType: "townhouses",
       dwellings: 6,
     });

@@ -1,5 +1,14 @@
 # Changelog
 
+## Sharing, view-only sites and password reset (30 Dec 2026, branch `package-feedback`)
+
+Migration `20261230120000_site_shares`: staging (30 Dec 2026, with the owner's approval); production pending, with the branch's other two. No recalculation or backfill.
+- **Who sees a site:** Analysts see their own and those shared with them; Viewers only those shared with them; Admins all. Sites shared with the whole organisation start unshared. New site no longer asks.
+- **Share** in the site header, for Admins and the site's creator: a named person, Can view or Can edit.
+- **View only:** a line at the top of every page of a site someone can't change, naming its creator. Archived sites are view only for everyone until restored; their files and offer packs still open.
+- **"Created by"** in the site header and the Sites list.
+- **Forgot password?** on the sign-in page. The answer never says whether the account exists or the email went; a failed send shows to Admins on Users. Admins still need their 2FA code. Other devices are signed out.
+
 ## In-app feedback, and a spending limit per person (30 Dec 2026, branch `package-feedback`)
 
 Plan in `docs/plans/package-feedback.md`. Migrations `20261230090000_feedback` and `20261230100000_user_spend_limits`: staging (30 Dec 2026, with the owner's approval); production pending. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation or backfill.

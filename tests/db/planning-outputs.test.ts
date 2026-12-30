@@ -11,9 +11,10 @@ import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite } from "@/lib/sites/results";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { pathwayEvaluation } from "@/lib/sites/pathways";
-import { createSite, recordRecommendation, saveEdit, setCheckLater, type Actor } from "@/lib/sites/save";
+import { recordRecommendation, saveEdit, setCheckLater, type Actor } from "@/lib/sites/save";
 import type { SiteBundle } from "@/lib/sites/types";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let site: string;
@@ -26,7 +27,7 @@ const record = async (b: SiteBundle) => recordRecommendation(db(), me(), b, path
 
 beforeAll(async () => {
   w = await createWorld();
-  const r = await createSite(db(), me(), { name: "Outputs", address: FIXTURES.earlwood.address, share: true });
+  const r = await createShared(db(), me(), { name: "Outputs", address: FIXTURES.earlwood.address });
   if (!r.ok) throw new Error(r.error);
   site = r.siteId;
   const found = await runPlanningLookup(db(), me(), site, replayFetch(["earlwood"]));

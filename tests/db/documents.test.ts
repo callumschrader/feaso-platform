@@ -15,10 +15,11 @@ import { applyReview, CONFIRM_PROPERTY, deleteDocument, executeRead, finishUploa
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
-import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, type Actor } from "@/lib/sites/save";
+import { CONFLICT, NOT_ALLOWED, NOT_FOUND, type Actor } from "@/lib/sites/save";
 import { currencyOf } from "@/lib/sites/staleness";
 import { blankPdf, count, replay, seedReadDocument, upload } from "./document-fixtures";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let site: string;
@@ -34,7 +35,7 @@ const usage = async (runId: string) => must(await w.admin.from("api_usage").sele
 const token = async (id: string) => versionToken((await loadSiteBundle(db(), id, { includeResearch: false }))!);
 const inFolder = async (id: string) => (await w.admin.storage.from("site-documents").list(`${w.orgA}/${id}`)).data!.length;
 const newSite = async (name: string) => {
-  const r = await createSite(db(), me(), { name, address: "43 Prince Edward Avenue, Earlwood", share: true });
+  const r = await createShared(db(), me(), { name, address: "43 Prince Edward Avenue, Earlwood" });
   if (!r.ok) throw new Error(r.error);
   return r.siteId;
 };

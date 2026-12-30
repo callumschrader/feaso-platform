@@ -39,7 +39,7 @@ It replaces the current single-page tool (`/docs/reference/duplex-feasibility.ht
 | --- | --- |
 | Admin | Everything an Analyst can do, plus invite and remove users, set roles, edit organisation defaults (rates, margins, programme, finance), view API spend and set the cap, and manage data-provider keys |
 | Analyst | Create sites, run research, edit scenarios, upload documents, export, publish |
-| Viewer | Read published sites and reports only |
+| Viewer | Read the sites shared with them, and published reports, only |
 
 - Invite-only. No public sign-up.
 - Login by email and password, plus magic link. Two-factor authentication required for Admins.

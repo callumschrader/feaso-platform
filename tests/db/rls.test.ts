@@ -204,7 +204,7 @@ describe("roles within an organisation", () => {
     expect(await selectIds(c, "scenarios", "id", w.a.scenarioPrivate)).toHaveLength(0);
   });
 
-  it("an Analyst cannot edit another Analyst's site, even when shared", async () => {
+  it("an Analyst cannot edit another Analyst's site, even when shared with them to view", async () => {
     const c = w.users.aAnalyst2.client;
     await expectUpdateBlocked(c, "sites", w.a.sharedSite, { name: "not mine" });
     await expectUpdateBlocked(c, "scenarios", w.a.scenarioShared, { name: "not mine" });
@@ -306,7 +306,7 @@ describe("roles within an organisation", () => {
 
   it("only an Admin with 2FA can delete a site (A1): not its Analyst owner, a Viewer, an Admin without 2FA or another org's Admin", async () => {
     const site = must(
-      await w.users.aAnalyst1.client.from("sites").insert({ org_id: w.orgA, name: "keep me", visibility: "organisation" }).select("id").single(),
+      await w.users.aAnalyst1.client.from("sites").insert({ org_id: w.orgA, name: "keep me" }).select("id").single(),
       "site",
     ) as { id: string };
     const aal1Admin = await signInFresh(w.users.aAdmin);

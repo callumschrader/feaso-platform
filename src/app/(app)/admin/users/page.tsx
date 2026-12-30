@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge, SupabaseStatus } from "@/components/supabase-status";
 import { getAuthUser, hasSignedIn, hasVerifiedTotp } from "@/lib/auth/members";
+import { readResetFailure } from "@/lib/auth/reset";
 import { requireAdmin } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
@@ -83,6 +84,14 @@ async function Members() {
                       : `Last signed in ${dateFmt.format(new Date(m.auth!.last_sign_in_at!))}`}
                     {m.role === "admin" && m.auth && (hasVerifiedTotp(m.auth) ? " · 2FA on" : " · 2FA not set up yet")}
                   </p>
+                  {(() => {
+                    const failed = readResetFailure(m.auth?.app_metadata);
+                    return failed && (
+                      <p className="mt-1 text-sm font-medium text-[#8f3a25]" data-testid="reset-failed">
+                        {`Password reset email couldn't be sent, ${dateFmt.format(new Date(failed.at))}: ${failed.why}`}
+                      </p>
+                    );
+                  })()}
                   {invited && !isMe && <NewLinkForm membershipId={m.id as string} />}
                 </div>
                 <RoleForm membershipId={m.id as string} role={m.role as string} disabled={isMe} />

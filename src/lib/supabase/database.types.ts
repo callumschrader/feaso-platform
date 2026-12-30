@@ -1494,6 +1494,55 @@ export type Database = {
           },
         ]
       }
+      site_shares: {
+        Row: {
+          access: string
+          created_at: string
+          id: string
+          org_id: string
+          shared_by: string | null
+          site_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access: string
+          created_at?: string
+          id?: string
+          org_id: string
+          shared_by?: string | null
+          site_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access?: string
+          created_at?: string
+          id?: string
+          org_id?: string
+          shared_by?: string | null
+          site_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_shares_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["org_id", "user_id"]
+          },
+          {
+            foreignKeyName: "site_shares_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       sites: {
         Row: {
           active_scenario_id: string | null

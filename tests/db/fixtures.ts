@@ -207,20 +207,29 @@ export async function createWorld(): Promise<World> {
   }
 
   // --- Org A content (inserted with the secret key, created_by set explicitly)
-  const site = async (org: string, owner: string, name: string, visibility: "private" | "organisation") =>
+  const site = async (org: string, owner: string, name: string) =>
     must(
       await admin
         .from("sites")
-        .insert({ org_id: org, created_by: owner, name, address: `${name} St`, visibility })
+        .insert({ org_id: org, created_by: owner, name, address: `${name} St` })
         .select("id")
         .single(),
       `site ${name}`,
     ).id as string;
 
-  const privateSite = await site(orgA, users.aAnalyst1.id, "A private", "private");
-  const sharedSite = await site(orgA, users.aAnalyst1.id, "A shared", "organisation");
-  const adminPrivateSite = await site(orgA, users.aAdmin.id, "A admin private", "private");
-  const bSite = await site(orgB, users.bAnalyst.id, "B site", "organisation");
+  const privateSite = await site(orgA, users.aAnalyst1.id, "A private");
+  const sharedSite = await site(orgA, users.aAnalyst1.id, "A shared");
+  const adminPrivateSite = await site(orgA, users.aAdmin.id, "A admin private");
+  const bSite = await site(orgB, users.bAnalyst.id, "B site");
+
+  // "Shared" means with everyone in the organisation, to view.
+  ok(
+    await admin.from("site_shares").insert([
+      { org_id: orgA, site_id: sharedSite, user_id: users.aAnalyst2.id, access: "view" },
+      { org_id: orgA, site_id: sharedSite, user_id: users.aViewer.id, access: "view" },
+    ]),
+    "shares",
+  );
 
   const scenario = async (org: string, siteId: string) =>
     must(

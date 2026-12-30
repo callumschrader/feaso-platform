@@ -7,12 +7,13 @@ import { buttonClass, inputClass, Notice } from "@/components/ui";
 import { KIND_LABELS, MAX_READ_PAGES, uploadProblem, type DocumentKind } from "@/lib/documents/files";
 import type { DocumentGroup, DocumentView } from "@/lib/sites/documents-view";
 import { documentHref } from "@/lib/sites/routes";
+import { useOpensFiles } from "../live-stage";
 import { deleteDocumentAction, finishUploadAction, openDocumentAction, readDocumentAction, startUploadAction } from "./actions";
 
 /**
  * The s10.7 certificate and the vendor's contract (Package C1). The browser
  * sends a file straight to storage through a one-time link; the server then
- * checks it. Only the site's owner and Admins get the file buttons.
+ * checks it. Only people who may edit the site get the file buttons.
  */
 export function DocumentRows({ siteId, groups, editable, available }: { siteId: string; groups: DocumentGroup[]; editable: boolean; available: boolean }) {
   const router = useRouter();
@@ -145,6 +146,7 @@ function Document({ siteId, d, editable, available }: { siteId: string; d: Docum
     const id = setTimeout(() => setLink(null), 55_000);
     return () => clearTimeout(id);
   }, [link]);
+  const opens = useOpensFiles();
   const canRead = editable && d.file && d.state !== "reading" && d.state !== "review";
   return (
     <li className="space-y-2 py-3 text-sm" data-document={d.id} data-state={d.state}>
@@ -181,7 +183,7 @@ function Document({ siteId, d, editable, available }: { siteId: string; d: Docum
             {d.state === "review" && editable ? "Review findings" : "See findings"}
           </Link>
         )}
-        {editable && d.file && (
+        {opens && d.file && (
           <>
             {link ? (
               <a href={link} target="_blank" rel="noopener noreferrer" className={buttonClass.secondary}>
@@ -203,7 +205,7 @@ function Document({ siteId, d, editable, available }: { siteId: string; d: Docum
                 Get file link
               </button>
             )}
-            {sure ? (
+            {!editable ? null : sure ? (
               <>
                 <button type="button" className={buttonClass.danger} disabled={pending} onClick={() => run(() => deleteDocumentAction(siteId, d.id))}>
                   Delete for good

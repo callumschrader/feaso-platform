@@ -192,6 +192,14 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Senders change nothing directly:** column grants and the database functions decide. Remove a screenshot's file before its row.
 - **Pages with no database access** (sign-in, invite, two-factor, no access) show `SupportLine` instead. The address is public, set only on Admin → Settings: never put one in a migration or code (owner, 30 Dec 2026).
 
+## Sharing sites (30 Dec 2026)
+
+- **Who sees a site** (owner): Admins all; Analysts their own and those shared with them; Viewers only those shared with them. `site_shares` decides, through `private.my_share` in `can_read_site` / `can_write_site`. `sites.visibility` is unused: never read it.
+- **Ask who may change a site only through** `mayEdit` (ever), `canEdit` / `editProblem` (now: false on an archived site) in `save.ts`, passing the whole bundle: a hand-made one needs `shares`. Reading a file or pack, restoring and refreshing the list block use `mayEdit`; everything else `editProblem`.
+- **Sharing and deleting aren't part of edit access.** Only an Admin or the creator shares (`setShare`, `shares.ts`). A Viewer is never given edit.
+- Name people through `loadMembers` / `creatorName`: name, else the start of their email, else "a former member".
+- In tests, `sharedSite` is shared with everyone to view; `createShared` (`tests/db/share-fixtures.ts`) does it for a new site.
+
 ## Claude research (Phase 5c-2)
 
 - **Never call Claude in tests.** Pass a replayed `ClaudeFn` (`replayClaude`, fixtures in `src/lib/research/fixtures/`). `tests/no-paid-api.ts` (both Vitest configs) deletes the key and throws on any Anthropic request; `test:e2e` starts the app with no key. The only live call is `npm run live:claude -- --confirm-spend`, run only with the owner's go-ahead, and it reports the actual cost.
@@ -334,7 +342,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Documents (Package C1)
 
-- **Files** live in the private bucket `site-documents`, for Admins (2FA) and the site's owner only; rows and findings for anyone who may author on a site they can read; Viewers get neither. Use the user's RLS client for every file and row; only the spend ledger and `storage_usage_bytes` use the secret key.
+- **Files** live in the private bucket `site-documents`, for whoever may edit the site only (Admins with 2FA, its creator, and Analysts it's shared with to edit); rows and findings for anyone who may author on a site they can read; Viewers get neither. Use the user's RLS client for every file and row; only the spend ledger and `storage_usage_bytes` use the secret key.
 - **Never keep or log** a file name, a quote or any contents. Quotes stay in `research_runs.step_document`; site columns, `facts` and `field_meta` (Viewers can read them) get values and source lines only.
 - **Upload:** `startUpload` → the browser PUTs to a one-time link → `finishUpload` checks the real contents. Open through `openDocument` (60 seconds, audited first).
 - **Reading** (`startRead` / `executeRead`) follows the spend cap rules with kind `document`: free token count, reserve the worst case, settle the actual. Send files inline, never through the Files API (it keeps files until they're deleted). It **never changes the site**. Bump `DOCUMENT_PROMPT_VERSION` when the prompt or format changes.
@@ -428,7 +436,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Editing sites (Phase 4b-2)
 
-- **Who:** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. Enforced three times: the page only renders the editor for editors, `save.ts` checks `canEdit`, and RLS refuses the write anyway (tested with a forged role).
+- **Who:** Admins edit every site in their org; Analysts the sites they created and those shared with them to edit; Viewers nothing. Nobody edits an archived site until it's restored. Enforced three times: the page only renders the editor for editors, `save.ts` checks `editProblem`, and RLS refuses the write anyway (tested with a forged role). Archived is the app's rule only: the database still takes the write.
 - **Save per tab** through the server actions in `sites/[id]/actions.ts`, which call `requireUser()` then `src/lib/sites/save.ts` with the user's RLS client. `parseEdit` refuses anything the tab doesn't own. The target margin is never editable per site.
 - **Conflicts:** each page carries a version token (site, scenario and sales `updated_at`). A save made from an older page is refused with "Someone else changed this site. Reload to see their changes.", and every row write is also guarded by the `updated_at` it was read with.
 - **Not one transaction:** a save writes inputs first, then the results. If the results write fails, the results are just out of date until the next save.
@@ -482,10 +490,12 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **No links for anyone who has signed in before.** `createLinkForExistingUser` refuses, so an Admin can't use a link to sign in as someone. Removed people who are re-invited use their existing password.
 - **Every link made on the Admin page is audited** through `log_event` (`share` on `memberships`, detail `event: access_link`; never the link, token or email). If that fails, the link isn't shown. The bootstrap script can't use `log_event` (no signed-in user), so there only the membership creation is recorded.
 - **Links expire after 24 hours** (Supabase email OTP expiry 86400 s, set by the owner so handed-over invites last). Keep the app wording in step with that setting.
+- **Forgot password** (`/auth/forgot`, `/auth/reset`): the answer is always `RESET_SENT`, whether or not the account exists or the email went (owner, 30 Dec 2026). A failed send is kept in the person's `app_metadata.reset_email_failed` and shown on Admin → Users. An Admin gives their 2FA code before choosing the new password. Resets are audited as `share` on `memberships`, event `password_reset`; requests are only in Supabase's own log (Authentication → Audit Logs, 24 hours on the free plan). `/auth/reset` must be in each project's Redirect URLs. The emailed link works only in the browser that asked for it.
 - **Lost authenticator:** Supabase dashboard → Authentication → Users → the user → delete the MFA factor. They set up a new one at next sign-in.
 
 ## Open items
 
+- **Sharing and password reset (branch `package-feedback`):** migration `20261230120000_site_shares` is applied to staging (30 Dec 2026, with the owner's approval). **Production pending:** all three of the branch's migrations go on together, just before the merge, after a dry run and the owner's approval. Existing sites start unshared. No recalculation, backfill or `LIST_VERSION` change.
 - **Feedback and limits (branch `package-feedback`):** migrations `20261230090000_feedback` and `20261230100000_user_spend_limits` are applied to staging (30 Dec 2026, with the owner's approval). **Production pending:** dry run, then the owner's approval, before the merge. Production's `support_email` is blank until the owner sets it on Settings. No recalculation, backfill or `LIST_VERSION` change.
 - **Bayside blockers (branch `d5d-bayside-blockers`):** no migration, recalculation or backfill. `LIST_VERSION` 10. Request hashes and benchmarks unchanged. The owner checked the preview (29 Dec 2026). Next: the owner publishes the Bayside draft on production, after this is live.
 - **Package D5d (branch `package-d5d-publish`):** migration `20261229090000_d5_publish_draft` is applied to staging and production (29 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (29 Dec 2026). `LIST_VERSION` 9; no recalculation or backfill. The "Check for updates" prompt hasn't been run live: a paid check needs the owner's go-ahead. Next: Bayside, read once on production (plan §10).
@@ -506,7 +516,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
   - **(b) Supabase Pro.** Custom SMTP plus edited templates.
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
-- **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
+- **Password reset emails** only reach the Supabase project's own team until email delivery is set up, at 2 an hour. For anyone else an Admin sees the failure on Users. No admin reset script exists yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Car spaces against the parking rate (semi-detached extras package, after P4).** Test the product's "Car spaces (each)" (it exists already: 1 or 2, default 1) against the pack's rate, and flag "excess parking counts as GFA". Changing the default would move results, so ask first.
 - **Landscape cost line (same package):** optional and editable; needs agreed prices.

@@ -33,6 +33,7 @@ import {
   type ScenarioRow,
   type SiteBundle,
   type SiteRow,
+  type SiteShare,
 } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,7 +76,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs, history, rulePacks] = await Promise.all([
+  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs, history, rulePacks, shares] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -121,13 +122,15 @@ export async function loadSiteBundle(
     // Why the recommended pathway changed (D3): RLS gives Viewers none.
     opts.includeResearch ? db.from("pathway_history").select(HISTORY_COLUMNS).eq("site_id", site.id).order("seq", { ascending: false }).limit(HISTORY_LIMIT) : Promise.resolve({ data: null, error: null }),
     loadRulePacks(db, [site.org_id]),
+    db.from("site_shares").select("user_id, access").eq("site_id", site.id).order("created_at"),
   ]);
-  for (const [what, r] of [["scenario", scen], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs], ["pathway history", history]] as const) {
+  for (const [what, r] of [["scenario", scen], ["shares", shares], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs], ["pathway history", history]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
   }
 
   return {
     site,
+    shares: (shares.data as unknown as SiteShare[] | null) ?? [],
     scenario: (scen.data as unknown as ScenarioRow | null) ?? null,
     sales: (sales.data as unknown as SaleRow[] | null) ?? [],
     research: (research.data as unknown as ResearchRow | null) ?? null,

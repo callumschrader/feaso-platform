@@ -310,17 +310,15 @@ describe("parseNewSite", () => {
   });
 
   it("needs an address or a name; the rest is optional", () => {
-    expect(ok(parseNewSite({ name: "12 Example St", address: "", siteArea: 600, frontage: null, share: true }))).toEqual({
+    expect(ok(parseNewSite({ name: "12 Example St", address: "", siteArea: 600, frontage: null }))).toEqual({
       name: "12 Example St",
       address: null,
       siteArea: 600,
       frontage: null,
-      share: true,
       devType: "duplex",
       dwellings: null,
     });
     expect(errs(parseNewSite({ name: "", siteArea: -1 }))).toEqual(["Address: enter the address", "Site area: must be 0 or more"]);
-    expect(ok(parseNewSite({ name: "A", share: "yes" })).share).toBe(false);
   });
 });
 

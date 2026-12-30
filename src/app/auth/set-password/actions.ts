@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { checkNewPassword } from "@/lib/auth/invite";
+import { checkNewPassword, passwordRefusal } from "@/lib/auth/invite";
 import { safeNextPath } from "@/lib/auth/paths";
 import { requireUser } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -18,18 +18,10 @@ export async function setPassword(_prev: PasswordState, form: FormData): Promise
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password: password as string });
   if (error) {
-    switch (error.code) {
-      case "same_password":
-        return { error: "That's your current password. Choose a new one." };
-      case "weak_password":
-        return { error: "That password is too easy to guess. Try a longer one." };
-      case "reauthentication_needed":
-      case "insufficient_aal":
-        return { error: "For security, sign out and back in (with your 2FA code) before changing your password." };
-      default:
-        console.error("password update failed:", error.code ?? error.status);
-        return { error: "Couldn't save the password. Try again." };
-    }
+    const known = passwordRefusal(error.code);
+    if (known) return { error: known };
+    console.error("password update failed:", error.code ?? error.status);
+    return { error: "Couldn't save the password. Try again." };
   }
 
   // Admins without 2FA are sent on to /auth/mfa by the next page.

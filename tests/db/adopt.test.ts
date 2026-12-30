@@ -18,7 +18,6 @@ import {
   adoptPathway,
   ALREADY_ADOPTED,
   CONFLICT,
-  createSite,
   GATE_OPEN,
   moveStage,
   NOT_ADOPTABLE,
@@ -33,6 +32,7 @@ import {
 } from "@/lib/sites/save";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { seedFeasoSites } from "./feaso-fixtures";
+import { createShared } from "./share-fixtures";
 
 const DA = "dual_occ_torrens:DA";
 const LMR = "dual_occ_torrens:LMR";
@@ -50,7 +50,7 @@ const rows = async (id: string) => ({
 
 /** Earlwood: looked up, with a price override and a reason recorded for it. */
 async function earlwood(): Promise<string> {
-  const r = await createSite(db, actor(u, "analyst"), { name: `P4 ${Math.random().toString(36).slice(2, 7)}`, address: "43 Prince Edward Ave, Earlwood", purchase: 2_000_000, share: true });
+  const r = await createShared(db, actor(u, "analyst"), { name: `P4 ${Math.random().toString(36).slice(2, 7)}`, address: "43 Prince Edward Ave, Earlwood", purchase: 2_000_000 });
   if (!r.ok) throw new Error(`create: ${r.error}`);
   const run = await runPlanningLookup(db, actor(u, "analyst"), r.siteId, replayFetch(["earlwood"]), { backoffMs: 0, attempts: 1 });
   expect(run).toMatchObject({ ok: true });

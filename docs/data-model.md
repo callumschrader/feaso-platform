@@ -57,8 +57,19 @@ Unique (org_id, user_id).
 | ignored_near_misses | text[] not null default '{}' | Package D1 (same migration). Research near misses set aside, as hashed property keys (`nearMissKey`), at most 200. Never addresses: Viewers can read the column but not research |
 | pathway_decision | jsonb | Pathway engine P4 (migration `20261219083847_pathway_decision`, staging and production 19 Dec 2026). Null until a pathway is adopted. `{pathway, route, recommended, reason, lots, before, wrote, by, at}`: `recommended` is the option recommended at the time ("semi_torrens:DA"), `reason` is set when another was chosen, `before` holds the values replaced (for Undo, including the withdrawn price reason) and `wrote` the values written, the pathway's rules and `gfaAccepted`. Shape and keys are checked by the database, contents by `src/lib/sites/adopted.ts` |
 | research_status | text check in ('none','requested','running','done','failed') | |
-| visibility | text check in ('private','organisation') | default private |
+| visibility | text check in ('private','organisation') | default private. Unused since 30 Dec 2026: see site_shares |
 | active_scenario_id | uuid | |
+
+### site_shares
+Migration `20261230120000_site_shares`: applied to staging (30 Dec 2026, with the owner's approval); production pending. One row per person per site.
+| Column | Notes |
+| --- | --- |
+| `org_id`, `site_id`, `user_id` | unique per site and person; goes with the site or the membership |
+| `access` | `view` or `edit`. A trigger refuses `edit` for a Viewer, and `can_write_site` ignores it if someone becomes one |
+| `shared_by` | who added it |
+- **Access:** Admins with 2FA and the Analyst who created the site add, change (only `access`) and remove; a person reads their own rows. Edit access doesn't include sharing.
+- **Audit:** its own trigger records the site, person and access, and what it was before.
+- `sites.visibility` is no longer read. Sites shared with the whole organisation before this start unshared (owner's decision).
 
 ### scenarios
 | Column | Type | Notes |
@@ -123,7 +134,7 @@ Migration `20261220100000_site_documents`: applied to staging and production (20
 | file_deleted_at, file_deleted_by | | |
 
 - **Rows:** read by Admins, and by Analysts who can read the site; written by Admins and the site's owner. Viewers see none.
-- **Files** (policies on `storage.objects`): opened, uploaded and deleted by Admins (2FA) and the site's owner only. An upload needs its row in `uploading` first; a file is never replaced.
+- **Files** (policies on `storage.objects`): opened, uploaded and deleted by whoever may edit the site only (`can_write_site`). An upload needs its row in `uploading` first; a file is never replaced.
 - At most 40 files per site, deleted ones not counted (20 before D4: one BYDA enquiry is several files). `byda` (D4, migration `20261227220000_d4_services`, staging and production 27 Dec 2026) is one asset owner's response; its findings have `topic: "utility"` and an `asset`.
 - `storage_usage_bytes()` (secret key only): bytes stored in this project, for the Admin page. Supabase's 1 GB is shared across the organisation (production, staging and `reo-portal-dev`), so this isn't the whole of it.
 - `step_document.review` (D1, no schema change): `{at, by, items, left, certificate}`. Each decided finding in `items` keeps `slices` (what its Undo puts back, with a hash of what was written) and `figures` (before and after); `left` counts the findings still to decide. Reviews from before D1 have neither, so they can't be undone and count as finished.
@@ -346,11 +357,11 @@ Migration `20261222105404_c2b_site_evidence`: applied to staging and production 
 - **`sites.facts` (same migration):** `streetLots` `{street, alongM, checkedAt, notes, lots: [{id, address, lotDp, area, frontage, counts, why, origin: cadastre|user|precedent, distanceM, edited?}]}` (authority `cadastre`, `user` once a row is added or changed); `proposedLots` `[{area, frontage}, {area, frontage}]` (authority `user` or `plan`, with Confirmed); `flood` `{mapping, overland, hazard: floodway|high|low|null, fplM, aep1M, from: flood_certificate|council_map, date}` (authority `flood_certificate` from a certificate, `user` for a record of the council's map). None holds a quote or a person; request hashes don't read them.
 
 ## Row-level security (summary)
-- **Read:** a member of `org_id` can read sites where `visibility = 'organisation'` OR `created_by = auth.uid()`. Admins read all sites in the org. The same rule applies to child tables through `site_id`.
-- **Write:** Analysts and Admins write their own sites; Admins write any site in the org. Viewers write nothing but their own feedback.
+- **Read (since `20261230120000_site_shares`):** Admins read every site in the org; Analysts the sites they created and those shared with them; Viewers only those shared with them. The same rule applies to child tables through `site_id`.
+- **Write:** Admins write any site in the org; Analysts their own and those shared with them to edit. Viewers write nothing but their own feedback.
 - **Deleting sites (Package A1, migration `sites_delete_admin_only`):** Admins only (`private.is_admin`, so 2FA is needed too), from Admin → Sites, permanent. Analysts can no longer delete their own sites; the child tables' delete policies are unchanged (editing removes sales rows). Children cascade; `api_usage` keeps the row and `site_name`. The audit trigger records the delete against the Admin with a trimmed copy of the row (its name included). New site's clean-up of a half-made site uses the secret key (`removeHalfMadeSite`: that site, that creator, no scenario linked yet).
 - **Public links:** served by a server route that checks `public_token` and `public_expires_at` using the service role. Never exposed through RLS.
-- **Viewer detail (approved Phase 3a):** Viewers read sites with `visibility = 'organisation'` and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend. Analysts read no spend either (5c-1): only `spend_band()`.
+- **Viewer detail (approved Phase 3a):** Viewers read sites shared with them and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend. Analysts read no spend either (5c-1): only `spend_band()`.
 - **Lender terms:** organisation-wide rows (`site_id` null) are read by Admins and Analysts and written by Admins only.
 - **Memberships:** members read their org's list; only Admins insert, update or delete.
 - **Organisations:** members read; Admins update; rows are created only with the secret key.

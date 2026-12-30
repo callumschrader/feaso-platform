@@ -39,6 +39,21 @@ export function parseInvite(input: {
   return { ok: true, value: { email, role, displayName: name || null, delivery } };
 }
 
+/** Supabase's refusal of a new password, in words; null for one we don't know. */
+export function passwordRefusal(code: string | undefined): string | null {
+  switch (code) {
+    case "same_password":
+      return "That's your current password. Choose a new one.";
+    case "weak_password":
+      return "That password is too easy to guess. Try a longer one.";
+    case "reauthentication_needed":
+    case "insufficient_aal":
+      return "For security, sign out and back in (with your 2FA code) before changing your password.";
+    default:
+      return null;
+  }
+}
+
 export const MIN_PASSWORD_LENGTH = 12;
 
 /** Returns an error message, or null when the new password is acceptable. */

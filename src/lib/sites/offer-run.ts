@@ -18,7 +18,7 @@ import { offerConditions } from "./offer-conditions.ts";
 import { PACK_SCHEMA, packBasis, packContent, type PackSnapshot } from "./offer-pack.ts";
 import { packPdf } from "./pack-pdf.ts";
 import { evaluateSite } from "./results.ts";
-import { canEdit, CONFLICT, guardedUpdate, NOT_ALLOWED, NOT_FOUND, runSave, type Actor, type SaveResult } from "./save.ts";
+import { CONFLICT, editProblem, guardedUpdate, mayEdit, NOT_ALLOWED, NOT_FOUND, runSave, type Actor, type SaveResult } from "./save.ts";
 import type { SiteBundle } from "./types.ts";
 
 type Fail = Extract<SaveResult, { ok: false }>;
@@ -28,10 +28,12 @@ export const NOTHING_NEW = "Nothing has changed since the last version.";
 export const CANT_PACK = "The figures don't calculate yet, so there's nothing to put in an offer pack.";
 export const NO_PACK = "That offer pack is no longer here.";
 
-async function editable(db: SupabaseClient, actor: Actor, siteId: string): Promise<{ ok: true; bundle: SiteBundle } | Fail> {
+/** `reading`: opening a saved pack, which an archived site still allows. */
+async function editable(db: SupabaseClient, actor: Actor, siteId: string, reading = false): Promise<{ ok: true; bundle: SiteBundle } | Fail> {
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: true });
   if (!bundle || bundle.site.org_id !== actor.orgId) return fail(NOT_FOUND);
-  return canEdit(actor, bundle.site) ? { ok: true, bundle } : fail(NOT_ALLOWED);
+  const problem = reading ? (mayEdit(actor, bundle) ? null : NOT_ALLOWED) : editProblem(actor, bundle);
+  return problem ? fail(problem) : { ok: true, bundle };
 }
 
 /** What the page was showing: the site's version and the offer's. A save from an older page is refused. */
@@ -103,7 +105,7 @@ export function savePack(db: SupabaseClient, actor: Actor, siteId: string, token
 
 /** A link to a pack's PDF that works for 60 seconds. Recorded in the audit log first: no record, no link. */
 export async function openPack(db: SupabaseClient, actor: Actor, siteId: string, packId: string): Promise<{ ok: true; url: string } | Fail> {
-  const at = await editable(db, actor, siteId);
+  const at = await editable(db, actor, siteId, true);
   if (!at.ok) return at;
   if (!isUuid(packId)) return fail(NO_PACK);
   const r = await db.from("reports").select("id, pdf_path, version").eq("id", packId).eq("site_id", siteId).eq("kind", "offer_pack").maybeSingle();

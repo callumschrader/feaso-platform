@@ -23,6 +23,9 @@ export const ALL_CONTROL_KEYS: readonly ControlKey[] = ["minLot", "sitePerDwelli
  */
 export type ControlEntry = { value?: number | null; source?: string | null; accepted?: boolean | null; none?: true };
 
+/** One person's share of a site. RLS shows Admins and the creator all of them, anyone else only their own. */
+export type SiteShare = { user_id: string; access: "view" | "edit" };
+
 /** The lot and frontage minimums a council may not have. */
 export const NO_MINIMUM_KEYS: readonly ControlKey[] = ["minLot", "minFront", "minSub", "sitePerDwelling"];
 export const NO_MINIMUM = "No minimum (council has none)";
@@ -71,6 +74,7 @@ export type SiteRow = {
   /** Near misses someone chose to ignore (D1): hashed properties, never an address (near-misses.ts). */
   ignored_near_misses?: string[];
   research_status: string;
+  /** No longer used: see site_shares. */
   visibility: string;
   active_scenario_id: string | null;
   updated_at: string;
@@ -296,6 +300,8 @@ export const HISTORY_LIMIT = 10;
 /** Everything the site screens and the engine need for one site. */
 export type SiteBundle = {
   site: SiteRow;
+  /** Who the site is shared with, as far as this client may see. Decides nothing but who may edit. */
+  shares?: SiteShare[];
   scenario: ScenarioRow | null;
   sales: SaleRow[];
   /** Latest finished research run; null if none or not readable (Viewers). */

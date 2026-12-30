@@ -16,12 +16,13 @@ import { versionToken } from "@/lib/sites/edit";
 import { previewPole, saveBydaDone, savePole } from "@/lib/sites/evidence-run";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite } from "@/lib/sites/results";
-import { createSite, NOT_CHECK_LATER, setCheckLater, type Actor } from "@/lib/sites/save";
+import { NOT_CHECK_LATER, setCheckLater, type Actor } from "@/lib/sites/save";
 import { BYDA_ITEM } from "@/lib/sites/services";
 import { saveDefaultAllowances, SETTINGS_CONFLICT, SETTINGS_NOT_ALLOWED } from "@/lib/sites/settings";
 import { toResolve } from "@/lib/sites/to-resolve";
 import { count, replay, upload } from "./document-fixtures";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let site: string;
@@ -43,7 +44,7 @@ const others = (): [TestUser, Actor["role"]][] => [[w.users.aAnalyst2, "analyst"
 
 beforeAll(async () => {
   w = await createWorld();
-  const r = await createSite(db(), me(), { name: "Services", address: "43 Prince Edward Avenue, Earlwood", share: true });
+  const r = await createShared(db(), me(), { name: "Services", address: "43 Prince Edward Avenue, Earlwood" });
   if (!r.ok) throw new Error(r.error);
   site = r.siteId;
 });

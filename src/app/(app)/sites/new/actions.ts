@@ -26,7 +26,6 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
     address: field("address"),
     siteArea: field("siteArea"),
     frontage: field("frontage"),
-    share: field("share"),
     devType: field("devType") || "duplex",
     dwellings: field("dwellings"),
     lookup: field("lookup"),
@@ -40,7 +39,6 @@ export async function createSiteAction(_prev: NewSiteState, form: FormData): Pro
       address: values.address,
       siteArea: numberFromField(values.siteArea),
       frontage: numberFromField(values.frontage),
-      share: values.share === "on",
       devType: values.devType,
       // Only townhouses take a dwelling count; the field is ignored for a duplex.
       dwellings: values.devType === "townhouses" ? numberFromField(values.dwellings) : undefined,

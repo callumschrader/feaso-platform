@@ -8,6 +8,7 @@ import type { Condition } from "@/lib/sites/offer-conditions";
 import { conditionsText, INTERNAL, SOLICITOR, type PriceTable } from "@/lib/sites/offer-pack";
 import type { OfferRisk } from "@/lib/sites/offer-risks";
 import { TARGET_MAX, TARGET_MIN, TARGET_STEP } from "@/lib/sites/settings-limits";
+import { useOpensFiles } from "../live-stage";
 import { openPackAction, saveOfferAction, savePackAction } from "./actions";
 
 type Pack = { id: string; version: number; saved: string; current: boolean };
@@ -31,6 +32,7 @@ const SEVERITY: Record<OfferRisk["severity"], string> = { HIGH: "border-[#8f3a25
 
 /** The offer pack (C3): margins and prices, conditions with ticks, risk register, then saved versions. */
 export function OfferPack({ siteId, token, editable, target, min, orgTarget, prices, conditions, risks, typed, packs }: Props) {
+  const opens = useOpensFiles();
   const router = useRouter();
   const [margins, setMargins] = useState({ target: target?.toString() ?? "", min: min?.toString() ?? "" });
   const [list, setList] = useState(conditions);
@@ -268,7 +270,7 @@ export function OfferPack({ siteId, token, editable, target, min, orgTarget, pri
 
       <div className="space-y-2" data-testid="offer-packs">
         <h3 className="font-semibold">Saved offer packs</h3>
-        <p className="text-sm text-olive/80">{INTERNAL}. Only Admins and the site&apos;s owner can open the PDFs.</p>
+        <p className="text-sm text-olive/80">{INTERNAL}. Only people who can edit the site can open the PDFs.</p>
         {packs.length === 0 ? (
           <p className="text-sm">None yet.</p>
         ) : (
@@ -279,7 +281,7 @@ export function OfferPack({ siteId, token, editable, target, min, orgTarget, pri
                   Version {p.version}, {p.saved}
                   <span className="text-olive/75"> · {p.current ? "Up to date" : i === 0 ? "Out of date: the site has changed since" : "Earlier version"}</span>
                 </span>
-                {editable &&
+                {opens &&
                   (link?.id === p.id ? (
                     <a className={buttonClass.secondary} href={link.url} target="_blank" rel="noopener noreferrer">
                       Open the PDF
