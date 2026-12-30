@@ -2,7 +2,7 @@
 
 ## Reset links that open in any browser (30 Dec 2026, branch `package-feedback`)
 
-No migration. "Forgot password?" links opened only in the browser that asked. Both kinds of reset email now go through one sender whose link isn't tied to a browser, and `/auth/reset` also takes a token-hash link (`docs/email-templates.md`), used only when the person presses Continue. The template goes into staging first, and into production just before the merge. Invite links already worked in any browser.
+No migration. "Forgot password?" links opened only in the browser that asked. Both kinds of reset email now go through one sender whose link isn't tied to a browser, and `/auth/reset` also takes a token-hash link (`docs/email-templates.md`), used only when the person presses Continue. The template is in staging and production (owner, 30 Dec 2026). Invite links already worked in any browser.
 
 ## Editing members and Admin-sent resets (30 Dec 2026, branch `package-feedback`)
 
@@ -13,7 +13,7 @@ No migration.
 
 ## Sharing, view-only sites and password reset (30 Dec 2026, branch `package-feedback`)
 
-Migration `20261230120000_site_shares`: staging (30 Dec 2026, with the owner's approval); production pending, with the branch's other two. No recalculation or backfill.
+Migration `20261230120000_site_shares`: staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). No recalculation or backfill.
 - **Who sees a site:** Analysts see their own and those shared with them; Viewers only those shared with them; Admins all. Sites shared with the whole organisation start unshared. New site no longer asks.
 - **Share** in the site header, for Admins and the site's creator: a named person, Can view or Can edit.
 - **View only:** a line at the top of every page of a site someone can't change, naming its creator. Archived sites are view only for everyone until restored; their files and offer packs still open.
@@ -22,7 +22,7 @@ Migration `20261230120000_site_shares`: staging (30 Dec 2026, with the owner's a
 
 ## In-app feedback, and a spending limit per person (30 Dec 2026, branch `package-feedback`)
 
-Plan in `docs/plans/package-feedback.md`. Migrations `20261230090000_feedback` and `20261230100000_user_spend_limits`: staging (30 Dec 2026, with the owner's approval); production pending. No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation or backfill.
+Plan in `docs/plans/package-feedback.md`. Migrations `20261230090000_feedback` and `20261230100000_user_spend_limits`: staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). No `ENGINE_VERSION` or `LIST_VERSION` change, no recalculation or backfill.
 - **Feedback button** in the header of every signed-in page and on the Password page. The form opens over the page, so unsaved changes stay. It shows what's captured (page, site, stage, step, version, browser, screen) before sending. Anything after `?` in the address is dropped.
 - **Screenshots** are redrawn in the browser, which removes hidden data such as a photo's location, and checked again on the server. The text is saved first.
 - **My feedback:** status and replies, with a badge for a reply not yet read. An item can be deleted while it's New.

@@ -61,7 +61,7 @@ Unique (org_id, user_id).
 | active_scenario_id | uuid | |
 
 ### site_shares
-Migration `20261230120000_site_shares`: applied to staging (30 Dec 2026, with the owner's approval); production pending. One row per person per site.
+Migration `20261230120000_site_shares`: applied to staging and production (30 Dec 2026, both with the owner's approval). One row per person per site.
 | Column | Notes |
 | --- | --- |
 | `org_id`, `site_id`, `user_id` | unique per site and person; goes with the site or the membership |
@@ -267,10 +267,10 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 - **Usage report export** (Admin → Spend, CSV by financial year): each export is recorded through `log_event` as `export` on `api_usage` (entity id: the organisation), detail `{report: "usage", fy, rows, format: "csv"}`.
 
 ### user_spend_limits
-Migration `20261230100000_user_spend_limits`: applied to staging (30 Dec 2026, with the owner's approval); production pending. A person's own monthly limit, where an Admin set one: `org_id`, `user_id` (unique together, cascades with the membership), `monthly_limit_aud` (0 to 1,000 whole dollars; null = no limit). No row: Analysts get `organisations.analyst_monthly_limit_aud`, Admins no limit. Admins with 2FA only: kept off `memberships`, which every member can read. Audited.
+Migration `20261230100000_user_spend_limits`: applied to staging and production (30 Dec 2026, both with the owner's approval). A person's own monthly limit, where an Admin set one: `org_id`, `user_id` (unique together, cascades with the membership), `monthly_limit_aud` (0 to 1,000 whole dollars; null = no limit). No row: Analysts get `organisations.analyst_monthly_limit_aud`, Admins no limit. Admins with 2FA only: kept off `memberships`, which every member can read. Audited.
 
 ### feedback
-Migration `20261230090000_feedback`: applied to staging (30 Dec 2026, with the owner's approval); production pending. One row per item sent from the app.
+Migration `20261230090000_feedback`: applied to staging and production (30 Dec 2026, both with the owner's approval). One row per item sent from the app.
 | Column | Notes |
 | --- | --- |
 | `type`, `importance`, `description` | bug / idea / question; blocks / annoying / nice; up to 4,000 characters |

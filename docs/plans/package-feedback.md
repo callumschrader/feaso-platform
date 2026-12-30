@@ -1,6 +1,6 @@
 # Package: in-app feedback, and a spending limit per person — plan
 
-Status: **plan approved** (30 Dec 2026): rule B, no default limit for Admins, plus the support line (§11). Migrations applied to staging (30 Dec 2026); production pending. Built. Branch `package-feedback`. Two migrations; no change to the engine, request hashes, `LIST_VERSION` or benchmarks, and no recalculation or backfill.
+Status: **plan approved** (30 Dec 2026): rule B, no default limit for Admins, plus the support line (§11). Migrations applied to staging and production (30 Dec 2026). Built. Branch `package-feedback`. Two migrations; no change to the engine, request hashes, `LIST_VERSION` or benchmarks, and no recalculation or backfill.
 
 ## 1. The Feedback button
 - **Where:** in the header of every signed-in page, and on the Password page. On a phone it's an icon with a label for screen readers. It isn't a floating button, because the editor's save bar is fixed to the bottom of the screen.
@@ -105,7 +105,7 @@ The organisation's cap keeps rule A either way, so total spending can't pass it.
 ## Added 30 Dec 2026 (approved): sharing, view-only sites, password reset
 
 - Existing organisation-shared sites start unshared. Archived sites are view only for everyone, Admins included, until restored.
-- `site_shares` (view or edit, per named person); shared by Admins and the site's creator. Migration `20261230120000_site_shares`: staging 30 Dec 2026; production with the other two, just before the merge.
+- `site_shares` (view or edit, per named person); shared by Admins and the site's creator. Migration `20261230120000_site_shares`: staging and production, 30 Dec 2026.
 - Password reset: always the same answer; failed sends shown to Admins on Users (no migration).
 
 ## Added 30 Dec 2026 (approved): editing members and Admin-sent resets
