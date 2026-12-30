@@ -1,5 +1,9 @@
 # Changelog
 
+## Reset links that open in any browser (30 Dec 2026, branch `package-feedback`)
+
+No migration. "Forgot password?" links opened only in the browser that asked. Both kinds of reset email now go through one sender whose link isn't tied to a browser, and `/auth/reset` also takes a token-hash link (`docs/email-templates.md`), used only when the person presses Continue. The template goes into staging first, and into production just before the merge. Invite links already worked in any browser.
+
 ## Editing members and Admin-sent resets (30 Dec 2026, branch `package-feedback`)
 
 No migration.

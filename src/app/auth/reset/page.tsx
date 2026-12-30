@@ -10,7 +10,7 @@ import { getCurrentUser, requireUser } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PasswordForm } from "../set-password/password-form";
 import { openResetLink, saveResetPassword } from "./actions";
-import { AdminLink } from "./admin-link";
+import { EmailedLink } from "./emailed-link";
 
 export const metadata: Metadata = { title: "Reset password · JACulator" };
 
@@ -30,13 +30,12 @@ export default function ResetPage({ searchParams }: PageProps<"/auth/reset">) {
 async function Reset({ searchParams }: { searchParams: PageProps<"/auth/reset">["searchParams"] }) {
   const params = await searchParams;
   const pick = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
-  const [code, tokenHash] = [pick("code"), pick("token_hash")];
+  const tokenHash = pick("token_hash");
   // Supabase comes back with ?error= when its link has expired or been used.
-  if (!pick("error") && (code || tokenHash)) {
+  if (!pick("error") && tokenHash) {
     return (
       <form action={openResetLink} className="space-y-4">
         <p>Continue to choose a new password.</p>
-        <input type="hidden" name="code" value={code} />
         <input type="hidden" name="token_hash" value={tokenHash} />
         <SubmitButton className="w-full" pendingLabel="Checking link…">
           Continue
@@ -47,9 +46,8 @@ async function Reset({ searchParams }: { searchParams: PageProps<"/auth/reset">[
   if (pick("error")) return <Expired />;
   const signedIn = await getCurrentUser();
   if (!pick("ready")) {
-    // An Admin's email puts its keys after the #, which only the browser sees.
     return (
-      <AdminLink>
+      <EmailedLink>
         {signedIn ? (
           <Link href="/auth/set-password" className={buttonClass.secondary}>
             Change your password
@@ -57,7 +55,7 @@ async function Reset({ searchParams }: { searchParams: PageProps<"/auth/reset">[
         ) : (
           <Expired />
         )}
-      </AdminLink>
+      </EmailedLink>
     );
   }
   if (!signedIn) return <Expired />;
@@ -79,7 +77,7 @@ async function Reset({ searchParams }: { searchParams: PageProps<"/auth/reset">[
 function Expired() {
   return (
     <div className="space-y-4">
-      <Notice tone="error">This reset link has expired, was already used, or was opened in a different browser from the one that asked for it. Ask for a new one.</Notice>
+      <Notice tone="error">This reset link has expired or was already used. Ask for a new one.</Notice>
       <Link href="/auth/forgot" className={buttonClass.secondary}>
         Get a new link
       </Link>

@@ -23,7 +23,6 @@ export function ForgotForm({ contact }: { contact: string | null }) {
             </>
           )}
         </p>
-        <p className="mt-2">Open the link in this browser, on this device.</p>
       </Notice>
     );
   }

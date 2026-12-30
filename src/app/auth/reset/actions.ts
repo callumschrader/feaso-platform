@@ -9,16 +9,18 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { PasswordState } from "../set-password/actions";
 
-/** Uses the emailed link, on a button press. `code`: Supabase's own email (same browser only); `access_token` and `refresh_token`: an email an Admin sent (any browser); `token_hash`: our template, once there is one. */
+/**
+ * Uses the emailed link, on a button press, in any browser. `token_hash`: our
+ * own email template; `access_token` and `refresh_token`: Supabase's default
+ * one, until the template can be changed.
+ */
 export async function openResetLink(form: FormData) {
-  const code = form.get("code");
   const tokenHash = form.get("token_hash");
   const [access, refresh] = [form.get("access_token"), form.get("refresh_token")];
   const supabase = await createSupabaseServerClient();
   let error: { code?: string; status?: number } | null = { code: "no_link" };
   if (typeof tokenHash === "string" && tokenHash) ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" }));
   else if (typeof access === "string" && access && typeof refresh === "string" && refresh) ({ error } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh }));
-  else if (typeof code === "string" && code) ({ error } = await supabase.auth.exchangeCodeForSession(code));
   if (error) {
     console.error("reset link failed:", error.code ?? error.status);
     redirect(`${RESET_PATH}?error=link`);

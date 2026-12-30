@@ -6,8 +6,8 @@ import { openResetLink } from "./actions";
 
 type Keys = { access: string; refresh: string };
 
-/** A reset email sent by an Admin: its link works in any browser, so Supabase hands the keys over after the #. Without them, `children`. */
-export function AdminLink({ children }: { children: ReactNode }) {
+/** Supabase's own email template: its link works in any browser, and hands the keys over after the #, which only the browser sees. Without them, `children`. */
+export function EmailedLink({ children }: { children: ReactNode }) {
   const [keys, setKeys] = useState<Keys | null>(null);
   const [checked, setChecked] = useState(false);
   useEffect(() => {

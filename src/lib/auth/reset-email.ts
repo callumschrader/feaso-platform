@@ -4,7 +4,7 @@ import { readPublicSupabaseConfig } from "@/lib/supabase/config";
 import type { SendReset } from "./member-run";
 import { RESET_PATH } from "./reset";
 
-/** Not the Admin's own client: that would tie the link to the Admin's browser, and the member opens it in theirs. */
+/** For both "Forgot password?" and an Admin's reset. Never with the visitor's own client: that would tie the link to the browser that asked, and people open their email on their phone. */
 export async function sendResetEmail(email: string, site: string): ReturnType<SendReset> {
   const config = readPublicSupabaseConfig();
   if (!config.ok) return { code: "not_configured" };
