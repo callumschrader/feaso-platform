@@ -14,6 +14,8 @@ Ask before changing this schema. Changes go through migrations in `/supabase/mig
 | defaults | jsonb | Organisation defaults (see "Defaults" below) |
 | monthly_spend_cap_aud | numeric | Default 100 (Claude API). Whole dollars, 0 to 1,000 (`organisations_spend_cap_range`, 5c-1); 0 switches paid research off |
 | usd_aud_rate | numeric not null default 1.55 | Phase 5c-1 (migration `20261208102218_spend_cap`). A$ per US$ for API costs, 1.0 to 2.5. A column, not a `defaults` key, so request hashes don't move |
+| analyst_monthly_limit_aud | numeric not null default 20 | `20261230100000_user_spend_limits`. Monthly limit on paid calls for each Analyst without a row in `user_spend_limits`. Whole dollars, 0 to 1,000 |
+| support_email | text null | `20261230090000_feedback`. The contact on the sign-in, invite, two-factor and no-access pages. Public; null hides the line. Set on Admin → Settings, never in a migration |
 
 ### memberships
 | Column | Type | Notes |
@@ -55,8 +57,19 @@ Unique (org_id, user_id).
 | ignored_near_misses | text[] not null default '{}' | Package D1 (same migration). Research near misses set aside, as hashed property keys (`nearMissKey`), at most 200. Never addresses: Viewers can read the column but not research |
 | pathway_decision | jsonb | Pathway engine P4 (migration `20261219083847_pathway_decision`, staging and production 19 Dec 2026). Null until a pathway is adopted. `{pathway, route, recommended, reason, lots, before, wrote, by, at}`: `recommended` is the option recommended at the time ("semi_torrens:DA"), `reason` is set when another was chosen, `before` holds the values replaced (for Undo, including the withdrawn price reason) and `wrote` the values written, the pathway's rules and `gfaAccepted`. Shape and keys are checked by the database, contents by `src/lib/sites/adopted.ts` |
 | research_status | text check in ('none','requested','running','done','failed') | |
-| visibility | text check in ('private','organisation') | default private |
+| visibility | text check in ('private','organisation') | default private. Unused since 30 Dec 2026: see site_shares |
 | active_scenario_id | uuid | |
+
+### site_shares
+Migration `20261230120000_site_shares`: applied to staging and production (30 Dec 2026, both with the owner's approval). One row per person per site.
+| Column | Notes |
+| --- | --- |
+| `org_id`, `site_id`, `user_id` | unique per site and person; goes with the site or the membership |
+| `access` | `view` or `edit`. A trigger refuses `edit` for a Viewer, and `can_write_site` ignores it if someone becomes one |
+| `shared_by` | who added it |
+- **Access:** Admins with 2FA and the Analyst who created the site add, change (only `access`) and remove; a person reads their own rows. Edit access doesn't include sharing.
+- **Audit:** its own trigger records the site, person and access, and what it was before.
+- `sites.visibility` is no longer read. Sites shared with the whole organisation before this start unshared (owner's decision).
 
 ### scenarios
 | Column | Type | Notes |
@@ -121,7 +134,7 @@ Migration `20261220100000_site_documents`: applied to staging and production (20
 | file_deleted_at, file_deleted_by | | |
 
 - **Rows:** read by Admins, and by Analysts who can read the site; written by Admins and the site's owner. Viewers see none.
-- **Files** (policies on `storage.objects`): opened, uploaded and deleted by Admins (2FA) and the site's owner only. An upload needs its row in `uploading` first; a file is never replaced.
+- **Files** (policies on `storage.objects`): opened, uploaded and deleted by whoever may edit the site only (`can_write_site`). An upload needs its row in `uploading` first; a file is never replaced.
 - At most 40 files per site, deleted ones not counted (20 before D4: one BYDA enquiry is several files). `byda` (D4, migration `20261227220000_d4_services`, staging and production 27 Dec 2026) is one asset owner's response; its findings have `topic: "utility"` and an `asset`.
 - `storage_usage_bytes()` (secret key only): bytes stored in this project, for the Admin page. Supabase's 1 GB is shared across the organisation (production, staging and `reo-portal-dev`), so this isn't the whole of it.
 - `step_document.review` (D1, no schema change): `{at, by, items, left, certificate}`. Each decided finding in `items` keeps `slices` (what its Undo puts back, with a hash of what was written) and `figures` (before and after); `left` counts the findings still to decide. Reviews from before D1 have neither, so they can't be undone and count as finished.
@@ -244,13 +257,32 @@ The spend record for the monthly cap: one row per paid call. Kept apart from `re
 | usage | jsonb | `{byModel: [{model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, cacheWrite1hTokens?}], searches, fetches, unpriced}` |
 | settled_at | timestamptz | |
 - **Reads:** the org's Admins only (RLS). **Writes:** none directly, not even with the secret key. Only these functions write, and only `service_role` may call them:
-  - `reserve_spend(p_org, p_site, p_run, p_user, p_kind, p_amount_aud)` → `(usage_id, ok, spent_aud, cap_aud)`. Checks the user is an Admin or Analyst of the org and that the site and run belong to it, locks the organisation row (one reservation at a time per org), then refuses (`ok = false`) if this Sydney month's settled costs + open reservations + the amount would pass the cap.
+  - `reserve_spend(p_org, p_site, p_run, p_user, p_kind, p_amount_aud)` → `(usage_id, ok, spent_aud, cap_aud, refused_by, user_spent_aud, user_limit_aud)` (the last three since `20261230100000_user_spend_limits`). Checks the user is an Admin or Analyst of the org and that the site and run belong to it, locks the organisation row (one reservation at a time per org), then refuses (`ok = false`) if this Sydney month's settled costs + open reservations + the amount would pass the cap (`refused_by = 'organisation'`). Before that it refuses (`'user'`) if the person's own month is already at their limit; anyone under it may start, so their last call can go over (owner, 30 Dec 2026).
   - `settle_spend(p_id, p_model, p_cost_usd, p_rate, p_usage)` → cost in A$ (4 dp). Only from `reserved`.
   - `release_spend(p_id)`: no paid call was made. Only from `reserved`.
 - A reservation that's never settled (the function died) keeps counting at its full amount; the Spend page shows it as "Not settled" after 6 minutes.
 - `spend_band(p_org)` (Admins with 2FA and Analysts; null for anyone else): `ok`, `near` (80% or more of the cap) or `used` (100% or more), never a figure.
+- `my_spend_band(p_org)`: the same for the caller's own limit; null when they have none.
 - Locked after insert: `org_id`, `kind`, `created_by`, `reserved_aud`, `created_at`. Audited by the usual triggers.
 - **Usage report export** (Admin → Spend, CSV by financial year): each export is recorded through `log_event` as `export` on `api_usage` (entity id: the organisation), detail `{report: "usage", fy, rows, format: "csv"}`.
+
+### user_spend_limits
+Migration `20261230100000_user_spend_limits`: applied to staging and production (30 Dec 2026, both with the owner's approval). A person's own monthly limit, where an Admin set one: `org_id`, `user_id` (unique together, cascades with the membership), `monthly_limit_aud` (0 to 1,000 whole dollars; null = no limit). No row: Analysts get `organisations.analyst_monthly_limit_aud`, Admins no limit. Admins with 2FA only: kept off `memberships`, which every member can read. Audited.
+
+### feedback
+Migration `20261230090000_feedback`: applied to staging and production (30 Dec 2026, both with the owner's approval). One row per item sent from the app.
+| Column | Notes |
+| --- | --- |
+| `type`, `importance`, `description` | bug / idea / question; blocks / annoying / nice; up to 4,000 characters |
+| `page` | path and field anchor. The table refuses a `?`: a query string can hold what someone typed |
+| `site_id`, `site_name`, `stage` | the name and stage are copied from the site by a trigger, never sent. `site_id` is cleared when the site is deleted; the name stays |
+| `step`, `app_version`, `browser`, `screen` | in words; the version is the build's commit and the engine's |
+| `status`, `reply` | new / accepted / declined / done; one reply. Who and when (`status_by`, `status_at`, `reply_by`, `reply_at`) are set by a trigger; an edited reply clears `reply_seen_at` |
+| `screenshot_*` | path (fixed by the row's ids), type, size (5 MB), state: uploading / stored / removed |
+- **Access:** senders of any role add as themselves (column grants: no status, reply, sender or date) and read their own; Admins with 2FA read all and update only `status` and `reply`; a sender deletes their own while it's New. 30 items in 24 hours each.
+- **Functions:** `start_`, `finish_` and `clear_feedback_screenshot`, `mark_feedback_seen`.
+- **Bucket `feedback-screenshots`:** private, PNG and JPG, opened by the sender and Admins. Opening is recorded first (`export` on `feedback`).
+- `updated_at` moves only with the status, reply or screenshot, so reading a reply doesn't refuse an Admin's open form. The audit log's copy of a deleted item leaves out `description` and `reply`.
 
 ### api_spend (view)
 Monthly totals per organisation (Sydney time) from `api_usage` (5c-1; it read `research_runs.cost_aud` before, which was 0 on every run): `org_id, month, cost_aud` (settled), `reserved_aud` (open reservations), `runs` (not released). `security_invoker`, so only Admins see rows. The cap is enforced by `reserve_spend`, not from this view.
@@ -325,11 +357,11 @@ Migration `20261222105404_c2b_site_evidence`: applied to staging and production 
 - **`sites.facts` (same migration):** `streetLots` `{street, alongM, checkedAt, notes, lots: [{id, address, lotDp, area, frontage, counts, why, origin: cadastre|user|precedent, distanceM, edited?}]}` (authority `cadastre`, `user` once a row is added or changed); `proposedLots` `[{area, frontage}, {area, frontage}]` (authority `user` or `plan`, with Confirmed); `flood` `{mapping, overland, hazard: floodway|high|low|null, fplM, aep1M, from: flood_certificate|council_map, date}` (authority `flood_certificate` from a certificate, `user` for a record of the council's map). None holds a quote or a person; request hashes don't read them.
 
 ## Row-level security (summary)
-- **Read:** a member of `org_id` can read sites where `visibility = 'organisation'` OR `created_by = auth.uid()`. Admins read all sites in the org. The same rule applies to child tables through `site_id`.
-- **Write:** Analysts and Admins write their own sites; Admins write any site in the org. Viewers write nothing.
+- **Read (since `20261230120000_site_shares`):** Admins read every site in the org; Analysts the sites they created and those shared with them; Viewers only those shared with them. The same rule applies to child tables through `site_id`.
+- **Write:** Admins write any site in the org; Analysts their own and those shared with them to edit. Viewers write nothing but their own feedback.
 - **Deleting sites (Package A1, migration `sites_delete_admin_only`):** Admins only (`private.is_admin`, so 2FA is needed too), from Admin → Sites, permanent. Analysts can no longer delete their own sites; the child tables' delete policies are unchanged (editing removes sales rows). Children cascade; `api_usage` keeps the row and `site_name`. The audit trigger records the delete against the Admin with a trimmed copy of the row (its name included). New site's clean-up of a half-made site uses the secret key (`removeHalfMadeSite`: that site, that creator, no scenario linked yet).
 - **Public links:** served by a server route that checks `public_token` and `public_expires_at` using the service role. Never exposed through RLS.
-- **Viewer detail (approved Phase 3a):** Viewers read sites with `visibility = 'organisation'` and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend. Analysts read no spend either (5c-1): only `spend_band()`.
+- **Viewer detail (approved Phase 3a):** Viewers read sites shared with them and their scenarios, published reports only, and unlicensed sales evidence. They read no research runs, lender terms, audit log or spend. Analysts read no spend either (5c-1): only `spend_band()`.
 - **Lender terms:** organisation-wide rows (`site_id` null) are read by Admins and Analysts and written by Admins only.
 - **Memberships:** members read their org's list; only Admins insert, update or delete.
 - **Organisations:** members read; Admins update; rows are created only with the secret key.

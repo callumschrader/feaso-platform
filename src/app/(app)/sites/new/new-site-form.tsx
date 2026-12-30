@@ -79,12 +79,8 @@ export function NewSiteForm({ researchAvailable }: { researchAvailable: boolean 
         <Field id="siteArea" name="siteArea" label="Site area (m²)" inputMode="decimal" defaultValue={v.siteArea} hint="Leave blank to use the lookup's" />
         <Field id="frontage" name="frontage" label="Frontage (m)" inputMode="decimal" defaultValue={v.frontage} />
       </div>
-      <label className="flex min-h-11 items-center gap-3">
-        <input type="checkbox" name="share" className="size-5 accent-olive" defaultChecked={v.share === "on"} />
-        <span>Share with the organisation</span>
-      </label>
       <p className="text-sm text-olive/70">
-        The site is called by its address; you can add a nickname later. Private sites are visible to you and the Admins only. Everything else starts from the organisation&apos;s defaults (townhouses use their own
+        The site is called by its address; you can add a nickname later. Only you and the Admins can see it until you share it, from the Share button on the site. Everything else starts from the organisation&apos;s defaults (townhouses use their own
         programme and costs); the planning controls start empty, or as the lookup found them.
       </p>
       <SubmitButton pendingLabel="Creating… (with the lookup, about 20 seconds)">Create site</SubmitButton>

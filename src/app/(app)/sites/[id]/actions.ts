@@ -7,6 +7,7 @@ import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
 import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setCheckLater, setNearMissIgnored, setVariation, setWaiver, undoPathway, type Actor, type MoveResult, type SaveResult } from "@/lib/sites/save";
+import { setShare } from "@/lib/sites/shares";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,6 +31,12 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 export async function saveTabAction(siteId: string, token: string, tab: string, edit: unknown): Promise<SaveResult> {
   const { actor, db } = await context();
   return saveEdit(db, actor, str(siteId), str(token), str(tab), edit);
+}
+
+/** Shares the site with one person, changes their access, or (null) removes it. */
+export async function shareSiteAction(siteId: string, userId: string, access: "view" | "edit" | null): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return setShare(db, actor, str(siteId), str(userId), access);
 }
 
 export async function setVariationAction(siteId: string, token: string, testId: string, entry: unknown | null): Promise<SaveResult> {

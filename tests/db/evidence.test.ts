@@ -14,8 +14,9 @@ import { readFacts } from "@/lib/sites/facts";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { requestHash } from "@/lib/sites/results";
-import { CONFLICT, createSite, type Actor } from "@/lib/sites/save";
+import { CONFLICT, type Actor } from "@/lib/sites/save";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let site: string;
@@ -46,7 +47,7 @@ const PRECEDENT = {
 
 beforeAll(async () => {
   w = await createWorld();
-  const r = await createSite(db(), me(), { name: "Evidence", address: FIXTURES.neville.address, share: true });
+  const r = await createShared(db(), me(), { name: "Evidence", address: FIXTURES.neville.address });
   if (!r.ok) throw new Error(r.error);
   site = r.siteId;
   const l = await runPlanningLookup(db(), me(), site, replayFetch(["neville"]), { backoffMs: 0, attempts: 1 });

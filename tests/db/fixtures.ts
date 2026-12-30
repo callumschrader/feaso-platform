@@ -137,6 +137,12 @@ export async function removeOrgFiles(admin: SupabaseClient, orgIds: string[]) {
       }
     }
   }
+  // Screenshots sit straight in the organisation's folder.
+  const shots = admin.storage.from("feedback-screenshots");
+  for (const org of orgIds) {
+    const files = (await shots.list(org, { limit: 1000 })).data ?? [];
+    if (files.length) await shots.remove(files.map((x) => `${org}/${x.name}`));
+  }
 }
 
 /** Removes leftovers from earlier runs that crashed before teardown (staging only). */
@@ -163,7 +169,8 @@ export async function createWorld(): Promise<World> {
   const orgs = must(
     await admin
       .from("organisations")
-      .insert([{ name: `${runId} org A` }, { name: `${runId} org B` }])
+      // No practical limit per Analyst: only feedback.test.ts and limits.test.ts are about it.
+      .insert([{ name: `${runId} org A`, analyst_monthly_limit_aud: 1000 }, { name: `${runId} org B`, analyst_monthly_limit_aud: 1000 }])
       .select("id, name"),
     "create orgs",
   );
@@ -200,20 +207,29 @@ export async function createWorld(): Promise<World> {
   }
 
   // --- Org A content (inserted with the secret key, created_by set explicitly)
-  const site = async (org: string, owner: string, name: string, visibility: "private" | "organisation") =>
+  const site = async (org: string, owner: string, name: string) =>
     must(
       await admin
         .from("sites")
-        .insert({ org_id: org, created_by: owner, name, address: `${name} St`, visibility })
+        .insert({ org_id: org, created_by: owner, name, address: `${name} St` })
         .select("id")
         .single(),
       `site ${name}`,
     ).id as string;
 
-  const privateSite = await site(orgA, users.aAnalyst1.id, "A private", "private");
-  const sharedSite = await site(orgA, users.aAnalyst1.id, "A shared", "organisation");
-  const adminPrivateSite = await site(orgA, users.aAdmin.id, "A admin private", "private");
-  const bSite = await site(orgB, users.bAnalyst.id, "B site", "organisation");
+  const privateSite = await site(orgA, users.aAnalyst1.id, "A private");
+  const sharedSite = await site(orgA, users.aAnalyst1.id, "A shared");
+  const adminPrivateSite = await site(orgA, users.aAdmin.id, "A admin private");
+  const bSite = await site(orgB, users.bAnalyst.id, "B site");
+
+  // "Shared" means with everyone in the organisation, to view.
+  ok(
+    await admin.from("site_shares").insert([
+      { org_id: orgA, site_id: sharedSite, user_id: users.aAnalyst2.id, access: "view" },
+      { org_id: orgA, site_id: sharedSite, user_id: users.aViewer.id, access: "view" },
+    ]),
+    "shares",
+  );
 
   const scenario = async (org: string, siteId: string) =>
     must(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandFor, bandMessage, isStale, parseCap, parseRate, refusalMessage, summariseMonth, sydneyMonth, type UsageRow } from "./budget";
+import { bandFor, bandMessage, isStale, parseCap, parseRate, refusalMessage, refusedMessage, summariseMonth, sydneyMonth, userBandMessage, type UsageRow } from "./budget";
 
 describe("parseCap (whole dollars, A$0–1,000)", () => {
   it("accepts whole dollars in range, with or without $ and commas", () => {
@@ -82,5 +82,22 @@ describe("summariseMonth", () => {
   it("near and used bands, and nothing remaining past the cap", () => {
     expect(summariseMonth([row({ cost_aud: 85 })], 100, now).band).toBe("near");
     expect(summariseMonth([row({ cost_aud: 101 })], 100, now)).toMatchObject({ band: "used", remainingAud: 0 });
+  });
+});
+
+describe("a person's own limit", () => {
+  const r = { by: "user" as const, spentAud: 30, capAud: 100, userSpentAud: 21.5, userLimitAud: 20 };
+  it("an Analyst is told to ask, with no figures; an Admin sees them", () => {
+    expect(refusedMessage(false, r, 12)).toBe("You've reached your monthly research limit. Ask an Admin.");
+    expect(refusedMessage(true, r, 12)).toContain("A$21.50 used of A$20");
+  });
+  it("the organisation's budget keeps its own message", () => {
+    expect(refusedMessage(false, { ...r, by: "organisation" }, 12)).toBe(refusalMessage(false, 30, 100, 12));
+    expect(refusedMessage(true, { ...r, by: "organisation" }, 12)).toBe(refusalMessage(true, 30, 100, 12));
+  });
+  it("bands carry no figures", () => {
+    expect(userBandMessage("ok")).toBeNull();
+    expect(userBandMessage(null)).toBeNull();
+    for (const b of ["near", "used"] as const) expect(userBandMessage(b)).not.toMatch(/\d/);
   });
 });

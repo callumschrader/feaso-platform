@@ -21,11 +21,12 @@ import { decideProposal } from "@/lib/sites/planning-run";
 import { readProposals } from "@/lib/sites/proposals";
 import { executeResearch, NO_ADDRESS, researchStatus, RUNNING_ALREADY, startResearch, STALE_ERROR } from "@/lib/sites/research-run";
 import { PORTAL_DIFFERS } from "@/lib/sites/research-proposals";
-import { createSite, NOT_ALLOWED, saveEdit, type Actor } from "@/lib/sites/save";
+import { NOT_ALLOWED, saveEdit, type Actor } from "@/lib/sites/save";
 import { kindOf, type ClaudeFn } from "@/lib/research/call";
 import type { FetchFn } from "@/lib/planning/arcgis";
 import { applyDistanceBackfill, planDistanceBackfill } from "@/lib/sites/backfill-distances";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 const EARLWOOD = "43 Prince Edward Ave, Earlwood";
@@ -38,7 +39,7 @@ const salesOf = async (siteId: string) => must(await w.admin.from("sales_evidenc
 const setCap = async (cap: number) => ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: cap }).eq("id", w.orgA), "cap");
 
 async function newSite(u: TestUser, extra: Record<string, unknown> = {}): Promise<string> {
-  const r = await createSite(u.client, actor(u, "analyst"), { name: `5c ${Math.random().toString(36).slice(2, 7)}`, address: EARLWOOD, share: true, ...extra });
+  const r = await createShared(u.client, actor(u, "analyst"), { name: `5c ${Math.random().toString(36).slice(2, 7)}`, address: EARLWOOD, ...extra });
   if (!r.ok) throw new Error(`create: ${r.error}`);
   return r.siteId;
 }
@@ -313,7 +314,7 @@ describe("who may run research, and the budget", () => {
 
   it("needs an address; one run at a time", async () => {
     const u = w.users.aAnalyst1;
-    const blank = await createSite(u.client, actor(u, "analyst"), { name: "5c no address", address: "", share: true });
+    const blank = await createShared(u.client, actor(u, "analyst"), { name: "5c no address", address: "" });
     if (!blank.ok) throw new Error(blank.error);
     expect(await startResearch(u.client, w.admin, actor(u, "analyst"), blank.siteId)).toEqual({ ok: false, error: NO_ADDRESS });
 

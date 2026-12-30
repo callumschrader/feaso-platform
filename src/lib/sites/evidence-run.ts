@@ -2,7 +2,7 @@
  * Saving site evidence on Prior to offer (Package C2b): the street lot
  * survey, the proposed lots and a record of the council's flood map.
  * Database-taking, tested against staging. The caller's RLS client does every
- * write, so the database decides who may (Admins, and the site's owner).
+ * write, so the database decides who may (whoever may edit the site).
  *
  * Every save is worked out again on the server from freshly loaded data (the
  * browser sends only the form), shown first as before and after, guarded by

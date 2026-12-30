@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/submit-button";
+import { SupportLine } from "@/components/support-line";
 import { AuthShell } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth/session";
 import { signOut } from "../auth/actions";
@@ -13,6 +14,9 @@ export default function NoAccessPage() {
     <AuthShell title="No access">
       <Suspense fallback={<p className="text-olive/70">Loading…</p>}>
         <NoAccess />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SupportLine />
       </Suspense>
     </AuthShell>
   );

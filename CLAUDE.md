@@ -58,13 +58,14 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 ├─ public/                   static assets
 ├─ src/
 │  ├─ proxy.ts               session refresh + signed-out redirect (Next 16 "proxy")
-│  ├─ app/                   App Router routes (admin/: users, sites (delete), councils (D5c), settings and spend, with the Users | Sites | Councils | Settings | Spend menu)
+│  ├─ app/                   App Router routes (admin/: users, sites (delete), councils (D5c), feedback, settings and spend, with the Users | Sites | Councils | Feedback | Settings | Spend menu)
 │  │  ├─ layout.tsx          Jost font, metadata, theme
 │  │  ├─ globals.css         Tailwind + JAC theme tokens
 │  │  ├─ login/              password + sign-in link (public)
 │  │  ├─ auth/               confirm (public), set-password, mfa, sign-out action
 │  │  ├─ no-access/          signed in but no membership
 │  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (the log, C2b),
+│  │                          feedback/ (My feedback, the header's Feedback button),
 │  │                          sites/[id] (overview; quick/, full/[step]/, prior/ (documents, money, site evidence; [runId]/ reviews one), research/; site-data.ts loads every
 │  │                          site page, site-chrome.tsx the header: Overview/Research links and the stage tracker), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
@@ -82,7 +83,8 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     ├─ spend/              monthly spend cap (5c-1). Pure + tested: pricing (US$ per model, cost from usage),
 │     │                      budget (limits, month summary, bands, messages), report (financial years, monthly totals, CSV).
 │     │                      report.server.ts (server-only: names/emails). Tested against staging: ledger.ts
-│     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts
+│     │                      (reserve/settle/release with the SECRET-KEY client; overview with the Admin's), settings.ts, limits.ts (per person)
+│     ├─ feedback/           In-app feedback: feedback (captured details, checks, filters) and support (the sign-in pages' contact), pure + tested; feedback-run.ts (tested against staging)
 │     ├─ research/           Claude research (5c-2). Pure + tested on fixtures/: prompt (system prompt, schema,
 │     │                      PROMPT_VERSION), call (request + pause_turn loop, ClaudeFn), split (planning and sales calls side by side),
 │     │                      transcript (usage, sources seen, searches, JSON), validate (the checks, near misses), link-match (is a link about its sale), comps (address key,
@@ -179,6 +181,24 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Before any paid API call** (Claude research, paste extraction), reserve its worst case with `reserveSpend` (`src/lib/spend/ledger.ts`, `RESERVE_AUD`: A$12 research, A$1 paste) using the **secret-key** client; refuse the call if the reservation is refused (`refusalMessage`: no figures for Analysts). After the call, `settleSpend` with the usage (priced per model by `pricing.ts`, so a refusal fallback's model is priced at its own rates); if no call was made, `releaseSpend`. Never call the API without a reservation.
 - Spend lives in `api_usage`, written only by the `reserve_spend` / `settle_spend` / `release_spend` functions (service_role only) and read by Admins only. Analysts see only `spend_band()` (`SpendNotice`); Viewers see nothing.
 - **Prices** in `pricing.ts` come from the pricing page (8 Dec 2026). Update the table and its test when prices change. Budget (A$0–1,000 whole dollars) and rate (1.0–2.5) are set on `/admin/settings`; the Spend page is `/admin/spend`, with a usage report by financial year (1 July–30 June, Sydney) and an audited CSV export (`/admin/spend/export?fy=`). Label anything showing costs as a usage report, not a tax invoice (`REPORT_LABEL`). The Anthropic Console limits (production US$70, staging US$10) are the backstop.
+
+- **A limit per person** (owner, 30 Dec 2026): checked inside `reserve_spend`, before the organisation's cap. A call may start while the person is **under** their limit, so the last can go over; the cap stays strict. Analysts default to `organisations.analyst_monthly_limit_aud` (A$20), Admins to none; `user_spend_limits` overrides. Word a refusal only with `refusedMessage`. Test organisations get A$1,000 (`createWorld`).
+
+## Feedback
+
+- **Never keep a query string, file name or full browser string.** The page goes through `pageOf`; the site's name and stage come from the database.
+- **A stored page is someone else's input:** link to it only through `sourceHref`.
+- **Sending never refreshes the page** (no `revalidatePath` in `sendFeedbackAction`): there may be unsaved changes behind the form.
+- **Senders change nothing directly:** column grants and the database functions decide. Remove a screenshot's file before its row.
+- **Pages with no database access** (sign-in, invite, two-factor, no access) show `SupportLine` instead. The address is public, set only on Admin → Settings: never put one in a migration or code (owner, 30 Dec 2026).
+
+## Sharing sites (30 Dec 2026)
+
+- **Who sees a site** (owner): Admins all; Analysts their own and those shared with them; Viewers only those shared with them. `site_shares` decides, through `private.my_share` in `can_read_site` / `can_write_site`. `sites.visibility` is unused: never read it.
+- **Ask who may change a site only through** `mayEdit` (ever), `canEdit` / `editProblem` (now: false on an archived site) in `save.ts`, passing the whole bundle: a hand-made one needs `shares`. Reading a file or pack, restoring and refreshing the list block use `mayEdit`; everything else `editProblem`.
+- **Sharing and deleting aren't part of edit access.** Only an Admin or the creator shares (`setShare`, `shares.ts`). A Viewer is never given edit.
+- Name people through `loadMembers` / `creatorName`: name, else the start of their email, else "a former member".
+- In tests, `sharedSite` is shared with everyone to view; `createShared` (`tests/db/share-fixtures.ts`) does it for a new site.
 
 ## Claude research (Phase 5c-2)
 
@@ -322,7 +342,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Documents (Package C1)
 
-- **Files** live in the private bucket `site-documents`, for Admins (2FA) and the site's owner only; rows and findings for anyone who may author on a site they can read; Viewers get neither. Use the user's RLS client for every file and row; only the spend ledger and `storage_usage_bytes` use the secret key.
+- **Files** live in the private bucket `site-documents`, for whoever may edit the site only (Admins with 2FA, its creator, and Analysts it's shared with to edit); rows and findings for anyone who may author on a site they can read; Viewers get neither. Use the user's RLS client for every file and row; only the spend ledger and `storage_usage_bytes` use the secret key.
 - **Never keep or log** a file name, a quote or any contents. Quotes stay in `research_runs.step_document`; site columns, `facts` and `field_meta` (Viewers can read them) get values and source lines only.
 - **Upload:** `startUpload` → the browser PUTs to a one-time link → `finishUpload` checks the real contents. Open through `openDocument` (60 seconds, audited first).
 - **Reading** (`startRead` / `executeRead`) follows the spend cap rules with kind `document`: free token count, reserve the worst case, settle the actual. Send files inline, never through the Files API (it keeps files until they're deleted). It **never changes the site**. Bump `DOCUMENT_PROMPT_VERSION` when the prompt or format changes.
@@ -416,7 +436,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 
 ## Editing sites (Phase 4b-2)
 
-- **Who:** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. Enforced three times: the page only renders the editor for editors, `save.ts` checks `canEdit`, and RLS refuses the write anyway (tested with a forged role).
+- **Who:** Admins edit every site in their org; Analysts the sites they created and those shared with them to edit; Viewers nothing. Nobody edits an archived site until it's restored. Enforced three times: the page only renders the editor for editors, `save.ts` checks `editProblem`, and RLS refuses the write anyway (tested with a forged role). Archived is the app's rule only: the database still takes the write.
 - **Save per tab** through the server actions in `sites/[id]/actions.ts`, which call `requireUser()` then `src/lib/sites/save.ts` with the user's RLS client. `parseEdit` refuses anything the tab doesn't own. The target margin is never editable per site.
 - **Conflicts:** each page carries a version token (site, scenario and sales `updated_at`). A save made from an older page is refused with "Someone else changed this site. Reload to see their changes.", and every row write is also guarded by the `updated_at` it was read with.
 - **Not one transaction:** a save writes inputs first, then the results. If the results write fails, the results are just out of date until the next save.
@@ -468,12 +488,18 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - Links in emails and copied invites go to `/auth/confirm?token_hash=…&type=…`. The user presses **Continue**, so email scanners can't use up the token.
 - **Email is off for now** (`NEXT_PUBLIC_EMAIL_LINKS` unset). Colleagues sign in with a password, and Admins use **Create invite link**. The sign-in-link option and "Send invite email" are hidden, and their server actions refuse. See "Open items".
 - **No links for anyone who has signed in before.** `createLinkForExistingUser` refuses, so an Admin can't use a link to sign in as someone. Removed people who are re-invited use their existing password.
-- **Every link made on the Admin page is audited** through `log_event` (`share` on `memberships`, detail `event: access_link`; never the link, token or email). If that fails, the link isn't shown. The bootstrap script can't use `log_event` (no signed-in user), so there only the membership creation is recorded.
+- **Every invite link made on the Admin page is audited** through `log_event` (`share` on `memberships`, detail `event: access_link`; never the link, token or email). If that fails, the link isn't shown. The bootstrap script can't use `log_event` (no signed-in user), so there only the membership creation is recorded.
 - **Links expire after 24 hours** (Supabase email OTP expiry 86400 s, set by the owner so handed-over invites last). Keep the app wording in step with that setting.
+- **Forgot password** (`/auth/forgot`, `/auth/reset`): the answer is always `RESET_SENT`, whether or not the account exists or the email went (owner, 30 Dec 2026). A failed send is kept in the person's `app_metadata.reset_email_failed` and shown on Admin → Users. An Admin gives their 2FA code before choosing the new password. Resets are audited as `share` on `memberships`, event `password_reset`; requests are only in Supabase's own log (Authentication → Audit Logs). `/auth/reset` must be in each project's Redirect URLs. The emailed link works in any browser: both paths send it with `sendResetEmail`, never the visitor's own client (that ties it to one browser). `/auth/reset` takes the token-hash link of our own template (`docs/email-templates.md`) and Supabase's default one, whose keys arrive after the # (`EmailedLink`). Verify a token hash only on the Continue press, never on page load: email scanners open links.
+- **Editing members** (Admin → Users, `member-run.ts`): name, email and role. An email change needs a fresh 2FA code (`checkCode`), never your own, never one in use, never someone who's also in another organisation. Change the email only there, with the secret key: the password, 2FA and open sessions stay, and pending links die. Each change is recorded before it happens (`share` on `memberships`, event `member_changed`, field, from, to; a second row, `member_change_failed`, if it then fails). This is the one place an email goes in the audit log.
+- **The notice to the old address** is a ready-to-send email for the Admin (`changeNotice`): Supabase's own notice doesn't cover an Admin's change, and the app has no sender. Send it automatically once email delivery is set up.
+- **Send password reset** (`sendMemberReset`): one a minute per person, recorded as `password_reset_email` (and `password_reset_email_failed`).
 - **Lost authenticator:** Supabase dashboard → Authentication → Users → the user → delete the MFA factor. They set up a new one at next sign-in.
 
 ## Open items
 
+- **Sharing and password reset (branch `package-feedback`):** migration `20261230120000_site_shares` is applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the previews (30 Dec 2026). Existing sites start unshared. No recalculation, backfill or `LIST_VERSION` change.
+- **Feedback and limits (branch `package-feedback`):** migrations `20261230090000_feedback` and `20261230100000_user_spend_limits` are applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). Production's `support_email` is blank until the owner sets it on Settings. No recalculation, backfill or `LIST_VERSION` change.
 - **Bayside blockers (branch `d5d-bayside-blockers`):** no migration, recalculation or backfill. `LIST_VERSION` 10. Request hashes and benchmarks unchanged. The owner checked the preview (29 Dec 2026). Next: the owner publishes the Bayside draft on production, after this is live.
 - **Package D5d (branch `package-d5d-publish`):** migration `20261229090000_d5_publish_draft` is applied to staging and production (29 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the preview (29 Dec 2026). `LIST_VERSION` 9; no recalculation or backfill. The "Check for updates" prompt hasn't been run live: a paid check needs the owner's go-ahead. Next: Bayside, read once on production (plan §10).
 - **Package D5c (branch `package-d5c-council-drafts`):** migrations `20261228120000_d5_council_drafts`, `20261228160000_d5_council_file_size` and `20261228200000_d5_council_read_all` are applied to staging and production (28 Dec 2026, all with the owner's approval; production types identical to staging's). The owner checked the preview with Randwick C1, B7 and the s7.12 plan (28 Dec 2026): A$2.53. Bayside is read once, on production, after D5d. No recalculation, backfill or `LIST_VERSION` change. The paid check (`live:council-draft -- --confirm-spend`) ran on 28 Dec 2026 with the owner's go-ahead: A$1.26 (made-up documents A$0.30, 11 of 11 facts right; the Bayside search A$0.96). Running it again needs the owner's go-ahead.
@@ -488,12 +514,12 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **Package C2b (branch `package-c2b`):** migration `20261222105404_c2b_site_evidence` is applied to staging and production (22 Dec 2026, production with the owner's approval; production types identical to staging's). The precedents seed (9 rows; FSR = the control applied, achieved figures in the notes) is applied to staging and production (22 Dec 2026, both with the owner's approval; 9 rows checked on production 24 Dec 2026). The paid live check (`live:document -- --confirm-spend --flood`) ran on 22 Dec 2026 with the owner's go-ahead: A$0.05 (US$0.034), Opus 5.5, no repair, 8 of 8 facts right (mainstream not affected, overland flow affected H5, both levels in m AHD on page 2), no personal details back. Running it again needs the owner's go-ahead. No recalculation or backfill. Before and after on staging: identical.
 - **Package C2a (branch `package-c2a`):** migration `20261221090000_prior_to_offer_money` is applied to staging (21 Dec 2026); `20261221130000_money_versions` (Amend history: relaxes three shape checks) is applied to staging (21 Dec 2026, with the owner's approval). Both are applied to production (21 Dec 2026, with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document -- --money`) ran on 21 Dec 2026 with the owner's go-ahead: A$0.11, 24 of 24 facts right, no personal details back. It ran again on prompt c2a.2 (contractor kept) on 21 Dec 2026 with the owner's go-ahead: A$0.12, 25 of 25 facts right, every cited figure found on its page, the contractor's and lender's business names kept, no personal details. Running it again needs the owner's go-ahead. **HPC:** change the packs to the medium-density rate only with the owner's approval, after deciding how a CDC with a later Torrens subdivision is charged (`docs/research/hpc-order-2024.md`).
 - **Package C1 (branch `package-c1-documents`, plan in `docs/plans/package-c-prior-to-offer.md`):** migration `20261220100000_site_documents` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). No recalculation or backfill. The paid live check (`live:document`) was run on 20 Dec 2026 (A$0.18, all facts right on made-up documents); running it again needs the owner's go-ahead. The owner tested a real s10.7 on the preview (20 Dec 2026).
-- **Email delivery (decision pending; don't build yet).** Supabase's free plan won't let us edit email templates. Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
+- **Email delivery (decision pending; don't build yet).** The Supabase organisation is on Pro (owner, 30 Dec 2026), so email templates can be edited (`docs/email-templates.md`). Its built-in email only reaches the Supabase team, at 2 emails per hour. Options:
   - **(a) Send Email Hook + Resend.** Supabase calls our hook and we send through Resend. Needs a domain with DNS access, and the hook secret stored server-side only.
-  - **(b) Supabase Pro.** Custom SMTP plus edited templates.
+  - **(b) Custom SMTP** in Supabase. Needs an email provider.
 
   Either way, links must point to `/auth/confirm?token_hash={{ .TokenHash }}&type=email` (sign-in link) or `&type=invite` (invite). Then set `NEXT_PUBLIC_EMAIL_LINKS=on` on Vercel and redeploy.
-- **Forgotten password (pending; needs email delivery).** Until then, a stuck user (forgot their password, or opened an invite without setting one) is handled by an admin reset script run by the owner. The script isn't written yet; write it when it's first needed.
+- **Password reset emails** only reach the Supabase project's own team until email delivery is set up, at 2 an hour. For anyone else an Admin sees the failure on Users. No admin reset script exists yet; write it when it's first needed.
 - **GST modes (needed before any non-margin-scheme deal).** The engine only does the GST margin scheme. `gstMode` (full GST / none) is deferred (calc-spec §9), along with `timeAdjustComps` and townhouse `stagedSales`.
 - **Car spaces against the parking rate (semi-detached extras package, after P4).** Test the product's "Car spaces (each)" (it exists already: 1 or 2, default 1) against the pack's rate, and flag "excess parking counts as GFA". Changing the default would move results, so ask first.
 - **Landscape cost line (same package):** optional and editable; needs agreed prices.
@@ -501,7 +527,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 - **End-unit premium for terraces (deferred, 4c).** Needs a price mix in core.
 - **Townhouse contributions** ($20,000 per additional dwelling) are a per-site check against the council's contributions plan.
 - **Placeholder frontages (after 4b-3 is deployed):** the owner unticks Confirmed on the two imported placeholder frontages in the app. No site names go in code or scripts.
-- **Supabase Pro (plan the move).** Free-tier projects pause after a week without activity. Move production (and decide on staging) to Supabase Pro, which also allows custom SMTP for email delivery (option (b) above).
+- **Supabase Pro:** the organisation moved to Pro on 30 Dec 2026 (owner). Its built-in email still only reaches the project team, at 2 an hour, so email delivery is still to be decided.
 - **Valuer General licence (Phase 5b blocked).** Property sales information is CC BY-NC-ND 4.0, non-commercial only; commercial use needs a PSI licence. The owner is contacting the Valuer General. No real Valuer General data anywhere (staging included) until the owner has the licence or written confirmation. Order: 5a, 5c, then 5b.
 - **Checklist issue severity deploy:** merged and live (PR #28, 20 Dec 2026). No migration. The `--list-only` backfill (`LIST_VERSION` 2) has run on staging (6 sites) and production (4 sites, with the owner's approval).
 - **A3 deploy:** `site_not_proceeding` is applied to staging and production (20 Dec 2026, production with the owner's approval; production types identical to staging's). The `--list-only` backfill has run on both (production 20 Dec 2026, with the owner's approval: 3 sites written, 1 already current).

@@ -17,10 +17,11 @@ import { loadPipeline } from "@/lib/sites/pipeline";
 import { decideProposal, runPlanningLookup } from "@/lib/sites/planning-run";
 import { applyRecalc, figuresKey, planRecalc } from "@/lib/sites/recalc";
 import { evaluateSite } from "@/lib/sites/results";
-import { createSite, moveStage, NOT_ALLOWED, NOT_FOUND, refreshListBlock, saveEdit, setVariation, storeResults, type Actor } from "@/lib/sites/save";
+import { moveStage, NOT_ALLOWED, NOT_FOUND, refreshListBlock, saveEdit, setVariation, storeResults, type Actor } from "@/lib/sites/save";
 import { currencyOf } from "@/lib/sites/staleness";
 import { seedFeasoSites } from "./feaso-fixtures";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 vi.mock("@/lib/engine/index", async (load) => {
   const real = await load<typeof import("@/lib/engine/index")>();
@@ -45,7 +46,7 @@ const db = () => w.users.aAnalyst1.client;
 beforeAll(async () => {
   w = await createWorld();
   await seedFeasoSites(w);
-  const r = await createSite(db(), me(), { name: "Earlwood A3", address: "43 Prince Edward Ave, Earlwood", share: true });
+  const r = await createShared(db(), me(), { name: "Earlwood A3", address: "43 Prince Edward Ave, Earlwood" });
   if (!r.ok) throw new Error(r.error);
   site = r.siteId;
   const looked = await runPlanningLookup(db(), me(), site, replayFetch(["earlwood"]), fast);

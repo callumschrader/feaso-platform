@@ -121,6 +121,22 @@ export function bandMessage(band: Band | null): string | null {
   return null;
 }
 
+/** The person's own monthly limit: near it, or past it. Never a figure. */
+export function userBandMessage(band: Band | null): string | null {
+  if (band === "near") return "You're near your monthly research limit.";
+  if (band === "used") return "You've reached your monthly research limit. Research is paused for you until next month, or until an Admin raises it.";
+  return null;
+}
+
+type Refused = { by: "user" | "organisation"; spentAud: number; capAud: number; userSpentAud: number; userLimitAud: number | null };
+
+/** Why a paid call was refused: the person's own limit, or the organisation's budget. */
+export function refusedMessage(isAdmin: boolean, r: Refused, neededAud: number): string {
+  if (r.by !== "user") return refusalMessage(isAdmin, r.spentAud, r.capAud, neededAud);
+  if (!isAdmin) return "You've reached your monthly research limit. Ask an Admin.";
+  return `You've reached your own monthly limit: A$${r.userSpentAud.toFixed(2)} used of A$${(r.userLimitAud ?? 0).toFixed(0)}. Change it on Admin → Users, or wait until next month.`;
+}
+
 /** Shown when a reservation is refused. Analysts get no figures; Admins do. */
 export function refusalMessage(isAdmin: boolean, spentAud: number, capAud: number, neededAud: number): string {
   if (!isAdmin) return "Not enough research budget left this month. Ask an Admin.";

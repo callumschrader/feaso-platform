@@ -18,10 +18,11 @@ import { loadSiteBundle } from "@/lib/sites/load";
 import type { SiteImpact } from "@/lib/sites/pack-impact";
 import { coveringPackOf } from "@/lib/sites/pathways";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
-import { createSite, type Actor } from "@/lib/sites/save";
+import { type Actor } from "@/lib/sites/save";
 import { currencyOf } from "@/lib/sites/staleness";
 import { count, replay } from "./document-fixtures";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let me: TestUser;
@@ -50,7 +51,7 @@ beforeAll(async () => {
   actor = { userId: me.id, orgId: w.orgA, role: "admin" };
   const place = async (u: TestUser, org: string) => {
     const a: Actor = { userId: u.id, orgId: org, role: "analyst" };
-    const r = await createSite(u.client, a, { name: "Kiama", address: FIXTURES.gerringong.address, share: true });
+    const r = await createShared(u.client, a, { name: "Kiama", address: FIXTURES.gerringong.address });
     if (!r.ok) throw new Error(r.error);
     expect((await runPlanningLookup(u.client, a, r.siteId, replayFetch(["gerringong"]))).ok).toBe(true);
     return r.siteId;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/submit-button";
+import { SupportLine } from "@/components/support-line";
 import { AuthShell } from "@/components/ui";
 import { safeNextPath } from "@/lib/auth/paths";
 import { requireUser } from "@/lib/auth/session";
@@ -15,6 +16,9 @@ export default function MfaPage({ searchParams }: PageProps<"/auth/mfa">) {
     <AuthShell title="Two-factor authentication">
       <Suspense fallback={<p className="text-olive/70">Loading…</p>}>
         <Mfa searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SupportLine />
       </Suspense>
     </AuthShell>
   );

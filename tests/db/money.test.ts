@@ -15,9 +15,10 @@ import { draftOf } from "@/lib/sites/lender";
 import { readContributions } from "@/lib/sites/contributions";
 import { requestHash } from "@/lib/sites/results";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
-import { CONFLICT, createSite, type Actor } from "@/lib/sites/save";
+import { CONFLICT, type Actor } from "@/lib/sites/save";
 import { blankPdf, count, replay, upload } from "./document-fixtures";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 let site: string;
@@ -34,7 +35,7 @@ const TERMS = { lender: "Example Lending Pty Ltd", limit: 2400000, lcr: 65, lcrB
 
 beforeAll(async () => {
   w = await createWorld();
-  const r = await createSite(db(), me(), { name: "Money", address: "43 Prince Edward Avenue, Earlwood", share: true });
+  const r = await createShared(db(), me(), { name: "Money", address: "43 Prince Edward Avenue, Earlwood" });
   if (!r.ok) throw new Error(r.error);
   site = r.siteId;
   const b = (await loadSiteBundle(w.admin, site, { includeResearch: false }))!;

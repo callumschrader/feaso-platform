@@ -14,9 +14,12 @@ import { costUsd, toAud, type CallUsage, type SpendKind } from "./pricing.ts";
 import { isStale, summariseMonth, type MonthSummary, type UsageRow } from "./budget.ts";
 import type { ReportRow } from "./report.ts";
 
+/** Which limit refused a call: the organisation's cap, or the person's own. */
+export type Refusal = { refused: true; by: "user" | "organisation"; spentAud: number; capAud: number; userSpentAud: number; userLimitAud: number | null };
+
 export type Reservation =
   | { ok: true; usageId: string; spentAud: number; capAud: number }
-  | { ok: false; refused: true; spentAud: number; capAud: number }
+  | ({ ok: false } & Refusal)
   | { ok: false; refused: false; error: string };
 
 export async function reserveSpend(
@@ -36,12 +39,14 @@ export async function reserveSpend(
     return { ok: false, refused: false, error: "Couldn't check the research budget. Try again." };
   }
   const row = (Array.isArray(res.data) ? res.data[0] : res.data) as
-    | { usage_id: string | null; ok: boolean; spent_aud: number | string; cap_aud: number | string }
+    | { usage_id: string | null; ok: boolean; spent_aud: number | string; cap_aud: number | string; refused_by: string | null; user_spent_aud: number | string; user_limit_aud: number | string | null }
     | undefined;
   if (!row) return { ok: false, refused: false, error: "Couldn't check the research budget. Try again." };
   const spentAud = Number(row.spent_aud);
   const capAud = Number(row.cap_aud);
-  if (!row.ok || !row.usage_id) return { ok: false, refused: true, spentAud, capAud };
+  if (!row.ok || !row.usage_id) {
+    return { ok: false, refused: true, by: row.refused_by === "user" ? "user" : "organisation", spentAud, capAud, userSpentAud: Number(row.user_spent_aud), userLimitAud: row.user_limit_aud === null ? null : Number(row.user_limit_aud) };
+  }
   return { ok: true, usageId: row.usage_id, spentAud, capAud };
 }
 
@@ -76,6 +81,16 @@ export async function spendBand(db: SupabaseClient, orgId: string): Promise<"ok"
   const res = await db.rpc("spend_band", { p_org: orgId });
   if (res.error) {
     console.error("spend_band failed:", res.error.code);
+    return null;
+  }
+  return res.data === "ok" || res.data === "near" || res.data === "used" ? res.data : null;
+}
+
+/** The same for the caller's own monthly limit; null when they have none. */
+export async function mySpendBand(db: SupabaseClient, orgId: string): Promise<"ok" | "near" | "used" | null> {
+  const res = await db.rpc("my_spend_band", { p_org: orgId });
+  if (res.error) {
+    console.error("my_spend_band failed:", res.error.code);
     return null;
   }
   return res.data === "ok" || res.data === "near" || res.data === "used" ? res.data : null;

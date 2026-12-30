@@ -439,6 +439,112 @@ export type Database = {
           },
         ]
       }
+      feedback: {
+        Row: {
+          app_version: string | null
+          browser: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          importance: string
+          org_id: string
+          page: string
+          reply: string | null
+          reply_at: string | null
+          reply_by: string | null
+          reply_seen_at: string | null
+          screen: string | null
+          screenshot_mime: string | null
+          screenshot_path: string | null
+          screenshot_size: number | null
+          screenshot_state: string | null
+          site_id: string | null
+          site_name: string | null
+          stage: string | null
+          status: string
+          status_at: string | null
+          status_by: string | null
+          step: string | null
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_version?: string | null
+          browser?: string | null
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          importance: string
+          org_id: string
+          page: string
+          reply?: string | null
+          reply_at?: string | null
+          reply_by?: string | null
+          reply_seen_at?: string | null
+          screen?: string | null
+          screenshot_mime?: string | null
+          screenshot_path?: string | null
+          screenshot_size?: number | null
+          screenshot_state?: string | null
+          site_id?: string | null
+          site_name?: string | null
+          stage?: string | null
+          status?: string
+          status_at?: string | null
+          status_by?: string | null
+          step?: string | null
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          app_version?: string | null
+          browser?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          importance?: string
+          org_id?: string
+          page?: string
+          reply?: string | null
+          reply_at?: string | null
+          reply_by?: string | null
+          reply_seen_at?: string | null
+          screen?: string | null
+          screenshot_mime?: string | null
+          screenshot_path?: string | null
+          screenshot_size?: number | null
+          screenshot_state?: string | null
+          site_id?: string | null
+          site_name?: string | null
+          stage?: string | null
+          status?: string
+          status_at?: string | null
+          status_by?: string | null
+          step?: string | null
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       lender_terms: {
         Row: {
           applied: Json | null
@@ -594,33 +700,39 @@ export type Database = {
       }
       organisations: {
         Row: {
+          analyst_monthly_limit_aud: number
           created_at: string
           defaults: NonNullable<Json>
           id: string
           logo_path: string | null
           monthly_spend_cap_aud: number
           name: string
+          support_email: string | null
           updated_at: string
           usd_aud_rate: number
         }
         ComputedFields: never
         Insert: {
+          analyst_monthly_limit_aud?: number
           created_at?: string
           defaults?: NonNullable<Json>
           id?: string
           logo_path?: string | null
           monthly_spend_cap_aud?: number
           name: string
+          support_email?: string | null
           updated_at?: string
           usd_aud_rate?: number
         }
         Update: {
+          analyst_monthly_limit_aud?: number
           created_at?: string
           defaults?: NonNullable<Json>
           id?: string
           logo_path?: string | null
           monthly_spend_cap_aud?: number
           name?: string
+          support_email?: string | null
           updated_at?: string
           usd_aud_rate?: number
         }
@@ -1382,6 +1494,55 @@ export type Database = {
           },
         ]
       }
+      site_shares: {
+        Row: {
+          access: string
+          created_at: string
+          id: string
+          org_id: string
+          shared_by: string | null
+          site_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access: string
+          created_at?: string
+          id?: string
+          org_id: string
+          shared_by?: string | null
+          site_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access?: string
+          created_at?: string
+          id?: string
+          org_id?: string
+          shared_by?: string | null
+          site_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_shares_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["org_id", "user_id"]
+          },
+          {
+            foreignKeyName: "site_shares_site_id_org_id_fkey"
+            columns: ["site_id", "org_id"]
+            isOneToOne: false
+            referencedRelation: "sites"
+            referencedColumns: ["id", "org_id"]
+          },
+        ]
+      }
       sites: {
         Row: {
           active_scenario_id: string | null
@@ -1509,6 +1670,42 @@ export type Database = {
           },
         ]
       }
+      user_spend_limits: {
+        Row: {
+          created_at: string
+          id: string
+          monthly_limit_aud: number | null
+          org_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          monthly_limit_aud?: number | null
+          org_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          monthly_limit_aud?: number | null
+          org_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_spend_limits_org_id_user_id_fkey"
+            columns: ["org_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "memberships"
+            referencedColumns: ["org_id", "user_id"]
+          },
+        ]
+      }
     }
     Views: {
       api_spend: {
@@ -1551,6 +1748,11 @@ export type Database = {
       }
     }
     Functions: {
+      clear_feedback_screenshot: { Args: { p_id: string }; Returns: undefined }
+      finish_feedback_screenshot: {
+        Args: { p_id: string; p_size: number }
+        Returns: undefined
+      }
       log_event: {
         Args: {
           p_action: string
@@ -1561,6 +1763,11 @@ export type Database = {
         }
         Returns: string
       }
+      mark_feedback_seen: {
+        Args: { p_before: string; p_org: string }
+        Returns: number
+      }
+      my_spend_band: { Args: { p_org: string }; Returns: string }
       publish_council_draft: {
         Args: {
           p_draft: string
@@ -1587,8 +1794,11 @@ export type Database = {
         Returns: {
           cap_aud: number
           ok: boolean
+          refused_by: string
           spent_aud: number
           usage_id: string
+          user_limit_aud: number
+          user_spent_aud: number
         }[]
       }
       settle_spend: {
@@ -1602,6 +1812,10 @@ export type Database = {
         Returns: number
       }
       spend_band: { Args: { p_org: string }; Returns: string }
+      start_feedback_screenshot: {
+        Args: { p_id: string; p_mime: string; p_size: number }
+        Returns: string
+      }
       storage_usage_bytes: { Args: Record<PropertyKey, never>; Returns: number }
     }
     Enums: {

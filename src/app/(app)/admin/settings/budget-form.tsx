@@ -7,7 +7,7 @@ import { CAP_MAX_AUD, CAP_MIN_AUD, RATE_MAX, RATE_MIN } from "@/lib/spend/budget
 import { saveBudget } from "./actions";
 
 /** The monthly research budget (A$) and the US$→A$ rate, saved together (5c-1). */
-export function BudgetForm({ capAud, rate, seen }: { capAud: number; rate: number; seen: string }) {
+export function BudgetForm({ capAud, analystLimitAud, rate, seen }: { capAud: number; analystLimitAud: number; rate: number; seen: string }) {
   const [state, action] = useActionState(saveBudget, null);
   return (
     <form action={action} className="max-w-md space-y-4" noValidate>
@@ -23,6 +23,19 @@ export function BudgetForm({ capAud, rate, seen }: { capAud: number; rate: numbe
         step={1}
         defaultValue={capAud}
         hint={`Whole dollars, A$${CAP_MIN_AUD} to A$${CAP_MAX_AUD.toLocaleString("en-AU")}. A$0 switches research off.`}
+        required
+      />
+      <Field
+        id="analyst-limit"
+        name="analystLimitAud"
+        label="Monthly limit for each Analyst (A$)"
+        type="number"
+        inputMode="numeric"
+        min={CAP_MIN_AUD}
+        max={CAP_MAX_AUD}
+        step={1}
+        defaultValue={analystLimitAud}
+        hint="An Analyst under this can start a paid call, so their last one can go over. The budget above always applies as well. Set one person's own limit on Users."
         required
       />
       <Field

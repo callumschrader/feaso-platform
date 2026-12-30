@@ -17,9 +17,10 @@ import { readFieldMeta } from "@/lib/sites/field-meta";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { decideProposal, NO_ADDRESS, runPlanningLookup } from "@/lib/sites/planning-run";
 import { readProposals } from "@/lib/sites/proposals";
-import { CONFLICT, createSite, NOT_ALLOWED, NOT_FOUND, saveEdit, type Actor } from "@/lib/sites/save";
+import { CONFLICT, NOT_ALLOWED, NOT_FOUND, saveEdit, type Actor } from "@/lib/sites/save";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
 import { MARRICKVILLE, seedFeasoSites } from "./feaso-fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 const EARLWOOD = "43 Prince Edward Ave, Earlwood";
@@ -32,7 +33,7 @@ const runsFor = async (siteId: string) => must(await w.admin.from("research_runs
 
 /** A New site with only a name and the Earlwood address, owned by `u`. */
 async function newSite(u: TestUser, extra: Record<string, unknown> = {}): Promise<string> {
-  const r = await createSite(u.client, actor(u, "analyst"), { name: `5a ${Math.random().toString(36).slice(2, 7)}`, address: EARLWOOD, share: true, ...extra });
+  const r = await createShared(u.client, actor(u, "analyst"), { name: `5a ${Math.random().toString(36).slice(2, 7)}`, address: EARLWOOD, ...extra });
   if (!r.ok) throw new Error(`create: ${r.error}`);
   return r.siteId;
 }

@@ -117,6 +117,7 @@ function Where({ r }: { r: PipelineRow }) {
   return (
     <>
       {line && <span className="block text-sm font-normal text-olive/75">{line}</span>}
+      {r.createdBy && <span className="block text-sm font-normal text-olive/75" data-testid="created-by">{`Created by ${r.createdBy}`}</span>}
       {r.archive && (
         <span className="block text-sm font-normal break-words text-olive/75" data-testid="archive-reason">
           {r.archive.reason}
@@ -164,7 +165,7 @@ function ToResolve({ r }: { r: PipelineRow }) {
         —
         {r.listOld && (
           <span data-testid="count-out-of-date" className="mt-1 block text-xs text-olive/75" title="The rules, the site or its research have changed since this was worked out">
-            {r.listOld === "open" ? "Open the site to refresh" : "Refreshes when its owner opens it"}
+            {r.listOld === "open" ? "Open the site to refresh" : "Refreshes when someone who can edit it opens it"}
           </span>
         )}
       </>

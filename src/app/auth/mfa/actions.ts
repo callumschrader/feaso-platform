@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { BAD_CODE, checkCode } from "@/lib/auth/member-run";
 import { parseTotpCode, qrDataUrl } from "@/lib/auth/mfa";
 import { safeNextPath } from "@/lib/auth/paths";
 import { requireUser } from "@/lib/auth/session";
@@ -8,8 +9,6 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type Enrollment = { factorId: string; qr: string | null; secret: string } | { error: string };
 export type CodeState = { error?: string } | null;
-
-const BAD_CODE = "That code didn't work. Use the newest code in your app, and check your phone's clock is set automatically.";
 
 /** Creates a new (unverified) TOTP factor and returns its QR code and key. */
 export async function startEnrollment(): Promise<Enrollment> {
@@ -59,13 +58,8 @@ export async function verifyCode(_prev: CodeState, form: FormData): Promise<Code
   const code = parseTotpCode(form.get("code"));
   if (!code) return { error: "Enter the 6-digit code from your authenticator app." };
 
-  const supabase = await createSupabaseServerClient();
-  const factors = await supabase.auth.mfa.listFactors();
-  const factor = factors.data?.totp.find((f) => f.status === "verified");
-  if (!factor) return { error: "No authenticator found. Reload the page to set one up." };
-
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-  if (error) return { error: error.status === 429 ? "Too many attempts. Wait a few minutes." : BAD_CODE };
+  const wrong = await checkCode(await createSupabaseServerClient(), code);
+  if (wrong) return { error: wrong };
 
   redirect(safeNextPath(form.get("next") as string | null));
 }

@@ -943,7 +943,6 @@ export type NewSite = {
   address: string | null;
   siteArea: number | null;
   frontage: number | null;
-  share: boolean;
   /** Fixed once the site is created (4c, Q7). */
   devType: AppDevType;
   /** Townhouses only: 3–12. */
@@ -961,7 +960,6 @@ export function parseNewSite(raw: unknown): Parsed<NewSite> {
     address,
     siteArea: number(raw.siteArea, "Site area", errors, { max: 1e6 }),
     frontage: number(raw.frontage, "Frontage", errors, { max: 1e6 }),
-    share: raw.share === true,
     devType: "duplex",
     dwellings: null,
   };

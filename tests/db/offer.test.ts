@@ -15,8 +15,9 @@ import { NOTHING_NEW, offerToken, openPack, saveOffer, savePack } from "@/lib/si
 import { evaluateSite, requestHash } from "@/lib/sites/results";
 import { buildEngineRequest } from "@/lib/sites/engine-request";
 import { versionToken } from "@/lib/sites/edit";
-import { CONFLICT, createSite, moveStage, NOT_ALLOWED, setWaiver, type Actor } from "@/lib/sites/save";
+import { CONFLICT, moveStage, NOT_ALLOWED, setWaiver, type Actor } from "@/lib/sites/save";
 import { createWorld, destroyWorld, must, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 const BUCKET = "site-reports";
 let w: World;
@@ -39,7 +40,7 @@ const files = async (id = site) => (await w.admin.storage.from(BUCKET).list(`${w
 
 beforeAll(async () => {
   w = await createWorld();
-  const r = await createSite(db(), me(), { name: "Offer", address: "43 Prince Edward Avenue, Earlwood", share: true });
+  const r = await createShared(db(), me(), { name: "Offer", address: "43 Prince Edward Avenue, Earlwood" });
   if (!r.ok) throw new Error(r.error);
   site = r.siteId;
   const s = must(await w.admin.from("scenarios").select("id, inputs").eq("site_id", site).single(), "scenario") as { id: string; inputs: object };

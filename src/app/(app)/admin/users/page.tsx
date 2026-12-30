@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge, SupabaseStatus } from "@/components/supabase-status";
 import { getAuthUser, hasSignedIn, hasVerifiedTotp } from "@/lib/auth/members";
+import { readResetFailure } from "@/lib/auth/reset";
 import { requireAdmin } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
-import { InviteForm, NewLinkForm, RemoveForm, RoleForm } from "./member-controls";
+import { limitFor, loadUserLimits } from "@/lib/spend/limits";
+import { EditMember, InviteForm, LimitForm, NewLinkForm, RemoveForm, RoleForm, SendResetForm } from "./member-controls";
 
 export const metadata: Metadata = { title: "Users · Admin · JACulator" };
 
@@ -40,13 +42,14 @@ async function Members() {
   const me = await requireAdmin();
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: org }, { data: rows, error }] = await Promise.all([
+  const [{ data: org }, { data: rows, error }, limits] = await Promise.all([
     supabase.from("organisations").select("name").eq("id", me.membership.orgId).single(),
     supabase
       .from("memberships")
       .select("id, user_id, role, display_name, created_at")
       .eq("org_id", me.membership.orgId)
       .order("created_at"),
+    loadUserLimits(supabase, me.membership.orgId),
   ]);
   if (error) throw new Error(`Couldn't load members: ${error.message}`);
 
@@ -81,10 +84,33 @@ async function Members() {
                       : `Last signed in ${dateFmt.format(new Date(m.auth!.last_sign_in_at!))}`}
                     {m.role === "admin" && m.auth && (hasVerifiedTotp(m.auth) ? " · 2FA on" : " · 2FA not set up yet")}
                   </p>
+                  {(() => {
+                    const failed = readResetFailure(m.auth?.app_metadata);
+                    return failed && (
+                      <p className="mt-1 text-sm font-medium text-[#8f3a25]" data-testid="reset-failed">
+                        {`Password reset email couldn't be sent, ${dateFmt.format(new Date(failed.at))}: ${failed.why}`}
+                      </p>
+                    );
+                  })()}
                   {invited && !isMe && <NewLinkForm membershipId={m.id as string} />}
+                  {m.auth?.email && (
+                    <div className="mt-2 flex flex-wrap items-start gap-2">
+                      <EditMember membershipId={m.id as string} name={m.display_name as string | null} email={m.auth.email} isMe={isMe} />
+                      {!invited && <SendResetForm membershipId={m.id as string} label={label} email={m.auth.email} />}
+                    </div>
+                  )}
                 </div>
                 <RoleForm membershipId={m.id as string} role={m.role as string} disabled={isMe} />
                 {!isMe && <RemoveForm membershipId={m.id as string} label={label} />}
+                {limits && m.role !== "viewer" && (
+                  <LimitForm
+                    membershipId={m.id as string}
+                    role={m.role as string}
+                    limit={limitFor(limits, m.user_id as string, m.role as string)}
+                    analystDefault={limits.analystDefault}
+                    spent={limits.spent.get(m.user_id as string) ?? 0}
+                  />
+                )}
               </li>
             );
           })}

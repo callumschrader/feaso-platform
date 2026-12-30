@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { SubmitButton } from "@/components/submit-button";
-import { Field, Notice } from "@/components/ui";
+import { buttonClass, Field, Notice } from "@/components/ui";
 import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { sendSignInLink, signInWithPassword } from "./actions";
 
@@ -31,6 +32,9 @@ export function LoginForms() {
         <SubmitButton className="w-full" pendingLabel="Signing in…">
           Sign in
         </SubmitButton>
+        <Link href="/auth/forgot" className={`${buttonClass.quiet} -ml-3`}>
+          Forgot password?
+        </Link>
       </form>
 
       {/* Hidden until email delivery is set up (NEXT_PUBLIC_EMAIL_LINKS). */}
@@ -52,8 +56,7 @@ export function LoginForms() {
       )}
 
       <p className="text-sm text-olive/70">
-        Access is by invitation only. Ask a JAC Projects Admin for an invite, or for help if you&apos;ve forgotten your
-        password.
+        Access is by invitation only. Ask a JAC Projects Admin for an invite.
       </p>
     </div>
   );

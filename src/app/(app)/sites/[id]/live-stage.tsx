@@ -22,16 +22,16 @@ export type LiveFigures = { resolve: ToResolve; gates: Record<GateKey, Gate>; un
 /** Who may save, and from which version of the site; null for a reader. */
 export type StageEdit = { siteId: string; token: string };
 
-type Ctx = { live: LiveFigures; edit: StageEdit | null; publish: (draft: Omit<LiveFigures, "unsaved"> | null) => void };
+type Ctx = { opensFiles: boolean; live: LiveFigures; edit: StageEdit | null; publish: (draft: Omit<LiveFigures, "unsaved"> | null) => void };
 
 const LiveContext = createContext<Ctx | null>(null);
 
-export function LiveStage({ resolve, gates, edit = null, children }: { resolve: ToResolve; gates: Record<GateKey, Gate>; edit?: StageEdit | null; children: ReactNode }) {
+export function LiveStage({ resolve, gates, edit = null, opensFiles = edit !== null, children }: { resolve: ToResolve; gates: Record<GateKey, Gate>; edit?: StageEdit | null; opensFiles?: boolean; children: ReactNode }) {
   const [draft, setDraft] = useState<Omit<LiveFigures, "unsaved"> | null>(null);
   const live = useMemo<LiveFigures>(() => (draft ? { ...draft, unsaved: true } : { resolve, gates, unsaved: false }), [draft, resolve, gates]);
   const publish = useCallback((d: Omit<LiveFigures, "unsaved"> | null) => setDraft(d), []);
   return (
-    <LiveContext.Provider value={{ live, edit, publish }}>
+    <LiveContext.Provider value={{ live, edit, opensFiles, publish }}>
       {children}
       <RowFlags items={live.resolve.items} />
     </LiveContext.Provider>
@@ -46,6 +46,11 @@ export function useLiveStage(): LiveFigures | null {
 /** What "Accept, check later" saves with; null for a reader. */
 export function useStageEdit(): StageEdit | null {
   return useContext(LiveContext)?.edit ?? null;
+}
+
+/** Whether this person may open the site's files, which an archived site still allows. */
+export function useOpensFiles(): boolean {
+  return useContext(LiveContext)?.opensFiles ?? false;
 }
 
 /** For the editor: publish the preview's figures (null when nothing is unsaved). */

@@ -1,7 +1,7 @@
 /**
  * Saving contributions, quotes and lender terms (Package C2a). Database-
  * taking, tested against staging. The caller's RLS client does every write,
- * so the database decides who may (Admins, and the site's owner).
+ * so the database decides who may (whoever may edit the site).
  *
  * Every Apply is worked out again on the server from freshly loaded data
  * (the browser sends only the form), shown first as before and after, and

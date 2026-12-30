@@ -10,10 +10,12 @@ import { siteGates, type SiteGates } from "@/lib/sites/gates";
 import { sinceArchived, type SinceArchived } from "@/lib/sites/list-block";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { evaluateSite, isCurrent, readStoredResults, type StoredResults } from "@/lib/sites/results";
-import { canEdit, recordRecommendation, refreshListBlock } from "@/lib/sites/save";
+import { mayEdit as mayEditSite, recordRecommendation, refreshListBlock } from "@/lib/sites/save";
 import { readAppraisal, readSalePrice } from "@/lib/sites/sale-price";
 import { storedResultsCurrent } from "@/lib/sites/staleness.server";
+import { canShare, creatorName, loadMembers, shareView, viewOnlyText, type ShareView } from "@/lib/sites/shares";
 import type { SiteBundle } from "@/lib/sites/types";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type SitePageData = {
@@ -21,7 +23,16 @@ export type SitePageData = {
   role: "admin" | "analyst" | "viewer";
   /** Analysts and Admins: can read research runs and licensed sales (RLS). */
   author: boolean;
+  /** May change the site now: false on an archived one, whoever it is. */
   editable: boolean;
+  /** May change it when it isn't archived: moves its stage, and opens its files. */
+  mayEdit: boolean;
+  /** Why it's view only, for the banner; null when it can be changed. */
+  viewOnly: string | null;
+  /** Who created it; null when the members couldn't be read. */
+  createdBy: string | null;
+  /** For Admins and its creator: who it's shared with and who it could be. */
+  sharing: ShareView | null;
   bundle: SiteBundle;
   results: StoredResults | null;
   source: ResultsSource;
@@ -87,12 +98,16 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
   }
 
   const actor = { userId: user.id, orgId: user.membership.orgId, role };
-  const editable = canEdit(actor, bundle.site);
+  const mayEdit = mayEditSite(actor, bundle);
+  const archivedNow = bundle.site.status === "not_proceeding";
+  const editable = mayEdit && !archivedNow;
+  const members = await loadMembers(supabase, createSupabaseAdminClient(), user.membership.orgId);
+  const createdBy = creatorName(members, bundle.site.created_by);
   // Before anything reads the version token: this save moves it.
-  if (editable) bundle = await refreshListBlock(supabase, actor, bundle, results);
+  if (mayEdit) bundle = await refreshListBlock(supabase, actor, bundle, results);
   const req = buildEngineRequest(bundle);
   let all = siteGates(bundle, results);
-  if (editable) {
+  if (mayEdit) {
     const recorded = await recordRecommendation(supabase, actor, bundle, all.evaluation);
     // Say why at once: the gates' wording reads the history.
     if (recorded !== bundle) all = siteGates((bundle = recorded), results);
@@ -119,6 +134,10 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
       role,
       author,
       editable,
+      mayEdit,
+      viewOnly: viewOnlyText({ mayEdit, archived: archivedNow, owner: createdBy }),
+      createdBy,
+      sharing: members && canShare(actor, bundle.site) ? shareView(bundle, members) : null,
       bundle,
       results,
       source,
@@ -130,7 +149,7 @@ export async function loadSitePage(id: string): Promise<SiteLoad> {
       stage,
       people,
       adoption: adoptionView(bundle, stage.evaluation, { editable, by }),
-      archive: archived && { reason: archived.reason, from: archived.from, at: archived.at, by: archivedBy, since: editable && results ? sinceArchived(bundle, results, stage) : null },
+      archive: archived && { reason: archived.reason, from: archived.from, at: archived.at, by: archivedBy, since: mayEdit && results ? sinceArchived(bundle, results, stage) : null },
     },
   };
 }

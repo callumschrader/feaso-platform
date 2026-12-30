@@ -56,11 +56,24 @@ export const NOT_ALLOWED = "You can't edit this site.";
 const FAILED = "Couldn't save. Try again.";
 export const NEW_SITE_SOURCE = "Entered on New site";
 
-/** Admins edit every site in their org; Analysts the sites they created; Viewers nothing. */
-export function canEdit(actor: Actor, site: Pick<SiteRow, "org_id" | "created_by">): boolean {
+export const ARCHIVED = "This site is archived (Not proceeding). Restore it to make changes.";
+
+type Access = { site: Pick<SiteRow, "org_id" | "created_by" | "status">; shares?: SiteBundle["shares"] };
+
+/** Admins: every site in their org. Analysts: the sites they created and those shared with them to edit. Viewers: nothing. As private.can_write_site. */
+export function mayEdit(actor: Actor, { site, shares }: Access): boolean {
   if (site.org_id !== actor.orgId) return false;
-  return actor.role === "admin" || (actor.role === "analyst" && site.created_by === actor.userId);
+  if (actor.role === "admin") return true;
+  return actor.role === "analyst" && (site.created_by === actor.userId || !!shares?.some((s) => s.user_id === actor.userId && s.access === "edit"));
 }
+
+/** Why this person can't change the site now; null when they can. An archived site is view only for everyone until it's restored. */
+export function editProblem(actor: Actor, at: Access): string | null {
+  if (!mayEdit(actor, at)) return NOT_ALLOWED;
+  return at.site.status === "not_proceeding" ? ARCHIVED : null;
+}
+
+export const canEdit = (actor: Actor, at: Access): boolean => editProblem(actor, at) === null;
 
 export function canCreate(actor: Actor): boolean {
   return actor.role === "admin" || actor.role === "analyst";
@@ -71,7 +84,8 @@ type Loaded = { ok: true; bundle: SiteBundle } | { ok: false; result: SaveResult
 export async function loadForEdit(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: false });
   if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, result: { ok: false, error: NOT_FOUND } };
-  if (!canEdit(actor, bundle.site)) return { ok: false, result: { ok: false, error: NOT_ALLOWED } };
+  const problem = editProblem(actor, bundle);
+  if (problem) return { ok: false, result: { ok: false, error: problem } };
   if (versionToken(bundle) !== token) return { ok: false, result: { ok: false, error: CONFLICT } };
   return { ok: true, bundle };
 }
@@ -124,7 +138,7 @@ export async function refreshResults(db: SupabaseClient, siteId: string, now: Da
 export async function refreshListBlock(db: SupabaseClient, actor: Actor, bundle: SiteBundle, results: StoredResults | null, now: Date = new Date()): Promise<SiteBundle> {
   const sc = bundle.scenario;
   const stored = readStoredResults(sc?.results);
-  if (!sc || !stored || !results || !canEdit(actor, bundle.site)) return bundle;
+  if (!sc || !stored || !results || !mayEdit(actor, bundle)) return bundle;
   try {
     if (listBlockCurrent(readListBlock(stored.list), bundle, sydneyDay(now))) return bundle;
     const next = { ...stored, list: listBlock(bundle, results, now) };
@@ -145,7 +159,7 @@ export async function refreshListBlock(db: SupabaseClient, actor: Actor, bundle:
  * Returns the bundle with the row added. Never fails the page.
  */
 export async function recordRecommendation(db: SupabaseClient, actor: Actor, bundle: SiteBundle, ev: PathwayEvaluation | null, now: Date = new Date()): Promise<SiteBundle> {
-  if (!canEdit(actor, bundle.site)) return bundle;
+  if (!mayEdit(actor, bundle)) return bundle;
   try {
     const plan = planHistory(bundle, ev, sydneyDay(now));
     if (!plan) return bundle;
@@ -382,11 +396,12 @@ export function setNearMissIgnored(db: SupabaseClient, actor: Actor, siteId: str
   });
 }
 
-/** Loads the site with its lookup and research (the gates read them), then the usual edit checks. */
-async function loadForGate(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<Loaded> {
+/** Loads the site with its lookup and research (the gates read them), then the usual edit checks. `archived`: a stage move, the one change an archived site takes. */
+async function loadForGate(db: SupabaseClient, actor: Actor, siteId: string, token: string, archived = false): Promise<Loaded> {
   const bundle = await loadSiteBundle(db, siteId, { includeResearch: true });
   if (!bundle || bundle.site.org_id !== actor.orgId) return { ok: false, result: { ok: false, error: NOT_FOUND } };
-  if (!canEdit(actor, bundle.site)) return { ok: false, result: { ok: false, error: NOT_ALLOWED } };
+  const problem = archived && mayEdit(actor, bundle) ? null : editProblem(actor, bundle);
+  if (problem) return { ok: false, result: { ok: false, error: problem } };
   if (versionToken(bundle) !== token) return { ok: false, result: { ok: false, error: CONFLICT } };
   return { ok: true, bundle };
 }
@@ -405,7 +420,7 @@ export { GATE_OPEN };
 export function moveStage(db: SupabaseClient, actor: Actor, siteId: string, token: string, to: string, now = new Date(), reason: unknown = null): Promise<MoveResult> {
   return runSave(async (): Promise<MoveResult> => {
     if (!isSiteStatus(to)) return { ok: false, error: "Unknown stage." };
-    const loaded = await loadForGate(db, actor, siteId, token);
+    const loaded = await loadForGate(db, actor, siteId, token, true);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     if (bundle.site.status === to) return { ok: true };
@@ -515,7 +530,7 @@ export function setCheckLater(db: SupabaseClient, actor: Actor, siteId: string, 
 }
 
 /**
- * New site: the site (created_by = the user; private unless shared), a quick
+ * New site: the site (created_by = the user; private until shared), a quick
  * scenario of the chosen development type (fixed from then on) from the
  * defaults, and its results. Planning controls start empty and unconfirmed;
  * permissibility starts as "Check". If a step fails, the site is deleted again
@@ -622,7 +637,6 @@ export async function createSite(
       frontage_source: NEW_SITE_SOURCE,
       permissibility: "Check",
       controls,
-      visibility: n.share ? "organisation" : "private",
     })
     .select("id")
     .single();

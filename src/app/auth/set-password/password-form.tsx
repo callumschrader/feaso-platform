@@ -4,10 +4,10 @@ import { useActionState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice } from "@/components/ui";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/invite";
-import { setPassword } from "./actions";
+import { setPassword, type PasswordState } from "./actions";
 
-export function PasswordForm({ email }: { email: string | null }) {
-  const [state, action] = useActionState(setPassword, null);
+export function PasswordForm({ email, save = setPassword }: { email: string | null; save?: (prev: PasswordState, form: FormData) => Promise<PasswordState> }) {
+  const [state, action] = useActionState(save, null);
   return (
     <form action={action} className="space-y-4" noValidate>
       {/* Lets password managers save the new password against the right account. */}

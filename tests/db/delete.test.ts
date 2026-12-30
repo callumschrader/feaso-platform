@@ -6,9 +6,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DELETE_NOT_ALLOWED, deleteSite, listSitesForAdmin } from "@/lib/sites/delete";
-import { createSite, type Actor } from "@/lib/sites/save";
+import { type Actor } from "@/lib/sites/save";
 import { releaseSpend, reserveSpend } from "@/lib/spend/ledger";
 import { createWorld, destroyWorld, must, ok, signInFresh, type TestUser, type World } from "./fixtures";
+import { createShared } from "./share-fixtures";
 
 let w: World;
 beforeAll(async () => {
@@ -21,7 +22,7 @@ afterAll(async () => {
 const actor = (u: TestUser, role: Actor["role"]): Actor => ({ userId: u.id, orgId: w.orgA, role });
 
 async function siteWithChildren(name: string) {
-  const r = await createSite(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "analyst"), { name, address: "1 Delete St, Earlwood", share: true });
+  const r = await createShared(w.users.aAnalyst1.client, actor(w.users.aAnalyst1, "analyst"), { name, address: "1 Delete St, Earlwood" });
   expect(r.ok).toBe(true);
   const id = (r as { siteId: string }).siteId;
   ok(await w.users.aAnalyst1.client.from("sales_evidence").insert({ org_id: w.orgA, site_id: id, address: "2 Sale St, Earlwood", sold_date: "2026-08-01", price: 2_000_000, source: "manual" }), "sale");

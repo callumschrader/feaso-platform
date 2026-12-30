@@ -76,6 +76,8 @@ export type PipelineRow = ListSummary & {
   resultsOld: boolean;
   /** The count and recommendation no longer match, so they aren't shown. "open": this person refreshes them by opening the site; "owner": its owner or an Admin does. */
   listOld: "open" | "owner" | null;
+  /** Who created it; null when the members couldn't be read. */
+  createdBy: string | null;
   archive: Archive | null;
 };
 
@@ -86,7 +88,7 @@ const later = (a: string, b: unknown) => (typeof b === "string" && Date.parse(b)
  * items: `viewer` leaves the count and a recommendation out (an adopted
  * pathway still shows).
  */
-export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null, current: { results: boolean; list: boolean } | null, viewer: boolean, mayEdit = true): PipelineRow {
+export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null, current: { results: boolean; list: boolean } | null, viewer: boolean, mayEdit = true, createdBy: string | null = null): PipelineRow {
   const summary = listSummary(scenario);
   const block = readListBlock(scenario?.list);
   const old = !!scenario && !viewer && (scenario.list ?? null) !== null && (!block || current?.list === false);
@@ -116,6 +118,7 @@ export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null,
     // Costs and sales live in other rows: saving them recalculates, which is the later date.
     updated: later(site.updated_at, scenario?.computedAt),
     resultsOld: saved && current?.results === false,
+    createdBy,
     listOld: old ? (mayEdit ? "open" : "owner") : null,
     archive: site.status === "not_proceeding" ? readArchive(site.not_proceeding) : null,
   };

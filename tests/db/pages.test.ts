@@ -11,7 +11,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
-import { addNearMissSale, adoptPathway, createSite, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
+import { addNearMissSale, adoptPathway, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
@@ -29,6 +29,7 @@ import { count, replay, seedReadDocument } from "./document-fixtures";
 import { applyQuote } from "@/lib/sites/money-run";
 import { QUOTE_ANSWER } from "@/lib/documents/test-documents";
 import { totp } from "./totp";
+import { createShared } from "./share-fixtures";
 
 const BASE = process.env.E2E_BASE_URL;
 if (process.env.E2E_REQUIRED && !BASE) {
@@ -145,6 +146,8 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
         await w.admin.from("memberships").insert({ org_id: w.orgA, user_id: w.users.aAnalyst2.id, role: "analyst", display_name: "aAnalyst2" }),
         "restore membership",
       );
+      // Removing someone takes their shares with them.
+      ok(await w.admin.from("site_shares").insert({ org_id: w.orgA, site_id: w.a.sharedSite, user_id: w.users.aAnalyst2.id, access: "view" }), "share again");
     }
   });
 
@@ -487,7 +490,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     it("New site: Analysts get the form and the button; Viewers don't", async () => {
       const analyst = await cookieFor(w.users.aAnalyst1);
       expect((await get("/sites/new", analyst)).body).toContain('name="siteArea"');
-      expect((await get("/sites/new", analyst)).body).toContain("Share with the organisation");
+      expect((await get("/sites/new", analyst)).body).toContain("until you share it");
       expect((await get("/", analyst)).body).toContain('href="/sites/new"');
 
       const viewer = await cookieFor(w.users.aViewer);
@@ -711,7 +714,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("Documents (C1): the owner and Admins get the files, an Analyst on a shared site the findings, a Viewer neither", async () => {
       const me = w.users.aAnalyst1;
-      const made = await createSite(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A documents", address: "43 Prince Edward Avenue, Earlwood", share: true });
+      const made = await createShared(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A documents", address: "43 Prince Edward Avenue, Earlwood" });
       if (!made.ok) throw new Error(made.error);
       const id = made.siteId;
       const runId = await seedReadDocument(w, id);
@@ -772,7 +775,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("Money (C2a): contributions for everyone, editable by the owner; quotes and terms for authors; a quote reading has its form", async () => {
       const me = w.users.aAnalyst1;
-      const made = await createSite(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A money", address: "43 Prince Edward Avenue, Earlwood", share: true });
+      const made = await createShared(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A money", address: "43 Prince Edward Avenue, Earlwood" });
       if (!made.ok) throw new Error(made.error);
       const id = made.siteId;
       const prior = `/sites/${id}/prior`;
@@ -851,7 +854,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("Services and easements (D4): the owner uploads several files, a reader sees findings, a Viewer only the item", async () => {
       const me = w.users.aAnalyst1;
-      const made = await createSite(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A services", address: "43 Prince Edward Avenue, Earlwood", share: true });
+      const made = await createShared(me.client, { userId: me.id, orgId: w.orgA, role: "analyst" }, { name: "A services", address: "43 Prince Edward Avenue, Earlwood" });
       if (!made.ok) throw new Error(made.error);
       const runId = await seedReadDocument(w, made.siteId, SEWER_BYDA, "byda");
       const prior = `/sites/${made.siteId}/prior`;
@@ -994,10 +997,10 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     let th: string;
 
     beforeAll(async () => {
-      const r = await createSite(
+      const r = await createShared(
         w.users.aAnalyst1.client,
         { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" },
-        { name: `${w.runId} TH page`, address: "9 Terrace St", siteArea: 1000, frontage: 20, share: true, devType: "townhouses", dwellings: 5 },
+        { name: `${w.runId} TH page`, address: "9 Terrace St", siteArea: 1000, frontage: 20, devType: "townhouses", dwellings: 5 },
       );
       if (!r.ok) throw new Error(`create townhouse site: ${r.error}`);
       th = r.siteId;
@@ -1072,7 +1075,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     beforeAll(async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
-      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Planning page`, address: "43 Prince Edward Ave, Earlwood", siteArea: 619, share: true });
+      const r = await createShared(w.users.aAnalyst1.client, a, { name: `${w.runId} Planning page`, address: "43 Prince Edward Ave, Earlwood", siteArea: 619 });
       if (!r.ok) throw new Error(`create planning site: ${r.error}`);
       pl = r.siteId;
       // Recorded NSW responses: the page tests never call the real services.
@@ -1135,7 +1138,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("59 Neville St (P2): the FSR control says whole site, and Council rules works out the semi-detached FSR per lot", async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
-      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Neville page`, address: "59 Neville Street Marrickville", siteArea: 551.3, share: true });
+      const r = await createShared(w.users.aAnalyst1.client, a, { name: `${w.runId} Neville page`, address: "59 Neville Street Marrickville", siteArea: 551.3 });
       if (!r.ok) throw new Error(`create Neville site: ${r.error}`);
       ok(await w.admin.from("sites").update({ site_area_accepted: true }).eq("id", r.siteId), "confirm area");
       ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", r.siteId), "full mode");
@@ -1213,7 +1216,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("a layer that didn't load shows Couldn't check, never clear", async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
-      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood", share: true });
+      const r = await createShared(w.users.aAnalyst1.client, a, { name: `${w.runId} Partial page`, address: "43 Prince Edward Ave, Earlwood" });
       if (!r.ok) throw new Error(`create partial site: ${r.error}`);
       const fail = () => ({ status: 502, body: "<html>" });
       const run = await runPlanningLookup(w.users.aAnalyst1.client, a, r.siteId, replayFetch(["earlwood"], { "Planning/Hazard/MapServer/1/": fail }), { backoffMs: 0, attempts: 1 });
@@ -1368,6 +1371,146 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     });
   });
 
+  describe("Feedback", () => {
+    const BUTTON = 'data-testid="feedback-button"';
+
+    it("the button is on every signed-in page, for every role; not on the sign-in or 2FA pages", async () => {
+      const site = w.a.sharedSite;
+      const all = ["/", "/precedents", "/feedback", "/auth/set-password", `/sites/${site}`, quick(site), full(site, "costs"), `/sites/${site}/prior`];
+      for (const [cookie, pages] of [
+        [await cookieFor(w.users.aViewer), all],
+        [await cookieFor(w.users.aAnalyst1), [...all, "/sites/new", `/sites/${site}/research`]],
+        [await cookieFor(w.users.aAdmin, { mfa: true }), ["/", "/admin/users", "/admin/sites", "/admin/councils", "/admin/feedback", "/admin/settings", "/admin/spend"]],
+      ] as const) {
+        for (const p of pages) expect((await get(p, cookie)).body, p).toContain(BUTTON);
+      }
+      const pending = await cookieFor(w.users.aAdmin);
+      for (const [p, c] of [["/login", undefined], ["/auth/confirm", undefined], ["/auth/mfa", pending], ["/auth/set-password", pending]] as const) expect((await get(p, c)).body, p).not.toContain(BUTTON);
+    });
+
+    it("Admin → Feedback: the New count, filters and a link back; Analysts, Viewers and an Admin without 2FA don't get it", async () => {
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      expect((await get("/admin/users", admin)).body).not.toContain('data-testid="new-feedback"');
+      const me = w.users.aViewer;
+      const row = must(await me.client.from("feedback").insert({ org_id: w.orgA, type: "idea", importance: "annoying", description: "Sort by suburb please", page: `/sites/${w.a.sharedSite}/quick#q-zone`, site_id: w.a.sharedSite, step: "Quick screen" }).select("id").single(), "feedback");
+      expect((await get("/admin/users", admin)).body).toContain('data-testid="new-feedback"');
+      const page = (await get("/admin/feedback", admin)).body;
+      expect(page).toContain("Sort by suburb please");
+      expect(page).toMatch(/aViewer(<!-- -->)? · /);
+      expect(page).toContain(`href="/sites/${w.a.sharedSite}/quick#q-zone"`);
+      expect((await get("/admin/feedback?status=new&type=idea&importance=annoying", admin)).body).toContain("Sort by suburb please");
+      expect((await get("/admin/feedback?type=bug", admin)).body).not.toContain("Sort by suburb please");
+      for (const c of [await cookieFor(w.users.aAnalyst1), await cookieFor(me), await cookieFor(w.users.aAdmin)]) expect((await get("/admin/feedback", c)).body).not.toContain("Sort by suburb please");
+
+      // The reply reaches its sender, with a badge, and nobody else.
+      const viewer = await cookieFor(me);
+      expect((await get("/", viewer)).body).not.toContain('data-testid="reply-badge"');
+      must(await w.users.aAdmin.client.from("feedback").update({ status: "accepted", reply: "Coming next month" }).eq("id", row.id).select("id"), "reply");
+      expect((await get("/", viewer)).body).toContain('data-testid="reply-badge"');
+      const mine = (await get("/feedback", viewer)).body;
+      expect(mine).toContain("Coming next month");
+      expect(mine).toContain("New reply");
+      const other = await cookieFor(w.users.aAnalyst1);
+      expect((await get("/feedback", other)).body).not.toContain("Sort by suburb please");
+      expect((await get("/", other)).body).not.toContain('data-testid="reply-badge"');
+    });
+
+    it("Settings has the Analysts' limit and the contact; Users has each person's limit; the contact shows on the sign-in pages", async () => {
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      const settings = (await get("/admin/settings", admin)).body;
+      expect(settings).toContain('name="analystLimitAud"');
+      expect(settings).toContain('name="supportEmail"');
+      expect((await get("/admin/users", admin)).body).toContain('data-testid="user-limit"');
+      const jac = must(await w.admin.from("organisations").select("support_email").not("support_email", "is", null).order("created_at").limit(1), "contact") as { support_email: string }[];
+      if (!jac.length) expect((await get("/login")).body).not.toContain("Trouble signing in?");
+      ok(await w.admin.from("organisations").update({ support_email: "help@example.com" }).eq("id", w.orgA), "contact");
+      try {
+        for (const [p, c] of [["/login", undefined], ["/auth/confirm", undefined], ["/auth/mfa", await cookieFor(w.users.aAdmin)]] as const) {
+          const body = (await get(p, c)).body;
+          expect(body, p).toContain("Trouble signing in?");
+          expect(body, p).toContain(`mailto:${jac[0]?.support_email ?? "help@example.com"}`);
+        }
+      } finally {
+        ok(await w.admin.from("organisations").update({ support_email: null }).eq("id", w.orgA), "contact back");
+      }
+    });
+  });
+
+  describe("Sharing and view only", () => {
+    const line = (body: string) => body.match(/data-testid="view-only">([^<]*)</)?.[1] ?? null;
+
+    it("every page says whose site it is to someone who can't change it; nobody else sees the line", async () => {
+      const site = w.a.sharedSite;
+      const pages = [`/sites/${site}`, quick(site), full(site, "site"), full(site, "sales"), full(site, "finance"), `/sites/${site}/prior`];
+      const [analyst, viewer, owner, admin] = [await cookieFor(w.users.aAnalyst2), await cookieFor(w.users.aViewer), await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aAdmin, { mfa: true })];
+      for (const p of [...pages, `/sites/${site}/research`]) expect(line((await get(p, analyst)).body), p).toBe("View only — this site belongs to aAnalyst1");
+      for (const p of pages) expect(line((await get(p, viewer)).body), p).toBe("View only — this site belongs to aAnalyst1");
+      for (const c of [owner, admin]) {
+        const body = (await get(`/sites/${site}`, c)).body;
+        expect(line(body)).toBeNull();
+        expect(body).toContain("Created by aAnalyst1");
+        expect(body).toContain('data-testid="share"');
+      }
+      const shared = (await get(`/sites/${site}`, analyst)).body;
+      expect(shared).not.toContain('data-testid="share"');
+      expect(shared).toContain("Shared with you");
+      expect((await get("/", analyst)).body).toContain("Created by aAnalyst1");
+    });
+
+    it("edit access opens the editor without the line or the Share button; removing it closes the site", async () => {
+      const [id, me] = [w.a.privateSite, w.users.aAnalyst2];
+      const c = await cookieFor(me);
+      expect((await get(`/sites/${id}`, c)).body).not.toContain("A private St");
+      ok(await w.admin.from("site_shares").insert({ org_id: w.orgA, site_id: id, user_id: me.id, access: "edit" }), "share");
+      try {
+        const body = (await get(quick(id), c)).body;
+        expect(line(body)).toBeNull();
+        expect(body).toMatch(/<input[^>]*id="q-purchase"/);
+        expect(body).not.toContain('data-testid="share"');
+      } finally {
+        ok(await w.admin.from("site_shares").delete().eq("site_id", id), "unshare");
+      }
+      expect((await get(`/sites/${id}`, c)).body).not.toContain("A private St");
+    });
+
+    it("an archived site is view only for everyone, Admins included; its editors can still restore it", async () => {
+      const id = w.a.sharedSite;
+      const was = must(await w.admin.from("sites").select("status").eq("id", id).single(), "status").status;
+      ok(await w.admin.from("sites").update({ status: "not_proceeding", not_proceeding: { reason: "Sold", from: "full", by: null, at: "2026-12-20T00:00:00Z" } }).eq("id", id), "archive");
+      try {
+        for (const c of [await cookieFor(w.users.aAdmin, { mfa: true }), await cookieFor(w.users.aAnalyst1)]) {
+          const body = (await get(quick(id), c)).body;
+          expect(line(body)).toBe("View only — archived");
+          expect(body).not.toMatch(/<input[^>]*id="q-purchase"/);
+          expect(body).toContain('data-testid="restore"');
+        }
+        const body = (await get(quick(id), await cookieFor(w.users.aAnalyst2))).body;
+        expect(line(body)).toBe("View only — archived, and this site belongs to aAnalyst1");
+        expect(body).not.toContain('data-testid="restore"');
+      } finally {
+        ok(await w.admin.from("sites").update({ status: was, not_proceeding: null }).eq("id", id), "put back");
+      }
+    });
+  });
+
+  it("Admin → Users: Edit for everyone; Send password reset for those who have signed in", async () => {
+    const body = (await get("/admin/users", await cookieFor(w.users.aAdmin, { mfa: true }))).body;
+    expect(body.match(/data-testid="edit-member"/g)).toHaveLength(4);
+    expect(body.match(/data-testid="send-reset"/g)).toHaveLength(4);
+    expect(body).toContain("You can&#x27;t change your own email here. Ask another Admin.");
+  });
+
+  it("Forgot password: linked from sign-in and open signed out; a dead link says so; a password session goes to the Password page", async () => {
+    expect((await get("/login")).body).toContain('href="/auth/forgot"');
+    expect((await get("/auth/forgot")).body).toContain("Send reset link");
+    expect((await get("/auth/reset?token_hash=abc&type=recovery")).body).toContain("Continue to choose a new password");
+    for (const p of ["/auth/reset", "/auth/reset?error=access_denied&error_code=otp_expired"]) expect((await get(p)).body, p).toContain("Get a new link");
+    expect((await get("/auth/reset?ready=1")).body).toContain("Get a new link");
+    const signedIn = (await get("/auth/reset?ready=1", await cookieFor(w.users.aViewer))).body;
+    expect(signedIn).toContain("/auth/set-password");
+    expect(signedIn).not.toContain("Any other device");
+  });
+
   it("signed-in user visiting /login is sent home", async () => {
     const res = await get("/login", await cookieFor(w.users.aViewer));
     expect(res.status).toBe(307);
@@ -1382,7 +1525,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     beforeAll(async () => {
       const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
-      const r = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Research page`, address: "43 Prince Edward Ave, Earlwood", share: true });
+      const r = await createShared(w.users.aAnalyst1.client, a, { name: `${w.runId} Research page`, address: "43 Prince Edward Ave, Earlwood" });
       if (!r.ok) throw new Error(`create research site: ${r.error}`);
       rs = r.siteId;
       ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "cap");
@@ -1400,7 +1543,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       await executeResearch(w.users.aAnalyst1.client, w.admin, a, rs, s.runId, s.usageId, { claude: replayClaude("earlwood"), fetchFn: replayFetch(["earlwood"]) });
       ok(await w.admin.from("scenarios").update({ mode: "full" }).eq("site_id", rs), "full mode");
 
-      const t = await createSite(w.users.aAnalyst1.client, a, { name: `${w.runId} Research no pack`, address: "43 Prince Edward Ave, Earlwood", share: true, devType: "townhouses", dwellings: 4 });
+      const t = await createShared(w.users.aAnalyst1.client, a, { name: `${w.runId} Research no pack`, address: "43 Prince Edward Ave, Earlwood", devType: "townhouses", dwellings: 4 });
       if (!t.ok) throw new Error(`create no-pack site: ${t.error}`);
       noPack = t.siteId;
       const ts = await startResearch(w.users.aAnalyst1.client, w.admin, a, noPack);

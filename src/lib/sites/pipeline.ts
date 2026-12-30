@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { inFilter, pipelineRow, sortRows, stageCounts, type ListQuery, type PipelineRow, type ScenarioListRow, type SiteListRow, type StageFilter } from "./list.ts";
+import { creatorName, loadMembers } from "./shares.ts";
 import { batches, currencyOf, type Currency } from "./staleness.ts";
 
 /** The most sites the list shows, newest first. */
@@ -45,8 +46,11 @@ export async function loadPipeline(
     console.error("results check failed:", e instanceof Error ? e.message : "unknown");
     return new Map();
   });
-  const [current] = await Promise.all([checkCurrent, loadScenarios]);
+  const mine = userDb.from("site_shares").select("site_id, access").eq("user_id", user.userId ?? "").eq("access", "edit");
+  const [current, , members, shares] = await Promise.all([checkCurrent, loadScenarios, loadMembers(userDb, privilegedDb, user.orgId), user.role === "analyst" && user.userId ? mine : null]);
+  if (shares?.error) throw new Error(`shares: ${shares.error.code}`);
+  const editing = new Set((shares?.data ?? []).map((s) => s.site_id as string));
 
-  const rows = sites.map((s) => pipelineRow(s, scenarios.get(s.active_scenario_id ?? "") ?? null, current.get(s.id) ?? null, user.role === "viewer", user.role === "admin" || s.created_by === user.userId));
+  const rows = sites.map((s) => pipelineRow(s, scenarios.get(s.active_scenario_id ?? "") ?? null, current.get(s.id) ?? null, user.role === "viewer", user.role === "admin" || s.created_by === user.userId || editing.has(s.id), creatorName(members, s.created_by)));
   return { rows: sortRows(rows, query.sort, query.dir), counts: stageCounts(all), total: all.length };
 }

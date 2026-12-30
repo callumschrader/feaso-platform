@@ -11,6 +11,7 @@ import { readDefaultAllowances } from "@/lib/sites/default-allowances";
 import { AllowancesForm } from "./allowances-form";
 import { BudgetForm } from "./budget-form";
 import { SettingsForm } from "./settings-form";
+import { SupportForm } from "./support-form";
 
 export const metadata: Metadata = { title: "Settings · Admin · JACulator" };
 
@@ -34,7 +35,7 @@ export default function AdminSettingsPage() {
 async function Settings() {
   const me = await requireAdmin();
   const supabase = await createSupabaseServerClient();
-  const { data: org } = await supabase.from("organisations").select("defaults, updated_at, monthly_spend_cap_aud, usd_aud_rate").eq("id", me.membership.orgId).single();
+  const { data: org } = await supabase.from("organisations").select("defaults, updated_at, monthly_spend_cap_aud, usd_aud_rate, analyst_monthly_limit_aud, support_email").eq("id", me.membership.orgId).single();
   if (!org) return <p>Couldn&apos;t load the settings. Reload to try again.</p>;
   const defaults = org.defaults as Json;
   const target = targetMarginPct(defaults);
@@ -80,7 +81,16 @@ async function Settings() {
           on <Link href="/admin/spend" className="underline underline-offset-4">Spend</Link>; Analysts only see that the budget is near or used.
         </p>
       </div>
-      <BudgetForm capAud={Number(org.monthly_spend_cap_aud)} rate={Number(org.usd_aud_rate)} seen={org.updated_at} />
+      <BudgetForm capAud={Number(org.monthly_spend_cap_aud)} analystLimitAud={Number(org.analyst_monthly_limit_aud)} rate={Number(org.usd_aud_rate)} seen={org.updated_at} />
+    </section>
+    <section aria-labelledby="support" className="space-y-6" data-testid="settings-support">
+      <h2 id="support" className="text-xl font-semibold">
+        Contact for sign-in problems
+      </h2>
+      <p className="max-w-prose text-olive/85">
+        Shown as &ldquo;Trouble signing in? Email …&rdquo; on the sign-in, invite, two-factor and no-access pages, where the Feedback button can&apos;t work. Anyone who opens the sign-in page can see it.
+      </p>
+      <SupportForm email={org.support_email} seen={org.updated_at} />
     </section>
     </>
   );
