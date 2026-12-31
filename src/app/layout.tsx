@@ -12,6 +12,8 @@ const jost = Jost({
 export const metadata: Metadata = {
   title: "JACulator",
   description: "Development feasibility platform for NSW — JAC Projects",
+  // Invite-only: keeps the sign-in page out of search results.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

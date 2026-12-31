@@ -1,5 +1,12 @@
 # Changelog
 
+## Custom domain: jaculator.au (31 Dec 2026, branch `package-custom-domain`)
+
+Switch-over list, tests and undo in `docs/plans/package-custom-domain.md`. No migration, recalculation or backfill. The app already took its address from `NEXT_PUBLIC_SITE_URL`, so the move is settings in Vercel and Supabase; staging, previews and localhost are unchanged.
+- **Search engines** are asked not to list any page of the app.
+- Example addresses in tests and docs are the new one.
+- **Tests:** 3,137 unit tests and 496 of 496 on staging, in one run.
+
 ## Reset links that open in any browser (30 Dec 2026, branch `package-feedback`)
 
 No migration. "Forgot password?" links opened only in the browser that asked. Both kinds of reset email now go through one sender whose link isn't tied to a browser, and `/auth/reset` also takes a token-hash link (`docs/email-templates.md`), used only when the person presses Continue. The template is in staging and production (owner, 30 Dec 2026). Invite links already worked in any browser.

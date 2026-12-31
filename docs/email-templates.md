@@ -4,7 +4,7 @@ Paste into **Authentication → Email Templates** in each Supabase project (edit
 
 The token-hash link is the main path: opening it uses nothing up, and the key is spent only when the person presses Continue, so a scanner that opens links can't spoil it. `/auth/reset` still accepts Supabase's default link, whose key comes after a `#`: a scanner can use that one up, and a sign-in page in front of the site (Vercel's, on previews) loses it.
 
-Keep `{{ .RedirectTo }}`: it's the site the reset was asked for on (production or a preview). It needs `/auth/reset` in the project's Redirect URLs.
+Keep `{{ .RedirectTo }}`: it's the site the reset was asked for on (`https://jaculator.au` in production, or a preview). It needs `/auth/reset` in the project's Redirect URLs.
 
 ## Reset Password
 
