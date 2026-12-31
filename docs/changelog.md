@@ -3,6 +3,8 @@
 ## Custom domain: jaculator.au (31 Dec 2026, branch `package-custom-domain`)
 
 Switch-over list, tests and undo in `docs/plans/package-custom-domain.md`. No migration, recalculation or backfill. The app already took its address from `NEXT_PUBLIC_SITE_URL`, so the move is settings in Vercel and Supabase; staging, previews and localhost are unchanged.
+- **Live** (owner, 31 Dec 2026): all 9 live tests passed. `feaso-platform.vercel.app` redirects to the new address (307), so links already sent still work. On 7 Jan 2027 it becomes a 308 and the two old Redirect URLs come off Supabase.
+- **Found in testing, not fixed:** an Admin who signs in from a link to a page lands on Sites after 2FA, not on that page. In `CLAUDE.md` → Open items.
 - **Search engines** are asked not to list any page of the app.
 - Example addresses in tests and docs are the new one.
 - **Tests:** 3,137 unit tests and 496 of 496 on staging, in one run.

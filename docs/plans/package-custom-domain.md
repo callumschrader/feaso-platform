@@ -1,8 +1,8 @@
 # Package: custom domain (jaculator.au)
 
-Status: **approved** (31 Dec 2026). Branch `package-custom-domain`. No migration.
+Status: **live** (31 Dec 2026, PR #46); all 9 tests passed. Only step 9, on 7 Jan 2027, is left. No migration.
 
-`https://jaculator.au` becomes the live address. `feaso-platform.vercel.app` keeps working, then redirects to it. Staging, previews and localhost don't change.
+`https://jaculator.au` becomes the live address. `feaso-platform.vercel.app` redirects to it. Staging, previews and localhost don't change.
 
 ## 1. Where the address is used
 - **Only `NEXT_PUBLIC_SITE_URL`** decides invite and reset links (`getSiteUrl`, `site-url.ts`). It's fixed at build time: a change needs a new deployment.
@@ -15,13 +15,13 @@ Status: **approved** (31 Dec 2026). Branch `package-custom-domain`. No migration
 | --- | --- | --- | --- |
 | 1 | Done, 31 Dec 2026 | Vercel → Settings → Domains | `jaculator.au` serves Production; `www` redirects to it (308) |
 | 2 | Done, 31 Dec 2026 | Supabase production → Authentication → URL Configuration → Redirect URLs | `/auth/reset` and `/auth/confirm` on both `https://jaculator.au` and `https://feaso-platform.vercel.app` |
-| 3 | Just before the merge | Vercel → Settings → Environment Variables | `NEXT_PUBLIC_SITE_URL` = `https://jaculator.au`, Production only. Never on Preview or Development |
-| 4 | Merge | GitHub | Wait for the Production deployment to be Ready. New links use the new address from here |
-| 5 | After | Supabase production → URL Configuration | Site URL = `https://jaculator.au` |
-| 6 | After | Supabase production → Email Templates | Reset Password: no edit, only check it matches `docs/email-templates.md` |
-| 7 | After | `https://jaculator.au` | Tests 1–8 below |
-| 8 | Tests passed, quiet time | Vercel → Settings → Domains | `feaso-platform.vercel.app` redirects to `jaculator.au`: 307 first if offered, 308 after a good week |
-| 9 | A week after 8 | Supabase production → Redirect URLs | Remove the two old addresses |
+| 3 | Done, 31 Dec 2026 | Vercel → Settings → Environment Variables | `NEXT_PUBLIC_SITE_URL` = `https://jaculator.au`, Production only. Never on Preview or Development |
+| 4 | Done, 31 Dec 2026 | GitHub | Merged and deployed. New links use the new address from here |
+| 5 | Done, 31 Dec 2026 | Supabase production → URL Configuration | Site URL = `https://jaculator.au` |
+| 6 | Done, 31 Dec 2026 | Supabase production → Email Templates | Reset Password: no edit. Test 3's link has the template's form |
+| 7 | Done, 31 Dec 2026 | `https://jaculator.au` | Tests 1–8 below |
+| 8 | Done, 31 Dec 2026 | Vercel → Settings → Domains | `feaso-platform.vercel.app` redirects to `jaculator.au` (307) |
+| 9 | **7 Jan 2027** | Vercel → Settings → Domains; Supabase production → Redirect URLs | Change 307 to 308; remove the two `feaso-platform.vercel.app` addresses |
 
 - **Why list the old address:** Supabase accepts any page on the Site URL's own address unlisted, so it stops being accepted when the Site URL changes.
 - **Step 8:** links already sent keep working. Everyone signs in once more. A tab still open on the old address can't save, so warn people first.
@@ -36,7 +36,7 @@ Status: **approved** (31 Dec 2026). Branch `package-custom-domain`. No migration
 6. Upload a harmless PDF on Prior to offer, open it, delete it. Don't press Read (paid).
 7. Open an existing offer pack PDF. Saving a new one is permanent.
 8. Feedback with a screenshot: open it in Admin → Feedback and follow its page link.
-9. After step 8: `https://feaso-platform.vercel.app/login?next=%2Fprecedents` lands on the same page at `jaculator.au`, `?next=` kept.
+9. After step 8: `https://feaso-platform.vercel.app/login?next=%2Fprecedents` lands on the same page at `jaculator.au`, `?next=` kept. Passed. After 2FA the owner landed on Sites, not Precedents: a separate fault in the 2FA step, noted in `CLAUDE.md` → Open items.
 
 A research run is paid and doesn't use the address: skipped unless the owner agrees.
 
