@@ -1502,6 +1502,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
   it("Forgot password: linked from sign-in and open signed out; a dead link says so; a password session goes to the Password page", async () => {
     expect((await get("/login")).body).toContain('href="/auth/forgot"');
+    expect((await get("/login")).body).toContain('<meta name="robots" content="noindex, nofollow"');
     expect((await get("/auth/forgot")).body).toContain("Send reset link");
     expect((await get("/auth/reset?token_hash=abc&type=recovery")).body).toContain("Continue to choose a new password");
     for (const p of ["/auth/reset", "/auth/reset?error=access_denied&error_code=otp_expired"]) expect((await get(p)).body, p).toContain("Get a new link");

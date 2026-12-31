@@ -3,9 +3,9 @@ import { buildConfirmLink, defaultNextFor, isLinkType } from "./links";
 
 describe("buildConfirmLink", () => {
   it("builds an /auth/confirm link with encoded parameters", () => {
-    const link = buildConfirmLink("https://feaso-platform.vercel.app", "abc+/=123", "invite", "/auth/set-password");
+    const link = buildConfirmLink("https://jaculator.au", "abc+/=123", "invite", "/auth/set-password");
     const url = new URL(link);
-    expect(url.origin).toBe("https://feaso-platform.vercel.app");
+    expect(url.origin).toBe("https://jaculator.au");
     expect(url.pathname).toBe("/auth/confirm");
     expect(url.searchParams.get("token_hash")).toBe("abc+/=123");
     expect(url.searchParams.get("type")).toBe("invite");

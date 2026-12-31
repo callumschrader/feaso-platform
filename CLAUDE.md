@@ -498,6 +498,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Custom domain (branch `package-custom-domain`):** no migration, recalculation or backfill. The owner has done the Vercel domains and Supabase Redirect URLs (31 Dec 2026). Left, in `docs/plans/package-custom-domain.md` §2: `NEXT_PUBLIC_SITE_URL` just before the merge; the Site URL, tests and old-address redirect after it.
 - **Sharing and password reset (branch `package-feedback`):** migration `20261230120000_site_shares` is applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the previews (30 Dec 2026). Existing sites start unshared. No recalculation, backfill or `LIST_VERSION` change.
 - **Feedback and limits (branch `package-feedback`):** migrations `20261230090000_feedback` and `20261230100000_user_spend_limits` are applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). Production's `support_email` is blank until the owner sets it on Settings. No recalculation, backfill or `LIST_VERSION` change.
 - **Bayside blockers (branch `d5d-bayside-blockers`):** no migration, recalculation or backfill. `LIST_VERSION` 10. Request hashes and benchmarks unchanged. The owner checked the preview (29 Dec 2026). Next: the owner publishes the Bayside draft on production, after this is live.
@@ -573,7 +574,8 @@ Notes:
 
 - Import the GitHub repo in Vercel. The framework preset is Next.js, and no build settings need changing.
 - Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in Project Settings → Environment Variables.
-- Production holds the production Supabase values and `NEXT_PUBLIC_SITE_URL`. Preview holds the staging values.
+- Production holds the production Supabase values and `NEXT_PUBLIC_SITE_URL` (`https://jaculator.au`). Preview holds the staging values and must never have `NEXT_PUBLIC_SITE_URL`: links there use the address that's open.
+- **Live address:** `https://jaculator.au` (Vercel DNS); `www` redirects to it, and `feaso-platform.vercel.app` will. Invite and reset links take it only from `NEXT_PUBLIC_SITE_URL`: never write it in app code. A new address goes in Supabase's Redirect URLs before that variable changes. Switch-over and undo: `docs/plans/package-custom-domain.md`.
 - `vercel.json` pins functions to `syd1`.
 - `NEXT_PUBLIC_*` values are copied into the build, so redeploy after changing them.
 
