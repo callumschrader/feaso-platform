@@ -2,7 +2,7 @@
 
 ## Optional two-factor (1 Jan 2027, branch `package-optional-2fa`)
 
-Plan, preview steps and the last-resort recovery in `docs/plans/package-optional-2fa.md`. Migration `20270101094120_optional_two_factor`: staging only (1 Jan 2027, with the owner's approval). No recalculation or backfill.
+Plan, preview steps and the last-resort recovery in `docs/plans/package-optional-2fa.md`. Migration `20270101094120_optional_two_factor`: staging and production (1 Jan 2027, both with the owner's approval; production types and both functions identical to staging's). No recalculation or backfill.
 - **Analysts and Viewers can turn 2FA on and off** in Account settings (`/account`, which replaces "Password" in the header). Admins still must have it. Once on, each new sign-in asks for a code, and the database gives nothing without it.
 - **A banner on Sites** suggests it until it's on or "Not now" is pressed.
 - **Admin → Users:** everyone's 2FA status, and "Reset 2FA" for a lost phone. It asks for the Admin's own code, signs the person out everywhere, removes their authenticator and is audited.

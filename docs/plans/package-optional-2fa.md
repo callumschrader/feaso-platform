@@ -1,6 +1,6 @@
 # Package: optional two-factor (2FA)
 
-Status: **approved by the owner** (1 Jan 2027, branch `package-optional-2fa`). Built the same day. The migration is applied to staging only. One small migration. No recalculation, backfill or `LIST_VERSION` change.
+Status: **approved by the owner** (1 Jan 2027, branch `package-optional-2fa`). Built the same day. The owner checked the preview. The migration is applied to staging and production (1 Jan 2027). One small migration. No recalculation, backfill or `LIST_VERSION` change.
 
 ## 1. The rule
 
