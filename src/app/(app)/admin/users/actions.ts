@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import { parseInvite, parseRole } from "@/lib/auth/invite";
-import { changeNotice } from "@/lib/auth/member-edit";
-import { changeRole, editMember, sendMemberReset, type Membership } from "@/lib/auth/member-run";
+import { changeNotice, noticeText } from "@/lib/auth/member-edit";
+import { changeRole, editMember, sendChangeNotice, sendMemberReset, type Membership } from "@/lib/auth/member-run";
 import {
   banAuthUser,
   createInviteLink,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/auth/members";
 import { getSiteUrl, requireAdmin, type Member } from "@/lib/auth/session";
 import { sendResetEmail } from "@/lib/auth/reset-email";
+import { emailSender } from "@/lib/email/send";
 import { loadSupportEmail } from "@/lib/feedback/support";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { saveUserLimit } from "@/lib/spend/limits";
@@ -71,7 +72,7 @@ export async function inviteMember(_prev: InviteState, form: FormData): Promise<
   });
   if (!parsed.ok) return { error: parsed.error };
   const { email, role, displayName } = parsed.value;
-  // Email delivery isn't set up yet: always hand out a link.
+  // Where email isn't set up, always hand out a link.
   const delivery = EMAIL_LINKS_ENABLED ? parsed.value.delivery : "link";
 
   const supabase = await createSupabaseServerClient();
@@ -188,7 +189,7 @@ export async function setRole(_prev: RowState, form: FormData): Promise<RowState
   return { ok: role === "admin" ? "Now an Admin. They'll be asked to set up 2FA at their next visit." : "Role saved." };
 }
 
-export type EditState = { error?: string; ok?: string; notice?: { to: string; href: string } } | null;
+export type EditState = { error?: string; ok?: string; notice?: { to: string; href?: string; failed?: true } } | null;
 
 /** Name and email. An email change asks for the Admin's 2FA code again. */
 export async function saveMember(_prev: EditState, form: FormData): Promise<EditState> {
@@ -205,12 +206,17 @@ export async function saveMember(_prev: EditState, form: FormData): Promise<Edit
   revalidatePath(PAGE);
   if (!r.ok) return { error: r.error };
   if (!r.emailFrom || !r.emailTo) return { ok: r.changed ? "Saved." : "No change." };
-  const by = me.membership.displayName ?? me.email ?? "An Admin";
+  const { emailFrom: to, emailTo } = r;
+  const support = await loadSupportEmail(createSupabaseAdminClient());
+  const text = noticeText(to, emailTo, me.membership.displayName, support);
+  // Not by itself for someone who never signed in: the old address may be a typo, and someone else's.
+  const send = r.invited ? null : emailSender();
+  const told = await sendChangeNotice(await createSupabaseServerClient(), { id: me.id, orgId: me.membership.orgId }, membership, send && (() => send({ to, ...text, replyTo: support })));
   return {
     ok: r.invited
       ? `Email changed to ${r.emailTo}. Any invite link they had no longer works: create a new one.`
       : `Email changed to ${r.emailTo}. Their password and 2FA are the same, and they stay signed in.`,
-    notice: { to: r.emailFrom, href: changeNotice(r.emailFrom, r.emailTo, by, (await loadSupportEmail(createSupabaseAdminClient())) ?? by) },
+    notice: told === "sent" ? { to } : { to, href: changeNotice(to, text), ...(told === "failed" && { failed: true as const }) },
   };
 }
 

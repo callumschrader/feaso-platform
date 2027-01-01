@@ -42,6 +42,6 @@ A research run is paid and doesn't use the address: skipped unless the owner agr
 
 ## 4. For the email package
 - No MX, SPF or DMARC records on the domain (31 Dec 2026). Resend's go at `send` and `resend._domainkey`; add DMARC too. None touch the website.
-- `no-reply@jaculator.au` can send, not receive: a mailbox needs its own provider and MX records.
+- `noreply@jaculator.au` can send, not receive: a mailbox needs its own provider and MX records.
 - The SMTP password is kept only in Supabase, which starts custom SMTP at 30 emails an hour. Link tracking stays off.
 - Invite and sign-in emails return to `/auth/confirm?next=…`: with `{{ .RedirectTo }}`, their templates add the token with `&`, not `?`. Supabase matches the query too, so staging previews may need a wider Redirect URL.

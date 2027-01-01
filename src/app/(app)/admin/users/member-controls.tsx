@@ -74,7 +74,7 @@ export function InviteForm() {
         )}
       </div>
       {!EMAIL_LINKS_ENABLED && (
-        <p className="text-xs text-olive/70">Send the link to them yourself (email, text or Teams). Invite emails will come later.</p>
+        <p className="text-xs text-olive/70">Send the link to them yourself (email, text or Teams).</p>
       )}
     </form>
   );
@@ -223,10 +223,16 @@ export function EditMember({ membershipId, name, email, isMe }: { membershipId: 
               <p>{state.ok}</p>
               {state.notice && (
                 <p className="mt-2" data-testid="change-notice">
-                  The app can&apos;t email them yet. Tell them at their old address:{" "}
-                  <a href={state.notice.href} className="break-all font-medium underline">
-                    {`Email ${state.notice.to}`}
-                  </a>
+                  {state.notice.href ? (
+                    <>
+                      {state.notice.failed ? "The notice to their old address couldn't be sent. Tell them yourself: " : "The app hasn't emailed their old address. Tell them yourself: "}
+                      <a href={state.notice.href} className="break-all font-medium underline">
+                        {`Email ${state.notice.to}`}
+                      </a>
+                    </>
+                  ) : (
+                    `We've told them at their old address, ${state.notice.to}.`
+                  )}
                 </p>
               )}
             </Notice>

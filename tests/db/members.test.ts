@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { anonClient, createWorld, destroyWorld, must, ok, signInFresh, type World } from "./fixtures";
 import { totp } from "./totp";
 import { OWN_EMAIL } from "@/lib/auth/member-edit";
-import { BAD_CODE, changeRole, editMember, EMAIL_TAKEN, JUST_SENT, NOT_SENT, OTHER_ORG, sendMemberReset, type Membership } from "@/lib/auth/member-run";
+import { BAD_CODE, changeRole, editMember, EMAIL_TAKEN, JUST_SENT, NOT_SENT, OTHER_ORG, sendChangeNotice, sendMemberReset, type Membership } from "@/lib/auth/member-run";
 import { cameFromLink, readResetFailure } from "@/lib/auth/reset";
 
 let w: World;
@@ -127,5 +127,30 @@ describe("sending a reset", () => {
     const c = anonClient();
     must(await c.auth.setSession({ access_token: h.get("access_token")!, refresh_token: h.get("refresh_token")! }), "session");
     expect(cameFromLink((await c.auth.getClaims()).data!.claims.amr)).toBe(true);
+  });
+});
+
+describe("the notice to an old address", () => {
+  it("is recorded as sent or failed, and not at all where email is off", async () => {
+    const m = await member(w.users.aAnalyst2.id);
+    const tell = (send: Parameters<typeof sendChangeNotice>[3], db = w.users.aAdmin.client) => sendChangeNotice(db, me(), m, send);
+    const events = async () => (await audit(m.id)).filter((r) => String((r as { event?: string }).event).startsWith("email_change_notice"));
+    expect(await tell(null)).toBe("off");
+    expect(await events()).toEqual([]);
+    expect(await tell(async () => null)).toBe("sent");
+    expect(await tell(async () => "daily_quota_exceeded")).toBe("failed");
+    expect(await tell(() => Promise.reject(new Error("down")))).toBe("failed");
+    const by = { by: w.users.aAdmin.id, user_id: m.user_id };
+    expect(await events()).toEqual([
+      { ...by, event: "email_change_notice" },
+      { ...by, event: "email_change_notice" },
+      { ...by, event: "email_change_notice_failed", reason: "daily_quota_exceeded" },
+      { ...by, event: "email_change_notice" },
+      { ...by, event: "email_change_notice_failed", reason: "no_answer" },
+    ]);
+    // One that can't be recorded isn't sent.
+    let sent = false;
+    expect(await tell(async () => ((sent = true), null), await signInFresh(w.users.aAdmin))).toBe("failed");
+    expect(sent).toBe(false);
   });
 });
