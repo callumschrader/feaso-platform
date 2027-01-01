@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { SupportLine } from "@/components/support-line";
 import { AuthShell } from "@/components/ui";
+import { SIGNED_OUT_PATH } from "@/lib/auth/paths";
 import { getCurrentUser } from "@/lib/auth/session";
 import { signOut } from "../auth/actions";
 
@@ -24,7 +25,7 @@ export default function NoAccessPage() {
 
 async function NoAccess() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(SIGNED_OUT_PATH);
   if (user.membership) redirect("/");
   return (
     <div className="space-y-4">

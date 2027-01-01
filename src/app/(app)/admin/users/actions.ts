@@ -17,7 +17,10 @@ import {
   sendInviteEmail,
   unbanAuthUser,
 } from "@/lib/auth/members";
+import { parseTotpCode } from "@/lib/auth/mfa";
 import { getSiteUrl, requireAdmin, type Member } from "@/lib/auth/session";
+import { tellTwoFactor } from "@/lib/auth/two-factor-notice";
+import { resetTwoFactor } from "@/lib/auth/two-factor-run";
 import { sendResetEmail } from "@/lib/auth/reset-email";
 import { emailSender } from "@/lib/email/send";
 import { loadSupportEmail } from "@/lib/feedback/support";
@@ -186,7 +189,7 @@ export async function setRole(_prev: RowState, form: FormData): Promise<RowState
   if (!r.ok) return { error: r.error };
 
   revalidatePath(PAGE);
-  return { ok: role === "admin" ? "Now an Admin. They'll be asked to set up 2FA at their next visit." : "Role saved." };
+  return { ok: role === "admin" ? "Now an Admin. Unless 2FA is already on, they'll be asked to set it up at their next visit." : "Role saved." };
 }
 
 export type EditState = { error?: string; ok?: string; notice?: { to: string; href?: string; failed?: true } } | null;
@@ -228,6 +231,21 @@ export async function sendReset(_prev: RowState, form: FormData): Promise<RowSta
   const r = await sendMemberReset(await createSupabaseServerClient(), createSupabaseAdminClient(), { id: me.id, orgId: me.membership.orgId }, membership, (email) => sendResetEmail(email, site));
   revalidatePath(PAGE);
   return r.ok ? { ok: "Sent" } : { error: r.error };
+}
+
+/** For a lost phone: signs them out everywhere and removes their authenticator. Needs the Admin's own fresh code. */
+export async function resetMemberTwoFactor(_prev: RowState, form: FormData): Promise<RowState> {
+  const me = await requireAdmin();
+  const membership = await loadMembership(me, form.get("membershipId"));
+  if (!membership) return { error: "Member not found." };
+  const code = parseTotpCode(form.get("code"));
+  if (!code) return { error: "Enter the 6-digit code from your own authenticator app." };
+  const r = await resetTwoFactor(await createSupabaseServerClient(), createSupabaseAdminClient(), { id: me.id, orgId: me.membership.orgId }, membership, code);
+  const told = r.ok ? await tellTwoFactor(r.email, "reset") : null;
+  revalidatePath(PAGE);
+  if (!r.ok) return { error: r.error };
+  const notice = { sent: "We've emailed them.", failed: "The email to them couldn't be sent, so tell them yourself.", off: "The app hasn't emailed them, so tell them yourself." }[told!];
+  return { ok: `2FA reset, and they're signed out. ${membership.role === "admin" ? "They'll set it up again at their next sign-in." : "At their next sign-in they can set it up again or leave it off."} ${notice}` };
 }
 
 /** A person's own monthly limit on paid calls, or back to their role's default. */

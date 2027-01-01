@@ -1,6 +1,6 @@
 # Package: optional two-factor (2FA)
 
-Status: **approved by the owner** (1 Jan 2027, branch `package-optional-2fa`). The migration is written and its staging dry run done; it isn't applied anywhere, and the app part isn't built yet. One small migration. No recalculation, backfill or `LIST_VERSION` change.
+Status: **approved by the owner** (1 Jan 2027, branch `package-optional-2fa`). Built the same day. The migration is applied to staging only. One small migration. No recalculation, backfill or `LIST_VERSION` change.
 
 ## 1. The rule
 
@@ -97,8 +97,8 @@ Checked on staging, read only (1 Jan 2027): the function's owner can read authen
 | Signed out elsewhere | See below |
 
 - **A loop to prevent:** when 2FA is turned on or reset, other devices hold a session that has ended but looks valid for up to an hour. Sign-in would bounce them back and forth. A small route clears the dead session first, then shows sign-in.
-- **Speed:** people without 2FA need one extra check with Supabase per page. It runs alongside the membership check, so it should add little. I'll measure it on the preview.
-- **Known limit:** after a reset, an Analyst's or Viewer's session already open on a lost phone can still reach data for up to an hour. "Remove" cuts access at once if that matters.
+- **Speed:** every page asks Supabase about the session once. It runs alongside the membership check, so it should add little. (Changed in the build: the plan had it only for people without a code this session, but one given a code before a reset would have stayed in for up to an hour.)
+- **Known limit:** after a reset, an Analyst's or Viewer's session already open on a lost phone is refused by the app at once, but could still reach data straight through the database's API for up to an hour. "Remove" cuts access at once if that matters.
 
 ## 7. Tests
 

@@ -29,7 +29,7 @@ export async function openResetLink(form: FormData) {
 }
 
 export async function saveResetPassword(_prev: PasswordState, form: FormData): Promise<PasswordState> {
-  // An Admin's 2FA code comes first: requireUser sends them to it.
+  // A 2FA code comes first, if it's on or needed: requireUser sends them to it.
   const user = await requireUser();
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();

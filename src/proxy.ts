@@ -1,16 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublicPath } from "@/lib/auth/paths";
+import { isPublicPath, PATH_HEADER, safeNextPath } from "@/lib/auth/paths";
 import { readPublicSupabaseConfig } from "@/lib/supabase/config";
 
 /**
  * Next 16 Proxy (formerly middleware), Node runtime.
  *  1. Refreshes the Supabase session cookie on every request.
  *  2. Optimistic gate: no valid session → /login?next=… (except public paths).
+ *  3. Tells the page which address was asked for, so sign-in and the 2FA step
+ *     can come back to it. Always overwritten: the browser's own is never used.
  * Authorisation (membership, role, 2FA) happens in src/lib/auth/session.ts
  * and in RLS, never only here.
  */
 export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  request.headers.set(PATH_HEADER, `${pathname}${search}`);
+
   const config = readPublicSupabaseConfig();
   if (!config.ok) return NextResponse.next({ request });
 
@@ -33,7 +38,6 @@ export async function proxy(request: NextRequest) {
   // Verifies the JWT and refreshes it when needed (writes cookies via setAll).
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
-  const { pathname, search } = request.nextUrl;
 
   if (!signedIn && !isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
@@ -44,9 +48,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (signedIn && pathname === "/login") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
+    const url = new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.nextUrl);
     return withCookies(NextResponse.redirect(url), response);
   }
 

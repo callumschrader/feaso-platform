@@ -42,7 +42,7 @@ It replaces the current single-page tool (`/docs/reference/duplex-feasibility.ht
 | Viewer | Read the sites shared with them, and published reports, only |
 
 - Invite-only. No public sign-up.
-- Login by email and password, plus magic link. Two-factor authentication required for Admins.
+- Login by email and password, plus magic link. Two-factor authentication required for Admins, optional for Analysts and Viewers.
 - At launch: 1 organisation (owner Callum), 4 users.
 
 ## 4. Functional requirements

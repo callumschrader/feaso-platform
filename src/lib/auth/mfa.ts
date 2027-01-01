@@ -1,18 +1,24 @@
 /**
- * Two-factor rule: Admins must pass TOTP (session aal2). Pure, unit-tested.
- * The database enforces the same rule (migration …_admin_requires_mfa).
+ * Two-factor rule: Admins must have it; for Analysts and Viewers it's their
+ * choice. Anyone with it on gives a code at each new sign-in (session aal2).
+ * Pure, unit-tested. The database enforces the same rule
+ * (private.org_role, migration …_optional_two_factor).
  */
 export type Role = "admin" | "analyst" | "viewer";
-export type MfaStep = "none" | "enroll" | "challenge";
+/** `offer`: an Admin reset theirs. They set it up again, or leave it off. */
+export type MfaStep = "none" | "enroll" | "challenge" | "offer";
 
 export function mfaStep(input: {
   role: Role | null;
   aal: string | null | undefined;
   hasVerifiedFactor: boolean;
+  wasReset?: boolean;
 }): MfaStep {
-  if (input.role !== "admin") return "none";
-  if (input.aal === "aal2") return "none";
-  return input.hasVerifiedFactor ? "challenge" : "enroll";
+  if (!input.role) return "none";
+  if (input.hasVerifiedFactor) return input.aal === "aal2" ? "none" : "challenge";
+  // Whatever the session says: an Admin whose authenticator was removed has no database access.
+  if (input.role === "admin") return "enroll";
+  return input.wasReset ? "offer" : "none";
 }
 
 /** Accepts "123456" or "123 456"; returns the 6 digits or null. */

@@ -10,7 +10,11 @@
  */
 import { createServerClient } from "@supabase/ssr";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
+import { createWorld, destroyWorld, enrollAndVerifyTotp, must, ok, signInFresh, type TestUser, type World } from "./fixtures";
+import type { Membership } from "@/lib/auth/member-run";
+import { PATH_HEADER } from "@/lib/auth/paths";
+import { PROMPT_FLAG } from "@/lib/auth/two-factor";
+import { clearReset, resetTwoFactor } from "@/lib/auth/two-factor-run";
 import { addNearMissSale, adoptPathway, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
 import { versionToken } from "@/lib/sites/edit";
 import { loadSiteBundle } from "@/lib/sites/load";
@@ -46,7 +50,9 @@ const full = (id: string, tab = "site") => `/sites/${id}/full/${tab}`;
  * sign-ins per IP, and the sessions last an hour.
  */
 const cookieCache = new Map<string, Promise<string>>();
-function cookieFor(user: TestUser, opts: { mfa?: boolean } = {}) {
+async function cookieFor(user: TestUser, opts: { mfa?: boolean } = {}): Promise<string> {
+  // Giving a code ends the person's sessions that haven't, so theirs comes after it.
+  if (user.totpSecret && !opts.mfa) await cookieFor(user, { mfa: true });
   const key = `${user.email}|${opts.mfa ? "aal2" : "aal1"}`;
   if (!cookieCache.has(key)) cookieCache.set(key, signInCookie(user, opts));
   return cookieCache.get(key)!;
@@ -69,9 +75,9 @@ async function signInCookie(user: TestUser, opts: { mfa?: boolean }) {
   return [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
 }
 
-async function get(path: string, cookie?: string) {
-  const res = await fetch(`${BASE}${path}`, { headers: cookie ? { cookie } : {}, redirect: "manual" });
-  return { status: res.status, location: res.headers.get("location"), body: await res.text() };
+async function get(path: string, cookie?: string, headers: Record<string, string> = {}) {
+  const res = await fetch(`${BASE}${path}`, { headers: { ...headers, ...(cookie && { cookie }) }, redirect: "manual" });
+  return { status: res.status, location: res.headers.get("location"), cleared: res.headers.getSetCookie(), refresh: res.headers.get("refresh"), body: await res.text() };
 }
 
 describe.skipIf(!BASE)("pages as each kind of user", () => {
@@ -1510,6 +1516,93 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
     const signedIn = (await get("/auth/reset?ready=1", await cookieFor(w.users.aViewer))).body;
     expect(signedIn).toContain("/auth/set-password");
     expect(signedIn).not.toContain("Any other device");
+  });
+
+  describe("Optional 2FA", () => {
+    let u: TestUser;
+    const mfaFor = (next: string) => `/auth/mfa?next=${encodeURIComponent(next)}`;
+
+    // Someone of their own: turning 2FA on ends their other sessions, and the others' cookies are shared.
+    beforeAll(async () => {
+      const email = `${w.runId}-optional@example.com`;
+      const password = `${w.runId}-Passw0rd`;
+      const made = must(await w.admin.auth.admin.createUser({ email, password, email_confirm: true }), "user").user!;
+      ok(await w.admin.from("memberships").insert({ org_id: w.orgA, user_id: made.id, role: "analyst", display_name: "Optional" }), "member");
+      u = { id: made.id, email, password, client: w.admin };
+    });
+    afterAll(async () => void (await w.admin.auth.admin.deleteUser(u.id)));
+
+    it("Account settings for each role: the header link, the status and the right button", async () => {
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      for (const c of [await signInCookie(u, {}), await cookieFor(w.users.aViewer)]) {
+        const body = (await get("/account", c)).body;
+        expect(body.match(/href="\/account"/g)).toHaveLength(2); // the bar, and the phone's Account menu
+        expect(body).toContain('href="/auth/set-password"');
+        expect(body).toContain('data-testid="two-factor-status" data-on="false"');
+        expect(body).toContain("Turn on two-factor authentication");
+        expect((await get("/", c)).body).toContain('data-testid="two-factor-banner"');
+      }
+      const mine = (await get("/account", admin)).body;
+      expect(mine).toContain("Required for Admins.");
+      expect(mine).not.toMatch(/Turn (on|off) two-factor authentication/);
+      expect((await get("/", admin)).body).not.toContain('data-testid="two-factor-banner"');
+    });
+
+    it("off, on, reset: the banner, the code at sign-in, back to the page asked for, and no loop for a session that ended", async () => {
+      const before = await signInCookie(u, {});
+      ok(await (await signInFresh(u)).auth.updateUser({ data: { [PROMPT_FLAG]: "dismissed" } }), "not now");
+      expect((await get("/", before)).body).not.toContain('data-testid="two-factor-banner"');
+
+      u.totpSecret = await enrollAndVerifyTotp(await signInFresh(u), "optional");
+      // The other browser: its session has ended, though its token looks valid.
+      const dead = await get("/precedents", before);
+      expect(dead.body).toContain("/auth/signed-out?next=%2Fprecedents");
+      const out = await get("/auth/signed-out?next=%2Fprecedents", before);
+      // A real page load, never a redirect the app's router could follow with the old screens still there.
+      expect([out.status, out.refresh]).toEqual([200, "0;url=/login?next=%2Fprecedents"]);
+      expect(out.cleared.some((c) => /^sb-.+-auth-token[^=]*=;/.test(c))).toBe(true);
+
+      const coded = await signInCookie(u, { mfa: true });
+      const pending = await signInCookie(u, {});
+      for (const [path, headers] of [["/precedents?street=ab&n=1", {}], ["/account", { [PATH_HEADER]: "/admin/users" }]] as const) {
+        const page = await get(path, pending, headers);
+        expect(page.body, path).toContain(mfaFor(path));
+        expect(page.body).not.toContain(mfaFor("/admin/users"));
+      }
+      // Moving between pages in the app asks for the same page with a marker on the end, which isn't kept.
+      const moved = await get("/precedents?_rsc=abc12", pending, { rsc: "1" });
+      expect(`${moved.location ?? ""}${moved.body}`).not.toContain("_rsc%3D");
+      expect((await get(mfaFor("/precedents"), pending)).body).toContain("Enter the current code");
+      expect((await get("/auth/set-password", pending)).body).toContain(mfaFor("/auth/set-password"));
+      const on = (await get("/account", coded)).body;
+      expect(on).toContain('data-on="true"');
+      expect(on).toContain("Turn off two-factor authentication");
+      // A session that's fine is left alone.
+      const fine = await get("/auth/signed-out?next=%2Fprecedents", coded);
+      expect(fine.refresh).toBe("0;url=/precedents");
+      expect((await get("/auth/signed-out?next=https%3A%2F%2Fevil.example")).refresh).toBe("0;url=/login");
+      expect(fine.cleared.some((c) => /auth-token[^=]*=;/.test(c))).toBe(false);
+
+      const admin = await cookieFor(w.users.aAdmin, { mfa: true });
+      const users = (await get("/admin/users", admin)).body;
+      expect(users.match(/data-testid="two-factor-status"/g)).toHaveLength(5);
+      expect(users).toContain("2FA off (optional)");
+      expect(users.match(/data-testid="reset-2fa"/g)).toHaveLength(1); // theirs; never the Admin's own
+      expect((await get("/admin/users", coded)).body).not.toContain("reset-2fa");
+
+      const m = must(await w.admin.from("memberships").select("id, user_id, role, display_name").eq("user_id", u.id).single(), "member") as Membership;
+      expect(await resetTwoFactor(w.users.aAdmin.client, w.admin, { id: w.users.aAdmin.id, orgId: w.orgA }, m, totp(w.users.aAdmin.totpSecret!))).toMatchObject({ ok: true });
+      // At once, even where a code was given.
+      expect((await get("/", coded)).body).toContain("/auth/signed-out");
+      expect((await get("/admin/users", admin)).body).toContain("2FA reset, not set up again yet");
+      const back = await signInCookie(u, {});
+      expect((await get("/precedents", back)).body).toContain(mfaFor("/precedents"));
+      const offer = (await get(mfaFor("/precedents"), back)).body;
+      expect(offer).toContain("Leave it off");
+      expect(offer).toContain("An Admin reset your two-factor authentication");
+      expect(await clearReset(w.admin, u.id)).toBe(true);
+      expect((await get("/precedents", back)).body).not.toContain("/auth/mfa");
+    });
   });
 
   it("signed-in user visiting /login is sent home", async () => {

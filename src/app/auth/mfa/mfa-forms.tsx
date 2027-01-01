@@ -3,9 +3,9 @@
 import { useActionState, useState, useTransition } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice, buttonClass } from "@/components/ui";
-import { startEnrollment, verifyCode, verifyEnrollment, type Enrollment } from "./actions";
+import { leaveOff, startEnrollment, verifyCode, verifyEnrollment, type Enrollment } from "./actions";
 
-function CodeField() {
+export function CodeField() {
   return (
     <Field
       id="code"
@@ -21,7 +21,14 @@ function CodeField() {
   );
 }
 
-export function EnrollForm({ next }: { next: string }) {
+const WHY = {
+  admin: "Admins need two-factor authentication.",
+  reset: "An Admin reset your two-factor authentication. Set it up again to keep your account protected.",
+  account: "",
+};
+
+/** `account`: chosen on Account settings. `reset`: after an Admin's reset, where it may be left off. */
+export function EnrollForm({ next, reason }: { next: string; reason: keyof typeof WHY }) {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [starting, startTransition] = useTransition();
   const [state, action] = useActionState(verifyEnrollment, null);
@@ -30,9 +37,10 @@ export function EnrollForm({ next }: { next: string }) {
     return (
       <div className="space-y-4">
         <p>
-          Admins need two-factor authentication. You&apos;ll need an authenticator app on your phone, such as Google
-          Authenticator, Microsoft Authenticator or 1Password.
+          {WHY[reason]} You&apos;ll need an authenticator app on your phone, such as Google Authenticator, Microsoft
+          Authenticator or 1Password.
         </p>
+        {reason === "account" && <p>Turning it on signs you out on your other devices.</p>}
         {enrollment && "error" in enrollment && <Notice tone="error">{enrollment.error}</Notice>}
         <button
           type="button"
@@ -40,8 +48,9 @@ export function EnrollForm({ next }: { next: string }) {
           disabled={starting}
           onClick={() => startTransition(async () => setEnrollment(await startEnrollment()))}
         >
-          {starting ? "Preparing…" : "Set up authenticator"}
+          {starting ? "Preparing…" : reason === "account" ? "Turn on two-factor authentication" : "Set up authenticator"}
         </button>
+        {reason === "reset" && <LeaveOffForm next={next} />}
       </div>
     );
   }
@@ -76,6 +85,20 @@ export function EnrollForm({ next }: { next: string }) {
       <SubmitButton className="w-full" pendingLabel="Checking…">
         Verify and continue
       </SubmitButton>
+    </form>
+  );
+}
+
+function LeaveOffForm({ next }: { next: string }) {
+  const [state, action] = useActionState(leaveOff, null);
+  return (
+    <form action={action} className="space-y-2">
+      <input type="hidden" name="next" value={next} />
+      <SubmitButton variant="secondary" className="w-full" pendingLabel="Saving…">
+        Leave it off
+      </SubmitButton>
+      <p className="text-sm text-olive/70">You can turn it on later in Account settings.</p>
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
     </form>
   );
 }

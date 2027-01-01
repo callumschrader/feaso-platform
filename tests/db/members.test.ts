@@ -1,10 +1,12 @@
 /** Admin → Users: editing a member and sending a reset, against staging. No email is sent: the sender is passed in. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { anonClient, createWorld, destroyWorld, must, ok, signInFresh, type World } from "./fixtures";
+import { anonClient, createWorld, destroyWorld, enrollAndVerifyTotp, must, ok, signInFresh, type World } from "./fixtures";
 import { totp } from "./totp";
 import { OWN_EMAIL } from "@/lib/auth/member-edit";
 import { BAD_CODE, changeRole, editMember, EMAIL_TAKEN, JUST_SENT, NOT_SENT, OTHER_ORG, sendChangeNotice, sendMemberReset, type Membership } from "@/lib/auth/member-run";
 import { cameFromLink, readResetFailure } from "@/lib/auth/reset";
+import { twoFactorOn, twoFactorStatus, wasReset } from "@/lib/auth/two-factor";
+import { ADMIN_KEEPS, NOT_ON, OWN_RESET, RESET_NOT_ON, RESET_OTHER_ORG, resetTwoFactor, turnedOn, turnOff } from "@/lib/auth/two-factor-run";
 
 let w: World;
 const me = () => ({ id: w.users.aAdmin.id, orgId: w.orgA });
@@ -152,5 +154,63 @@ describe("the notice to an old address", () => {
     let sent = false;
     expect(await tell(async () => ((sent = true), null), await signInFresh(w.users.aAdmin))).toBe("failed");
     expect(sent).toBe(false);
+  });
+});
+
+describe("two-factor: on, off and reset", () => {
+  const self = async (id: string) => ({ ...me(), id, membershipId: (await member(id)).id, role: (await member(id)).role as "admin" | "analyst" | "viewer" });
+  const events = async (id: string) => (await audit((await member(id)).id)).filter((r) => String((r as { event?: string }).event).startsWith("two_factor"));
+
+  it("your own: on and off are recorded; a wrong code leaves it on; an Admin can't turn it off", async () => {
+    const u = w.users.aAnalyst2;
+    const c = await signInFresh(u);
+    expect(await turnOff(c, w.admin, await self(u.id), "000000")).toBe(NOT_ON);
+    const secret = await enrollAndVerifyTotp(c, "own");
+    await turnedOn(c, w.admin, await self(u.id));
+    expect(twoFactorOn(await user(u.id))).toBe(true);
+    expect(await turnOff(c, w.admin, await self(u.id), "000000")).toBe(BAD_CODE);
+    expect(twoFactorOn(await user(u.id))).toBe(true);
+    expect(await turnOff(c, w.admin, await self(u.id), totp(secret))).toBeNull();
+    expect(twoFactorOn(await user(u.id))).toBe(false);
+    must(await c.auth.getUser(), "still signed in");
+    const by = { by: u.id, user_id: u.id };
+    expect(await events(u.id)).toEqual([{ ...by, event: "two_factor_on" }, { ...by, event: "two_factor_off" }]);
+
+    expect(await turnOff(w.users.aAdmin.client, w.admin, await self(w.users.aAdmin.id), code())).toBe(ADMIN_KEEPS);
+    expect(twoFactorOn(await user(w.users.aAdmin.id))).toBe(true);
+  });
+
+  it("a reset signs them out, removes it and is recorded; every refusal changes nothing", async () => {
+    const u = w.users.aViewer;
+    const reset = async (id: string, c: string, db = w.users.aAdmin.client) => resetTwoFactor(db, w.admin, me(), await member(id), c);
+    expect(await reset(u.id, code())).toEqual({ ok: false, error: RESET_NOT_ON });
+    const phone = await signInFresh(u);
+    await enrollAndVerifyTotp(phone, "phone");
+
+    expect(await reset(u.id, "000000")).toEqual({ ok: false, error: BAD_CODE });
+    expect(await reset(w.users.aAdmin.id, code())).toEqual({ ok: false, error: OWN_RESET });
+    // Someone with no authenticator, and an Admin's session without the code, get nowhere.
+    expect((await reset(u.id, code(), w.users.aAnalyst2.client)).ok).toBe(false);
+    ok(await w.admin.from("memberships").insert({ org_id: w.orgB, user_id: u.id, role: "viewer" }), "second org");
+    expect(await reset(u.id, code())).toEqual({ ok: false, error: RESET_OTHER_ORG });
+    ok(await w.admin.from("memberships").delete().eq("org_id", w.orgB).eq("user_id", u.id), "leave it");
+    expect(twoFactorOn(await user(u.id))).toBe(true);
+    must(await phone.auth.getUser(), "still signed in");
+    expect(await events(u.id)).toEqual([]);
+
+    expect(await reset(u.id, code())).toEqual({ ok: true, email: u.email });
+    const after = await user(u.id);
+    expect(after.factors ?? []).toEqual([]);
+    expect(wasReset(after)).toBe(true);
+    expect(twoFactorStatus("viewer", after)).toBe("2FA reset, not set up again yet");
+    expect((await phone.auth.getUser()).error?.name).toBe("AuthSessionMissingError");
+    expect((await phone.auth.refreshSession()).error).not.toBeNull();
+    expect(await events(u.id)).toEqual([{ by: w.users.aAdmin.id, user_id: u.id, event: "two_factor_reset" }]);
+
+    // The password alone signs them in; setting it up again takes the mark off.
+    const again = await signInFresh(u);
+    await enrollAndVerifyTotp(again, "new-phone");
+    await turnedOn(again, w.admin, await self(u.id));
+    expect(wasReset(await user(u.id))).toBe(false);
   });
 });

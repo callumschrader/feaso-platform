@@ -379,8 +379,10 @@ Migrations: `supabase/migrations/2026120110*.sql`. Approved additions beyond the
 - **Seed:** "JAC Projects" has the fixed id `a1ac0000-0000-4000-8000-000000000001`.
 
 ## Authentication rules (Phase 3b)
-- **Admins need 2FA for database access** (migration `…_admin_requires_mfa.sql`). `private.org_role()` returns null for an Admin whose JWT `aal` isn't `aal2`, so every policy denies them until they've entered a TOTP code. Analysts and Viewers are unaffected. The secret key bypasses RLS as before.
-- **Everyone can read their own membership row** (`memberships_select` also allows `user_id = auth.uid()`). This lets the app tell an Admin who hasn't done 2FA that they need to.
+- **2FA in the database** (migration `20270101094120_optional_two_factor`, replacing `…_admin_requires_mfa.sql`; staging only so far, 1 Jan 2027). `private.org_role()` returns null, so every policy denies, for anyone with a verified authenticator whose JWT `aal` isn't `aal2`, and for an Admin with no authenticator in any session. Analysts and Viewers without one are unaffected. The secret key bypasses RLS as before.
+- **`public.end_sessions(p_user)`** (same migration): signs one person out everywhere, for "Reset 2FA". Secret key only. Returns how many sessions ended.
+- **Kept on the sign-in account, not in a table:** `app_metadata.two_factor_reset` (an Admin reset theirs and they haven't answered yet; only the secret key writes it) and `user_metadata.two_factor_prompt` (`dismissed`: "Not now" on the banner).
+- **Everyone can read their own membership row** (`memberships_select` also allows `user_id = auth.uid()`). This lets the app ask for 2FA before anything else can be read.
 - **Removing a user** deletes their membership (instant loss of data access through RLS) and bans their sign-in in Supabase Auth. `created_by` on their sites is kept. Re-inviting the same email lifts the ban.
 - **Emails and sign-in status** are read from Supabase Auth with the secret key, on the server, after an Admin check. There's no email column in `memberships`.
 

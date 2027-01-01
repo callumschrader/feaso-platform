@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SupportLine } from "@/components/support-line";
 import { AuthShell, buttonClass } from "@/components/ui";
+import { withNext } from "@/lib/auth/paths";
 import { requireUser } from "@/lib/auth/session";
 import { FeedbackControl } from "../../(app)/feedback/feedback-control";
 import { PasswordForm } from "./password-form";
@@ -21,6 +23,8 @@ export default function SetPasswordPage() {
 
 async function SetPassword() {
   const user = await requireUser({ allowMfaPending: true });
+  // Supabase refuses a new password until the code is given.
+  if (user.mfa === "challenge") redirect(withNext("/auth/mfa", "/auth/set-password"));
   return (
     <div className="space-y-4">
       <p className="text-olive/80">
@@ -31,7 +35,7 @@ async function SetPassword() {
       <Link href="/" className={`${buttonClass.quiet} -ml-3`}>
         Back
       </Link>
-      {/* The database gives an Admin nothing before 2FA, so they get the contact line instead. */}
+      {/* The database gives nothing while 2FA is pending, so the contact line shows instead. */}
       {user.mfa === "none" ? <FeedbackControl className={buttonClass.quiet} /> : <SupportLine />}
     </div>
   );

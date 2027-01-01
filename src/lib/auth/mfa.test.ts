@@ -2,10 +2,24 @@ import { describe, expect, it } from "vitest";
 import { mfaStep, parseTotpCode, qrDataUrl } from "./mfa";
 
 describe("mfaStep", () => {
-  it("never asks Analysts, Viewers or non-members", () => {
-    for (const role of ["analyst", "viewer", null] as const) {
+  it("Analysts and Viewers: nothing while it's off, a code once it's on, an offer after a reset", () => {
+    for (const role of ["analyst", "viewer"] as const) {
       expect(mfaStep({ role, aal: "aal1", hasVerifiedFactor: false })).toBe("none");
+      expect(mfaStep({ role, aal: "aal1", hasVerifiedFactor: true })).toBe("challenge");
+      expect(mfaStep({ role, aal: undefined, hasVerifiedFactor: true, wasReset: true })).toBe("challenge");
+      expect(mfaStep({ role, aal: "aal2", hasVerifiedFactor: true })).toBe("none");
+      expect(mfaStep({ role, aal: "aal1", hasVerifiedFactor: false, wasReset: true })).toBe("offer");
+      expect(mfaStep({ role, aal: "aal2", hasVerifiedFactor: false })).toBe("none");
     }
+  });
+
+  it("never asks someone who isn't a member", () => {
+    expect(mfaStep({ role: null, aal: "aal1", hasVerifiedFactor: true, wasReset: true })).toBe("none");
+  });
+
+  it("an Admin whose authenticator was removed sets it up again, whatever the session says", () => {
+    expect(mfaStep({ role: "admin", aal: "aal2", hasVerifiedFactor: false })).toBe("enroll");
+    expect(mfaStep({ role: "admin", aal: "aal1", hasVerifiedFactor: false, wasReset: true })).toBe("enroll");
   });
 
   it("asks an Admin without a factor to enrol", () => {

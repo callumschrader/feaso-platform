@@ -42,12 +42,12 @@ async function HeaderNav() {
         {user.membership.role === "admin" && <NavLink href="/admin/users">Admin</NavLink>}
         <FeedbackControl className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 font-medium hover:bg-cream/10" compact />
       </nav>
-      {/* Wide screens: name, Password and Sign out in the bar. Phones: an Account menu (opens without JavaScript; closes on outside tap and Escape). */}
+      {/* Wide screens: name, Account settings and Sign out in the bar. Phones: an Account menu (opens without JavaScript; closes on outside tap and Escape). */}
       <div className="hidden items-center gap-1 text-sm sm:flex">
         <span className="text-cream/80">
           {name} · <span className="capitalize">{user.membership.role}</span>
         </span>
-        <NavLink href="/auth/set-password">Password</NavLink>
+        <NavLink href="/account">Account settings</NavLink>
         <SignOut />
       </div>
       <Menu className="relative sm:hidden" summaryClassName="inline-flex min-h-11 items-center rounded-md px-3 font-medium hover:bg-cream/10" label="Account" testId="account-menu">
@@ -55,8 +55,8 @@ async function HeaderNav() {
           <p className="text-sm break-words text-olive/80">
             {name} · <span className="capitalize">{user.membership.role}</span>
           </p>
-          <Link href="/auth/set-password" className="flex min-h-11 items-center rounded-md px-2 font-medium hover:bg-olive/5">
-            Password
+          <Link href="/account" className="flex min-h-11 items-center rounded-md px-2 font-medium hover:bg-olive/5">
+            Account settings
           </Link>
           <form action={signOut}>
             <SubmitButton variant="quiet" pendingLabel="Signing out…">

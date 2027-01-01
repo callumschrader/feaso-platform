@@ -23,8 +23,8 @@ describe("what is captured", () => {
   });
   it("the step in words", () => {
     const s = `/sites/${ID}`;
-    expect(["/", "/sites/new", s, `${s}/quick`, `${s}/full/costs#x`, `${s}/prior`, `${s}/prior/${ID}`, `${s}/research`, "/admin/spend", "/precedents", "/auth/set-password"].map(stepOf)).toEqual([
-      "Sites list", "New site", "Overview", "Quick screen", "Costs", "Prior to offer", "Document review", "Research", "Admin: Spend", "Precedents", "Password",
+    expect(["/", "/sites/new", s, `${s}/quick`, `${s}/full/costs#x`, `${s}/prior`, `${s}/prior/${ID}`, `${s}/research`, "/admin/spend", "/precedents", "/auth/set-password", "/account"].map(stepOf)).toEqual([
+      "Sites list", "New site", "Overview", "Quick screen", "Costs", "Prior to offer", "Document review", "Research", "Admin: Spend", "Precedents", "Password", "Account settings",
     ]);
   });
   it("the browser's name and system only", () => {
