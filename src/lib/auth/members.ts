@@ -30,10 +30,6 @@ export function hasSignedIn(user: User): boolean {
   return Boolean(user.last_sign_in_at);
 }
 
-export function hasVerifiedTotp(user: User): boolean {
-  return (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
-}
-
 /** Creates the auth user and returns a copyable invite link. No email is sent. */
 export async function createInviteLink(email: string, siteUrl: string) {
   const { data, error } = await createSupabaseAdminClient().auth.admin.generateLink({

@@ -25,7 +25,7 @@ export async function signInWithPassword(_prev: FormState, form: FormData): Prom
     return { error: "Email or password is incorrect." };
   }
 
-  // Admins are sent on to /auth/mfa by requireUser() on the next page.
+  // Anyone with 2FA on, and every Admin, is sent on to /auth/mfa by requireUser() on the next page.
   redirect(safeNextPath(form.get("next") as string | null));
 }
 

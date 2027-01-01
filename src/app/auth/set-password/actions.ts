@@ -2,14 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { checkNewPassword, passwordRefusal } from "@/lib/auth/invite";
-import { safeNextPath } from "@/lib/auth/paths";
+import { safeNextPath, withNext } from "@/lib/auth/paths";
 import { requireUser } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type PasswordState = { error?: string } | null;
 
 export async function setPassword(_prev: PasswordState, form: FormData): Promise<PasswordState> {
-  await requireUser({ allowMfaPending: true });
+  const user = await requireUser({ allowMfaPending: true });
+  if (user.mfa === "challenge") redirect(withNext("/auth/mfa", "/auth/set-password"));
 
   const password = form.get("password");
   const problem = checkNewPassword(password, form.get("confirm"));

@@ -1,5 +1,17 @@
 # Changelog
 
+## Optional two-factor (1 Jan 2027, branch `package-optional-2fa`)
+
+Plan, preview steps and the last-resort recovery in `docs/plans/package-optional-2fa.md`. Migration `20270101094120_optional_two_factor`: staging and production (1 Jan 2027, both with the owner's approval; production types and both functions identical to staging's). No recalculation or backfill.
+- **Analysts and Viewers can turn 2FA on and off** in Account settings (`/account`, which replaces "Password" in the header). Admins still must have it. Once on, each new sign-in asks for a code, and the database gives nothing without it.
+- **A banner on Sites** suggests it until it's on or "Not now" is pressed.
+- **Admin → Users:** everyone's 2FA status, and "Reset 2FA" for a lost phone. It asks for the Admin's own code, signs the person out everywhere, removes their authenticator and is audited.
+- **An email** when 2FA is turned on, turned off or reset (production only).
+- **Signing in from a link** lands on that page after the code, not on Sites.
+- **Signed out elsewhere:** a browser whose session has ended goes to sign-in at its next page. Every page now checks the session with Supabase, which the plan had only for sessions without a code: one given a code before a reset would otherwise have stayed in for up to an hour.
+- New authenticator entries are called "JACulator".
+- **Tests:** 3,166 unit tests, and 505 of 505 on staging in one run.
+
 ## Email delivery (merged and live 1 Jan 2027)
 
 Plan and the owner's set-up steps in `docs/plans/package-email-delivery.md`. No migration, recalculation or backfill. Staging stays on Supabase's built-in email.

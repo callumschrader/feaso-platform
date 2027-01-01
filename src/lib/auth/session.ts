@@ -5,7 +5,9 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mfaStep, type MfaStep, type Role } from "./mfa";
+import { PATH_HEADER, SIGNED_OUT_PATH, withNext } from "./paths";
 import { resolveSiteUrl } from "./site-url";
+import { promptDismissed, sessionEnded, twoFactorOn, wasReset } from "./two-factor";
 
 /**
  * Data Access Layer for authentication. Every protected page, layout and
@@ -22,13 +24,16 @@ export type CurrentUser = {
   email: string | null;
   aal: string | null;
   membership: {
+    id: string;
     orgId: string;
     role: Role;
     displayName: string | null;
   } | null;
   mfa: MfaStep;
+  twoFactor: { on: boolean; promptDismissed: boolean };
 };
 
+/** Null when nobody is signed in, or the session has ended (signed out everywhere, or removed). */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Request time only: Supabase reads the clock (Date.now) when it loads the
   // session, which Cache Components refuses inside any prerender, including
@@ -41,44 +46,49 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (error || !data?.claims?.sub) return null;
   const claims = data.claims;
 
-  // Own membership row is always readable, even for an Admin before 2FA.
-  const { data: rows } = await supabase
-    .from("memberships")
-    .select("org_id, role, display_name")
-    .eq("user_id", claims.sub)
-    .order("created_at")
-    .limit(1);
+  // Supabase is asked about every session, whatever its token says: the token
+  // outlives a 2FA reset by up to an hour, and may predate 2FA being turned on.
+  // Own membership row is always readable, even before 2FA.
+  const [{ data: rows }, auth] = await Promise.all([
+    supabase.from("memberships").select("id, org_id, role, display_name").eq("user_id", claims.sub).order("created_at").limit(1),
+    supabase.auth.getUser().then((r) => (r.error && !sessionEnded(r.error) ? supabase.auth.getUser() : r)),
+  ]);
+  if (auth.error) {
+    if (sessionEnded(auth.error)) return null;
+    // Never read as "2FA is off".
+    throw new Error(`Couldn't check the session: ${auth.error.code ?? auth.error.status ?? "no answer"}`);
+  }
   const row = rows?.[0];
   const membership = row
-    ? { orgId: row.org_id as string, role: row.role as Role, displayName: (row.display_name as string | null) ?? null }
+    ? { id: row.id as string, orgId: row.org_id as string, role: row.role as Role, displayName: (row.display_name as string | null) ?? null }
     : null;
 
-  let hasVerifiedFactor = false;
-  if (membership?.role === "admin" && claims.aal !== "aal2") {
-    const factors = await supabase.auth.mfa.listFactors();
-    hasVerifiedFactor = (factors.data?.totp ?? []).some((f) => f.status === "verified");
-  }
+  const on = twoFactorOn(auth.data.user);
 
   return {
     id: claims.sub,
     email: typeof claims.email === "string" ? claims.email : null,
     aal: typeof claims.aal === "string" ? claims.aal : null,
     membership,
-    mfa: mfaStep({ role: membership?.role ?? null, aal: claims.aal as string | undefined, hasVerifiedFactor }),
+    mfa: mfaStep({ role: membership?.role ?? null, aal: claims.aal as string | undefined, hasVerifiedFactor: on, wasReset: wasReset(auth.data.user) }),
+    twoFactor: { on, promptDismissed: promptDismissed(auth.data.user) },
   };
 });
 
 export type Member = CurrentUser & { membership: NonNullable<CurrentUser["membership"]> };
 
 /**
- * Signed in, a member of an organisation, and (for Admins) past 2FA.
+ * Signed in, a member of an organisation, and past 2FA if it's on or needed.
+ * Anyone sent to sign in or to 2FA comes back to the page they asked for.
  * `allowMfaPending` is only for the 2FA and set-password pages themselves.
  */
 export async function requireUser(opts: { allowMfaPending?: boolean } = {}): Promise<Member> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const asked = (await headers()).get(PATH_HEADER);
+  // Not straight to /login: proxy.ts would send a session that ended but still looks valid back here.
+  if (!user) redirect(withNext(SIGNED_OUT_PATH, asked));
   if (!user.membership) redirect("/no-access");
-  if (user.mfa !== "none" && !opts.allowMfaPending) redirect("/auth/mfa");
+  if (user.mfa !== "none" && !opts.allowMfaPending) redirect(withNext("/auth/mfa", asked));
   return user as Member;
 }
 

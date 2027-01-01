@@ -61,6 +61,7 @@ export function stepOf(page: string): string {
   if (parts[0] === "admin") return `Admin: ${ADMIN_PAGES[parts[1]] ?? "page"}`;
   if (parts[0] === "precedents") return "Precedents";
   if (parts[0] === "feedback") return "My feedback";
+  if (parts[0] === "account") return "Account settings";
   if (parts[0] === "auth") return "Password";
   return "Other page";
 }

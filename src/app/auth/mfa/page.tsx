@@ -32,7 +32,7 @@ async function Mfa({ searchParams }: { searchParams: PageProps<"/auth/mfa">["sea
 
   return (
     <div className="space-y-6">
-      {user.mfa === "enroll" ? <EnrollForm next={next} /> : <ChallengeForm next={next} />}
+      {user.mfa === "challenge" ? <ChallengeForm next={next} /> : <EnrollForm next={next} reason={user.mfa === "offer" ? "reset" : "admin"} />}
       <form action={signOut} className="border-t-2 border-olive/10 pt-4">
         <SubmitButton variant="quiet" className="-ml-3" pendingLabel="Signing out…">
           Sign out

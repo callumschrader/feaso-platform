@@ -1749,6 +1749,7 @@ export type Database = {
     }
     Functions: {
       clear_feedback_screenshot: { Args: { p_id: string }; Returns: undefined }
+      end_sessions: { Args: { p_user: string }; Returns: number }
       finish_feedback_screenshot: {
         Args: { p_id: string; p_size: number }
         Returns: undefined

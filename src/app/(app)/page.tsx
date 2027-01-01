@@ -10,6 +10,7 @@ import { formatUpdated, statusLabel } from "@/lib/sites/labels";
 import { ACTIVE_STAGES, listHref, parseListQuery, sortHref, type ListQuery, type PipelineRow, type SortKey, type StageFilter } from "@/lib/sites/list";
 import { LIST_LIMIT, type Pipeline } from "@/lib/sites/pipeline";
 import { sitesPipeline } from "@/lib/sites/pipeline.server";
+import { TwoFactorBanner } from "./account/two-factor-controls";
 import { ClickRow } from "./click-row";
 
 export const metadata: Metadata = { title: "Sites · JACulator" };
@@ -53,6 +54,7 @@ async function SiteList({ searchParams }: { searchParams: Search }) {
   const { rows, counts, total } = list;
   return (
     <>
+      {role !== "admin" && !user.twoFactor.on && !user.twoFactor.promptDismissed && <TwoFactorBanner />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold">Sites</h1>
         {role !== "viewer" && (

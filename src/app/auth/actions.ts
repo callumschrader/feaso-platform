@@ -2,14 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { defaultNextFor, isLinkType } from "@/lib/auth/links";
-import { safeNextPath } from "@/lib/auth/paths";
+import { safeNextPath, SIGNED_OUT_PATH } from "@/lib/auth/paths";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Signs out this browser only (other devices keep their sessions). */
 export async function signOut() {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut({ scope: "local" });
-  redirect("/login");
+  // By way of a full page load, so none of this session's screens are left behind.
+  redirect(SIGNED_OUT_PATH);
 }
 
 /**

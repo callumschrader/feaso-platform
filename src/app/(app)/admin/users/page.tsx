@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Badge, SupabaseStatus } from "@/components/supabase-status";
-import { getAuthUser, hasSignedIn, hasVerifiedTotp } from "@/lib/auth/members";
+import { getAuthUser, hasSignedIn } from "@/lib/auth/members";
 import { readResetFailure } from "@/lib/auth/reset";
+import type { Role } from "@/lib/auth/mfa";
 import { requireAdmin } from "@/lib/auth/session";
+import { twoFactorOn, twoFactorStatus } from "@/lib/auth/two-factor";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminNav } from "../admin-nav";
 import { limitFor, loadUserLimits } from "@/lib/spend/limits";
-import { EditMember, InviteForm, LimitForm, NewLinkForm, RemoveForm, RoleForm, SendResetForm } from "./member-controls";
+import { EditMember, InviteForm, LimitForm, NewLinkForm, RemoveForm, ResetTwoFactor, RoleForm, SendResetForm } from "./member-controls";
 
 export const metadata: Metadata = { title: "Users · Admin · JACulator" };
 
@@ -82,7 +84,7 @@ async function Members() {
                     {invited
                       ? "Invited, not signed in yet"
                       : `Last signed in ${dateFmt.format(new Date(m.auth!.last_sign_in_at!))}`}
-                    {m.role === "admin" && m.auth && (hasVerifiedTotp(m.auth) ? " · 2FA on" : " · 2FA not set up yet")}
+                    {m.auth && <span data-testid="two-factor-status">{` · ${twoFactorStatus(m.role as Role, m.auth)}`}</span>}
                   </p>
                   {(() => {
                     const failed = readResetFailure(m.auth?.app_metadata);
@@ -97,6 +99,7 @@ async function Members() {
                     <div className="mt-2 flex flex-wrap items-start gap-2">
                       <EditMember membershipId={m.id as string} name={m.display_name as string | null} email={m.auth.email} isMe={isMe} />
                       {!invited && <SendResetForm membershipId={m.id as string} label={label} email={m.auth.email} />}
+                      {!isMe && <ResetTwoFactor membershipId={m.id as string} label={label} on={twoFactorOn(m.auth)} />}
                     </div>
                   )}
                 </div>

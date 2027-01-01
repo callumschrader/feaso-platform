@@ -60,7 +60,7 @@ async function Reset({ searchParams }: { searchParams: PageProps<"/auth/reset">[
   }
   if (!signedIn) return <Expired />;
   const user = await requireUser({ allowMfaPending: true });
-  // An Admin's authenticator code comes before the new password, not after.
+  // The authenticator code, if 2FA is on or needed, comes before the new password, not after.
   if (user.mfa !== "none") redirect(`/auth/mfa?next=${encodeURIComponent(RESET_READY)}`);
   const { data } = await (await createSupabaseServerClient()).auth.getClaims();
   if (!cameFromLink(data?.claims?.amr)) redirect("/auth/set-password");

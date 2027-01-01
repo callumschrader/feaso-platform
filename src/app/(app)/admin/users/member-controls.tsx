@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Field, Notice, buttonClass, inputClass } from "@/components/ui";
 import { EMAIL_LINKS_ENABLED } from "@/lib/auth/features";
 import type { LimitChoice } from "@/lib/spend/limits";
-import { inviteMember, newLink, removeMember, saveMember, sendReset, setLimit, setRole, type EditState } from "./actions";
+import { inviteMember, newLink, removeMember, resetMemberTwoFactor, saveMember, sendReset, setLimit, setRole, type EditState } from "./actions";
 
 const ROLE_HELP = {
   admin: "Admin: everything, plus users and settings. Needs 2FA.",
@@ -263,6 +263,63 @@ export function SendResetForm({ membershipId, label, email }: { membershipId: st
       {state?.error && <p role="alert" className="mt-1 text-sm">⚠ {state.error}</p>}
       {state?.ok && <p role="status" className="mt-1 text-sm">{state.ok}</p>}
     </form>
+  );
+}
+
+/** Stays mounted once it's done, so the answer still shows when 2FA is no longer on. */
+export function ResetTwoFactor({ membershipId, label, on }: { membershipId: string; label: string; on: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [state, setState] = useState<Awaited<ReturnType<typeof resetMemberTwoFactor>>>(null);
+  const [pending, start] = useTransition();
+  if (!on && !state) return null;
+  return (
+    <>
+      {on && (
+        <button
+          type="button"
+          className={buttonClass.secondary}
+          data-testid="reset-2fa"
+          onClick={() => {
+            setState(null);
+            dialog.current?.showModal();
+          }}
+        >
+          Reset 2FA
+        </button>
+      )}
+      <dialog ref={dialog} aria-label={`Reset 2FA for ${label}`} className="m-auto max-h-[92vh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-cream p-5 text-olive backdrop:bg-olive/50" data-testid="reset-2fa-dialog">
+        <form
+          className="space-y-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            start(async () => setState(await resetMemberTwoFactor(null, form).catch(() => ({ error: "Couldn't reach the server. Reload to see whether it was reset." }))));
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold">{`Reset 2FA for ${label}?`}</h2>
+            <button type="button" className={buttonClass.quiet} onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
+          {state?.ok ? (
+            <Notice tone="success">{state.ok}</Notice>
+          ) : (
+            <>
+              <p>For a lost or replaced phone. It signs them out everywhere and removes their authenticator. Until they set it up again, their password alone is enough to sign in.</p>
+              <p>First make sure the request is really from them, by phone or in person. If someone else may know their password, send a password reset too.</p>
+              <input type="hidden" name="membershipId" value={membershipId} />
+              <Field id={`reset-2fa-${membershipId}`} name="code" label="Your 2FA code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} hint="The 6 digits from your own authenticator app, not theirs." />
+              {state?.error && <Notice tone="error">{state.error}</Notice>}
+              <button type="submit" className={buttonClass.primary} disabled={pending}>
+                {pending ? "Resetting…" : "Reset 2FA"}
+              </button>
+            </>
+          )}
+        </form>
+      </dialog>
+    </>
   );
 }
 

@@ -17,7 +17,7 @@ export type Admin = { id: string; orgId: string };
 export type Membership = { id: string; user_id: string; role: string; display_name: string | null };
 type Fail = { ok: false; error: string };
 
-const NOT_RECORDED = "Nothing was changed: it couldn't be recorded in the audit log. Try again.";
+export const NOT_RECORDED = "Nothing was changed: it couldn't be recorded in the audit log. Try again.";
 export const BAD_CODE = "That code didn't work. Use the newest code in your app, and check your phone's clock is set automatically.";
 export const EMAIL_TAKEN = "Another account already uses that email.";
 export const OTHER_ORG = "They also belong to another organisation, so their email can't be changed here.";
@@ -47,7 +47,7 @@ export async function checkCode(db: SupabaseClient, code: string): Promise<strin
 }
 
 /** log_event takes no "update": as access links, a "share" on the membership with the event named. */
-async function log(db: SupabaseClient, me: Admin, m: Membership, detail: Record<string, unknown>): Promise<boolean> {
+export async function log(db: SupabaseClient, me: Admin, m: Pick<Membership, "id" | "user_id">, detail: Record<string, unknown>): Promise<boolean> {
   const { error } = await db.rpc("log_event", { p_org_id: me.orgId, p_action: "share", p_entity: "memberships", p_entity_id: m.id, p_detail: { ...detail, user_id: m.user_id } });
   if (error) console.error("member change not recorded:", error.code);
   return !error;
