@@ -128,3 +128,17 @@ export async function sendMemberReset(db: SupabaseClient, secret: SupabaseClient
   await log(db, me, m, { event: "password_reset_email_failed", reason: error.code ?? String(error.status ?? "no answer") });
   return { ok: false, error: NOT_SENT };
 }
+
+/**
+ * Tells the old address its sign-in email changed. The change stands whatever
+ * happens here; anything but "sent" leaves the Admin the ready-to-send email.
+ */
+export async function sendChangeNotice(db: SupabaseClient, me: Admin, m: Membership, send: (() => Promise<string | null>) | null): Promise<"sent" | "failed" | "off"> {
+  if (!send) return "off";
+  if (!(await log(db, me, m, { event: "email_change_notice" }))) return "failed";
+  const problem = await send().catch(() => "no_answer");
+  if (!problem) return "sent";
+  console.error("email change notice not sent:", problem);
+  await log(db, me, m, { event: "email_change_notice_failed", reason: problem });
+  return "failed";
+}

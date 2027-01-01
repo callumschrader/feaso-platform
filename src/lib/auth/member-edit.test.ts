@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeNotice, OWN_EMAIL, planMemberEdit, STALE } from "./member-edit.ts";
+import { changeNotice, noticeText, OWN_EMAIL, planMemberEdit, STALE } from "./member-edit.ts";
 
 const now = { name: "Sam", email: "sam@example.com", isMe: false };
 const form = { name: "Sam", nameWas: "Sam", email: "sam@example.com", emailWas: "sam@example.com", code: "" };
@@ -34,9 +34,13 @@ describe("planMemberEdit", () => {
 });
 
 it("changeNotice: to the old address, naming both, and an odd address can't add to it", () => {
-  const href = changeNotice("a?bcc=x&y@example.com", "new@example.com", "Jo & Co", "help@example.com");
+  const href = changeNotice("a?bcc=x&y@example.com", noticeText("a?bcc=x&y@example.com", "new@example.com", "Jo & Co", "help@example.com"));
   const url = new URL(href);
   expect(decodeURIComponent(url.pathname)).toBe("a?bcc=x&y@example.com");
   expect([...url.searchParams.keys()]).toEqual(["subject", "body"]);
   expect(url.searchParams.get("body")).toContain("Jo & Co changed your JACulator sign-in email from a?bcc=x&y@example.com to new@example.com.");
+});
+
+it("noticeText: an Admin with no name is 'An Admin', and a missing contact is their Admin", () => {
+  for (const by of [null, " "]) expect(noticeText("a@example.com", "b@example.com", by, null).text).toMatch(/^Hi,\r\n\r\nAn Admin changed your[\s\S]*contact your Admin\.\r\n\r\nJACulator is JAC Projects' [^\r\n]+$/);
 });

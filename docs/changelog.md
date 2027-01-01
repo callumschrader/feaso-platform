@@ -1,5 +1,16 @@
 # Changelog
 
+## Email delivery (31 Dec 2026, branch `package-email-delivery`)
+
+Plan and the owner's set-up steps in `docs/plans/package-email-delivery.md`. No migration, recalculation or backfill. Staging stays on Supabase's built-in email.
+- **Invites and sign-in links by email,** switched on with `NEXT_PUBLIC_EMAIL_LINKS`. A sign-in link opens in any browser, as resets do. The form's answer no longer hints whether an account exists: a second request within a minute used to be refused, but only for real accounts.
+- **"Your sign-in email has changed"** goes to the old address by itself, from the server through Resend, and is recorded. If it can't be sent, the Admin gets the ready-to-send email as before. Someone who never signed in isn't emailed: their old address may be a typo.
+- **An Admin with no name** is "An Admin" in that notice, not their email address.
+- **Tests can't email anyone.**
+- **Set up on production** (owner, 1 Jan 2027): ImprovMX forwarding, Resend with its new CNAME records, and Supabase's custom SMTP. The first test was delivered but went to Outlook's Junk, though every sign-in check passed: most likely the new domain. The templates and the notice were reworded, with a footer saying what JACulator is (plan §7). Emails now come from `support@jaculator.au`, so replies arrive.
+- **A test sale dated 1 January 2027,** there to check that future sales are refused, stopped being in the future. It's now 2099. Test data only.
+- **Tests:** 3,146 unit tests. Staging: 497 of 497, in parts. The PC slept during the full run (464 passed), so the two interrupted files were run again on the same build.
+
 ## Custom domain: jaculator.au (31 Dec 2026, branch `package-custom-domain`)
 
 Switch-over list, tests and undo in `docs/plans/package-custom-domain.md`. No migration, recalculation or backfill. The app already took its address from `NEXT_PUBLIC_SITE_URL`, so the move is settings in Vercel and Supabase; staging, previews and localhost are unchanged.

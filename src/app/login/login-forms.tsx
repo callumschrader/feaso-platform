@@ -37,7 +37,7 @@ export function LoginForms() {
         </Link>
       </form>
 
-      {/* Hidden until email delivery is set up (NEXT_PUBLIC_EMAIL_LINKS). */}
+      {/* Hidden where email delivery is off (NEXT_PUBLIC_EMAIL_LINKS). */}
       {EMAIL_LINKS_ENABLED && (
       <details className="group border-t-2 border-olive/10 pt-4">
         <summary className="flex min-h-11 cursor-pointer items-center font-medium text-olive underline-offset-4 hover:underline">

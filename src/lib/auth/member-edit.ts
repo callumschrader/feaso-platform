@@ -29,17 +29,24 @@ export function planMemberEdit(now: MemberNow, form: { name: unknown; nameWas: u
   };
 }
 
-/** A ready-to-send email for the old address: the app can't send one itself until email delivery is set up. */
-export function changeNotice(from: string, to: string, by: string, contact: string): string {
-  const body = [
+/** What the old address is told. `by` is a name, never an Admin's email. */
+export function noticeText(from: string, to: string, by: string | null, contact: string | null): { subject: string; text: string } {
+  const text = [
     "Hi,",
     "",
-    `${by} changed your JACulator sign-in email from ${from} to ${to}. Use the new address next time you sign in.`,
+    `${by?.trim() || "An Admin"} changed your JACulator sign-in email from ${from} to ${to}. Use the new address next time you sign in.`,
     "",
     "Your password and two-factor authentication are the same as before.",
     "",
-    `If you didn't expect this, contact ${contact}.`,
+    `If you didn't expect this, contact ${contact ?? "your Admin"}.`,
+    "",
+    "JACulator is JAC Projects' property feasibility app. We only email you about your account.",
   ].join("\r\n");
+  return { subject: "Your JACulator sign-in email has changed", text };
+}
+
+/** The same, ready to send by hand, for when the app hasn't emailed it. */
+export function changeNotice(from: string, notice: { subject: string; text: string }): string {
   // An address may hold ? or &, which would end it early.
-  return `mailto:${encodeURIComponent(from).replace(/%40/g, "@")}?subject=${encodeURIComponent("Your JACulator sign-in email has changed")}&body=${encodeURIComponent(body)}`;
+  return `mailto:${encodeURIComponent(from).replace(/%40/g, "@")}?subject=${encodeURIComponent(notice.subject)}&body=${encodeURIComponent(notice.text)}`;
 }
