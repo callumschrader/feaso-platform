@@ -12,6 +12,9 @@ import { SiteWorkspace } from "../workspace";
 
 export const metadata: Metadata = { title: "Quick screen · JACulator" };
 
+// Research started from the banner carries on after its server action returns (after()), for up to 5 minutes.
+export const maxDuration = 300;
+
 type Props = { params: Promise<{ id: string }> };
 
 /** The quick screen: the editor for Admins and the site's Analyst owner, read-only for everyone else. */

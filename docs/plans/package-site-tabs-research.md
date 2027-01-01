@@ -1,44 +1,69 @@
 # Package: site page tabs and research
 
-Status: **plan, waiting for the owner's approval** (2 Jan 2027, branch `package-site-tabs-research`). Nothing is built. No migration, recalculation, backfill or `LIST_VERSION` change expected.
+Status: **approved by the owner** (2 Jan 2027, branch `package-site-tabs-research`), with the Continue button (§3) added. Built the same day. No migration, recalculation, backfill or `LIST_VERSION` change.
 
-## 1. How it works today (for the help guide)
+## 1. The Overview and Research tabs (for the help guide)
 
-### Overview tab
+Every site has two tabs under its name: **Overview** and **Research**. The one you're on is filled in. Below them, the **Stage** line (Quick screen › Full feasibility › Prior to offer › Offer made › Acquired) opens the pages where the work is done; on those pages neither tab is filled in.
 
-Read-only. It brings together what's entered on the other pages, and each item links to where it's fixed.
+Opening a site from the Sites list always takes you to Overview.
 
-| Part | What it shows | Who |
+### Overview
+
+*Where this site stands: the verdict, what's still to resolve and what to do next.* Everyone who can see the site gets this tab. You don't enter site details here: each item links to where it's fixed.
+
+- **The number on the tab** is how many items are still to resolve. A tick means none.
+- **Continue** takes you to where the site is up to: its current stage, and the first step there with something open, for example "Continue: Full feasibility → Sales". It isn't shown once a site is Acquired or Not proceeding.
+- **Summary:** the verdict and why, profit, margin on cost, max offer, equity IRR, and the recommended or adopted pathway.
+- **To resolve:** everything still open. Each item opens the exact spot to fix it. If you can edit the site, it also says how many items hold up the next stage.
+- **Top risks** and **Next actions:** the most serious items, and up to three useful things to do next.
+- **Details:** planning, product, sales, costs, finance and research. Click one to open it.
+
+**When it changes:** after anyone saves a change, looks up planning, accepts or rejects a difference, adopts a pathway or applies a document, and when research finishes. If the page has been open a while, refresh it.
+
+**Viewers** see the last saved results, marked "Results out of date" if something has changed since. Their To resolve list can be shorter, because research and some sales are hidden from them.
+
+### Research
+
+*What the planning maps, council rules and web research found, with sources. Accept or reject differences here.* Analysts and Admins only. If a site is shared with you as view only, you can read it but not run anything.
+
+| Part | What it is | When it changes |
 | --- | --- | --- |
-| Summary | Verdict and the reason for it, profit, margin on cost, max offer at the target margin, equity IRR, recommended or adopted pathway | Everyone; only editors can adopt |
-| To resolve | Every open item (differences, unconfirmed values, gaps, flags, possible duplicates), and for editors how many block the next stage | Everyone; a Viewer's list can be shorter, since research and licensed sales are hidden from them |
-| Top risks | The most serious items, high to low | Everyone |
-| Next actions | Up to three buttons to the most useful next steps | Everyone |
-| Details | Folded sections: planning, product, sales, costs, finance, research | Everyone; research details not for Viewers |
+| Planning lookup | What the NSW Planning Portal and land records say, and the council's rules. Free, about 20 seconds | When someone presses "Look up planning again", or research refreshes it |
+| Pathways | Each way to develop the site, tested against the rules | When the site's figures or the council's rules change |
+| Research | Claude searches the web for comparable sales, the listing, and planning controls and constraints. A few minutes, usually about A$3 | Only when someone runs it |
+| Earlier research (imported) | Only on sites brought over from the old tool | Never |
 
-**When it changes:** whenever anyone saves, looks up planning, decides a difference, adopts a pathway, applies a document or a research run finishes. It's worked out when the page opens, so a page left open needs a refresh. A Viewer sees the last saved results, marked "Results out of date" if the inputs have moved since.
+**The label on the tab**
 
-### Research tab
+| Label | Meaning |
+| --- | --- |
+| Not run | No research yet |
+| Running | In progress. You can leave the page and come back |
+| Done | The results are on the tab |
+| Re-run suggested | The results may no longer fit the site. The reason is shown |
 
-Analysts and Admins only. A view-only Analyst can read it but has no buttons.
+### Running research
 
-1. **Planning lookup** (free, about 20 seconds): what the NSW Planning Portal and cadastre say, differences to accept or reject, and the council's rules. Changes only when someone presses "Look up planning again", or when a research run refreshes it. During the Quick screen the lookup is also on the Quick screen page.
-2. **Pathways:** every pathway and approval route tested against the rules. Changes with the site's figures and the council's rules.
-3. **Research** (paid, a few minutes): Claude's web search for the listing, planning controls, constraints and comparable sales, with sources, near misses and what it couldn't confirm. Changes only when someone runs it. It fills empty values as Unconfirmed, never replaces a value, and adds sales that aren't used in the price until confirmed.
-4. **Earlier research (imported):** only on sites brought over from the old tool.
+1. Move the site to **Full feasibility**. A **Run research** banner appears at the top of the site's pages.
+2. Save any changes, then press **Run research**. You're taken to the Research tab, where you can watch its progress.
+3. When it finishes, check what it found. Empty values are filled in as Unconfirmed, differences wait for you to accept or reject, and new sales aren't used in the price until you confirm them. It never replaces a value already on the site.
 
-### Where research can be run today
+Afterwards the banner becomes one small line: "Research run on 2 Jan 2027 · Re-run". **Re-run** takes you to the button on the Research tab, where you can also choose to refresh the planning lookup first.
 
-- **New site:** the "Run research now" tickbox, unticked. It runs after the site is created.
-- **Research tab:** "Run research", then "Run research again", at any stage before the site is archived.
+- **To run it earlier,** open the Research tab during the Quick screen and press "Run research early".
+- **A re-run is suggested when** the address has changed, the research is over 3 months old, the product has changed by more than one bedroom or 25% in floor area, or part of the last run didn't finish. It's only a suggestion and never holds up a stage.
+- **If a run fails,** the earlier results stay, with a note saying when the last try failed.
+- **If you're near your monthly limit,** the banner says so. Once you've reached it, the button is greyed out until next month or until an Admin raises it.
+- **While research is running,** save your changes on other pages before it finishes. It updates the site, so unsaved changes may have to be entered again.
 
-Nowhere else. These only link to the Research tab: "Research the address" in Next actions, "Address not yet researched" in To resolve, and "Research done" in the gate into Prior to offer (done or waived with a reason).
+**Who can run it:** Admins, the site's creator, and Analysts it's shared with to edit. Not Viewers, not view only, and not on a site that isn't proceeding.
 
-### What's confusing about it
+### What was confusing before (2 Jan 2027)
 
-- The Sites list opens a site at its current stage, so people may never see the Overview.
-- The two tabs are small text links at the right of the site's name. The stage line below is far more prominent.
-- Both screens say "up to about A$12". That's what is held during the run. Measured runs cost A$1.24 to A$3.40.
+- New site had a "Run research now" tickbox, and the Research tab had the button at any stage. Both said "up to about A$12", which is what's held during a run; measured runs cost A$1.24 to A$3.40.
+- The Sites list opened a site at its current stage, so people might never see the Overview.
+- The tabs were small text links beside the site's name.
 
 ## 2. Running research
 
@@ -77,7 +102,7 @@ Nowhere else. These only link to the Research tab: "Research the address" in Nex
 
 ## 3. Tabs
 
-- **A site opens on Overview** from the Sites list, at every stage. This replaces the A3 rule (current stage and first open step), so the working page is one click further: Next actions and the stage line both go there. Links to one particular item, and bookmarks, still go where they say.
+- **A site opens on Overview** from the Sites list, at every stage. This replaces the A3 rule (current stage and first open step), so the top of Overview has a **Continue** button (owner, 2 Jan 2027) to the current stage and its first open step, for example "Continue: Full feasibility → Sales". At the Quick screen it goes to the first open item; at Prior to offer, to the first section its gate waits for; at Offer made, to the offer pack. Links to one particular item, and bookmarks, still go where they say.
 - **Look:** two proper tabs under the site's name. The active one is filled, with a bar underneath, and announced to screen readers. On a stage page (Quick screen, Full feasibility, Prior to offer) neither tab is active: the stage line, now labelled "Stage", marks where you are.
 - **Overview badge:** the number in the To resolve box, or a tick for none. It follows unsaved changes as the stage line does.
 - **Research badge:** Not run, Running, Done, or Re-run suggested.
@@ -133,4 +158,4 @@ Only for people who can run it, from Full feasibility to Offer made. The reason 
 3. Full staging suite once (about 30 minutes), then push.
 4. Preview steps for you: branch, commit, site, path, what to expect, what to try. I'd set up staging sites in each state using saved research, so the preview costs nothing. Pressing "Run research" for real is optional, about A$3.
 5. You merge. Nothing to run on production.
-6. `CLAUDE.md`, the changelog and section 1 (rewritten for the new layout, for the help guide) are updated on this branch before the merge.
+6. `CLAUDE.md`, the changelog and section 1 (the help guide text for the new layout) are updated on this branch before the merge.

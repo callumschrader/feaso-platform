@@ -8,6 +8,9 @@ import { loadSitePage } from "./site-data";
 
 export const metadata: Metadata = { title: "Site · JACulator" };
 
+// Research started from the banner carries on after its server action returns (after()), for up to 5 minutes.
+export const maxDuration = 300;
+
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;

@@ -11,6 +11,8 @@ import {
   DOCUMENT_RUN_COLUMNS,
   PLANNING_RUN_COLUMNS,
   RESEARCH_RUN_COLUMNS,
+  RESEARCH_TRY_COLUMNS,
+  GOOD_RUN,
   SALE_COLUMNS,
   SCENARIO_COLUMNS,
   SITE_COLUMNS,
@@ -29,6 +31,7 @@ import {
   type PlanningRunRow,
   type ResearchRow,
   type ResearchRunRow,
+  type ResearchTryRow,
   type SaleRow,
   type ScenarioRow,
   type SiteBundle,
@@ -76,7 +79,7 @@ export async function loadSiteBundle(
   const site = s.data as unknown as SiteRow;
 
   const scenarioQuery = db.from("scenarios").select(SCENARIO_COLUMNS).eq("site_id", site.id);
-  const [scen, sales, research, org, planning, researchRun, documentRuns, quotes, terms, offer, packs, history, rulePacks, shares] = await Promise.all([
+  const [scen, sales, research, org, planning, goodRun, lastTry, documentRuns, quotes, terms, offer, packs, history, rulePacks, shares] = await Promise.all([
     site.active_scenario_id
       ? scenarioQuery.eq("id", site.active_scenario_id).maybeSingle()
       : scenarioQuery.order("created_at").limit(1).maybeSingle(),
@@ -105,9 +108,12 @@ export async function loadSiteBundle(
           .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    // The latest Claude research run (5c-2), whatever its state.
+    // The latest Claude research run (5c-2) with results, and the latest try: a failed re-run mustn't hide good research.
     opts.includeResearch
-      ? db.from("research_runs").select(RESEARCH_RUN_COLUMNS).eq("site_id", site.id).eq("kind", "research").order("started_at", { ascending: false }).limit(1).maybeSingle()
+      ? db.from("research_runs").select(RESEARCH_RUN_COLUMNS).eq("site_id", site.id).eq("kind", "research").in("status", GOOD_RUN).order("started_at", { ascending: false }).order("id").limit(1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    opts.includeResearch
+      ? db.from("research_runs").select(RESEARCH_TRY_COLUMNS).eq("site_id", site.id).eq("kind", "research").order("started_at", { ascending: false }).order("id").limit(1).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     // Document reads (C1).
     opts.includeResearch
@@ -124,8 +130,16 @@ export async function loadSiteBundle(
     loadRulePacks(db, [site.org_id]),
     db.from("site_shares").select("user_id, access").eq("site_id", site.id).order("created_at"),
   ]);
-  for (const [what, r] of [["scenario", scen], ["shares", shares], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", researchRun], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs], ["pathway history", history]] as const) {
+  for (const [what, r] of [["scenario", scen], ["shares", shares], ["sales", sales], ["research", research], ["organisation", org], ["planning", planning], ["research run", goodRun], ["research try", lastTry], ["document runs", documentRuns], ["quotes", quotes], ["lender terms", terms], ["offer", offer], ["offer packs", packs], ["pathway history", history]] as const) {
     if (r.error) throw new LoadError(`${what}: ${r.error.code}`);
+  }
+  let researchRun = (goodRun.data as unknown as ResearchRunRow | null) ?? null;
+  const latest = (lastTry.data as unknown as ResearchTryRow | null) ?? null;
+  if (!researchRun && latest) {
+    // None has results: the latest, whole, to say what went wrong.
+    const r = await db.from("research_runs").select(RESEARCH_RUN_COLUMNS).eq("id", latest.id).maybeSingle();
+    if (r.error) throw new LoadError(`research run: ${r.error.code}`);
+    researchRun = (r.data as unknown as ResearchRunRow | null) ?? null;
   }
 
   return {
@@ -136,7 +150,8 @@ export async function loadSiteBundle(
     research: (research.data as unknown as ResearchRow | null) ?? null,
     planning: (planning.data as unknown as PlanningRunRow | null) ?? null,
     ...(opts.includeResearch ? {} : { limited: true as const }),
-    researchRun: (researchRun.data as unknown as ResearchRunRow | null) ?? null,
+    researchRun,
+    researchTry: researchRun && latest && latest.id !== researchRun.id ? latest : null,
     documentRuns: (documentRuns.data as unknown as DocumentRunRow[] | null) ?? [],
     quotes: (quotes.data as unknown as QuoteRow[] | null) ?? [],
     lenderTerms: (terms.data as unknown as TermsRow[] | null) ?? [],

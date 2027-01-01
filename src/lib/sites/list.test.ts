@@ -51,13 +51,13 @@ const scenario = (o: Partial<ScenarioListRow> = {}): ScenarioListRow => ({
 const current = { results: true, list: true };
 
 describe("pipelineRow", () => {
-  it("an editor's row: rule pack, recommendation, count, the step with something open, the later date", () => {
+  it("an editor's row: rule pack, recommendation, count, the overview, the later date", () => {
     expect(pipelineRow(site(), scenario(), current, false)).toMatchObject({
       council: "Canterbury-Bankstown",
       packed: true,
       pathway: { mark: "Recommended", text: "Dual occupancy + Torrens (DA)" },
       toResolve: 4,
-      href: `/sites/${ID}/full/sales`,
+      href: `/sites/${ID}`,
       address: null,
       updated: "2026-12-12T00:00:00.000Z",
       resultsOld: false,
@@ -113,10 +113,9 @@ describe("pipelineRow", () => {
 });
 
 describe("openHref", () => {
-  it("opens the site at its current stage and step", () => {
-    const open = ["screening", "full", "prior_to_offer", "offer", "acquired", "not_proceeding"].map((s) => openHref("x", s, "costs"));
-    expect(open).toEqual(["/sites/x/quick", "/sites/x/full/costs", "/sites/x/prior", "/sites/x", "/sites/x", "/sites/x"]);
-    expect(openHref("x", "full", null)).toBe("/sites/x/full/site");
+  it("opens every site on its overview, whatever its stage", () => {
+    expect(openHref("x")).toBe("/sites/x");
+    for (const status of ["screening", "full", "prior_to_offer", "not_proceeding"]) expect(pipelineRow(site({ status }), scenario(), null, false).href).toBe(openHref(site().id));
   });
 });
 

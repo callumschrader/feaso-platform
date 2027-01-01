@@ -191,9 +191,11 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("Sites list links each site and shows its saved verdict, margin and To resolve count", async () => {
       const home = await get("/", await cookieFor(w.users.aAnalyst1));
-      // Each opens at its current stage.
-      expect(home.body).toContain(`href="/sites/${w.a.sharedSite}/quick"`);
-      expect(home.body).toContain(`href="/sites/${w.a.privateSite}/quick"`);
+      // Each opens on its overview, whatever its stage.
+      for (const id of [w.a.sharedSite, w.a.privateSite]) {
+        expect(home.body).toContain(`href="/sites/${id}"`);
+        expect(home.body).not.toContain(`href="/sites/${id}/`);
+      }
       expect(home.body).toContain(">Marginal<"); // shared: saved, minFront unconfirmed
       expect(home.body).toContain("26.4%");
       expect(home.body).toMatch(/data-to-resolve="\d+"/);
@@ -1021,7 +1023,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
 
     it("the Sites list shows Townhouses as the pathway", async () => {
       const home = await get("/", await cookieFor(w.users.aViewer));
-      const row = home.body.slice(home.body.indexOf(`href="/sites/${th}/`));
+      const row = home.body.slice(home.body.indexOf(`href="/sites/${th}"`));
       expect(row.slice(0, 2000)).toContain("Townhouses");
     });
 
@@ -1348,7 +1350,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect((await get("/admin/settings", await cookieFor(w.users.aAnalyst1))).body).not.toContain('id="spend-cap"');
     });
 
-    it("near budget: Analysts see the notice (no figures) on the Sites list and New site; Viewers don't; none when the budget is fine", async () => {
+    it("near budget: Analysts see the notice (no figures) on the Sites list; Viewers don't; none when the budget is fine", async () => {
       const analyst = await cookieFor(w.users.aAnalyst1);
       expect((await get("/", analyst)).body).not.toContain(NOTICE);
 
@@ -1359,7 +1361,7 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       const r = await reserveSpend(w.admin, { orgId: w.orgA, siteId: null, runId: null, userId: w.users.aAnalyst1.id, kind: "research", amountAud: 12 });
       if (!r.ok) throw new Error(`reserve for the notice test failed: ${JSON.stringify(r)}, spent ${spent}`);
       try {
-        for (const path of ["/", "/sites/new"]) {
+        for (const path of ["/"]) {
           const page = await get(path, analyst);
           expect(page.body).toContain(NOTICE);
           expect(page.body).toContain("Near this month");
@@ -1737,10 +1739,80 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       expect(sales.body).not.toContain("Banks St");
     });
 
-    it("New site offers Run research now, unticked", async () => {
+    it("New site has the free lookup and no research", async () => {
       const page = await get("/sites/new", await cookieFor(w.users.aAnalyst1));
-      expect(page.body).toContain('data-testid="new-site-research"');
-      expect(page.body).not.toMatch(/name="research"[^>]*checked/);
+      expect(page.body).toContain('data-testid="new-site-lookup"');
+      expect(page.body).not.toContain('name="research"');
+      expect(page.body).not.toContain("Run research");
+    });
+
+    it("the tabs, Continue and the research banner by stage and role; a refused re-run hides nothing", async () => {
+      const a = { userId: w.users.aAnalyst1.id, orgId: w.orgA, role: "analyst" as const };
+      const made = await createShared(w.users.aAnalyst1.client, a, { address: "45 Prince Edward Ave, Earlwood" });
+      if (!made.ok) throw new Error(made.error);
+      const id = made.siteId;
+      const stage = async (status: string, mode: string) => {
+        ok(await w.admin.from("sites").update({ status }).eq("id", id), "stage");
+        ok(await w.admin.from("scenarios").update({ mode }).eq("site_id", id), "mode");
+      };
+      const [owner, reader, viewer] = [await cookieFor(w.users.aAnalyst1), await cookieFor(w.users.aAnalyst2), await cookieFor(w.users.aViewer)];
+      const BANNER = 'data-testid="research-banner"';
+      const pagesOf = [site(id), quick(id), full(id, "costs"), `/sites/${id}/prior`];
+
+      // Quick screen: no banner; the Research tab has the early button.
+      const first = (await get(site(id), owner)).body;
+      expect(first).not.toContain(BANNER);
+      expect(first).toMatch(/data-testid="research-badge" data-state="not-run"/);
+      expect(first).toContain("Continue: Quick screen");
+      expect((await get(site(id, "research"), owner)).body).toContain("Run research early");
+
+      // Full feasibility: the banner on every page but Research, for those who can run it.
+      await stage("full", "full");
+      for (const p of pagesOf) {
+        expect((await get(p, owner)).body, p).toContain(BANNER);
+        for (const c of [reader, viewer]) expect((await get(p, c)).body, p).not.toContain(BANNER);
+      }
+      const overview = (await get(site(id), owner)).body;
+      expect(overview).toContain(">Continue: Full feasibility → ");
+      const count = overview.match(/data-testid="to-resolve" data-count="(\d+)"/)![1];
+      expect(overview).toContain(`data-testid="overview-badge" data-count="${count}"`);
+      expect((await get(site(id, "research"), owner)).body).not.toContain(BANNER);
+      expect((await get(site(id), viewer)).body).not.toContain('data-testid="research-badge"');
+
+      // Over the person's own limit: greyed out, with no figures.
+      ok(await w.admin.from("user_spend_limits").upsert({ org_id: w.orgA, user_id: w.users.aAnalyst1.id, monthly_limit_aud: 0 }, { onConflict: "org_id,user_id" }), "limit");
+      try {
+        const limited = (await get(site(id), owner)).body;
+        expect(limited).toContain("reached your monthly research limit");
+        expect(limited).not.toContain('href="/admin/spend"');
+      } finally {
+        ok(await w.admin.from("user_spend_limits").delete().eq("org_id", w.orgA).eq("user_id", w.users.aAnalyst1.id), "limit off");
+      }
+
+      // Run: one line instead.
+      const s = await startResearch(w.users.aAnalyst1.client, w.admin, a, id);
+      if (!s.ok) throw new Error(s.error);
+      expect((await get(site(id), owner)).body).toContain('data-testid="research-running"');
+      await executeResearch(w.users.aAnalyst1.client, w.admin, a, id, s.runId, s.usageId, { claude: replayClaude("earlwood"), fetchFn: replayFetch(["earlwood"]) });
+      const after = (await get(site(id), owner)).body;
+      expect(after).not.toContain(BANNER);
+      expect(after).toMatch(/Research run on \d+ \w+ \d{4}/);
+      expect(after).toContain(">Re-run<");
+      const read = (await get(site(id), reader)).body;
+      expect(read).toMatch(/Research run on \d+ \w+ \d{4}/);
+      expect(read).not.toContain(">Re-run<");
+      expect((await get(site(id), viewer)).body).not.toContain("Research run on");
+
+      // A refused re-run: the research stays, and says when the last try was.
+      ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 0 }).eq("id", w.orgA), "no budget");
+      try {
+        expect((await startResearch(w.users.aAnalyst1.client, w.admin, a, id)).ok).toBe(false);
+      } finally {
+        ok(await w.admin.from("organisations").update({ monthly_spend_cap_aud: 100 }).eq("id", w.orgA), "budget back");
+      }
+      const kept = (await get(site(id, "research"), owner)).body;
+      expect(kept.replace(/<!-- -->/g, "")).toMatch(/The last try on [^.]*: Research budget used\. What/);
+      expect(kept).toContain('data-testid="research-listing"');
     });
   });
 });

@@ -67,7 +67,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │  │  └─ (app)/              signed-in area: JACulator header layout, Sites (/), precedents (the log, C2b),
 │  │                          account/ (Account settings: password, 2FA), feedback/ (My feedback, the header's Feedback button),
 │  │                          sites/[id] (overview; quick/, full/[step]/, prior/ (documents, money, site evidence; [runId]/ reviews one), research/; site-data.ts loads every
-│  │                          site page, site-chrome.tsx the header: Overview/Research links and the stage tracker), sites/new, admin/*
+│  │                          site page, site-chrome.tsx the header: the Overview and Research tabs, where research stands, and the stage tracker), sites/new, admin/*
 │  ├─ components/            ui.tsx (JAC form/button styles), submit-button, supabase-status,
 │  │                         feaso/ (verdict, stats, quick and full results, sensitivity grid, form inputs)
 │  └─ lib/
@@ -122,7 +122,7 @@ Accessibility: visible focus (global `:focus-visible`), touch targets at least 4
 │     │                      staleness.ts (+ staleness.server.ts, server-only: "Results out of date"),
 │     │                      pipeline.ts (the Sites list, A3; list.ts rows/filters/sorting, list-block.ts, archive.ts),
 │     │                      research-run.ts (5c-2 run: reserve, planning, Claude, sales, proposals; settle),
-│     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…"), pathway-history and permission-meta (D3);
+│     │                      pure + tested: research-proposals, research-run-view, research-steps, near-misses (near misses, "Add as sale…"), research-state (the badge, the banner, when a re-run is suggested), continue (the overview's Continue button), pathway-history and permission-meta (D3);
 │     │                      document-review (findings against the site, what Apply writes), documents-view; document-run.ts,
 │     │                      document-files.ts (C1, tested against staging); pure + tested: contributions, quotes, lender (C2a);
 │     │                      money-run.ts (C2a and appraisal saves, tested against staging); sale-price (D2, pure + tested); default-allowances and services (D4, pure + tested); offer, offer-conditions, offer-risks, offer-pack, pack-pdf (C3, pure + tested), offer-run.ts;
@@ -226,6 +226,16 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Links must be about the address** (`src/lib/research/link-match.ts`): a seen link isn't enough. `linkMatches` refuses results pages (e.g. Domain's `/sold-listings/`) outright, then needs the address in the URL or title, or a page text mostly about it. Otherwise the link is dropped (`linkDropped`, "link didn't match the address") and the sale kept. `output.linksChecked` marks runs checked when they ran; older runs are checked when read (`storedLinks`). Show a sale's links through `shownLinks`, never its raw URLs.
 - **Placement** (`src/lib/research/locate.ts`): own address (one retry, a single near match accepted), else the parent lot of a lettered address, else the Lot/DP. Only an own-address match gives the official address, so the key keeps the letter. `distance_basis` says which; rows say "from the parent lot". Pass the callbacks the original sale objects (`planSales` asks about the kept original, never a merged copy).
 
+## Where research is run (2 Jan 2027)
+
+- **`researchState`** (`research-state.ts`) is the only place that says where research stands: the Research tab's badge, the banner, the line that replaces it, and when a re-run is suggested. Never work any of it out elsewhere.
+- **New site never runs research.** The banner shows from Full feasibility until it's run or waived; before that, only the Research tab has a plain button. "Re-run" always goes to the Research tab's button, never straight to a run.
+- **A suggested re-run** (address, over 3 months, product, half failed) is never a To resolve item and never holds a gate. Don't add a newer prompt or new council rules as reasons: they'd push people to spend.
+- **A failed or refused run never hides good research.** `bundle.researchRun` is the latest with results, else the latest; `bundle.researchTry` is a newer one, running or failed. `staleness.ts` must pick the same run as `load.ts`. `research_status` after a failure comes from `statusAfterFailure`.
+- **Starting a run needs everything saved,** and a page never reloads itself when one finishes: both would empty a form being filled in. Links off a page with a form use `guardLeave` (`unsaved.ts`).
+- Any page that shows the banner needs `maxDuration = 300`.
+- **Cost wording** is `RESEARCH_COST` ("usually costs about A$3"). Limit notes go through `spendNotice`, never with a figure.
+
 ## Planning lookup (Phase 5a)
 
 - `runPlanningLookup` (`src/lib/sites/planning-run.ts`) runs as the user's RLS client: editors only (Admins, owner Analysts), with RLS as the final gate. It stores a `research_runs` row (`step_planning`, `proposals`) and logs a `research` event.
@@ -324,7 +334,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **Accept and check later (D1, `check-later.ts`):** only unconfirmed values (`canCheckLater`), written only by `setCheckLater`. They leave `resolve.items` for `resolve.checkLater`: show both wherever items are listed. Never treat one as confirmed: the value keeps `accepted: false`, so the verdict and request hash don't move. The Offer made gate still holds it until its condition is saved ticked or it's waived; it stays listed at every stage.
 - **Pathway assessment** (`pathwayAssessment`) feeds both the gate item `full.pathway` and the To resolve item `pathway:assessment` (field `pathwayOptions`, not `pathway`, which is the approval pathway). Where a rule pack covers the site, the gate item needs an adopted pathway (P4).
 - **Step view** `/sites/[id]/full/[step]` (`FULL_STEPS`: site, pathway, product, sales, costs, finance; order set by the owner, 27 Dec 2026). Build links with `fullHref(id, step, anchor)`; `/full` and `?tab=` redirect. Rail counts come from `stepCounts(resolve.items)` via `stepOfField`: give a new To resolve field a step there. The full results are on Finance and review (`#results`); other steps have the summary bar.
-- **One navigation** (owner, after preview): the site header has only Overview and Research links plus the stage tracker. Never add a site menu row again. Inside a stage, show only that stage's own navigation. Stages reached open their page via `stageHref`; the next stage is the move forward (one click when nothing is open, else the gate with the blockers); every failed move or waiver shows a message.
+- **One navigation** (owner, after preview): the site header has only the Overview and Research tabs plus the stage tracker. Neither tab is active on a stage's own page. Never add a site menu row again. Inside a stage, show only that stage's own navigation. Stages reached open their page via `stageHref`; the next stage is the move forward (one click when nothing is open, else the gate with the blockers); every failed move or waiver shows a message.
 - **Moves and unsaved changes:** a move never goes ahead over unsaved changes, and `moveStage` judges the gate on freshly loaded data. Navigate to the new stage only after a successful move. While editing, the tracker, rail, step lists and row flags read `LiveStage` (`live-stage.tsx`), which the workspace feeds from its preview via `siteGates`: never compute gate or step counts any other way.
 - **To close out:** each step's list, the rail, the overview's To resolve and the gate all come from the same `toResolve` items (`short` is the one-line wording). "Go to it" uses `useOpenRow`; rows are found by their anchor (an input's row is its `[data-row]` or `li`), flagged with `data-flag` and outlined with `data-row-target` (styles in `globals.css`).
 - **Dropdowns and popovers** use `Menu` (`src/components/menu.tsx`): closes on outside click or tap, Escape and choosing an item. Don't add a bare `<details>` dropdown.
@@ -339,7 +349,7 @@ Engine modules are pure TypeScript with no React, Supabase or I/O. Each `*.ts` t
 - **List block** (`results.list`, `list-block.ts`): count, recommendation, rule pack and first open step, from `siteGates`. Anything that changes what `toResolve` reads must end with `storeResults` or `refreshResults`. Bump `LIST_VERSION` when the To resolve or recommendation rules change. Nothing else is needed: an old block shows "—", and `refreshListBlock` (`save.ts`, called by `site-data.ts` before the version token is worked out) saves a fresh one when someone who can edit the site opens it. It writes the block only, never figures. `recalc:results -- --list-only` is optional.
 - Viewers can read results: never put a sale or an option's RLV in the block. Their count and recommendation are left out in `pipelineRow`.
 - **Not proceeding** (`archive.ts`): only through `moveStage`, with a reason. `movesFrom` gives the stage whose gates apply. Restoring to the earlier stage passes none, and `sinceArchived` lists what came up (from the `archived` snapshot, taken by `storeResults(…, { archive: true })`).
-- Links to a site from the list use `openHref` (`routes.ts`).
+- **A site opens on its overview** from the list, at every stage (`openHref`; owner, 2 Jan 2027, replacing "current stage and first open step"). The overview's Continue button (`continueTo`, `continue.ts`) goes on to the current stage and its first open step. The list block's `step` is no longer read.
 
 ## Documents (Package C1)
 
@@ -508,6 +518,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
+- **Site tabs and research (branch `package-site-tabs-research`, plan in `docs/plans/package-site-tabs-research.md`):** no migration, recalculation, backfill or `LIST_VERSION` change. Left for the owner: the preview, then the merge.
 - **Custom domain:** merged and live (PR #46, 31 Dec 2026); all 9 live tests passed. Left for the owner on 7 Jan 2027 (`docs/plans/package-custom-domain.md` §2): change the old address's redirect from 307 to 308, and remove its two Redirect URLs from Supabase production.
 - **Sharing and password reset (branch `package-feedback`):** migration `20261230120000_site_shares` is applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the previews (30 Dec 2026). Existing sites start unshared. No recalculation, backfill or `LIST_VERSION` change.
 - **Feedback and limits (branch `package-feedback`):** migrations `20261230090000_feedback` and `20261230100000_user_spend_limits` are applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). Production's `support_email` is blank until the owner sets it on Settings. No recalculation, backfill or `LIST_VERSION` change.

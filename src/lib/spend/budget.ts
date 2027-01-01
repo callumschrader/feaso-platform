@@ -128,6 +128,12 @@ export function userBandMessage(band: Band | null): string | null {
   return null;
 }
 
+/** What to say before a paid call, and whether it would certainly be refused. The organisation's budget running out matters to everyone, so it goes first. */
+export function spendNotice(org: Band | null, mine: Band | null): { message: string | null; blocked: boolean } {
+  const message = org === "used" ? bandMessage(org) : (mine === "used" ? userBandMessage(mine) : null) ?? bandMessage(org) ?? userBandMessage(mine);
+  return { message, blocked: org === "used" || mine === "used" };
+}
+
 type Refused = { by: "user" | "organisation"; spentAud: number; capAud: number; userSpentAud: number; userLimitAud: number | null };
 
 /** Why a paid call was refused: the person's own limit, or the organisation's budget. */

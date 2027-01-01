@@ -24,6 +24,7 @@ import { PORTAL_DIFFERS } from "@/lib/sites/research-proposals";
 import { NOT_ALLOWED, saveEdit, type Actor } from "@/lib/sites/save";
 import { kindOf, type ClaudeFn } from "@/lib/research/call";
 import type { FetchFn } from "@/lib/planning/arcgis";
+import { currencyOf } from "@/lib/sites/staleness";
 import { applyDistanceBackfill, planDistanceBackfill } from "@/lib/sites/backfill-distances";
 import { createWorld, destroyWorld, must, ok, type TestUser, type World } from "./fixtures";
 import { createShared } from "./share-fixtures";
@@ -343,6 +344,45 @@ describe("who may run research, and the budget", () => {
     } finally {
       await setCap(100);
     }
+  });
+});
+
+describe("a re-run that fails keeps the last good research", () => {
+  it("failed, stopped or refused: the good run is still loaded, the site is still researched, and the Sites list agrees", async () => {
+    const u = w.users.aAnalyst1;
+    const siteId = await newSite(u);
+    const good = await research(u, siteId);
+    expect((await runRow(good.runId)).inputs).toHaveProperty("product");
+    const load = async () => (await loadSiteBundle(u.client, siteId, { includeResearch: true }))!;
+    const listed = async () => (await currencyOf(w.admin, [siteId])).get(siteId)!.list;
+    expect((await load()).researchTry).toBeNull();
+
+    const failing: ClaudeFn = async () => {
+      throw new Error("overloaded");
+    };
+    const bad = await research(u, siteId, failing);
+    expect(bad.result.status).toBe("failed");
+    let b = await load();
+    expect([b.researchRun!.id, b.researchTry!.id, b.researchTry!.status]).toEqual([good.runId, bad.runId, "failed"]);
+    expect((await siteRow(siteId)).research_status).toBe("done");
+    expect(await listed()).toBe(true);
+
+    // Its server stopped: found out by polling.
+    const s = await startResearch(u.client, w.admin, actor(u, "analyst"), siteId);
+    if (!s.ok) throw new Error(s.error);
+    expect((await load()).researchRun!.id).toBe(good.runId);
+    await researchStatus(u.client, w.admin, siteId, s.runId, new Date(Date.now() + 7 * 60_000));
+    expect((await siteRow(siteId)).research_status).toBe("done");
+
+    await setCap(0);
+    try {
+      expect((await startResearch(u.client, w.admin, actor(u, "analyst"), siteId)).ok).toBe(false);
+    } finally {
+      await setCap(100);
+    }
+    b = await load();
+    expect(b.researchRun!.id).toBe(good.runId);
+    expect(b.researchTry!.status).toBe("failed");
   });
 });
 

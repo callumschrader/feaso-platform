@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Note, Section } from "@/components/feaso/bits";
+import { SpendMessage } from "@/components/spend-notice-message";
 import { buttonClass, Notice } from "@/components/ui";
 import { SourceLink, SourceLinks } from "@/components/source-link";
 import { LINK_MISMATCH } from "@/lib/research/link-match";
@@ -12,13 +13,15 @@ import { NEAR_MISS_TEXT } from "@/lib/sites/near-misses";
 import { fullHref } from "@/lib/sites/routes";
 import type { Proposal } from "@/lib/sites/proposals";
 import { DOCUMENT_CHECKS } from "@/lib/sites/prior";
+import { STAGE_LABELS } from "@/lib/sites/stages";
 import type { ResearchRunView } from "@/lib/sites/research-run-view";
+import { RESEARCH_COST, type ResearchState } from "@/lib/sites/research-state";
 import type { StepState, Steps } from "@/lib/sites/research-steps";
 import { decidePlanningAction, researchStatusAction, startResearchAction } from "./actions";
+import { dayOf, failedText, RUN_ANCHOR, type SpendView } from "./research-banner";
 
 /**
- * Claude research (Phase 5c-2). Editors start a run (up to about A$12 of the
- * monthly budget); it carries on after the click, and this panel polls its
+ * Claude research (Phase 5c-2). Editors start a run; it carries on after the click, and this panel polls its
  * step states every 3 seconds. What it finds reaches the site under the
  * lookup's rules: empty fields filled unconfirmed, differences to accept or
  * reject, sales added unconfirmed and not used in the price. Listing price
@@ -29,7 +32,12 @@ import { decidePlanningAction, researchStatusAction, startResearchAction } from 
 type Props = {
   siteId: string;
   token: string;
+  /** The latest run with results, else the latest of any state. */
   view: ResearchRunView | null;
+  /** Where research stands, the latest try included (research-state.ts). */
+  state: ResearchState;
+  /** The Quick screen: research can be run, but it waits for Full feasibility. */
+  early: boolean;
   editable: boolean;
   hasAddress: boolean;
   /** The council's own checks before an offer (rule pack), if any. */
@@ -38,8 +46,8 @@ type Props = {
   available: boolean;
   /** Days since the latest planning lookup, if any. */
   lookupAgeDays: number | null;
-  /** "Near budget" / "budget used" notice (server-rendered), if any. */
-  notice?: ReactNode;
+  /** What the person's budget allows; null for a reader. */
+  spend: SpendView | null;
   /** Research imported from the old tool, shown below. */
   legacy?: ReactNode;
 };
@@ -83,12 +91,12 @@ function StepList({ steps }: { steps: Steps }) {
   );
 }
 
-export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, council, available, lookupAgeDays, notice, legacy }: Props) {
+export function ResearchRunPanel({ siteId, token, view, state, early, editable, hasAddress, council, available, lookupAgeDays, spend, legacy }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: "error" | "info" | "success"; text: string } | null>(null);
   const [refresh, setRefresh] = useState(false);
-  const [polling, setPolling] = useState<{ runId: string; steps: Steps } | null>(view?.status === "running" ? { runId: view.runId, steps: view.steps } : null);
+  const [polling, setPolling] = useState<{ runId: string; steps: Steps } | null>(state.running);
   const [busyField, setBusyField] = useState<string | null>(null);
 
   useEffect(() => {
@@ -136,7 +144,9 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, co
   };
 
   const running = !!polling;
-  const v = view && !running ? view : null;
+  // Earlier results stay while a new run is going, and when it fails.
+  const v = view && view.status !== "running" && !(running && view.status === "failed") ? view : null;
+  const prominent = state.show === "banner";
 
   return (
     <Section
@@ -144,9 +154,10 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, co
       intro="Claude searches the web for the listing, planning controls, constraints and comparable sales. What it finds is marked Unconfirmed, with its source; it never changes a value already on the site, and new sales aren't used in the price until you confirm them."
     >
       <div id="research" data-testid="research-panel" className="scroll-mt-4 space-y-4">
-        {notice}
+        <div id={RUN_ANCHOR} className="scroll-mt-4 space-y-4">
+        {spend && <SpendMessage message={spend.message} isAdmin={spend.isAdmin} />}
         {editable && (
-          <div className="space-y-2">
+          <div className={prominent ? "space-y-2 rounded-xl border-2 border-tan bg-tan/20 p-4" : "space-y-2"}>
             {lookupAgeDays !== null && lookupAgeDays < 7 && (
               <label className="flex min-h-11 items-center gap-3 text-sm">
                 <input type="checkbox" className="size-5 accent-olive" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} disabled={running} />
@@ -154,11 +165,13 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, co
               </label>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className={buttonClass.secondary} onClick={run} disabled={pending || running || !hasAddress || !available} data-testid="run-research">
-                {running ? "Researching…" : view ? "Run research again" : "Run research"}
+              <button type="button" className={`${prominent ? buttonClass.primary : buttonClass.secondary} w-full sm:w-auto`} onClick={run} disabled={pending || running || !hasAddress || !available || !!spend?.blocked} data-testid="run-research">
+                {running ? "Researching…" : state.hasResults ? "Run research again" : early ? "Run research early" : "Run research"}
               </button>
-              <Note>Uses up to about A$12 of this month&apos;s research budget; takes a few minutes.</Note>
+              <Note>{RESEARCH_COST}</Note>
             </div>
+            {early && !state.hasResults && <Note>Optional for now: it&apos;s needed before {STAGE_LABELS.prior_to_offer}, and most useful once the site is at {STAGE_LABELS.full}.</Note>}
+            {state.reasons.length > 0 && !running && <p className="text-sm font-medium">Re-run suggested: {state.reasons.join("; ")}.</p>}
             {!hasAddress && <Note>Add the site&apos;s address on Site &amp; planning first.</Note>}
             {!available && <Note>Claude research isn&apos;t set up on this server.</Note>}
           </div>
@@ -170,6 +183,14 @@ export function ResearchRunPanel({ siteId, token, view, editable, hasAddress, co
             <StepList steps={polling.steps} />
           </div>
         )}
+        </div>
+
+        {state.failed && v && v.status !== "failed" && !running && !message && (
+          <Notice tone="error">
+            {failedText(state.failed)} What&apos;s below is from the run on {dayOf(state.lastAt)}.
+          </Notice>
+        )}
+        {running && v && <Note>What&apos;s below is from the last run. It stays until the new one finishes.</Note>}
 
         {!view && !running && <Note>No Claude research on this site yet.</Note>}
 
