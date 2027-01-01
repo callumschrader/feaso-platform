@@ -1,8 +1,8 @@
 # Package: email delivery
 
-Status: **approved and built** (31 Dec 2026, branch `package-email-delivery`). No migration, recalculation or backfill. Optional two-factor (§6) is the next package.
+Status: **merged and live** (1 Jan 2027). Only step 16 is left (DMARC, about 15 Jan 2027). No migration, recalculation or backfill. Optional two-factor (§6) is the next package.
 
-**Owner's steps 1–11 are done** (1 Jan 2027). Public DNS checked the same day: every record below is live. A Forgot password test arrived from `noreply@jaculator.au`, the sender until later that day, and showed Delivered in Resend, but Outlook put it in Junk (§7).
+**Owner's steps 1–15 are done** (1 Jan 2027), and every production check in §5 passed: emailed invite accepted and signed in, Forgot password, Admin reset, the automatic notice to the old address, and a reply reaching the owner through `support@`. Public DNS checked the same day: every record below is live. A Forgot password test arrived from `noreply@jaculator.au`, the sender until later that day, and showed Delivered in Resend, but Outlook put it in Junk (§7).
 
 ## 1. Who sends what
 
