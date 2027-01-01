@@ -41,7 +41,7 @@ Status: **live** (31 Dec 2026, PR #46); all 9 tests passed. Only step 9, on 7 Ja
 A research run is paid and doesn't use the address: skipped unless the owner agrees.
 
 ## 4. For the email package
-- No MX, SPF or DMARC records on the domain (31 Dec 2026). Resend's go at `send` and `resend._domainkey`; add DMARC too. None touch the website.
-- `noreply@jaculator.au` can send, not receive: a mailbox needs its own provider and MX records.
+- Email records were added on 1 Jan 2027: see `package-email-delivery.md` §3. None touch the website.
+- Emails come from `support@jaculator.au`, forwarded to the owner's inbox by ImprovMX; it isn't a mailbox.
 - The SMTP password is kept only in Supabase, which starts custom SMTP at 30 emails an hour. Link tracking stays off.
 - Invite and sign-in emails return to `/auth/confirm?next=…`: with `{{ .RedirectTo }}`, their templates add the token with `&`, not `?`. Supabase matches the query too, so staging previews may need a wider Redirect URL.

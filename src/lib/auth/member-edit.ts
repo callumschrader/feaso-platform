@@ -39,6 +39,8 @@ export function noticeText(from: string, to: string, by: string | null, contact:
     "Your password and two-factor authentication are the same as before.",
     "",
     `If you didn't expect this, contact ${contact ?? "your Admin"}.`,
+    "",
+    "JACulator is JAC Projects' property feasibility app. We only email you about your account.",
   ].join("\r\n");
   return { subject: "Your JACulator sign-in email has changed", text };
 }

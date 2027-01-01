@@ -42,5 +42,5 @@ it("changeNotice: to the old address, naming both, and an odd address can't add 
 });
 
 it("noticeText: an Admin with no name is 'An Admin', and a missing contact is their Admin", () => {
-  for (const by of [null, " "]) expect(noticeText("a@example.com", "b@example.com", by, null).text).toMatch(/^Hi,\r\n\r\nAn Admin changed your[\s\S]*contact your Admin\.$/);
+  for (const by of [null, " "]) expect(noticeText("a@example.com", "b@example.com", by, null).text).toMatch(/^Hi,\r\n\r\nAn Admin changed your[\s\S]*contact your Admin\.\r\n\r\nJACulator is JAC Projects' [^\r\n]+$/);
 });
