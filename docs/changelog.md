@@ -1,6 +1,6 @@
 # Changelog
 
-## Email delivery (31 Dec 2026, branch `package-email-delivery`)
+## Email delivery (merged and live 1 Jan 2027)
 
 Plan and the owner's set-up steps in `docs/plans/package-email-delivery.md`. No migration, recalculation or backfill. Staging stays on Supabase's built-in email.
 - **Invites and sign-in links by email,** switched on with `NEXT_PUBLIC_EMAIL_LINKS`. A sign-in link opens in any browser, as resets do. The form's answer no longer hints whether an account exists: a second request within a minute used to be refused, but only for real accounts.
