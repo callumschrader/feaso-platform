@@ -1,6 +1,6 @@
 # Package: optional two-factor (2FA)
 
-Status: **plan, waiting for the owner's approval** (1 Jan 2027, branch `package-optional-2fa`). Nothing is built. One small migration. No recalculation, backfill or `LIST_VERSION` change.
+Status: **approved by the owner** (1 Jan 2027, branch `package-optional-2fa`). The migration is written and its staging dry run done; it isn't applied anywhere, and the app part isn't built yet. One small migration. No recalculation, backfill or `LIST_VERSION` change.
 
 ## 1. The rule
 
@@ -55,7 +55,7 @@ Turning it on signs the person out on their other devices (Supabase does this). 
 
 **What a reset can't do:** after it, the password alone is enough until they set 2FA up again. If the password may also be known, press "Send password reset" too. Confirm by phone or in person that the request is really from them.
 
-**Emails** (an addition I recommend): a short notice when 2FA is turned on, turned off or reset, so a change someone didn't make gets noticed. It uses the sender already live, on production only. A failed notice never undoes the change.
+**Emails** (owner, 1 Jan 2027: yes), from `support@jaculator.au`: a short notice when 2FA is turned on, turned off or reset, so a change someone didn't make gets noticed. It uses the sender already live, on production only. A failed notice never undoes the change.
 
 **Audit:** `two_factor_on`, `two_factor_off`, `two_factor_reset` and `two_factor_reset_failed`, as `share` on `memberships` like the other account events. Never a code or key.
 
@@ -69,7 +69,7 @@ Turning it on signs the person out on their other devices (Supabase does this). 
 
 ## 5. The migration
 
-`<timestamp>_optional_two_factor`. No new table or column.
+`20270101094120_optional_two_factor`. No new table or column.
 
 1. **`private.org_role`** (every access rule goes through it):
    - Has a working authenticator: a role only if this session used a code.
@@ -139,7 +139,9 @@ Use the preview link I give you. It uses staging, so your live account isn't tou
 2. With a spare-address test member: turn 2FA on, reset it from Admin → Users, and see both emails arrive. Remove the member.
 3. Sign out, open `https://jaculator.au/precedents`, sign in: you land on Precedents.
 
-## 11. Not locking yourself out (proposal only, not in this package)
+## 11. Not locking yourself out (nothing to build)
+
+**Owner, 1 Jan 2027:** adding a second Admin account of their own on a separate device, and securing the Supabase account. Step 4 is the documented last resort.
 
 You can't reset your own 2FA, and if you're the only Admin nobody else can. My recommendation, in order:
 
@@ -155,8 +157,8 @@ You can't reset your own 2FA, and if you're the only Admin nobody else can. My r
 
 **Recovery codes inside JACulator: not yet.** Supabase has them for its own dashboard, but its code library marks them experimental and "not yet publicly available to projects". Building our own would mean our own way around 2FA. Look again when Supabase releases them.
 
-## 12. Your decisions
+## 12. Decisions (owner, 1 Jan 2027)
 
-1. Approve the plan, including the migration in §5.
-2. After a reset, may an Analyst or Viewer choose "Leave it off"? **Recommended: yes**, since it's optional. The alternative makes them set it up, then turn it off.
-3. Send the emails in §3? **Recommended: yes.**
+1. Plan approved, including the migration in §5 and its staging dry run. Applying it needs a separate yes, on staging and again on production.
+2. After a reset, an Analyst or Viewer may choose "Leave it off".
+3. A short email goes out when 2FA is turned on, turned off or reset.
