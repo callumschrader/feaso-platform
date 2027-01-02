@@ -518,7 +518,7 @@ Restart `npm run dev` after editing `.env.local`. The home page shows **Supabase
 
 ## Open items
 
-- **Site tabs and research (branch `package-site-tabs-research`, plan in `docs/plans/package-site-tabs-research.md`):** no migration, recalculation, backfill or `LIST_VERSION` change. Left for the owner: the preview, then the merge.
+- **Site tabs and research:** merged and live (PR #51, 2 Jan 2027); the preview and production checks passed, and no production site had been left with "Research done" open by an earlier failed re-run. Nothing left to do. Plan and help guide text in `docs/plans/package-site-tabs-research.md`.
 - **Custom domain:** merged and live (PR #46, 31 Dec 2026); all 9 live tests passed. Left for the owner on 7 Jan 2027 (`docs/plans/package-custom-domain.md` §2): change the old address's redirect from 307 to 308, and remove its two Redirect URLs from Supabase production.
 - **Sharing and password reset (branch `package-feedback`):** migration `20261230120000_site_shares` is applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). The owner checked the previews (30 Dec 2026). Existing sites start unshared. No recalculation, backfill or `LIST_VERSION` change.
 - **Feedback and limits (branch `package-feedback`):** migrations `20261230090000_feedback` and `20261230100000_user_spend_limits` are applied to staging and production (30 Dec 2026, both with the owner's approval; production types identical to staging's). Production's `support_email` is blank until the owner sets it on Settings. No recalculation, backfill or `LIST_VERSION` change.

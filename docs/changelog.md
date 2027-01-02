@@ -1,13 +1,15 @@
 # Changelog
 
-## Site tabs, Continue and the research banner (2 Jan 2027, branch `package-site-tabs-research`)
+## Site tabs, Continue and the research banner (2 Jan 2027, PR #51)
+
+Merged and live. All 12 preview checks (one a real research run) and the production checks passed.
 
 Plan, and the help guide's text for both tabs, in `docs/plans/package-site-tabs-research.md`. No migration, recalculation, backfill or `LIST_VERSION` change; the engine, verdicts and gates are unchanged.
 - **Overview and Research are proper tabs,** with the active one filled, a badge each (items to resolve; Not run, Running, Done or Re-run suggested) and a line on what each is for.
 - **Sites open on Overview,** with "Continue: <stage → step>" to where the site is up to.
 - **Run research** is off New site. From Full feasibility a banner offers it, with about what it costs and a note near or at the person's limit; then one line with the date and "Re-run". The Research tab has an early button before that.
 - **A re-run is suggested,** with its reason, when the address or product has changed, it's over 3 months old, or half of it failed. Each run now records the product it searched for.
-- **Fixed:** a failed or refused re-run hid the last good research and its differences, and put "Research done" back to open. The good run now stays. A site this already happened to shows its research again, but "Research done" stays open until it's run again or waived.
+- **Fixed:** a failed or refused re-run hid the last good research and its differences, and put "Research done" back to open. The good run now stays. A site this already happened to shows its research again, but "Research done" stays open until it's run again or waived. Checked on production after the merge: there were none.
 - **Fixed:** unsaved changes. Research won't start over them, a page never reloads itself when a run finishes, and the tabs and stage links ask before leaving them.
 - **Tests:** 3,197 unit tests. The full staging suite ran once: 506 of 507. The failure was a test that found a site by its old stage link; fixed, and its group passed on the same build. Checked in a real browser at 360, 390 and 1280 px as the owner, a view-only Analyst and a Viewer, which found "Re-run" landing in the middle of the results instead of at the button (fixed).
 
