@@ -1,6 +1,6 @@
 # Package: site page tabs and research
 
-Status: **approved by the owner** (2 Jan 2027, branch `package-site-tabs-research`), with the Continue button (§3) added. Built the same day. No migration, recalculation, backfill or `LIST_VERSION` change.
+Status: **merged and live** (2 Jan 2027, PR #51), with the Continue button (§3) added. The preview and production checks passed. No migration, recalculation, backfill or `LIST_VERSION` change.
 
 ## 1. The Overview and Research tabs (for the help guide)
 
@@ -53,7 +53,8 @@ Afterwards the banner becomes one small line: "Research run on 2 Jan 2027 · Re-
 
 - **To run it earlier,** open the Research tab during the Quick screen and press "Run research early".
 - **A re-run is suggested when** the address has changed, the research is over 3 months old, the product has changed by more than one bedroom or 25% in floor area, or part of the last run didn't finish. It's only a suggestion and never holds up a stage.
-- **If a run fails,** the earlier results stay, with a note saying when the last try failed.
+- **If a re-run fails,** the earlier results stay, with a note saying when the last try failed. "Research done" stays done, so it doesn't hold up the move to Prior to offer.
+- **If the first run fails,** there are no results yet and "Research done" stays open. Run it again, or waive it with a reason, before moving the site to Prior to offer.
 - **If you're near your monthly limit,** the banner says so. Once you've reached it, the button is greyed out until next month or until an Admin raises it.
 - **While research is running,** save your changes on other pages before it finishes. It updates the site, so unsaved changes may have to be entered again.
 
