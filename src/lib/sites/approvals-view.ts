@@ -3,6 +3,7 @@ import { FLOOD_CATEGORIES } from "../pathways/cdc.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { dayText } from "../rules/label.ts";
 import { readFloodCertification, readLodgement, readVariationCertificate, variationsNow } from "./approvals.ts";
+import { EVIDENCE_NOTE, LOT_EVIDENCE_KINDS, lotsText, newLots, readLotEvidence } from "./lot-evidence.ts";
 import { readFacts } from "./facts.ts";
 import type { SiteBundle } from "./types.ts";
 
@@ -11,7 +12,12 @@ export function approvalsView(bundle: Pick<SiteBundle, "site">, ev: PathwayEvalu
   const f = readFacts(bundle.site.facts);
   const [lodgement, certificate, flood] = [readLodgement(bundle), readVariationCertificate(bundle), readFloodCertification(bundle)];
   const option = ev?.state === "evaluated" ? ev.options.find((o) => o.key === "dual_occ_torrens:CDC") : undefined;
+  const e = readLotEvidence(bundle);
+  const now = newLots(bundle);
+  // Offered where it can settle something: the map was read, and the lots are still open.
+  const ask = ev?.state === "evaluated" && ev.options.some((o) => o.lotsOpen?.fix.includes("evidence"));
   return {
+    lots: e || ask ? { saved: e && `${e.text}${e.current ? "" : `. This was for other lots (${lotsText(e.evidence)}), so it no longer counts: record it again`}`, now: now && lotsText(now), evidence: e?.evidence ?? null, kinds: Object.entries(LOT_EVIDENCE_KINDS), max: EVIDENCE_NOTE.max } : null,
     lodgement,
     certificate,
     flood,

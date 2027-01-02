@@ -103,6 +103,7 @@ describe("pipelineRow", () => {
     expect(pipelineRow(site(), scenario({ dev_type: "townhouses" }), current, true).pathway).toEqual({ mark: null, text: "Townhouses" });
     expect(pipelineRow(site(), scenario({ list: { ...list, pathway: { ...list.pathway!, close: true } } }), current, false).pathway).toMatchObject({ mark: "Too close to call" });
     expect(pipelineRow(site(), scenario({ list: { ...list, pathway: null } }), current, false).pathway).toEqual({ mark: null, text: "None recommended" });
+    expect(pipelineRow(site(), scenario({ list: { ...list, pathway: null, held: true } }), current, false).pathway).toEqual({ mark: null, text: "No recommendation yet" });
   });
 
   it("the archive's reason shows only while the site is Not proceeding", () => {

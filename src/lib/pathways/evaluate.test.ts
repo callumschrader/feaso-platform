@@ -253,7 +253,7 @@ describe("lots", () => {
       expect([none.state, lot(none).result, lot(none).detail]).toEqual(["marginal", "unconfirmed", "Not on the Lot Size Map, so the LEP sets no minimum: decided on merit"]);
       const unread = semi({ lotSizeMap: null, lotSizeMapState: "unknown" });
       expect([lot(unread).result, lot(unread).detail]).toEqual(["unconfirmed", "Couldn't check the Lot Size Map"]);
-      expect(unread.lotsOpen).toMatch(/lot size/);
+      expect(unread.lotsOpen).toEqual({ why: "the Lot Size Map couldn't be read", fix: "look up planning again" });
     });
 
     it("Area 1 (cl 4.1A(2)): 200 m² and 7 m each, in place of a 500 m² map minimum", () => {
@@ -281,23 +281,68 @@ describe("lots", () => {
 
     it("semi-detached is never ranked while its lots aren't settled, and is once they are", () => {
       const open = evOf({ lotSizeMap: null, lotSizeMapState: "none" });
-      expect(opt(open, "semi_torrens:DA").lotsOpen).toMatch(/street lot pattern/);
+      expect(opt(open, "semi_torrens:DA").lotsOpen?.why).toMatch(/street lot pattern/);
       expect(open.ranking).not.toContain("semi_torrens:DA");
       const settled = evOf({ lotSizeMap: null, lotSizeMapState: "none", streetLots: [150, 160, 170, 400].map((area) => ({ area, frontage: 6 })), streetSurvey: { street: "NEVILLE ST", checkedAt: NEW } });
       expect(opt(settled, "semi_torrens:DA").lotsOpen).toBeUndefined();
       expect(settled.ranking).toContain("semi_torrens:DA");
     });
 
-    it("open space goes by each new lot's own width; under 6 m is unconfirmed, never a pass", () => {
+    it("the same hold covers dual occupancy with Torrens lots, but not where a rule gives the lots a figure", () => {
+      const none = { lotSizeMap: null, lotSizeMapState: "none" as const };
+      const ev = evOf(none);
+      expect(opt(ev, "dual_occ_torrens:DA").lotsOpen?.why).toMatch(/street lot pattern/);
+      expect(ev.ranking).not.toContain("dual_occ_torrens:DA");
+      // One title makes no new lots; the code and the SEPP set their own figures.
+      for (const k of ["dual_occ:DA", "dual_occ_torrens:CDC", "dual_occ_torrens:LMR"]) expect([k, opt(ev, k).lotsOpen]).toEqual([k, undefined]);
+      // Unread, nothing that rests on the map is ranked, whatever evidence there is.
+      const unread = evOf({ lotSizeMap: null, lotSizeMapState: "unknown", lotEvidence: "x" });
+      for (const k of ["dual_occ_torrens:DA", "semi_torrens:DA"]) expect(opt(unread, k).lotsOpen?.fix).toBe("look up planning again");
+    });
+
+    it("another council's pack: no minimum on the map and no figure elsewhere is held too", () => {
+      const x = inputs.earlwood;
+      const o = opt(run(x, { lotSizeMap: null, lotSizeMapState: "none" }, {}, NEW), "semi_torrens:DA");
+      expect([o.lotsOpen?.why, o.tests.find((t) => t.id === "lot_min")!.result]).toEqual(["the LEP sets no minimum lot size here", "unconfirmed"]);
+      // Its dual occupancy has the LEP's own 300 m² for each lot.
+      expect(opt(run(x, { lotSizeMap: null, lotSizeMapState: "none" }, {}, NEW), "dual_occ_torrens:DA").lotsOpen).toBeUndefined();
+    });
+
+    it("evidence lets it be ranked, and it stays Marginal with the evidence beside the test", () => {
+      const ev = evOf({ lotSizeMap: null, lotSizeMapState: "none", lotEvidence: "Pre-DA advice from the council, 2 Jan 2027: lots are acceptable" });
+      for (const k of ["dual_occ_torrens:DA", "semi_torrens:DA"]) {
+        const o = opt(ev, k);
+        expect([o.lotsOpen, o.state, ev.ranking.includes(k)]).toEqual([undefined, "marginal", true]);
+        expect(lot(o)).toMatchObject({ result: "unconfirmed", note: expect.stringMatching(/^Evidence: Pre-DA advice/) });
+      }
+      expect(ev.recommended).toBe(ev.ranking[0]);
+      // It never turns a missed minimum into a pass.
+      expect(semi(mapped(500, { lotEvidence: "x" })).state).toBe("no-go");
+    });
+
+    it("nothing is recommended while the option worth the most is held, and the next isn't promoted", () => {
+      const ev = evOf({ lotSizeMap: null, lotSizeMapState: "none" });
+      expect([ev.recommended, ev.close]).toEqual([null, []]);
+      expect(ev.unranked).toMatch(/is worth the most, but its new lots aren't settled/);
+    });
+
+    it("a doubtful width holds everything side by side", () => {
+      const ev = evOf({ lotSizeMap: null, lotSizeMapState: "none", lotEvidence: "x", widthProblem: "the site's width looks wrong: x" });
+      expect([ev.ranking, ev.recommended]).toEqual([[], null]);
+      expect(ev.unranked).toMatch(/width looks wrong.*deposited plan or survey/);
+    });
+
+    it("open space goes by each new lot's own width; under 8 m is a merit assessment, never a pass (s 2.4 C6)", () => {
       const pos = (o: Partial<PathwaySite>) => semi(o).tests.find((t) => t.measure === "open_space")!;
-      expect(pos({})).toMatchObject({ result: "pass", limit: 16, detail: expect.stringMatching(/lot 7\.5 m wide/) });
+      expect(pos({})).toMatchObject({ result: "unconfirmed", limit: 16, note: expect.stringMatching(/^Merit assessment: a new lot would be 7\.5 m wide, under 8 m/) });
+      expect(opt(evOf({}), "dual_occ_torrens:DA").tests.find((t) => t.measure === "open_space")).toMatchObject({ result: "unconfirmed", limit: 16 });
       const lots = (a: number, b: number) => ({ lots: [200, 200] as [number, number], lotFrontages: [a, b] as [number, number], lotsConfirmed: true });
-      expect(pos(lots(6, 6)).result).toBe("pass");
-      expect(pos(lots(5.99, 9))).toMatchObject({ result: "unconfirmed", note: expect.stringMatching(/5\.99 m wide, under 6 m/) });
+      expect(pos(lots(8, 8))).toMatchObject({ result: "pass", limit: 16, detail: expect.stringMatching(/, lot 8 m wide$/) });
+      expect(pos(lots(5, 9))).toMatchObject({ result: "unconfirmed", limit: 16, note: expect.stringMatching(/5 m wide, under 8 m/) });
       // The wider lot needs 24 m², and is the tighter of the two here.
       expect(pos(lots(8, 10.5))).toMatchObject({ result: "pass", limit: 24 });
       // The map's own width can show a narrow lot the frontage hides.
-      expect(pos({ widths: [{ setbackM: 4.5, widthM: 11 }] }).result).toBe("unconfirmed");
+      expect(pos({ frontage: { value: 17, confirmed: true }, widths: [{ setbackM: 4.5, widthM: 11 }] }).result).toBe("unconfirmed");
     });
 
     it("says when the day is only planned", () => {

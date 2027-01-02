@@ -13,6 +13,8 @@ import { EvidenceChange, Problems, usePreviewSave } from "./preview-save";
  * what's recorded, and is checked before and after before it's saved.
  */
 export type ApprovalsView = {
+  /** Evidence for the new Torrens lots; null where it isn't needed. */
+  lots: { saved: string | null; now: string | null; evidence: { kind: string; date: string; note: string } | null; kinds: [string, string][]; max: number } | null;
   lodgement: Lodgement | null;
   certificate: VariationCertificate | null;
   flood: FloodCertification | null;
@@ -95,8 +97,37 @@ export function Approvals({ view: v, ...p }: Props & { view: ApprovalsView }) {
   const [c, setC] = useState(cert);
   const flood = () => ({ by: v.flood?.by ?? "", date: v.flood?.date ?? "", answers: { ...Object.fromEntries(v.categories.map(([k]) => [k, ""])), ...v.flood?.answers } as Record<string, string> });
   const [f, setF] = useState(flood);
+  const lots = () => ({ kind: v.lots?.evidence?.kind ?? "", date: v.lots?.evidence?.date ?? "", note: v.lots?.evidence?.note ?? "" });
+  const [e, setE] = useState(lots);
   return (
     <div className="space-y-3" data-testid="approvals">
+      {v.lots && (
+        <Row {...p} id="approval-lots" title="Evidence for the new lots" recordKey="lotEvidence" label="Record evidence" saved={v.lots.saved} onReset={() => setE(lots())}
+          empty="None recorded. No rule gives the new lots a figure to meet, so options that create them aren't ranked. With evidence they can be, and stay Marginal."
+          value={e}>
+          <div className="space-y-2">
+            {v.lots.now && <p>For lots of {v.lots.now}. If the lots change, it needs recording again.</p>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="block">
+                Kind of evidence
+                <select className={inputClass} value={e.kind} onChange={(x) => setE({ ...e, kind: x.target.value })}>
+                  <option value="">Choose…</option>
+                  {v.lots.kinds.map(([k, t]) => (
+                    <option key={k} value={k}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {day("Day of the advice or approval", e.date, (date) => setE({ ...e, date }), p.today)}
+            </div>
+            <label className="block">
+              What it says about the lots (no names or contact details)
+              <textarea className={inputClass} rows={3} maxLength={v.lots.max} value={e.note} onChange={(x) => setE({ ...e, note: x.target.value })} />
+            </label>
+          </div>
+        </Row>
+      )}
       <Row {...p} id="approval-lodgement" title={v.lodgement?.planned ? "Planned lodgement" : "Application lodged on"} tag={v.lodgement?.planned ? "Planned" : null} recordKey="lodgement" label="Add the day" saved={v.sources.lodgement} onReset={() => setL(lodged())}
         empty="Nothing lodged, so today's rules apply. An application keeps the rules of the day it was lodged."
         value={{ application: l.application, date: l.date, planned: l.when === "planned" }}>

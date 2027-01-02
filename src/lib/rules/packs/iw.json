@@ -482,9 +482,9 @@
       "lodged": {
         "from": "2027-01-01"
       },
-      "note": "By the width of each new lot. At least 3 m in its smallest dimension. The table gives 16 m² for any lot up to 10 m wide, but s 2.4 (C6) says open space on sites under 8 m wide can be decided on merit, so a lot under 6 m wide stays unconfirmed.",
+      "note": "By the width of each new lot, and at least 3 m in its smallest dimension. s 2.4 C6 says open space on sites under 8 m wide is determined on merit; at least half of it then needs 2 hours of sun between 9am and 3pm on 21 June.",
       "measure": "open_space",
-      "meritUnder": 6
+      "meritUnder": 8
     },
     {
       "id": "dual_occ_lot_min",
@@ -570,12 +570,15 @@
           "rules": [
             "dual_occ_lot_min",
             "lot_min",
+            "street_lots_area",
+            "street_lots_frontage",
             "fsr_dual_occ_2_6",
             "fsr_dual_occ_3_4",
             "fsr_dual_occ_5",
             "fsr_dual_occ_7",
             "fsr_map",
-            "height_max"
+            "height_max",
+            "pos_min_2026"
           ],
           "programme": {
             "approve": 6,

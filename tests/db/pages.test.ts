@@ -17,6 +17,7 @@ import { PROMPT_FLAG } from "@/lib/auth/two-factor";
 import { clearReset, resetTwoFactor } from "@/lib/auth/two-factor-run";
 import { addNearMissSale, adoptPathway, moveStage, saveEdit, storeResults } from "@/lib/sites/save";
 import { versionToken } from "@/lib/sites/edit";
+import { saveApproval } from "@/lib/sites/approvals-run";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { replayFetch } from "@/lib/planning/test-fetch";
@@ -1172,6 +1173,14 @@ describe.skipIf(!BASE)("pages as each kind of user", () => {
       // With a price and costs, the tests and the RLV decide.
       const scen = must(await w.admin.from("scenarios").select("id, inputs").eq("site_id", r.siteId).single(), "scenario");
       ok(await w.admin.from("scenarios").update({ inputs: { ...(scen.inputs as object), priceOverride: 2900000, gfaEach: 156, buildRate: 4200 }, sale_price: { choice: "typed", price: 2900000, gfa: 156, reason: "Agent's advice", by: null, at: null } }).eq("id", scen.id), "price");
+      // The Lot Size Map sets no minimum and the street isn't surveyed, so nothing is recommended (owner, 2 Jan 2027).
+      const before = await get(site(r.siteId, "pathway"), await cookieFor(w.users.aAnalyst1));
+      expect(text(before.body)).toContain("No recommendation yet. Semi-detached (DA) is worth the most, but its new lots aren");
+      expect(before.body).not.toContain('data-testid="pathway-adopt"');
+      expect(before.body).toContain('data-testid="approval-lots"');
+      // With evidence for the lots, the tests and the RLV decide.
+      const seenAt = versionToken((await loadSiteBundle(w.users.aAnalyst1.client, r.siteId, { includeResearch: true }))!);
+      expect(await saveApproval(w.users.aAnalyst1.client, a, r.siteId, seenAt, "lotEvidence", { kind: "comparable", date: "2026-12-01", note: "Two lots this size approved in the same street" })).toEqual({ ok: true });
       const line = "Recommended: Semi-detached (DA), Marginal.";
       for (const page of [site(r.siteId, "site"), site(r.siteId), site(r.siteId, "research")]) expect(text((await get(page, await cookieFor(w.users.aAnalyst1))).body)).toContain(line);
       const tested = await get(site(r.siteId, "research"), await cookieFor(w.users.aAnalyst1));

@@ -163,5 +163,10 @@ describe("deemed approval", () => {
   it("leaves out 20 December to 10 January", () => {
     // 18 and 19 December, then 11 to 22 January.
     expect(deemedFrom("2027-12-17", "certifier")).toBe("2028-01-23");
+    // The council's 20: 18 and 19 December, then 11 to 28 January.
+    expect(deemedFrom("2027-12-17", "council")).toBe("2028-01-29");
+    // Paid during the break: the count starts on 11 January. The last day before it and the first after it count.
+    for (const paid of ["2027-12-20", "2027-12-25", "2028-01-10"]) expect([deemedFrom(paid, "certifier"), deemedFrom(paid, "council")]).toEqual(["2028-01-25", "2028-01-31"]);
+    expect(deemedFrom("2027-12-05", "certifier")).toBe("2027-12-20");
   });
 });

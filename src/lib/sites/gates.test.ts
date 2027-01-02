@@ -47,6 +47,7 @@ const evaluated = (options: PathwayOption[], ranking: string[] = [], unranked: s
   state: "evaluated",
   options,
   ranking,
+  recommended: ranking[0] ?? null,
   close: [],
   unlocks: [],
   unranked,

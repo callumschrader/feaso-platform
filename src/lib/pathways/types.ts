@@ -72,6 +72,10 @@ export type PathwaySite = {
   streetSurvey?: { street: string; checkedAt: string } | null;
   /** Which of the pack's contributions plans may apply (D5d); absent where the pack has one for the whole council. */
   charged?: Charged;
+  /** Evidence a person recorded for the new lots, where no LEP minimum settles them (lot-evidence.ts). */
+  lotEvidence?: string;
+  /** Why the site's width can't be relied on yet (width-check.ts). */
+  widthProblem?: string;
   /** When an application was lodged, or is planned to be: which day's rules apply. */
   lodgement?: Lodgement;
   variationCertificate?: VariationCertificate;
@@ -181,8 +185,10 @@ export type PathwayOption = {
   /** The part of `contributions` that is a percentage of the building cost, where the council charges one. */
   levy?: { percent: number; amount: number; cost: number };
   certificate?: OptionCertificate;
-  /** Passes, but these tests of its new lots aren't settled, so it's never ranked or recommended. It can still be adopted. */
-  lotsOpen?: string;
+  /** Passes, but the size or pattern of its new Torrens lots isn't settled: never ranked or recommended. It can still be adopted (held.ts). */
+  lotsOpen?: { why: string; fix: string };
+  /** The site's width looks wrong, so nothing side by side is ranked until it's settled. */
+  widthOpen?: string;
   money: OptionMoney | null;
   /** To check before an offer: no map settles them. */
   checks: string[];
@@ -201,6 +207,8 @@ export type PathwayEvaluation =
       options: PathwayOption[];
       /** Keys in order, best first. Empty when nothing can be ranked. */
       ranking: string[];
+  /** The option to adopt: the first ranked, or null while one worth more isn't settled (the next isn't promoted). */
+  recommended: string | null;
       /** The best option and any within 2% of its RLV (D2): too close to call. Empty when none is. */
       close: string[];
       unlocks: Unlock[];

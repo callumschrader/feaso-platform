@@ -7,9 +7,15 @@ Plan in `docs/plans/package-state-rules-recheck.md`; the clauses in `docs/resear
 - **"May qualify: needs a variation certificate"** for a CDC on a 12 to 15 m lot, or up to 9 m high. Never ranked or recommended; adopting needs a tick that the council may refuse; Marginal at best until the council's answer is recorded. A deemed approval is recorded by a person, never assumed.
 - **Flood control lots:** a CDC is a No-go where the land is in one of cl 3B.5's five categories, and Unconfirmed on other flood land, until certified.
 - **Each dwelling's width** (cl 3B.13(4)) is now tested, with the rule from before and after 1 February.
-- **Housing SEPP:** the full list of excluded council areas (23, was 8), Schedule 12's three stations, and Schedule 11's own 59 stations (the other 40 are measured from the Town Centres Map).
+- **Housing SEPP:** the full list of councils whose flood planning land is excluded (23, was 8; only that land, not the whole council area), Schedule 12's three stations, and Schedule 11's own 59 stations (the other 40 are measured from the Town Centres Map).
 - **Inner West:** private open space and lot pattern from the DCP in force since 1 January 2027. The street's own lots replace the precedent sizes, and can only hold an option at Marginal. A DA lodged earlier keeps the old rules.
-- **Inner West lot sizes:** the LEP comes first. Any miss of a mapped minimum is a No-go for it, with the Area 1 exception (200 m² and 7 m) tested. Semi-detached is never ranked or recommended while its new lots aren't settled. It can still be adopted with a reason, and its verdict is then Marginal at best.
+- **Inner West lot sizes:** the LEP comes first. Any miss of a mapped minimum is a No-go for it, with the Area 1 exception (200 m² and 7 m) tested.
+- **New Torrens lots that aren't settled:** no option that makes them is ranked where no rule gives the lots a figure, or the Lot Size Map couldn't be read. It can still be adopted with a reason, and its verdict is then Marginal at best. Dual occupancy on one title isn't held; it's shown for information and has never been ranked.
+- **"No recommendation yet",** with the reason and what would resolve it, while the option worth the most is held. The next one isn't promoted; those that pass are still listed.
+- **Evidence for the new lots** (Pathway step): pre-DA advice, a planner's advice or comparable approved lots, with a day and a note. The option can then be ranked and stays Marginal. It's for those lots only. Kept in `sites.field_meta.checks`, so no migration.
+- **A width that looks wrong** is flagged: a depth under 20 m or over 80 m (150 m for townhouses), or a frontage more than 20% from the map's. Nothing side by side is ranked until it's corrected, or confirmed from a deposited plan or survey.
+- **Private open space:** a new lot under 8 m wide shows a merit assessment (s 2.4 C6), never a pass.
+- `LIST_VERSION` 12. Request hashes, saved results and the pathway benchmark are unchanged.
 
 ## Site tabs, Continue and the research banner (2 Jan 2027, PR #51)
 

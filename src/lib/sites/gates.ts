@@ -38,6 +38,7 @@ import { packCurrent } from "./offer-pack.ts";
 import { confirmedSalesInPrice, evidenceNeeded, hasPriceOverride } from "./price-evidence.ts";
 import { appraisalSupports } from "./sale-price.ts";
 import { appliedQuotes, buildBasis, quoteFlags } from "./quotes.ts";
+import { WIDTH_ITEM } from "./width-check.ts";
 import { floodLayerStatus, floodLines, readStreetLots } from "./site-evidence.ts";
 import { pathwayAssessment, pathwayEvaluation, type PathwayAssessment } from "./pathways.ts";
 import type { StoredResults } from "./results.ts";
@@ -203,7 +204,7 @@ export function gateFor(key: Exclude<GateKey, "offer">, bundle: SiteBundle, resu
   if (key === "quick") {
     const address = !!s.address?.trim();
     const looked = !!bundle.planning;
-    const areaFrontage = by((i) => i.field === "siteArea" || i.field === "frontage");
+    const areaFrontage = by((i) => (i.field === "siteArea" || i.field === "frontage") && i.id !== WIDTH_ITEM);
     // An unconfirmed zone or a difference is held by the next gate: only what this item needs is listed.
     const zoneItems = by((i) => (i.field === "zone" || i.field === "permissibility") && (i.group === "gaps" || i.group === "flags"));
     const calculates = results?.status === "ok" || !!results?.analysis;
@@ -238,12 +239,12 @@ export function gateFor(key: Exclude<GateKey, "offer">, bundle: SiteBundle, resu
         },
       ],
       waivers,
-      by((i) => i.group === "gaps" && blank.has(i.field)),
+      by((i) => (i.group === "gaps" && blank.has(i.field)) || i.id === WIDTH_ITEM),
     );
   }
 
   const differences = by((i) => i.group === "differences" && i.field !== DOCUMENTS_FIELD);
-  const unconfirmed = by((i) => i.group === "unconfirmed" && i.field !== "sales" && i.id !== MISSING_PLAN_ITEM);
+  const unconfirmed = by((i) => (i.group === "unconfirmed" && i.field !== "sales" && i.id !== MISSING_PLAN_ITEM) || i.id === WIDTH_ITEM);
   const couldnt = by((i) => i.status === "Couldn't check" && i.field !== PATHWAY_FIELD && i.id !== CONTRIBUTIONS_PLAN_ITEM);
   const sales = confirmedSalesInPrice(bundle);
   const override = hasPriceOverride(bundle);

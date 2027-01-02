@@ -1,5 +1,6 @@
 import { patternText } from "@/lib/sites/site-evidence";
 import { Note, Section } from "@/components/feaso/bits";
+import { heldFix, heldText, isHeld } from "@/lib/pathways/held";
 import type { PathwayEvaluation, PathwayOption, TestResult } from "@/lib/pathways/types";
 import { money, moneyShort } from "@/lib/sites/format";
 import { bindingText, currentMoney, pathwayLines, PROVISIONAL, RESULT_TEXT, STATE_TEXT } from "@/lib/sites/pathways";
@@ -99,7 +100,7 @@ function Compare({ evaluation: ev }: { evaluation: Extract<PathwayEvaluation, { 
                   </th>
                   <td className="px-3 py-2">
                     {STATE_TEXT[o.state]}
-                    {o.lotsOpen && <span className="block text-xs">Not ranked: new lots not settled</span>}
+                    {isHeld(o) && <span className="block text-xs">Not ranked: {o.widthOpen ? "width" : "new lots"} not settled</span>}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <span className={top ? "font-bold" : undefined}>{area(total(o))}</span>
@@ -113,7 +114,7 @@ function Compare({ evaluation: ev }: { evaluation: Extract<PathwayEvaluation, { 
           </tbody>
         </table>
       </div>
-      <Note>Ranked by RLV, never by floor area. An option needing a variation goes below one without that is within 10%. One needing a variation certificate is never ranked, because the council can refuse it. Nor is semi-detached while the size or pattern of its new lots isn&apos;t settled.</Note>
+      <Note>Ranked by RLV, never by floor area. An option needing a variation goes below one without that is within 10%. One needing a variation certificate is never ranked, because the council can refuse it. Nor is an option with two Torrens lots while their size or pattern, or the site&apos;s width, isn&apos;t settled.</Note>
     </div>
   );
 }
@@ -139,7 +140,7 @@ function Option({ o, rank }: { o: PathwayOption; rank: number }) {
             {o.pathway === "dual_occ" && " · no RLV: one title can't be priced from single-dwelling sales"}
           </span>
         )}
-        {o.lotsOpen && <span className="block font-medium">Not ranked until its new lots are settled: {o.lotsOpen}</span>}
+        {isHeld(o) && <span className="block font-medium">Not ranked yet: {heldText(o)}. To resolve it: {heldFix(o)}.</span>}
         <span className="block text-olive/80">{o.binding.length ? bindingText(o.binding) : "Limited only by its floor area"}</span>
       </summary>
       <div className="space-y-2 pb-3">

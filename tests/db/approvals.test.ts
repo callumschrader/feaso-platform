@@ -11,6 +11,7 @@ import { replayFetch } from "@/lib/planning/test-fetch";
 import { adoptedOf } from "@/lib/sites/adopted";
 import { previewApproval, saveApproval } from "@/lib/sites/approvals-run";
 import { versionToken } from "@/lib/sites/edit";
+import { LOT_EVIDENCE_ITEM } from "@/lib/sites/lot-evidence";
 import { loadSiteBundle } from "@/lib/sites/load";
 import { runPlanningLookup } from "@/lib/sites/planning-run";
 import { adoptPathway, CONFLICT, MAY_REFUSE, undoPathway, type Actor } from "@/lib/sites/save";
@@ -67,7 +68,20 @@ describe("recording the answers", () => {
     expect(Object.keys(await facts())).not.toEqual(expect.arrayContaining(["lodgement"]));
   });
 
-  it("only for people who can change the site, and only these three answers", async () => {
+  it("evidence for the new lots is kept beside the checks' sources, and comes off without touching them", async () => {
+    const meta = async () => ((await bundle()).site.field_meta as { checks?: Record<string, { evidence?: { note: string; by: string } }> }).checks ?? {};
+    const before = await meta();
+    const value = { kind: "planner", date: "2027-02-10", note: "Two lots this size suit the street" };
+    expect(await previewApproval(db, me(), id, await token(), "lotEvidence", value, NOW)).toMatchObject({ ok: true });
+    expect(await meta()).toEqual(before);
+    expect(await saveApproval(w.users.aViewer.client, actor(w.users.aViewer, "analyst"), id, await token(), "lotEvidence", value, NOW)).toMatchObject({ ok: false });
+    expect(await saveApproval(db, me(), id, await token(), "lotEvidence", value, NOW)).toEqual({ ok: true });
+    expect((await meta())[LOT_EVIDENCE_ITEM].evidence).toMatchObject({ note: value.note, by: u.id });
+    expect(await saveApproval(db, me(), id, await token(), "lotEvidence", null, NOW)).toEqual({ ok: true });
+    expect(await meta()).toEqual(before);
+  });
+
+  it("only for people who can change the site, and only these answers", async () => {
     const other = w.users.aViewer;
     for (const role of ["viewer", "analyst"] as const) expect(await saveApproval(other.client, actor(other, role), id, await token(), "lodgement", { application: "DA", date: "2027-02-01" }, NOW)).toMatchObject({ ok: false });
     expect(await facts()).not.toHaveProperty("lodgement");

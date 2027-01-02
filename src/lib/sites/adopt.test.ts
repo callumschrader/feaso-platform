@@ -310,7 +310,9 @@ describe("semi-detached with its lots not settled (Inner West, from 1 Jan 2027)"
     const b = await neville();
     const ev = pathwayEvaluation(b, DAY) as Evaluated;
     expect(ev.ranking).not.toContain("semi_torrens:DA");
-    expect(adoptPreviews(b, ev).find((p) => p.key === "semi_torrens:DA")).toMatchObject({ recommended: false, lotsOpen: expect.stringContaining("street lot pattern") });
+    expect([ev.ranking.includes("dual_occ_torrens:DA"), ev.recommended]).toEqual([false, null]);
+    expect(pathwayLines(ev)!.best).toMatch(/^No recommendation yet\. Semi-detached \(DA\) is worth the most, but its new lots aren't settled .+To resolve it: save a street lot survey.+or record evidence/);
+    expect(adoptPreviews(b, ev).find((p) => p.key === "semi_torrens:DA")).toMatchObject({ recommended: false, held: expect.stringContaining("street lot pattern") });
     const a = planAdopt(b, ev, "semi_torrens:DA", "Suits the street", CTX)!.bundle;
     expect(buildEngineRequest(a).site).toMatchObject({ undetermined: ["subdivision"] });
     const r = evaluateSite(a);

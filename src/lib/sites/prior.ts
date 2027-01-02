@@ -23,7 +23,7 @@ export const DOCUMENT_CHECKS: readonly { item: string; answeredBy: string }[] = 
 
 /** The adopted option's own checks, else the best ranked one's (unmapped CDC exclusions, s10.7, rear parking); none when nothing is ranked. */
 export function pathwayChecks(ev: PathwayEvaluation | null, adopted: string | null = null): { option: string; checks: string[] } | null {
-  if (!ev || ev.state !== "evaluated" || !(ev.ranking.length || adopted)) return null;
-  const best = ev.options.find((o) => o.key === (adopted ?? ev.ranking[0]));
+  if (!ev || ev.state !== "evaluated" || !(ev.recommended || adopted)) return null;
+  const best = ev.options.find((o) => o.key === (adopted ?? ev.recommended));
   return best ? { option: best.label, checks: [...best.checks] } : null;
 }

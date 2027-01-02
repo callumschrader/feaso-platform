@@ -22,7 +22,18 @@ export const META_COLUMN: Record<Exclude<FieldMetaKey, "location">, keyof SiteRo
   pathway: "pathway",
 };
 
-export type MetaEntry = { source: string | null; sourceUrl: string | null; accepted: boolean; runId: string | null; at: string | null; /** Set when a document gave the value (C1): a weaker source's difference is then settled. */ authority?: Authority } & PermissionMeta;
+export type MetaEntry = { source: string | null; sourceUrl: string | null; accepted: boolean; runId: string | null; at: string | null; /** Set when a document gave the value (C1): a weaker source's difference is then settled. */ authority?: Authority ; /** The new lots' entry only (lot-evidence.ts). */ evidence?: LotEvidence } & PermissionMeta;
+
+/** Why two new Torrens lots are acceptable, and which lots it was about. */
+export type LotEvidence = { kind: "pre_da" | "planner" | "comparable"; date: string; note: string; areas: [number, number]; widths: [number, number]; by: string | null };
+
+const pair = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "number" && x > 0) ? [v[0], v[1]] : null);
+function lotEvidence(v: unknown): LotEvidence | null {
+  if (!isObj(v)) return null;
+  const kind = (["pre_da", "planner", "comparable"] as const).find((k) => k === v.kind);
+  const [areas, widths, date, note] = [pair(v.areas), pair(v.widths), str(v.date), str(v.note)];
+  return kind && areas && widths && date && note ? { kind, date, note, areas, widths, by: str(v.by) } : null;
+}
 
 /** Permissibility only (D3): a person's own answer with its reason, and what an applied s10.7 certificate says about dual occupancy. */
 export type PermissionMeta = {
@@ -50,7 +61,8 @@ const httpUrl = (v: unknown): string | null => {
 function entry(v: unknown): MetaEntry | null {
   if (!isObj(v)) return null;
   const authority = AUTHORITIES.find((a) => a === v.authority);
-  return { source: str(v.source), sourceUrl: httpUrl(v.sourceUrl), accepted: v.accepted !== false, runId: str(v.runId), at: str(v.at), ...(authority ? { authority } : {}), ...permissionMeta(v) };
+  const evidence = lotEvidence(v.evidence);
+  return { source: str(v.source), sourceUrl: httpUrl(v.sourceUrl), accepted: v.accepted !== false, runId: str(v.runId), at: str(v.at), ...(authority ? { authority } : {}), ...(evidence ? { evidence } : {}), ...permissionMeta(v) };
 }
 
 export function readFieldMeta(json: Json | undefined): FieldMeta {

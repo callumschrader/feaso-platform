@@ -4,7 +4,7 @@ import { DOCUMENT_CHECKS, pathwayChecks, PRIOR_ITEMS } from "./prior";
 
 const option = (key: string, checks: string[]): PathwayOption => ({ key, label: key, checks }) as unknown as PathwayOption;
 const ev = (ranking: string[]): PathwayEvaluation =>
-  ({ state: "evaluated", options: [option("a", ["s10.7"]), option("b", ["Easement"])], ranking, close: [], unlocks: [], unranked: null, priceBasis: "", assumptions: [] }) as PathwayEvaluation;
+  ({ state: "evaluated", options: [option("a", ["s10.7"]), option("b", ["Easement"])], ranking, recommended: ranking[0] ?? null, close: [], unlocks: [], unranked: null, priceBasis: "", assumptions: [] }) as PathwayEvaluation;
 
 describe("prior to offer", () => {
   it("lists the due diligence items from the stages decision", () => {

@@ -63,7 +63,7 @@ function read(bundle: SiteBundle, now: Date): Read {
   lines.set("Permissibility", p ? p.detail : "Not worked out");
   if (ev?.state === "evaluated") {
     const name = (key: string) => ev.options.find((o) => o.key === key)?.label ?? key;
-    lines.set("Recommended pathway", ev.ranking.length ? name(ev.ranking[0]) : "None ranked");
+    lines.set("Recommended pathway", ev.recommended ? name(ev.recommended) : "None yet");
     lines.set("Ranking", ev.ranking.map(name).join(", ") || "None ranked");
     for (const o of ev.options) {
       lines.set(`${o.label}: result`, STATE[o.state] ?? o.state);

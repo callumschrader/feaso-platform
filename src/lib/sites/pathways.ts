@@ -26,6 +26,9 @@ import { buildEngineRequest, readChecks, readControls } from "./engine-request.t
 import { lmrOf, readCertificate, readFacts, readPole, type CertificateFinding } from "./facts.ts";
 import { approvalExtras } from "./approvals.ts";
 import { schedule12 } from "../planning/schedule12.ts";
+import { readLotEvidence } from "./lot-evidence.ts";
+import { widthProblem } from "./width-check.ts";
+import { isHeld } from "../pathways/held.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
 import { appraisalSupports, elasticityFrom, priceBase } from "./sale-price.ts";
@@ -124,6 +127,13 @@ export function permissibilityOf(bundle: Looked, today: string = sydneyDay(new D
   return permissionOf({ ...at, pack, fromMap: j.pack ? j.fromMap : false }, pathway, today);
 }
 
+/** Recorded evidence for the new lots, while it's for these lots, and any doubt about the width. Nothing when there's neither, so no other site's inputs change. */
+function lotAndWidth(bundle: SiteBundle): Pick<PathwaySite, "lotEvidence" | "widthProblem"> {
+  const e = readLotEvidence(bundle);
+  const w = widthProblem(bundle);
+  return { ...(e?.current ? { lotEvidence: e.text } : {}), ...(w ? { widthProblem: w } : {}) };
+}
+
 export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): { site: PathwaySite; money: PathwayMoney } | null {
   const read = landRead(stored);
   if (!read) return null;
@@ -162,6 +172,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       // The street lot survey and proposed lots (C2b), when saved.
       ...evidenceExtras(bundle),
       ...approvalExtras(bundle),
+      ...lotAndWidth(stored),
       ...(plan ? { charged: plan.charged } : {}),
       ...extras,
     },
@@ -316,6 +327,10 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   if (ev.state === "no-pack") return { best: `Pathway not assessed, research needed: ${ev.reason}`, unlocks: [], recommended: null };
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
+  if (!ev.recommended && ev.options.some(isHeld)) {
+    const others = ev.ranking.map((k) => `${by.get(k)!.label} ${value(by.get(k)!)}`).join(", ");
+    return { best: `No recommendation yet. ${ev.unranked}${others ? `. Also passes, but isn't worth as much: ${others}` : ""}`, unlocks: [], recommended: null };
+  }
   if (!first) return { best: `Pathway not ranked – ${ev.unranked}`, unlocks: [], recommended: null };
   const lead = ev.provisional ? `${PROVISIONAL}. ` : "";
   if (ev.close.length) {
@@ -344,7 +359,7 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
 export type PathwayAssessment = { state: "done" | "adopt" | "gap" | "couldnt" | "flag"; text: string; /** No rule pack covers the site: nobody can resolve it, so it never blocks a gate. */ noPack?: true };
 
 /** An adopted option that's never ranked still stands: its lots are open, or someone accepted that the council may refuse its variation certificate. */
-const stillRests = (a: Adopted, o: PathwayOption): boolean => !!o.lotsOpen || o.state === "needs-certificate" && a.decision.mayRefuse === true;
+const stillRests = (a: Adopted, o: PathwayOption): boolean => isHeld(o) || o.state === "needs-certificate" && a.decision.mayRefuse === true;
 
 /** True when the option's rules aren't the ones it was adopted with. */
 export function rulesChanged(a: Adopted, o: PathwayOption): boolean {
@@ -367,8 +382,10 @@ export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): 
   if (!mine || (!ev.ranking.includes(a.key) && !stillRests(a, mine))) return `The adopted pathway, ${a.label}, no longer passes${mine?.binding.length ? `: ${bindingText(mine.binding)}` : ""}`;
   if (rulesChanged(a, mine)) return `The rules for the adopted pathway, ${a.label}, have changed. Adopt it again to use them`;
   if (ev.close.includes(a.key) || (a.decision.recommended !== null && ev.close.includes(a.decision.recommended))) return null;
-  const why = changedBecause(bundle, ev.ranking[0]);
-  if (a.decision.recommended !== ev.ranking[0]) return `The recommendation has changed since ${a.label} was adopted: now ${ev.options.find((o) => o.key === ev.ranking[0])!.label}${why ? `. ${why.text}` : ""}`;
+  // No recommendation yet isn't a different one.
+  if (!ev.recommended) return null;
+  const why = changedBecause(bundle, ev.recommended);
+  if (a.decision.recommended !== ev.recommended) return `The recommendation has changed since ${a.label} was adopted: now ${ev.options.find((o) => o.key === ev.recommended)!.label}${why ? `. ${why.text}` : ""}`;
   return null;
 }
 
@@ -384,7 +401,7 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
     return drift ? { state: "flag", text: drift } : { state: "done", text: `Adopted: ${a.label}` };
   }
   const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
-  if (!adoptedOf(bundle) && ev.options.some((o) => o.lotsOpen && o.money)) return { state: "adopt", text: `No pathway adopted yet. ${lines.best}` };
+  if (!adoptedOf(bundle) && ev.options.some((o) => isHeld(o) && o.money)) return { state: "adopt", text: `No pathway adopted yet. ${lines.best}` };
   if (passes) {
     // Ranking needs a price; an adopted option that still passes doesn't.
     const a = adoptedOf(bundle);

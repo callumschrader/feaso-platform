@@ -127,16 +127,16 @@ export function PathwayRecommendation() {
                   <option key={p.key} value={p.key}>
                     {p.label}
                     {p.certificate && " – needs a variation certificate"}
-                    {p.lotsOpen && " – not recommended: its new lots aren't settled"}
+                    {p.held && " – not ranked: not settled yet"}
                   </option>
                 ))}
               </select>
             </label>
-            {chosen?.lotsOpen && <p data-testid="lots-open">Not settled: {chosen.lotsOpen}. The verdict stays Marginal at best.</p>}
+            {chosen?.held && <p data-testid="option-held">Not settled: {chosen.held}.</p>}
             {chosen && <Figures p={chosen} />}
             {chosen && <PricePick p={chosen} on={useAssumed} set={setUseAssumed} />}
             <label className="block space-y-1">
-              <span>{noReason ? "Why this one? (optional: it's too close to call)" : "Why this one, not the recommendation?"}</span>
+              <span>{noReason ? "Why this one? (optional: it's too close to call)" : !recommended ? "Why this one? Nothing is recommended yet" : "Why this one, not the recommendation?"}</span>
               <input className={inputClass} value={reason} maxLength={REASON_MAX} onChange={(e) => setReason(e.target.value)} />
             </label>
             {chosen?.certificate && (

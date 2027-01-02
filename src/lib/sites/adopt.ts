@@ -15,6 +15,7 @@
  */
 import { packsOf } from "../rules/versions.ts";
 import { SUBDIV_COST } from "../engine/duplex/product.ts";
+import { heldText, isHeld } from "../pathways/held.ts";
 import type { PathwayEvaluation, PathwayOption } from "../pathways/types.ts";
 import type { RouteId } from "../rules/types.ts";
 import { ENGINE_VERSION } from "../engine/index.ts";
@@ -135,7 +136,7 @@ export function planUndo(bundle: SiteBundle): AdoptPlan | null {
 export const certificateKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? ev.options.filter((o) => o.rankable && o.money && o.state === "needs-certificate").map((o) => o.key) : []);
 
 /** Options that pass but aren't ranked while their new lots aren't settled: a person can still adopt one, with a reason. */
-export const heldKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? ev.options.filter((o) => o.rankable && o.money && o.lotsOpen).map((o) => o.key) : []);
+export const heldKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? ev.options.filter((o) => o.rankable && o.money && isHeld(o)).map((o) => o.key) : []);
 
 /** Every option a person may adopt, the ranked ones first. */
 export const adoptableKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? [...ev.ranking, ...heldKeys(ev), ...certificateKeys(ev)] : []);
@@ -205,7 +206,7 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   const prior = adoptedOf(current);
   // Keeping the adopted option though another is now recommended: only the choice is recorded, so later edits stand.
   if (prior?.key === key && !rulesChanged(prior, o)) {
-    const kept: PathwayDecision = { ...prior.decision, recommended: ev.ranking[0] ?? null, reason, by: ctx.userId, at: ctx.at };
+    const kept: PathwayDecision = { ...prior.decision, recommended: ev.recommended, reason, by: ctx.userId, at: ctx.at };
     if (o.state === "needs-certificate") kept.mayRefuse = true;
     else delete kept.mayRefuse;
     const plan = planOf({ ...current, site: { ...current.site, pathway_decision: kept as unknown as Json } }, snapshotOf(ev, ctx.at));
@@ -310,7 +311,7 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   const decision: PathwayDecision = {
     pathway,
     route: o.route,
-    recommended: ev.ranking[0] ?? null,
+    recommended: ev.recommended,
     reason,
     ...(o.state === "needs-certificate" ? { mayRefuse: true as const } : {}),
     lots: area !== null ? [area / 2, area / 2] : null,
@@ -335,8 +336,8 @@ export type AdoptPreview = {
   recommended: boolean;
   /** Needs a variation certificate: adopting it takes the tick "I understand the council may refuse this". */
   certificate?: true;
-  /** Not recommended: what about its new lots isn't settled. */
-  lotsOpen?: string;
+  /** Not recommended: what isn't settled about its new lots or the site's width. */
+  held?: string;
   now: AdoptFigures;
   /** Adopted, with the price kept as it is: what adopting does unless the suggestion is chosen. */
   keep: AdoptFigures;
@@ -369,7 +370,7 @@ export function adoptPreviews(bundle: SiteBundle, ev: PathwayEvaluation | null =
       if (!p) return [];
       const suggestion = suggestPrice(p.bundle);
       const assumed = suggestion ? figuresOf(withSuggestion(p, null, { userId: null, at: "" }).bundle) : null;
-      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], ...(may.includes(key) ? { certificate: true as const } : {}), ...(optionOf(ev, key)!.lotsOpen ? { lotsOpen: optionOf(ev, key)!.lotsOpen } : {}), now, keep: figuresOf(p.bundle), assumed, suggestion }];
+      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.recommended, ...(may.includes(key) ? { certificate: true as const } : {}), ...(isHeld(optionOf(ev, key)!) ? { held: heldText(optionOf(ev, key)!) } : {}), now, keep: figuresOf(p.bundle), assumed, suggestion }];
     });
 }
 

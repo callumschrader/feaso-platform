@@ -14,6 +14,7 @@
  * Reading never changes the site. Contents, names and quotes are never logged.
  */
 import { createHash, randomUUID } from "node:crypto";
+import { isHeld } from "../pathways/held.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { documentRequest, readDocument, worstCaseAud, DOCUMENT_MODEL, type CountFn } from "../documents/call.ts";
 import { BUCKET, isKind, isMime, MAX_FILES, OPEN_SECONDS, parsePages, sniff, storagePath, uploadProblem, type DocumentKind, type DocumentMime } from "../documents/files.ts";
@@ -295,8 +296,8 @@ export type Figures = ReviewFigures;
 export function figuresOf(bundle: SiteBundle, now: Date): Figures {
   const r = evaluateSite(bundle, now);
   const ev = siteGates(bundle, r).evaluation;
-  const best = ev?.state === "evaluated" ? ev.options.find((o) => o.key === ev.ranking[0]) : undefined;
-  return { verdict: verdictFor(r.summary, bundle.scenario?.mode ?? "full"), incomplete: r.status === "incomplete", marginOnCost: r.summary?.marginOnCost ?? null, maxOffer: r.summary?.residualLandValue ?? null, pathway: best?.label ?? null };
+  const best = ev?.state === "evaluated" ? ev.options.find((o) => o.key === ev.recommended) : undefined;
+  return { verdict: verdictFor(r.summary, bundle.scenario?.mode ?? "full"), incomplete: r.status === "incomplete", marginOnCost: r.summary?.marginOnCost ?? null, maxOffer: r.summary?.residualLandValue ?? null, pathway: best?.label ?? (ev?.state === "evaluated" && ev.options.some((o) => isHeld(o) && o.money) ? "No recommendation yet" : null) };
 }
 
 type Reading = { ok: true; bundle: SiteBundle; step: StepDocument & { output: NonNullable<StepDocument["output"]> }; run: { id: string; updated_at: string } };

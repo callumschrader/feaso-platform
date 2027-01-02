@@ -101,7 +101,7 @@ export function pipelineRow(site: SiteListRow, scenario: ScenarioListRow | null,
         ? null
         : block.pathway
           ? { mark: block.pathway.close ? "Too close to call" : "Recommended", text: block.pathway.label }
-          : { mark: null, text: "None recommended" };
+          : { mark: null, text: block.held ? "No recommendation yet" : "None recommended" };
   const saved = summary.verdict !== null || summary.incomplete || summary.marginOnCost !== null;
   return {
     ...summary,

@@ -86,7 +86,7 @@ describe("recording", () => {
   });
 
   it("nothing is recorded when nothing ranks, or for a Viewer", () => {
-    expect(planHistory(start, { ...evalOf(start), ranking: [] }, TODAY)).toBeNull();
+    expect(planHistory(start, { ...evalOf(start), ranking: [], recommended: null }, TODAY)).toBeNull();
     expect(planHistory({ ...start, limited: true }, evalOf(start), TODAY)).toBeNull();
     expect(planHistory({ ...start, pathwayHistory: undefined }, evalOf(start), TODAY)).toBeNull();
   });

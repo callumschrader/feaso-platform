@@ -588,7 +588,7 @@ export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, t
     if (certificate && !mayRefuse) return { ok: false, error: MAY_REFUSE };
     let why: string | null = null;
     const close = ev.close.includes(key);
-    if (key !== ev.ranking[0] && !(close && (reason === null || reason === ""))) {
+    if (key !== ev.recommended && !(close && (reason === null || reason === ""))) {
       if (reason === null) return { ok: false, error: RECOMMENDATION_CHANGED };
       const r = parseWaiverReason(reason, "Give a short reason for choosing this option.");
       if (!r.ok) return { ok: false, error: r.error };

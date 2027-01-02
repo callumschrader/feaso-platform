@@ -72,9 +72,9 @@ function evaluateBasis(b: Pick<HistoryBasis, "site" | "money">, packs: readonly 
   }
 }
 
-const topOf = (ev: PathwayEvaluation | null): string | null => (ev?.state === "evaluated" ? (ev.ranking[0] ?? null) : null);
+const topOf = (ev: PathwayEvaluation | null): string | null => (ev?.state === "evaluated" ? ev.recommended : null);
 /** Whether the evaluation moves the recommendation away from `was`: another option leads by more than 2%, or `was` no longer ranks. */
-const moves = (ev: PathwayEvaluation | null, was: string): boolean => ev?.state === "evaluated" && ev.ranking.length > 0 && ev.ranking[0] !== was && !ev.close.includes(was);
+const moves = (ev: PathwayEvaluation | null, was: string): boolean => ev?.state === "evaluated" && ev.recommended !== null && ev.recommended !== was && !ev.close.includes(was);
 
 /* ---------------- Naming what changed ---------------- */
 

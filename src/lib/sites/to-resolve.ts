@@ -38,6 +38,7 @@ import { stillToResolve } from "./flags.ts";
 import { allowanceText, money } from "./format.ts";
 import { contributionsPlanOf, levyDrift, openMeasures, packNoMinimum, packOffers, pathwayAssessment, pathwayEvaluation, permissibilityOf } from "./pathways.ts";
 import { readPlanningRun } from "./planning-view.ts";
+import { WIDTH_ITEM, widthProblem } from "./width-check.ts";
 import type { PathwayEvaluation } from "../pathways/types.ts";
 import { packChanges } from "./proposals.ts";
 import { readResearchRun } from "./research-run-view.ts";
@@ -361,6 +362,9 @@ export function toResolve(bundle: SiteBundle, results: StoredResults | null, opt
       add({ id: `flags:fail:${t.id}`, group: "flags", field: `test:${t.id}`, text: `${t.label}: fails (${t.detail})`, short: `${t.label} — fails`, status: "Flag", href: fullHref(id, "site", "standards") });
     }
   }
+  // Settled on Site and planning, where the survey or deposited plan can be named.
+  const width = widthProblem(bundle);
+  if (width) add({ id: WIDTH_ITEM, group: "flags", field: "frontage", text: `${width.charAt(0).toUpperCase()}${width.slice(1)}. Correct it, or confirm it from a deposited plan or survey`, short: "Street frontage — check the width", status: "Flag", href: fullHref(id, "site", "field-frontage") });
   for (const [item, c] of Object.entries(readChecks(s.checks))) {
     if (c?.s !== "Issue") continue;
     const at = { group: "flags", field: `check:${item}`, status: "Flag", href: fieldHref(id, mode, `check:${item}`) } as const;

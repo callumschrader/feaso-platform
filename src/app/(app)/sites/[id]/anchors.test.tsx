@@ -136,7 +136,7 @@ function moneySite(): SiteBundle {
 /** Randwick with a pathway adopted, then a dearer build: the levy moved, the price has no evidence, the front setback needs measuring. */
 async function adoptedSite(): Promise<SiteBundle> {
   const looked = quickDone(await siteFor(CASES.find((c) => c.pack === "RANDWICK")!, "full", "looked up"));
-  const b = sized({ ...looked, site: { ...looked.site, site_area_m2: 700, frontage_m: 18 }, scenario: { ...looked.scenario!, inputs: { ...(looked.scenario!.inputs as object), priceOverride: 2_900_000 } as Json } });
+  const b = sized({ ...looked, site: { ...looked.site, site_area_m2: 700, frontage_m: 18, facts: { ...(looked.site.facts as object), frontage: { value: 18, source: "Survey", authority: "plan", accepted: true } } as Json }, scenario: { ...looked.scenario!, inputs: { ...(looked.scenario!.inputs as object), priceOverride: 2_900_000 } as Json } });
   const ev = pathwayEvaluation(b, "2026-12-22");
   if (ev?.state !== "evaluated") throw new Error("not evaluated");
   const adopted = planAdopt(b, ev, ev.ranking[0], null, { userId: "u1", at: AT })!.bundle;

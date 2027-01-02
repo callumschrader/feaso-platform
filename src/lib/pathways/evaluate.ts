@@ -27,6 +27,7 @@ import { levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { chapterExclusions, chapterTest, onLand, permissionOf, type PermissionAnswer } from "./permission.ts";
 import { baseText, scaledPrice, type PriceBase } from "./price.ts";
+import { heldBack, heldFix, heldText } from "./held.ts";
 import { closeCalls, rankOptions, unlocks } from "./rank.ts";
 import { atOrBelow, patternStats, reliesOnOutliers } from "./street-pattern.ts";
 import type { Fact, LmrAnswer, OptionMoney, OptionControlKey, OptionRules, OptionState, PatternBasis, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest } from "./types.ts";
@@ -349,8 +350,8 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
     }
   }
   if (v.type === "from" && v.from === "lot_size_map" && limit === null) {
-    // Where the lots are judged on the street alone, no minimum doesn't mean the lots are settled.
-    if (site.lotSizeMapState === "none" && p.rules.some((r) => r.streetOnly)) return { ...base, result: "unconfirmed", detail: "Not on the Lot Size Map, so the LEP sets no minimum: decided on merit", margin: null };
+    // No minimum doesn't mean the lots are settled, unless another rule gives them a figure.
+    if (noLotFigure(p, site)) return { ...base, result: "unconfirmed", detail: "Not on the Lot Size Map, so the LEP sets no minimum: decided on merit", margin: null };
     if (site.lotSizeMapState === "none") return { ...base, result: conf.ok ? "pass" : "unconfirmed", detail: "Not on the Lot Size Map, so no LEP minimum", margin: null };
     return { ...base, result: "unconfirmed", detail: "Couldn't check the Lot Size Map", margin: null };
   }
@@ -386,7 +387,7 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
 /**
  * Private open space set by the width of each new lot (Inner West DCP 2026
  * Table 3.1.2): each lot against its own figure, the worse one shown. A lot
- * narrower than `meritUnder` stays unconfirmed. Without proposed lots, each is
+ * narrower than `meritUnder` is for a merit assessment, never a pass. Without proposed lots, each is
  * half the site: the frontage or the width at the building line, whichever asks for more.
  */
 function openSpaceTest(rule: Rule, base: Pick<PathwayTest, "id" | "label" | "measure" | "kind" | "clause" | "note">, p: Prepared, site: PathwaySite, gfa: readonly number[], ruleOk: boolean, source: string): PathwayTest {
@@ -409,8 +410,8 @@ function openSpaceTest(rule: Rule, base: Pick<PathwayTest, "id" | "label" | "mea
     ...base,
     result: merit && worst.result === "pass" ? "unconfirmed" : worst.result,
     margin: worst.margin,
-    detail: `${n2(worst.actual)} / ${n2(worst.limit)}${unitText(rule.unit)} (${pctText(worst.margin!)}), lot ${n2(worst.width)} m wide`,
-    note: merit ? `A new lot would be ${n2(narrow)} m wide, under ${rule.meritUnder} m. ${base.note ?? ""}`.trim() : base.note,
+    detail: `${n2(worst.actual)} / ${n2(worst.limit)}${unitText(rule.unit)} (${pctText(worst.margin!)})${merit ? "" : `, lot ${n2(worst.width)} m wide`}`,
+    note: merit ? `Merit assessment: a new lot would be ${n2(narrow)} m wide, under ${rule.meritUnder} m. ${base.note ?? ""}`.trim() : base.note,
     limit: worst.limit,
     actual: worst.actual,
     actualConfirmed: confirmed,
@@ -419,15 +420,31 @@ function openSpaceTest(rule: Rule, base: Pick<PathwayTest, "id" | "label" | "mea
   };
 }
 
+/** The pathways that end in two separate Torrens lots. */
+const TORRENS: readonly PathwayId[] = ["dual_occ_torrens", "semi_torrens"];
+const mapLot = (r: Rule) => r.measure === "lot" && r.value.type === "from" && r.value.from === "lot_size_map";
+/** A DA lodged before the pack's street rules began: it keeps how its lots were judged then. */
+const beforeStreetRules = (p: Prepared): boolean => p.from.rules.some((r) => r.streetOnly && !inForce(r, p.day));
+/** No rule here gives the new lots a figure to meet when the Lot Size Map sets none. */
+const noLotFigure = (p: Prepared, site: PathwaySite): boolean => !beforeStreetRules(p) && site.lotSizeMapState === "none" && p.rules.some(mapLot) && !p.rules.some((r) => r.measure === "lot" && !mapLot(r) && !r.streetOnly);
+
+const SURVEY = "save a street lot survey on Prior to offer";
+const EVIDENCE = "record evidence for the lots on the Pathway step (pre-DA advice, a planner's advice or comparable approved lots)";
+
 /**
- * What about the lots is still open, for a pathway judged on the street alone:
- * it isn't recommended until they're settled (owner, 2 Jan 2027).
+ * What about the new Torrens lots is still open, and what would settle it: the
+ * option isn't ranked until then (owner, 2 Jan 2027). A figure that's tested
+ * settles it either way. Evidence settles the rest, but never an unread map.
  */
-function lotsOpen(p: Prepared, site: PathwaySite, tests: readonly PathwayTest[]): string | null {
-  const ids = new Set(p.rules.filter((r) => r.streetOnly || r.mustMeet).map((r) => r.id));
-  // No LEP minimum is an answer; the street decides then.
-  const open = tests.filter((t) => ids.has(t.id) && t.result === "unconfirmed" && !(t.measure === "lot" && t.actual === undefined && site.lotSizeMapState === "none" && !p.rules.find((r) => r.id === t.id)!.streetOnly));
-  return p.rules.some((r) => r.streetOnly) && open.length ? [...new Set(open.map((t) => `${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}`))].join("; ") : null;
+function lotsOpen(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: readonly PathwayTest[]): PathwayOption["lotsOpen"] | null {
+  if (!TORRENS.includes(pathway)) return null;
+  const unread = site.lotSizeMapState === "unknown" && site.lotSizeMap === null && p.rules.some((r) => mapLot(r) || (r.value.type === "from" && r.value.from === "council:minSub" && p.ctx.council?.minSub == null));
+  if (unread) return { why: "the Lot Size Map couldn't be read", fix: "look up planning again" };
+  if (site.lotEvidence) return null;
+  const street = p.rules.filter((r) => r.streetOnly);
+  const open = street.map((r) => tests.find((t) => t.id === r.id)).filter((t) => t?.result === "unconfirmed");
+  if (street.length) return open.length ? { why: open.map((t) => `${t!.label.charAt(0).toLowerCase()}${t!.label.slice(1)}`).join(" and "), fix: `${site.streetLots?.length ? "" : `${SURVEY}, or `}${EVIDENCE}` } : null;
+  return noLotFigure(p, site) ? { why: "the LEP sets no minimum lot size here", fix: EVIDENCE } : null;
 }
 
 /**
@@ -517,7 +534,7 @@ function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: read
   } else if (pick("minFront", "frontage")) out.frontageBasis = "whole";
   else if (pick("minFront", "frontage_each")) out.frontageBasis = "each";
   // No lot figure to test the feasibility on: its lot size stays "not known", so its verdict is Marginal at best.
-  if (!out.controls.minSub && p.rules.some((r) => r.streetOnly)) out.lotsOnMerit = true;
+  if (!out.controls.minSub && noLotFigure(p, site)) out.lotsOnMerit = true;
   if (y.rule && y.fsr !== null) {
     const byArea = y.rule.value.type === "bands";
     out.controls.maxFSR = { value: y.fsr, source: packSource(p.from, y.rule), confirmed: packConfirms(site, p.from, y.rule, today) && (!byArea || site.area.confirmed), testId: "floor_area" };
@@ -589,13 +606,17 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     note: y.note,
   });
 
+  // Evidence lets the option be ranked; the tests it answers stay unconfirmed, so it's Marginal.
+  if (site.lotEvidence && TORRENS.includes(pathway)) for (const t of tests) if (t.result === "unconfirmed" && p.rules.some((r) => r.id === t.id && (r.streetOnly || (mapLot(r) && site.lotSizeMapState === "none")))) t.note = [`Evidence: ${site.lotEvidence}`, t.note].filter(Boolean).join(" ");
+
   // What a variation certificate does to a complying development miss, once every test is in.
   const varied = applyCertificate(tests, p.rules, p.from.variations, site, p.day);
   tests.splice(0, tests.length, ...varied.tests);
 
   const planning = stateOf(tests);
   const state: OptionState = gate?.result === "fail" ? "not-available" : planning !== "no-go" && gate && (site.lmr === "check" || site.lmr === "unread") ? "not-checked" : planning;
-  const open = state === "go" || state === "marginal" ? lotsOpen(p, site, tests) : null;
+  const open = state === "go" || state === "marginal" ? lotsOpen(p, site, pathway, tests) : null;
+  const width = (state === "go" || state === "marginal") && TORRENS.includes(pathway) ? site.widthProblem : undefined;
   const variation = (state === "marginal" || state === "not-checked") && tests.some((t) => t.result === "variation");
   const g = p.programme;
   // A single house adds no dwelling, so it pays only a levy on its cost.
@@ -621,6 +642,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     ...(c.levy ? { levy: c.levy } : {}),
     ...(varied.certificate ? { certificate: varied.certificate } : {}),
     ...(open ? { lotsOpen: open } : {}),
+    ...(width ? { widthOpen: width } : {}),
     checks: [
       ...(varied.certificate?.status === "needed" ? [`That the council grants a variation certificate (${varied.certificate.clauses}), which it can refuse with no appeal`] : []),
       ...varied.conditions,
@@ -632,7 +654,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
       ...(viaSepp || p.rules.some((r) => r.excludes || r.chapter) ? [S10_7] : []),
       ...(p.rules.some((r) => r.when?.siteType) ? ["That all parking comes from the rear or side road, which the narrower width needs"] : []),
     ],
-    rankable: pathway === "dual_occ_torrens" || pathway === "semi_torrens",
+    rankable: TORRENS.includes(pathway),
     rules: rulesOf(p, site, pathway, tests, y, answer, today),
   };
   // Two dwellings on one title can't be priced from single-dwelling sales.
@@ -659,16 +681,19 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
   const { base } = money;
   const options = OPTIONS.flatMap(([pathway, route]) => evaluateOption(site, pack, pathway, route, money, today) ?? []);
   const ranking = rankOptions(options);
-  const best = options.find((o) => o.key === ranking[0]) ?? null;
-  const held = options.find((o) => o.lotsOpen && o.money);
-  const passes = options.some((o) => o.rankable && !(o.lotsOpen && o.money) && (o.state === "go" || o.state === "marginal"));
+  const first = options.find((o) => o.key === ranking[0]) ?? null;
+  // The option worth the most isn't settled: nothing is recommended, and the next isn't promoted.
+  const held = heldBack(options, first);
+  const best = held ? null : first;
+  const passes = options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
   return {
     state: "evaluated",
     options,
     ranking,
-    close: closeCalls(options, ranking),
+    recommended: best?.key ?? null,
+    close: best ? closeCalls(options, ranking) : [],
     unlocks: unlocks(options, best),
-    unranked: best ? null : held && !passes ? `${PATHWAY_LABEL[held.pathway].toLowerCase()} isn't recommended until its new lots are settled (${held.lotsOpen})` : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
+    unranked: best ? null : held ? `${held.label} is worth the most, but ${heldText(held)}. To resolve it: ${heldFix(held)}` : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
     ...(best && money.provisional ? { provisional: true as const } : {}),
     priceBasis: base
       ? `Assumed, for comparison only: prices scale from ${basisText(base)}, by floor area to the power of ${money.elasticity}. The feasibility keeps your own price unless you choose another.`

@@ -19,6 +19,7 @@ import { buildEngineRequest } from "./engine-request.ts";
 import { money, pct } from "./format.ts";
 import { appraisalStale, readAppraisal } from "./sale-price.ts";
 import { siteGates, type SiteGates } from "./gates.ts";
+import { isHeld } from "../pathways/held.ts";
 import { coveringPackOf } from "./pathways.ts";
 import { canonicalJson, evaluateSite, hash53, readStoredResults, requestHash, verdictFor, type Num, type StoredResults } from "./results.ts";
 import { FULL_STEPS, stepCounts, type FullStep } from "./routes.ts";
@@ -30,7 +31,7 @@ import type { SiteBundle } from "./types.ts";
  * needed: the list shows "—" for older blocks, and each site saves a fresh one
  * when it's next opened or saved (`recalc:results -- --list-only` is optional).
  */
-export const LIST_VERSION = 11;
+export const LIST_VERSION = 12;
 
 export type ArchivedSnapshot = {
   at: string;
@@ -49,6 +50,8 @@ export type ListBlock = {
   /** The first full feasibility step with something open, else Finance and review. */
   step: FullStep;
   /** The recommended pathway, adopted or not. */
+  /** Nothing is recommended yet because what's worth the most isn't settled. */
+  held?: true;
   pathway: { key: string; label: string; /** Others are within 2%: too close to call (D2). */ close?: true } | null;
   packId: string | null;
   pack: string | null;
@@ -128,8 +131,8 @@ const itemKey = (i: ResolveItem) => hash53(`${i.id}|${i.status}`);
 
 function recommendedOf(stage: SiteGates): ListBlock["pathway"] {
   const ev = stage.evaluation;
-  if (ev?.state !== "evaluated" || !ev.ranking.length) return null;
-  const o = ev.options.find((x) => x.key === ev.ranking[0]);
+  if (ev?.state !== "evaluated" || !ev.recommended) return null;
+  const o = ev.options.find((x) => x.key === ev.recommended);
   return o ? { key: o.key, label: o.label, ...(ev.close.length ? { close: true as const } : {}) } : null;
 }
 
@@ -155,6 +158,7 @@ export function listBlock(bundle: SiteBundle, results: StoredResults, now: Date,
     toResolve: stage.resolve.count,
     step: FULL_STEPS.find((s) => counts[s] > 0) ?? "finance",
     pathway: recommended,
+    ...(!recommended && stage.evaluation?.state === "evaluated" && stage.evaluation.options.some((o) => isHeld(o) && o.money) ? { held: true as const } : {}),
     packId: pack?.id ?? null,
     pack: pack?.name ?? null,
     ...(archived ? { archived } : {}),

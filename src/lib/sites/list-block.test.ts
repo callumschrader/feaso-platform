@@ -139,7 +139,7 @@ describe("what came up while archived", () => {
     if (stage.evaluation?.state !== "evaluated") throw new Error("not evaluated");
     const ev = stage.evaluation;
     const other = ev.options.find((o) => o.key !== ev.ranking[0])!;
-    expect(sinceArchived(b, r, { ...stage, evaluation: { ...ev, ranking: [other.key] } })!.changes).toEqual([
+    expect(sinceArchived(b, r, { ...stage, evaluation: { ...ev, ranking: [other.key], recommended: other.key } })!.changes).toEqual([
       `Recommended pathway: was Dual occupancy + Torrens (DA), now ${other.label}`,
     ]);
   });
