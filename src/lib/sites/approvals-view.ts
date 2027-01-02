@@ -16,7 +16,7 @@ export function approvalsView(bundle: Pick<SiteBundle, "site">, ev: PathwayEvalu
     certificate,
     flood,
     sources: {
-      lodgement: lodgement && (f.lodgement?.source ?? null),
+      lodgement: lodgement && `${f.lodgement?.source ?? ""}. ${lodgement.planned && lodgement.date < today ? "That day has passed, so today's rules apply: record the lodgement, or plan a new day." : lodgement.planned ? "Its options are tested on the rules expected that day, and nothing here counts as lodged." : "It keeps the rules of that day."}`,
       certificate: certificate && `${f.variationCertificate?.source ?? "Variation certificate"}: ${certificate.standards.map((s) => v.standards.find((x) => x.clause === s)?.label.toLowerCase() ?? s).join(", ")}${certificate.conditions ? `. Conditions: ${certificate.conditions}` : ""}`,
       flood: flood && (f.floodCertification?.source ?? null),
     },

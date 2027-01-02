@@ -23,6 +23,9 @@ describe("Application and certificates", () => {
     if (!p.ok) throw new Error(p.errors.join());
     const html = show("2027-01-05", false, p.bundle);
     expect(html).toContain("1 Feb 2027");
+    expect(html).toContain("Planned lodgement");
+    expect(html).toContain("Planned, not lodged: CDC on 1 Feb 2027");
+    expect(html).not.toContain("Application lodged on");
     expect(html).not.toContain("<button");
   });
 });

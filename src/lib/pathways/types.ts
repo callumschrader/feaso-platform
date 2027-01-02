@@ -151,6 +151,8 @@ export type OptionRules = {
   permission: { value: "Permitted"; source: string; confirmed: boolean } | null;
   /** A floor area formula in place of an FSR (complying development). */
   floorFormula: { perM2: number; plus: number; maxLot: number | null; above: number | null; carSpace: number } | null;
+  /** The lots have no figure to meet, only the street's character: the feasibility's lot size stays "not known". */
+  lotsOnMerit?: true;
 };
 
 /** `needs-certificate`: would pass only if the council grants a variation certificate. Never ranked or recommended. */
@@ -179,6 +181,8 @@ export type PathwayOption = {
   /** The part of `contributions` that is a percentage of the building cost, where the council charges one. */
   levy?: { percent: number; amount: number; cost: number };
   certificate?: OptionCertificate;
+  /** Passes, but these tests of its new lots aren't settled, so it's never ranked or recommended. It can still be adopted. */
+  lotsOpen?: string;
   money: OptionMoney | null;
   /** To check before an offer: no map settles them. */
   checks: string[];

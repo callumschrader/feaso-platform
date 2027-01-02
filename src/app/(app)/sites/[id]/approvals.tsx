@@ -31,7 +31,7 @@ type Request = { key: string; value: unknown };
 type Props = { siteId: string; token: string; today: string; editable: boolean };
 const UNSAVED = "Save or discard your changes on this page first.";
 
-function Row({ id, title, saved, empty, recordKey, label, value, children, onReset, ...p }: Props & { id: string; title: string; saved: string | null; empty: ReactNode; recordKey: string; label: string; value: unknown; children: ReactNode; onReset: () => void }) {
+function Row({ id, title, tag = null, saved, empty, recordKey, label, value, children, onReset, ...p }: Props & { id: string; title: string; /** A word beside the title, e.g. "Planned". */ tag?: string | null; saved: string | null; empty: ReactNode; recordKey: string; label: string; value: unknown; children: ReactNode; onReset: () => void }) {
   const [open, setOpen] = useState(false);
   const ps = usePreviewSave<Request>(p.siteId, p.token, (s, t, r) => previewApprovalAction(s, t, r), (s, t, r) => saveApprovalAction(s, t, r), () => setOpen(false));
   const guarded = (go: () => void) => (document.querySelector("[data-unsaved='true']") ? ps.setProblems([UNSAVED]) : go());
@@ -42,7 +42,10 @@ function Row({ id, title, saved, empty, recordKey, label, value, children, onRes
   const fresh = ps.result && seen === now ? ps.result : null;
   return (
     <div className="space-y-2 rounded-lg border-2 border-olive/10 bg-white/50 p-4 text-sm" data-testid={id}>
-      <h3 className="text-base font-semibold">{title}</h3>
+      <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+        {title}
+        {tag && <span className="rounded-md border-2 border-dashed border-[#7a4a0e] px-2 text-xs font-semibold text-[#7a4a0e]">{tag}</span>}
+      </h3>
       <p>{saved ?? empty}</p>
       {p.editable && !open && (
         <div className="flex flex-wrap gap-2">
@@ -94,7 +97,7 @@ export function Approvals({ view: v, ...p }: Props & { view: ApprovalsView }) {
   const [f, setF] = useState(flood);
   return (
     <div className="space-y-3" data-testid="approvals">
-      <Row {...p} id="approval-lodgement" title="Application lodged on" recordKey="lodgement" label="Add the day" saved={v.sources.lodgement} onReset={() => setL(lodged())}
+      <Row {...p} id="approval-lodgement" title={v.lodgement?.planned ? "Planned lodgement" : "Application lodged on"} tag={v.lodgement?.planned ? "Planned" : null} recordKey="lodgement" label="Add the day" saved={v.sources.lodgement} onReset={() => setL(lodged())}
         empty="Nothing lodged, so today's rules apply. An application keeps the rules of the day it was lodged."
         value={{ application: l.application, date: l.date, planned: l.when === "planned" }}>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -114,7 +117,7 @@ export function Approvals({ view: v, ...p }: Props & { view: ApprovalsView }) {
               <option value="planned">Planned: not lodged yet</option>
             </select>
           </label>
-          {day("Day", l.date, (date) => setL({ ...l, date }))}
+          {day(l.when === "planned" ? "Planned day (not lodged yet)" : l.when === "lodged" ? "Day it was lodged" : "Day", l.date, (date) => setL({ ...l, date }))}
         </div>
       </Row>
 

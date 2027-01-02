@@ -16,7 +16,7 @@ import { costs } from "../engine/core/costs.ts";
 import { residualLandValue } from "../engine/core/solvers.ts";
 import type { CoreInputs } from "../engine/core/types.ts";
 import { chargedPack, leviedOn, type Charged } from "../rules/contributions.ts";
-import { leviesExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
+import { dayText, leviesExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { majorRoadAt, type MajorRoad } from "../rules/major-roads.ts";
 import { packById } from "../rules/packs.ts";
 import { rulesDay } from "../rules/lodgement.ts";
@@ -106,7 +106,7 @@ function widthAt(site: PathwaySite, setback: number): Fact {
   return { value: near?.widthM ?? null, confirmed: site.widthConfirmed };
 }
 
-type Prepared = { /** The day whose rules apply: the application's, else today. */ day: string; pack: RulePack; from: RulePack; rules: Rule[]; programme: RouteProgramme | null; twoStep: boolean; ctx: RuleContext; lots: readonly [number, number] | null; major: MajorRoad | null };
+type Prepared = { /** The day whose rules apply: the application's, else today. */ day: string; pack: RulePack; from: RulePack; rules: Rule[]; programme: RouteProgramme | null; twoStep: boolean; ctx: RuleContext; lots: readonly [number, number] | null; /** Whether cl 4.1A's exception can be used here; null where the land isn't in its area. */ exception: "open" | "unknown" | null; major: MajorRoad | null };
 
 const envelopeRule = (rules: readonly Rule[], role: EnvelopeRole) => rules.find((r) => r.envelope === role);
 
@@ -131,7 +131,11 @@ function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: R
   }
   const frontage = site.frontage.value;
   const width = widthAt(site, BUILDING_LINE_M).value ?? frontage;
+  const lots = site.lots ?? (a !== null ? ([a / 2, a / 2] as const) : null);
+  const excepted = lotException(rules, from, site, lots);
+  rules = excepted.rules;
   return {
+    exception: excepted.exception,
     day,
     pack,
     from,
@@ -152,9 +156,27 @@ function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: R
     },
     // The council's DCP sets it, so it doesn't reach the state's codes.
     major: from === pack ? majorRoadAt(pack, site.roads) : null,
-    lots: site.lots ?? (a !== null ? [a / 2, a / 2] : null),
+    lots,
   };
 }
+
+/**
+ * The Lot Size Map's minimum, or a clause's exception to it (Inner West LEP
+ * 2022 cl 4.1A(2), "Area 1"). Lots that meet the map's own minimum don't need
+ * the exception, and a heritage item or conservation area can't use it.
+ */
+function lotException(rules: Rule[], from: RulePack, site: PathwaySite, lots: readonly [number, number] | null): { rules: Rule[]; exception: Prepared["exception"] } {
+  const own = rules.filter((r) => r.when?.lotSizeMapArea && r.mustMeet);
+  if (!own.length) return { rules, exception: null };
+  const map = from.rules.find((r) => r.mustMeet && r.value.type === "from" && r.value.from === "lot_size_map");
+  const heritage = site.land.heritage?.status;
+  const meetsMap = site.lotSizeMap !== null && lots !== null && Math.min(...lots) >= site.lotSizeMap - 1e-9;
+  if (map && (meetsMap || heritage === "found")) return { rules: [...rules.filter((r) => !own.includes(r)), map], exception: null };
+  return { rules, exception: heritage === "not found" ? "open" : "unknown" };
+}
+
+/** Below an LEP lot minimum: No-go, with what it would take. */
+const CL_4_6 = "Below the LEP's minimum, so No-go: it would need a clause 4.6 variation.";
 
 /** The site control that holds the same number as a rule, if any. */
 function controlOf(rule: Rule, from: RulePack): string | null {
@@ -327,6 +349,8 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
     }
   }
   if (v.type === "from" && v.from === "lot_size_map" && limit === null) {
+    // Where the lots are judged on the street alone, no minimum doesn't mean the lots are settled.
+    if (site.lotSizeMapState === "none" && p.rules.some((r) => r.streetOnly)) return { ...base, result: "unconfirmed", detail: "Not on the Lot Size Map, so the LEP sets no minimum: decided on merit", margin: null };
     if (site.lotSizeMapState === "none") return { ...base, result: conf.ok ? "pass" : "unconfirmed", detail: "Not on the Lot Size Map, so no LEP minimum", margin: null };
     return { ...base, result: "unconfirmed", detail: "Couldn't check the Lot Size Map", margin: null };
   }
@@ -336,8 +360,10 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
     conf = { ok: false, note: "No council minimum for a dual occupancy has been captured, so only the code's own is tested." };
   }
   if (limit === null) return { ...base, result: "unconfirmed", detail: ruleText(rule), margin: null };
+  if (rule.meritUnder !== undefined) return openSpaceTest(rule, base, p, site, gfa, conf.ok, packSource(p.from, rule));
+  if (rule.when?.lotSizeMapArea && p.exception === "unknown") conf = { ok: false, note: "Only if the land isn't a heritage item or in a conservation area, and the heritage map wasn't read." };
   const actual = measured(rule, p, site, gfa);
-  const r = judge({ actual: actual.value, limit, bound, kind: rule.kind, ruleConfirmed: conf.ok, actualConfirmed: actual.confirmed, pattern, noVariation: rule.noVariation });
+  const r = judge({ actual: actual.value, limit, bound, kind: rule.kind, ruleConfirmed: conf.ok, actualConfirmed: actual.confirmed, pattern, noVariation: rule.noVariation || rule.mustMeet });
   // "from council" with nothing captured isn't confirmed, whatever the pack says.
   const ruleOk = packConfirms(site, p.from, rule, today) && !conf.note?.startsWith("No council minimum");
   const detail = actual.value === null ? `Not known / ${n2(limit)}${unitText(rule.unit)}` : `${n2(actual.value)} / ${n2(limit)}${unitText(rule.unit)} (${pctText(r.margin!)})`;
@@ -350,7 +376,58 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   } else if (basis?.reliesOnOutliers && r.result === "unconfirmed") {
     note = [note, `Only ${basis.atOrBelow} of ${basis.count} surveyed lots are this small or smaller.`].filter(Boolean).join(" ");
   }
+  if (rule.mustMeet && r.result === "fail") {
+    const map = rule.when?.lotSizeMapArea && site.lotSizeMap !== null ? ` Without this exception the map's ${n2(site.lotSizeMap)} m² applies.` : "";
+    note = [CL_4_6 + map, note].filter(Boolean).join(" ");
+  }
   return { ...base, ...r, detail, note, limit, actual: actual.value, actualConfirmed: actual.confirmed, ruleConfirmed: ruleOk && !pattern, source: packSource(p.from, rule), ...(basis ? { pattern: basis } : {}) };
+}
+
+/**
+ * Private open space set by the width of each new lot (Inner West DCP 2026
+ * Table 3.1.2): each lot against its own figure, the worse one shown. A lot
+ * narrower than `meritUnder` stays unconfirmed. Without proposed lots, each is
+ * half the site: the frontage or the width at the building line, whichever asks for more.
+ */
+function openSpaceTest(rule: Rule, base: Pick<PathwayTest, "id" | "label" | "measure" | "kind" | "clause" | "note">, p: Prepared, site: PathwaySite, gfa: readonly number[], ruleOk: boolean, source: string): PathwayTest {
+  const building = widthAt(site, BUILDING_LINE_M).value;
+  const frontage = site.frontage.value;
+  const half = frontage === null ? null : Math.max(frontage, building ?? frontage) / 2;
+  // The wider measurement sets the figure, and the narrower one says whether the lot is narrow.
+  const widths = site.lotFrontages ?? (half === null ? null : [half, half]);
+  if (!widths || !p.lots || !gfa.length) return { ...base, result: "unconfirmed", detail: ruleText(rule), margin: null };
+  const confirmed = site.lotFrontages ? (site.lotsConfirmed ?? false) : site.area.confirmed && site.frontage.confirmed;
+  const each = p.lots.map((lot, i) => {
+    const actual = lot - (gfa[i] ?? gfa[0]) / STOREYS;
+    const limit = valueOf(rule, { ...p.ctx, lotWidth: widths[i] })!;
+    return { width: widths[i], actual, limit, ...judge({ actual, limit, bound: "min", kind: rule.kind, ruleConfirmed: ruleOk, actualConfirmed: confirmed }) };
+  });
+  const worst = each.reduce((a, b) => (b.margin! < a.margin! ? b : a));
+  const narrow = Math.min(...widths, ...(site.lotFrontages || building === null ? [] : [building / 2]), ...(site.lotFrontages || frontage === null ? [] : [frontage / 2]));
+  const merit = narrow < rule.meritUnder! - 1e-9;
+  return {
+    ...base,
+    result: merit && worst.result === "pass" ? "unconfirmed" : worst.result,
+    margin: worst.margin,
+    detail: `${n2(worst.actual)} / ${n2(worst.limit)}${unitText(rule.unit)} (${pctText(worst.margin!)}), lot ${n2(worst.width)} m wide`,
+    note: merit ? `A new lot would be ${n2(narrow)} m wide, under ${rule.meritUnder} m. ${base.note ?? ""}`.trim() : base.note,
+    limit: worst.limit,
+    actual: worst.actual,
+    actualConfirmed: confirmed,
+    ruleConfirmed: ruleOk,
+    source,
+  };
+}
+
+/**
+ * What about the lots is still open, for a pathway judged on the street alone:
+ * it isn't recommended until they're settled (owner, 2 Jan 2027).
+ */
+function lotsOpen(p: Prepared, site: PathwaySite, tests: readonly PathwayTest[]): string | null {
+  const ids = new Set(p.rules.filter((r) => r.streetOnly || r.mustMeet).map((r) => r.id));
+  // No LEP minimum is an answer; the street decides then.
+  const open = tests.filter((t) => ids.has(t.id) && t.result === "unconfirmed" && !(t.measure === "lot" && t.actual === undefined && site.lotSizeMapState === "none" && !p.rules.find((r) => r.id === t.id)!.streetOnly));
+  return p.rules.some((r) => r.streetOnly) && open.length ? [...new Set(open.map((t) => `${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}`))].join("; ") : null;
 }
 
 /**
@@ -439,6 +516,8 @@ function rulesOf(p: Prepared, site: PathwaySite, pathway: PathwayId, tests: read
     out.setbackM = frontSetback(p) ?? BUILDING_LINE_M;
   } else if (pick("minFront", "frontage")) out.frontageBasis = "whole";
   else if (pick("minFront", "frontage_each")) out.frontageBasis = "each";
+  // No lot figure to test the feasibility on: its lot size stays "not known", so its verdict is Marginal at best.
+  if (!out.controls.minSub && p.rules.some((r) => r.streetOnly)) out.lotsOnMerit = true;
   if (y.rule && y.fsr !== null) {
     const byArea = y.rule.value.type === "bands";
     out.controls.maxFSR = { value: y.fsr, source: packSource(p.from, y.rule), confirmed: packConfirms(site, p.from, y.rule, today) && (!byArea || site.area.confirmed), testId: "floor_area" };
@@ -516,6 +595,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
 
   const planning = stateOf(tests);
   const state: OptionState = gate?.result === "fail" ? "not-available" : planning !== "no-go" && gate && (site.lmr === "check" || site.lmr === "unread") ? "not-checked" : planning;
+  const open = state === "go" || state === "marginal" ? lotsOpen(p, site, tests) : null;
   const variation = (state === "marginal" || state === "not-checked") && tests.some((t) => t.result === "variation");
   const g = p.programme;
   // A single house adds no dwelling, so it pays only a levy on its cost.
@@ -540,6 +620,7 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     contributions: c.total,
     ...(c.levy ? { levy: c.levy } : {}),
     ...(varied.certificate ? { certificate: varied.certificate } : {}),
+    ...(open ? { lotsOpen: open } : {}),
     checks: [
       ...(varied.certificate?.status === "needed" ? [`That the council grants a variation certificate (${varied.certificate.clauses}), which it can refuse with no appeal`] : []),
       ...varied.conditions,
@@ -579,14 +660,15 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
   const options = OPTIONS.flatMap(([pathway, route]) => evaluateOption(site, pack, pathway, route, money, today) ?? []);
   const ranking = rankOptions(options);
   const best = options.find((o) => o.key === ranking[0]) ?? null;
-  const passes = options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
+  const held = options.find((o) => o.lotsOpen && o.money);
+  const passes = options.some((o) => o.rankable && !(o.lotsOpen && o.money) && (o.state === "go" || o.state === "marginal"));
   return {
     state: "evaluated",
     options,
     ranking,
     close: closeCalls(options, ranking),
     unlocks: unlocks(options, best),
-    unranked: best ? null : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
+    unranked: best ? null : held && !passes ? `${PATHWAY_LABEL[held.pathway].toLowerCase()} isn't recommended until its new lots are settled (${held.lotsOpen})` : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
     ...(best && money.provisional ? { provisional: true as const } : {}),
     priceBasis: base
       ? `Assumed, for comparison only: prices scale from ${basisText(base)}, by floor area to the power of ${money.elasticity}. The feasibility keeps your own price unless you choose another.`
@@ -594,6 +676,7 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
     assumptions: [
       "Each option is built to the largest floor area allowed, over two storeys.",
       site.lots ? `Lots of ${n2(site.lots[0])} and ${n2(site.lots[1])} m².` : "Two equal lots.",
+      ...(site.lodgement?.planned && site.lodgement.date >= today ? [`Planned, not lodged: a ${site.lodgement.application} on ${dayText(site.lodgement.date)}. Its options use the rules expected on that day.`] : []),
       contributionsText(pack, site.charged),
       "Wall height, setbacks and parking layout aren't tested.",
     ],

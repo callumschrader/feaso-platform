@@ -18,7 +18,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CHECKLIST_ITEMS, type Checks } from "../engine/core/checklist.ts";
-import { certificateKeys, planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
+import { adoptableKeys, certificateKeys, planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
 import { adoptedOf } from "./adopted.ts";
 import { canCheckLater, withCheckLater } from "./check-later.ts";
 import { pathwayDrift, pathwayEvaluation } from "./pathways.ts";
@@ -584,7 +584,7 @@ export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, t
     const { bundle } = loaded;
     const ev = pathwayEvaluation(bundle, sydneyDay(now));
     const certificate = certificateKeys(ev).includes(key);
-    if (ev?.state !== "evaluated" || !(ev.ranking.includes(key) || certificate)) return { ok: false, error: NOT_ADOPTABLE };
+    if (ev?.state !== "evaluated" || !adoptableKeys(ev).includes(key)) return { ok: false, error: NOT_ADOPTABLE };
     if (certificate && !mayRefuse) return { ok: false, error: MAY_REFUSE };
     let why: string | null = null;
     const close = ev.close.includes(key);

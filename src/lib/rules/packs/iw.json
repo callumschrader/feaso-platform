@@ -1,6 +1,6 @@
 {
   "id": "IW",
-  "version": 4,
+  "version": 5,
   "kind": "council",
   "name": "Inner West LEP 2022",
   "checked": "2026-12-14",
@@ -282,12 +282,13 @@
       "source": "docs/research/iwlep-2022-extract.md (version from 29 Oct 2026)",
       "checked": "2026-12-14",
       "status": "Confirmed",
-      "note": "Land not on the Lot Size Map has no LEP minimum: the street's lot pattern is the test (DCP).",
+      "note": "Land not on the Lot Size Map has no LEP minimum: the lots are decided on merit against the street (DCP).",
       "offMap": "none",
       "measure": "lot",
       "unless": [
         "lot_min_area1"
-      ]
+      ],
+      "mustMeet": true
     },
     {
       "id": "lot_min_area1",
@@ -308,8 +309,9 @@
           "Area 1"
         ]
       },
-      "note": "Not for heritage items or conservation areas. Below it, cl 4.6; the Local Planning Panel decides over 10%.",
-      "measure": "lot"
+      "note": "The exception for semi-detached dwellings: 200 m² and 7 m of street frontage for each lot. Not for heritage items or conservation areas. Otherwise the map's own minimum applies.",
+      "measure": "lot",
+      "mustMeet": true
     },
     {
       "id": "lot_frontage_area1",
@@ -330,7 +332,8 @@
           "Area 1"
         ]
       },
-      "measure": "frontage_each"
+      "measure": "frontage_each",
+      "mustMeet": true
     },
     {
       "id": "height_max",
@@ -479,8 +482,9 @@
       "lodged": {
         "from": "2027-01-01"
       },
-      "note": "At least 3 m in its smallest dimension.",
-      "measure": "open_space"
+      "note": "By the width of each new lot. At least 3 m in its smallest dimension. The table gives 16 m² for any lot up to 10 m wide, but s 2.4 (C6) says open space on sites under 8 m wide can be decided on merit, so a lot under 6 m wide stays unconfirmed.",
+      "measure": "open_space",
+      "meritUnder": 6
     },
     {
       "id": "dual_occ_lot_min",

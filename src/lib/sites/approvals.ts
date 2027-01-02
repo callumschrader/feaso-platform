@@ -86,7 +86,7 @@ function parseLodgement(r: Record<string, unknown>, today: string): Checked {
   else if (planned && date < today) errors.push("A planned day can't be in the past: choose \"Lodged\"");
   else if (planned && Number(date.slice(0, 4)) > Number(today.slice(0, 4)) + PLAN_YEARS) errors.push(`A planned day must be within ${PLAN_YEARS} years`);
   if (errors.length || !application || !date) return bad(...errors);
-  return { ok: true, value: { application, date, planned }, source: `${application} ${planned ? "planned for" : "lodged"} ${dayText(date)}` };
+  return { ok: true, value: { application, date, planned }, source: `${planned ? `Planned, not lodged: ${application} on` : `${application} lodged`} ${dayText(date)}` };
 }
 
 function parseCertificate(r: Record<string, unknown>, today: string): Checked {

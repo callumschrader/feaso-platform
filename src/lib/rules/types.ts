@@ -134,6 +134,10 @@ export type Rule = {
   status: RuleStatus;
   /** The LEP says cl 4.6 can't vary it, so any miss is No-go (D5). */
   noVariation?: true;
+  /** Any miss is a No-go here, though cl 4.6 could vary it (owner, 2 Jan 2027: Inner West lot sizes). */
+  mustMeet?: true;
+  /** Each new lot narrower than this (m) is Unconfirmed, whatever the figure says. */
+  meritUnder?: number;
   when?: RuleWhen;
   /** Only for an application lodged from, or before, this day. */
   lodged?: { from?: string; before?: string };

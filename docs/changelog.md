@@ -9,6 +9,7 @@ Plan in `docs/plans/package-state-rules-recheck.md`; the clauses in `docs/resear
 - **Each dwelling's width** (cl 3B.13(4)) is now tested, with the rule from before and after 1 February.
 - **Housing SEPP:** the full list of excluded council areas (23, was 8), Schedule 12's three stations, and Schedule 11's own 59 stations (the other 40 are measured from the Town Centres Map).
 - **Inner West:** private open space and lot pattern from the DCP in force since 1 January 2027. The street's own lots replace the precedent sizes, and can only hold an option at Marginal. A DA lodged earlier keeps the old rules.
+- **Inner West lot sizes:** the LEP comes first. Any miss of a mapped minimum is a No-go for it, with the Area 1 exception (200 m² and 7 m) tested. Semi-detached is never ranked or recommended while its new lots aren't settled. It can still be adopted with a reason, and its verdict is then Marginal at best.
 
 ## Site tabs, Continue and the research banner (2 Jan 2027, PR #51)
 

@@ -14,6 +14,7 @@ The owner supplied the four PDFs on 2 January 2027. Clause by clause: `docs/rese
 - **Stations:** Schedule 11 has 59. The other 40 the app had are measured from the Town Centres Map instead. Schedule 12 has three, now tested.
 - **Nothing waits for the 1 February versions** (§7 item 5): the rules are confirmed from the amending instruments. Both State packs are due for a recheck on 2 July 2027.
 - **Dated rules sit inside each pack** (`lodged`), rather than in separate dated versions of it.
+- **Inner West lots** (owner, 2 Jan 2027, second round): the LEP's minimum comes first, and semi-detached isn't ranked while its new lots aren't settled. See `docs/research/inner-west-dcp-2026.md`.
 - **Added:** "Application lodged on" also takes a *planned* day, so a CDC can be tested on February's rules in January.
 
 ## 1. Sources, and what I couldn't read

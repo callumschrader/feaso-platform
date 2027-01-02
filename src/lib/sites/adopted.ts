@@ -88,7 +88,8 @@ const CONTROL_TEST = { minLot: "siteArea", minFront: "frontage", minSub: "subdiv
 function omitted(a: Adopted): ("siteArea" | "frontage" | "subdivision")[] {
   if (a.pathway !== "semi_torrens") return [];
   const v = a.decision.wrote.rules.values;
-  return (["minLot", "minFront", "minSub"] as const).filter((k) => v[k] === undefined).map((k) => CONTROL_TEST[k]);
+  // Lots on merit are a question, not a test that doesn't apply.
+  return (["minLot", "minFront", "minSub"] as const).filter((k) => v[k] === undefined && !(k === "minSub" && a.decision.wrote.rules.lotsOnMerit)).map((k) => CONTROL_TEST[k]);
 }
 
 /** The planning controls in use: those the adopted pathway has no rule for drop out (their stored values stay). */
@@ -162,6 +163,7 @@ export function adoptedRequest(bundle: SiteBundle): { site: Record<string, unkno
   if (a.pathway === "semi_torrens") site.pathway = "semi_torrens";
   const omit = omitted(a);
   if (omit.length) site.omit = omit;
+  if (r.lotsOnMerit) site.undetermined = ["subdivision"];
   let widthUnconfirmed: boolean | null = null;
   if (r.frontageBasis === "each") site.frontageBasis = "each";
   if (r.frontageBasis === "width") {

@@ -343,8 +343,8 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
  */
 export type PathwayAssessment = { state: "done" | "adopt" | "gap" | "couldnt" | "flag"; text: string; /** No rule pack covers the site: nobody can resolve it, so it never blocks a gate. */ noPack?: true };
 
-/** An adopted option that rests on a variation certificate still stands while someone accepted that the council may refuse it. */
-const stillRests = (a: Adopted, o: PathwayOption): boolean => o.state === "needs-certificate" && a.decision.mayRefuse === true;
+/** An adopted option that's never ranked still stands: its lots are open, or someone accepted that the council may refuse its variation certificate. */
+const stillRests = (a: Adopted, o: PathwayOption): boolean => !!o.lotsOpen || o.state === "needs-certificate" && a.decision.mayRefuse === true;
 
 /** True when the option's rules aren't the ones it was adopted with. */
 export function rulesChanged(a: Adopted, o: PathwayOption): boolean {
@@ -384,6 +384,7 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
     return drift ? { state: "flag", text: drift } : { state: "done", text: `Adopted: ${a.label}` };
   }
   const passes = ev.options.some((o) => o.rankable && (o.state === "go" || o.state === "marginal"));
+  if (!adoptedOf(bundle) && ev.options.some((o) => o.lotsOpen && o.money)) return { state: "adopt", text: `No pathway adopted yet. ${lines.best}` };
   if (passes) {
     // Ranking needs a price; an adopted option that still passes doesn't.
     const a = adoptedOf(bundle);

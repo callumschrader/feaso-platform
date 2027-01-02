@@ -12,7 +12,7 @@ import type { PathwayEvaluation } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
 import type { RulePack } from "../rules/types.ts";
 import { packsOf } from "../rules/versions.ts";
-import { planAdopt } from "./adopt.ts";
+import { heldKeys, planAdopt } from "./adopt.ts";
 import { adoptedOf, configForSite } from "./adopted.ts";
 import { siteSuburb } from "./contributions-plan.ts";
 import { suggestedItems, totalOf } from "./contributions.ts";
@@ -106,7 +106,7 @@ function takenUp(before: SiteBundle, after: SiteBundle, now: Date): { bundle: Si
   let bundle: SiteBundle = controls.length ? { ...after, site: { ...after.site, controls: next as Json } } : after;
   const adopted = adoptedOf(bundle);
   const ev = adopted ? pathwayEvaluation(bundle, today) : null;
-  const again = adopted && ev?.state === "evaluated" && ev.ranking.includes(adopted.key) ? planAdopt(bundle, ev, adopted.key, null, { userId: null, at }) : null;
+  const again = adopted && ev?.state === "evaluated" && (ev.ranking.includes(adopted.key) || heldKeys(ev).includes(adopted.key)) ? planAdopt(bundle, ev, adopted.key, null, { userId: null, at }) : null;
   if (again) bundle = again.bundle;
   // New contributions, only where the council's own amount moved.
   const own = (b: SiteBundle) => totalOf(suggestedItems(b, today).filter((i) => i.id !== "hpc"));

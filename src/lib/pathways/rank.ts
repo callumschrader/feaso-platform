@@ -11,7 +11,7 @@ export const VARIATION_BAND = 0.1;
 const rlv = (o: PathwayOption) => o.money!.rlv;
 
 export function rankOptions(options: readonly PathwayOption[]): string[] {
-  const left = options.filter((o) => o.rankable && o.money && (o.state === "go" || o.state === "marginal")).sort((a, b) => rlv(b) - rlv(a));
+  const left = options.filter((o) => o.rankable && !o.lotsOpen && o.money && (o.state === "go" || o.state === "marginal")).sort((a, b) => rlv(b) - rlv(a));
   const out: string[] = [];
   while (left.length) {
     const top = left[0];
@@ -40,8 +40,8 @@ export function unlocks(options: readonly PathwayOption[], best: PathwayOption |
   if (!best?.money) return [];
   return options.flatMap((o): Unlock[] => {
     const near = o.state === "no-go" && o.binding[0]?.result === "near";
-    if (!o.rankable || !o.money || !(near || o.state === "not-checked" || o.state === "needs-certificate") || rlv(o) <= rlv(best)) return [];
-    const why = near ? `Needs a survey: ${o.binding.map((t) => `${t.label.toLowerCase()} ${t.detail}`).join("; ")}` : o.state === "needs-certificate" ? "Needs a variation certificate, which the council can refuse" : "Needs the low and mid-rise housing answer";
+    if (!o.rankable || !o.money || !(near || o.lotsOpen || o.state === "not-checked" || o.state === "needs-certificate") || rlv(o) <= rlv(best)) return [];
+    const why = o.lotsOpen ? `Its new lots aren't settled: ${o.lotsOpen}` : near ? `Needs a survey: ${o.binding.map((t) => `${t.label.toLowerCase()} ${t.detail}`).join("; ")}` : o.state === "needs-certificate" ? "Needs a variation certificate, which the council can refuse" : "Needs the low and mid-rise housing answer";
     return [{ key: o.key, label: o.label, why, addsRlv: rlv(o) - rlv(best), addsGfa: total(o) - total(best) }];
   });
 }

@@ -234,11 +234,11 @@ export function buildEngineRequest(bundle: SiteBundle): EngineRequest {
   if (variations.length) siteInput.variations = variations;
   Object.assign(siteInput, adoptedRequest(bundle)?.site);
   // "No minimum": the test is left out, as for a pathway with no such rule. Absent otherwise, so no other request changes.
-  const none = controlKeysFor(bundle).flatMap((k) => (controls[k]?.none && NONE_TEST[k] ? [NONE_TEST[k]] : []));
+  const none = controlKeysFor(bundle).flatMap((k) => (controls[k]?.none && NONE_TEST[k] && !(siteInput.undetermined as string[] | undefined)?.includes(NONE_TEST[k]!) ? [NONE_TEST[k]] : []));
   if (none.length) siteInput.omit = [...new Set([...((siteInput.omit as string[] | undefined) ?? []), ...none])];
   // Absent unless someone has accepted a blank lot minimum to check later, so no other request changes.
   const unknown = notKnown(bundle).map((k) => NONE_TEST[k]!);
-  if (unknown.length) siteInput.undetermined = unknown;
+  if (unknown.length) siteInput.undetermined = [...new Set([...((siteInput.undetermined as string[] | undefined) ?? []), ...unknown])];
 
   // Only where the council's rules expect a plan they don't hold (D5d), so no other request changes.
   if (devType === "duplex" && missingPlansHere(bundle).length) siteInput.assumed = [...((siteInput.assumed as string[] | undefined) ?? []), "contributions"];

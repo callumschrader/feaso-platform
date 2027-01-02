@@ -300,7 +300,7 @@ describe("the Research page", () => {
       "Semi-detached (Torrens, per lot 2 × 275.65 m²): 0.8:1 · ~441 m² — cl 4.4(2C)",
     ]);
     const overview = () => sectionSummaries(b, {}, { canReadResearch: true })[0].line;
-    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² · Too close to call: Semi-detached (DA) ");
+    expect(overview()).toContain("dual occupancy (whole site) FSR 0.6:1, ~331 m² (unconfirmed) · semi-detached (per lot) FSR 0.8:1, ~441 m² · Recommended: Dual occupancy + Torrens (CDC), Marginal. ");
     expect(overview()).not.toContain("higher yield");
     // Information only: the control and the feasibility keep the dual occupancy's FSR.
     expect(readControls(b.site.controls, PACKS).maxFSR.value).toBe(0.6);

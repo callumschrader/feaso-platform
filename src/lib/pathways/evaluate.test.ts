@@ -220,7 +220,89 @@ describe("lots", () => {
       expect(area(semi(lots(150, 160, 170, 400))).result).toBe("pass");
       expect(area(semi(lots(150, 400, 410))).note).toMatch(/relies on outliers/);
       expect(semi(lots(400, 410, 420)).state).toBe("marginal");
+      // Meeting the street settles the lots, but the LEP still sets no minimum: Marginal, with the reason.
+      const met = semi({ ...lots(150, 160, 170, 400), frontage: { value: 20, confirmed: true }, widthConfirmed: true });
+      expect([met.state, met.lotsOpen]).toEqual(["marginal", undefined]);
       expect(semi(lots(400, 410, 420)).rules.controls.minSub).toBeUndefined();
+    });
+  });
+
+  describe("Inner West lot sizes: the LEP first (cl 4.1, 4.1A), from 1 Jan 2027", () => {
+    const NEW = "2027-01-02";
+    const clear = { status: "not found" as const, classes: [] };
+    const evOf = (o: Partial<PathwaySite>) => run(inputs.neville, { area: { value: 400, confirmed: true }, frontage: { value: 15, confirmed: true }, widths: [{ setbackM: 4.5, widthM: 15 }], widthConfirmed: true, ...o }, {}, NEW);
+    const semi = (o: Partial<PathwaySite>) => opt(evOf(o), "semi_torrens:DA");
+    const mapped = (m2: number, o: Partial<PathwaySite> = {}) => ({ lotSizeMap: m2, lotSizeMapState: "value" as const, ...o });
+    const area1 = (o: Partial<PathwaySite> = {}) => {
+      const s = inputs.neville.site;
+      return { jurisdiction: { ...(s.jurisdiction as Extract<PathwaySite["jurisdiction"], { fromMap: boolean }>), lotSizeAreas: ["Area 1"] }, land: { ...s.land, heritage: clear }, ...o };
+    };
+    const ids = (o: PathwayOption) => o.tests.filter((t) => t.measure === "lot" || t.measure === "frontage_each").map((t) => t.id);
+    const lot = (o: PathwayOption, id = "lot_min") => o.tests.find((t) => t.id === id)!;
+
+    it("a mapped minimum: met passes, and any miss is No-go with the clause 4.6 it would need", () => {
+      expect(lot(semi(mapped(200))).result).toBe("pass");
+      for (const min of [201, 500]) {
+        const o = semi(mapped(min));
+        expect([o.state, lot(o).result, lot(o).note]).toEqual(["no-go", "fail", expect.stringMatching(/it would need a clause 4\.6 variation/)]);
+      }
+    });
+
+    it("not on the map: no minimum, so Marginal with the reason. Not read: Unconfirmed", () => {
+      const none = semi({ lotSizeMap: null, lotSizeMapState: "none" });
+      expect([none.state, lot(none).result, lot(none).detail]).toEqual(["marginal", "unconfirmed", "Not on the Lot Size Map, so the LEP sets no minimum: decided on merit"]);
+      const unread = semi({ lotSizeMap: null, lotSizeMapState: "unknown" });
+      expect([lot(unread).result, lot(unread).detail]).toEqual(["unconfirmed", "Couldn't check the Lot Size Map"]);
+      expect(unread.lotsOpen).toMatch(/lot size/);
+    });
+
+    it("Area 1 (cl 4.1A(2)): 200 m² and 7 m each, in place of a 500 m² map minimum", () => {
+      const ok = semi(mapped(500, area1()));
+      expect(ids(ok)).toEqual(["lot_min_area1", "lot_frontage_area1", "street_lots_area", "street_lots_frontage"]);
+      expect([lot(ok, "lot_min_area1").result, lot(ok, "lot_frontage_area1").result]).toEqual(["pass", "pass"]);
+      const small = semi(mapped(500, area1({ area: { value: 390, confirmed: true } })));
+      expect([small.state, lot(small, "lot_min_area1").note]).toEqual(["no-go", expect.stringMatching(/clause 4\.6 variation\. Without this exception the map's 500 m² applies/)]);
+      const narrow = semi(mapped(500, area1({ frontage: { value: 13.8, confirmed: true } })));
+      expect([narrow.state, lot(narrow, "lot_frontage_area1").result]).toEqual(["no-go", "fail"]);
+    });
+
+    it("lots that meet the map's own minimum don't need the exception, and its 7 m isn't asked for", () => {
+      const o = semi(mapped(200, area1({ frontage: { value: 12, confirmed: true } })));
+      expect(ids(o)).toEqual(["street_lots_area", "street_lots_frontage", "lot_min"]);
+      expect(lot(o).result).toBe("pass");
+    });
+
+    it("heritage land can't use the exception; an unread heritage map leaves it unconfirmed", () => {
+      const s = area1();
+      expect(lot(semi(mapped(500, { ...s, land: { ...s.land, heritage: { status: "found", classes: ["Conservation Area"] } } }))).result).toBe("fail");
+      const unread = semi(mapped(500, { ...s, land: { ...s.land, heritage: { status: "failed", classes: [] } } }));
+      expect([lot(unread, "lot_min_area1").result, lot(unread, "lot_min_area1").note]).toEqual(["unconfirmed", expect.stringMatching(/heritage map wasn't read/)]);
+    });
+
+    it("semi-detached is never ranked while its lots aren't settled, and is once they are", () => {
+      const open = evOf({ lotSizeMap: null, lotSizeMapState: "none" });
+      expect(opt(open, "semi_torrens:DA").lotsOpen).toMatch(/street lot pattern/);
+      expect(open.ranking).not.toContain("semi_torrens:DA");
+      const settled = evOf({ lotSizeMap: null, lotSizeMapState: "none", streetLots: [150, 160, 170, 400].map((area) => ({ area, frontage: 6 })), streetSurvey: { street: "NEVILLE ST", checkedAt: NEW } });
+      expect(opt(settled, "semi_torrens:DA").lotsOpen).toBeUndefined();
+      expect(settled.ranking).toContain("semi_torrens:DA");
+    });
+
+    it("open space goes by each new lot's own width; under 6 m is unconfirmed, never a pass", () => {
+      const pos = (o: Partial<PathwaySite>) => semi(o).tests.find((t) => t.measure === "open_space")!;
+      expect(pos({})).toMatchObject({ result: "pass", limit: 16, detail: expect.stringMatching(/lot 7\.5 m wide/) });
+      const lots = (a: number, b: number) => ({ lots: [200, 200] as [number, number], lotFrontages: [a, b] as [number, number], lotsConfirmed: true });
+      expect(pos(lots(6, 6)).result).toBe("pass");
+      expect(pos(lots(5.99, 9))).toMatchObject({ result: "unconfirmed", note: expect.stringMatching(/5\.99 m wide, under 6 m/) });
+      // The wider lot needs 24 m², and is the tighter of the two here.
+      expect(pos(lots(8, 10.5))).toMatchObject({ result: "pass", limit: 24 });
+      // The map's own width can show a narrow lot the frontage hides.
+      expect(pos({ widths: [{ setbackM: 4.5, widthM: 11 }] }).result).toBe("unconfirmed");
+    });
+
+    it("says when the day is only planned", () => {
+      expect(evOf({ lodgement: { application: "DA", date: "2027-03-01", planned: true } }).assumptions.join()).toMatch(/Planned, not lodged: a DA on 1 Mar 2027/);
+      expect(evOf({ lodgement: { application: "DA", date: "2027-01-01", planned: false } }).assumptions.join()).not.toMatch(/Planned/);
     });
   });
 

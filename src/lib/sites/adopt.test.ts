@@ -304,6 +304,24 @@ describe("the gate into Prior to offer", () => {
 });
 
 /** As P4 left it: the adoption wrote a scaled price, with no record of it. */
+describe("semi-detached with its lots not settled (Inner West, from 1 Jan 2027)", () => {
+  const DAY = "2027-01-02";
+  it("isn't ranked, can be adopted with a reason, and never gives better than Marginal", async () => {
+    const b = await neville();
+    const ev = pathwayEvaluation(b, DAY) as Evaluated;
+    expect(ev.ranking).not.toContain("semi_torrens:DA");
+    expect(adoptPreviews(b, ev).find((p) => p.key === "semi_torrens:DA")).toMatchObject({ recommended: false, lotsOpen: expect.stringContaining("street lot pattern") });
+    const a = planAdopt(b, ev, "semi_torrens:DA", "Suits the street", CTX)!.bundle;
+    expect(buildEngineRequest(a).site).toMatchObject({ undetermined: ["subdivision"] });
+    const r = evaluateSite(a);
+    expect(r.standards!.find((t) => t.id === "subdivision")!.status).toBe("unresolved");
+    // Adopted before it's settled, it stands: nothing says it no longer passes.
+    const again = pathwayEvaluation(a, DAY) as Evaluated;
+    expect(pathwayDrift(a, again)).toBeNull();
+    expect(pathwayAssessment(a, again).state).toBe("done");
+  });
+});
+
 function legacy(b: SiteBundle, price: number, before: number | null): SiteBundle {
   const d = adoptedOf(b)!.decision;
   return {

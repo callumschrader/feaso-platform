@@ -79,7 +79,12 @@ describe("the land Chapter 6 leaves out (s 164)", () => {
     const flood = { flood: on("Flood Planning Area") };
     expect(excluded(flood, "INNER WEST")).toEqual([]);
     const listed = chapter.chapter!.find((c) => c.lgas && c.layers?.some((l) => l.layer === "flood"))!;
-    expect(excluded(flood, listed.lgas![0])).toContain(listed.clause);
+    expect(listed.lgas).toHaveLength(23);
+    for (const lga of listed.lgas!) {
+      expect([lga, excluded(flood, lga).includes(listed.clause)]).toEqual([lga, true]);
+      // Land in the same council outside a flood planning area isn't excluded.
+      expect([lga, excluded({}, lga).includes(listed.clause)]).toEqual([lga, false]);
+    }
   });
 
   it("an exclusion falls back to the LEP: prohibited there is No-go, even once 'checked by hand'", () => {

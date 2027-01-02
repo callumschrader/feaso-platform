@@ -127,10 +127,12 @@ export function PathwayRecommendation() {
                   <option key={p.key} value={p.key}>
                     {p.label}
                     {p.certificate && " – needs a variation certificate"}
+                    {p.lotsOpen && " – not recommended: its new lots aren't settled"}
                   </option>
                 ))}
               </select>
             </label>
+            {chosen?.lotsOpen && <p data-testid="lots-open">Not settled: {chosen.lotsOpen}. The verdict stays Marginal at best.</p>}
             {chosen && <Figures p={chosen} />}
             {chosen && <PricePick p={chosen} on={useAssumed} set={setUseAssumed} />}
             <label className="block space-y-1">

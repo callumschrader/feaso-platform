@@ -134,7 +134,13 @@ export function planUndo(bundle: SiteBundle): AdoptPlan | null {
 /** Options that could be adopted only by accepting that the council may refuse their variation certificate: never ranked. */
 export const certificateKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? ev.options.filter((o) => o.rankable && o.money && o.state === "needs-certificate").map((o) => o.key) : []);
 
-const optionOf = (ev: PathwayEvaluation, key: string): PathwayOption | null => (ev.state === "evaluated" && (ev.ranking.includes(key) || certificateKeys(ev).includes(key)) ? (ev.options.find((o) => o.key === key) ?? null) : null);
+/** Options that pass but aren't ranked while their new lots aren't settled: a person can still adopt one, with a reason. */
+export const heldKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? ev.options.filter((o) => o.rankable && o.money && o.lotsOpen).map((o) => o.key) : []);
+
+/** Every option a person may adopt, the ranked ones first. */
+export const adoptableKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? [...ev.ranking, ...heldKeys(ev), ...certificateKeys(ev)] : []);
+
+const optionOf = (ev: PathwayEvaluation, key: string): PathwayOption | null => (ev.state === "evaluated" && adoptableKeys(ev).includes(key) ? (ev.options.find((o) => o.key === key) ?? null) : null);
 
 /** The evaluation as it stood, for the record. Viewers can read it, so it never holds a sale. */
 function snapshotOf(ev: Extract<PathwayEvaluation, { state: "evaluated" }>, at: string): Json {
@@ -329,6 +335,8 @@ export type AdoptPreview = {
   recommended: boolean;
   /** Needs a variation certificate: adopting it takes the tick "I understand the council may refuse this". */
   certificate?: true;
+  /** Not recommended: what about its new lots isn't settled. */
+  lotsOpen?: string;
   now: AdoptFigures;
   /** Adopted, with the price kept as it is: what adopting does unless the suggestion is chosen. */
   keep: AdoptFigures;
@@ -352,16 +360,16 @@ function figuresOf(bundle: SiteBundle): AdoptFigures {
 /** Before and after for every option that can be adopted, the recommended one first. */
 export function adoptPreviews(bundle: SiteBundle, ev: PathwayEvaluation | null = pathwayEvaluation(bundle), only?: string): AdoptPreview[] {
   const may = certificateKeys(ev);
-  if (ev?.state !== "evaluated" || !(ev.ranking.length || may.length)) return [];
+  if (ev?.state !== "evaluated") return [];
   const now = figuresOf(bundle);
-  return [...ev.ranking, ...may]
+  return adoptableKeys(ev)
     .filter((k) => !only || k === only)
     .flatMap((key): AdoptPreview[] => {
       const p = planAdopt(bundle, ev, key, null, { userId: null, at: "" });
       if (!p) return [];
       const suggestion = suggestPrice(p.bundle);
       const assumed = suggestion ? figuresOf(withSuggestion(p, null, { userId: null, at: "" }).bundle) : null;
-      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], ...(may.includes(key) ? { certificate: true as const } : {}), now, keep: figuresOf(p.bundle), assumed, suggestion }];
+      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], ...(may.includes(key) ? { certificate: true as const } : {}), ...(optionOf(ev, key)!.lotsOpen ? { lotsOpen: optionOf(ev, key)!.lotsOpen } : {}), now, keep: figuresOf(p.bundle), assumed, suggestion }];
     });
 }
 

@@ -71,6 +71,13 @@ describe("recording the answers", () => {
     expect(Object.values(readFloodCertification(odd)!.answers)).toEqual(Array(5).fill("not stated"));
   });
 
+  it("a planned day never reads as a lodgement", () => {
+    const b = save(benchmarkBundle(0), "lodgement", { application: "CDC", date: "2027-04-01", planned: true });
+    expect(approvalsView(b, null, TODAY).sources.lodgement).toMatch(/^Planned, not lodged: CDC on 1 Apr 2027\. .*nothing here counts as lodged/);
+    expect(approvalsView(b, null, "2027-04-02").sources.lodgement).toMatch(/That day has passed, so today's rules apply/);
+    expect(approvalsView(save(b, "lodgement", { application: "CDC", date: "2027-03-01" }), null, TODAY).sources.lodgement).toMatch(/^CDC lodged 1 Mar 2027/);
+  });
+
   it("nothing recorded adds nothing, and taking one off leaves the site as it was", () => {
     const b = benchmarkBundle(0);
     expect(approvalExtras(b)).toEqual({});

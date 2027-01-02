@@ -105,6 +105,8 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
       if (c.layers && c.unmapped) at(`${c.clause}: mapped or unmapped, not both`);
     }
     if (r.lodged && !(isDate(r.lodged.from) || isDate(r.lodged.before))) at("lodged needs a from or before date");
+    if (r.mustMeet && r.kind !== "standard") at("mustMeet is only for an LEP standard");
+    if (r.meritUnder !== undefined && !(r.measure === "open_space" && r.meritUnder > 0)) at("meritUnder is a width, for private open space");
     if (r.streetOnly && !(r.kind === "dcp" && r.value.type === "text" && (r.measure === "lot" || r.measure === "frontage_each"))) at("streetOnly is for a DCP's lot area or frontage with no figure");
     if (r.varies && (r.kind !== "code" || !isDate(r.varies.from) || !(r.varies.to > 0) || !r.varies.standards.length || !r.varies.standards.every((s) => p.variations?.standards.some((x) => x.clause === s)))) at("varies needs a complying development rule, a date, a limit and standards the pack lists");
     if (r.offMap && !(r.value.type === "from" && r.value.from === "lot_size_map")) at("offMap is only for the Lot Size Map");
