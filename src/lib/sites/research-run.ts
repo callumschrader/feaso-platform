@@ -44,7 +44,7 @@ import { researchProposals, saleDifference, type PortalValues } from "./research
 import { settleConstraints } from "./lookup-constraints.ts";
 import { NOT_FOUND, canEdit, editProblem, guardedUpdate, refreshResults, type Actor } from "./save.ts";
 import { readSteps, WAITING, type Steps } from "./research-steps.ts";
-import type { Json } from "./types.ts";
+import { GOOD_RUN, type Json } from "./types.ts";
 
 export { readSteps, type Steps };
 
@@ -87,7 +87,7 @@ export async function startResearch(
       started_at: now.toISOString(),
       status: "running",
       model: opts.settings?.model ?? RESEARCH_MODEL,
-      inputs: { kind: "research", address, devType, promptVersion: PROMPT_VERSION, model: opts.settings?.model ?? RESEARCH_MODEL, effort: opts.settings?.effort ?? "medium", refreshLookup: !!opts.refreshLookup },
+      inputs: { kind: "research", address, devType, promptVersion: PROMPT_VERSION, model: opts.settings?.model ?? RESEARCH_MODEL, effort: opts.settings?.effort ?? "medium", refreshLookup: !!opts.refreshLookup, product: productSpec(bundle.scenario, devType) },
       steps: WAITING,
     })
     .select("id")
@@ -257,7 +257,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     await save({ step_claude: stepClaude as unknown as Json, model: split.model });
     if (!checked) {
       result.error = split.issues.join(" ") || "No usable answer.";
-      return await finish(db, actor, siteId, runId, steps, result, [], bundle.site.research_status);
+      return await finish(db, actor, siteId, runId, steps, result, []);
     }
 
     // 3. Sales: locate, de-duplicate against the site's sales, add unconfirmed.
@@ -325,12 +325,12 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     const all = [...planned.proposals, ...plan.differs.map((d) => saleDifference(d, at))];
     const partial = checked.issues.length > 0 || steps.planning.status === "failed" || steps.sales.status === "failed";
     result.status = partial ? "partial" : "ok";
-    return await finish(db, actor, siteId, runId, steps, result, all, bundle.site.research_status, { skipped: plan.skipped, located, ...(merged ? { merged } : {}) });
+    return await finish(db, actor, siteId, runId, steps, result, all, { skipped: plan.skipped, located, ...(merged ? { merged } : {}) });
   } catch (e) {
     console.error("research run failed:", e instanceof Error ? e.message : "unknown");
     result.error = "The research run failed.";
     for (const k of ["planning", "claude", "sales_research", "sales"] as const) if (steps[k]?.status === "running") steps[k]!.status = "failed";
-    return await finish(db, actor, siteId, runId, steps, result, [], null);
+    return await finish(db, actor, siteId, runId, steps, result, []);
   } finally {
     await settle();
   }
@@ -343,7 +343,6 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     st: Steps,
     r: Execution,
     proposals: Proposal[],
-    priorResearchStatus: string | null,
     extra: Record<string, unknown> = {},
   ): Promise<Execution> {
     for (const k of ["planning", "claude", "sales_research", "sales"] as const) if (st[k]?.status === "waiting") st[k]!.status = "skipped";
@@ -358,7 +357,7 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
       .eq("id", rid)
       .select("id");
     if (res.error) console.error("research run finish failed:", res.error.code);
-    const researchStatus = status !== "failed" ? "done" : priorResearchStatus === "done" ? "done" : "failed";
+    const researchStatus = status !== "failed" ? "done" : await statusAfterFailure(db2, sid);
     await db2.from("sites").update({ research_status: researchStatus }).eq("id", sid);
     // After the run is recorded: the results and the Sites list's count read it.
     await refreshResults(db2, sid);
@@ -366,6 +365,12 @@ export async function executeResearch(db: SupabaseClient, secret: SupabaseClient
     if (audit.error) console.error("research audit failed:", audit.error.code);
     return r;
   }
+}
+
+/** After a failed run: "done" when earlier research (this app's, or imported) has results. The site's own status says "running" by then. */
+async function statusAfterFailure(db: SupabaseClient, siteId: string): Promise<"done" | "failed"> {
+  const r = await db.from("research_runs").select("id").eq("site_id", siteId).in("status", GOOD_RUN).not("step_claude", "is", null).limit(1);
+  return !r.error && r.data?.length ? "done" : "failed";
 }
 
 /** The site's point (set by the planning lookup), for the suburbs near it. */
@@ -396,6 +401,7 @@ export async function researchStatus(db: SupabaseClient, secret: SupabaseClient,
   if (isStaleRun(r.data as { status: string; updated_at: string }, now)) {
     const upd = await db.from("research_runs").update({ status: "failed", error: STALE_ERROR, finished_at: now.toISOString() }).eq("id", runId).eq("status", "running").select("id");
     if (!upd.error && upd.data?.length) {
+      await db.from("sites").update({ research_status: await statusAfterFailure(db, siteId) }).eq("id", siteId).eq("research_status", "running");
       const held = await secret.from("api_usage").select("id").eq("run_id", runId).eq("status", "reserved");
       for (const u of held.data ?? []) await releaseSpend(secret, u.id as string);
     }

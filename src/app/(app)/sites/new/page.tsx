@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { SpendNotice } from "@/components/spend-notice";
 import { Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth/session";
-import { claudeConfigured } from "@/lib/research/client.server";
 import { NewSiteForm } from "./new-site-form";
 
 export const metadata: Metadata = { title: "New site · JACulator" };
 
-// "Run research now" carries on after the site is created (after()), for up to 5 minutes.
+// The planning lookup runs while the site is created: usually 20 seconds, longer when a map service is slow.
 export const maxDuration = 300;
 
 export default function NewSitePage() {
@@ -31,10 +29,5 @@ async function NewSiteContent() {
   if (user.membership.role === "viewer") {
     return <Notice tone="info">Only Analysts and Admins can add sites.</Notice>;
   }
-  return (
-    <>
-      <SpendNotice orgId={user.membership.orgId} isAdmin={user.membership.role === "admin"} />
-      <NewSiteForm researchAvailable={claudeConfigured()} />
-    </>
-  );
+  return <NewSiteForm />;
 }

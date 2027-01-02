@@ -57,14 +57,23 @@ describe("topRisks", () => {
 });
 
 describe("nextActions", () => {
-  it("differences first (one button for all), then the riskiest items; first is primary", () => {
+  it("research is offered from Full feasibility, not at the Quick screen (To resolve lists it at both)", () => {
+    for (const [status, offered] of [["screening", false], ["full", true]] as const) {
+      const b = benchmarkBundle(1, { site: { status, research_status: "none" } });
+      const { r, open } = run(b);
+      expect(open.items.some((i) => i.text === "Address not yet researched")).toBe(true);
+      expect(nextActions(b, r, open, 20).some((a) => a.label === "Research the address")).toBe(offered);
+    }
+  });
+
+  it("differences first (one button for all), then the riskiest items; in order", () => {
     const pending = (field: string) => ({ field, label: field, value: "1", display: "1", source: "x", sourceUrl: null, current: "2", outcome: "pending" });
     const planning: PlanningRunRow = { id: "p", status: "ok", started_at: AT, finished_at: AT, step_planning: {}, proposals: [pending("maxHt"), pending("maxFSR")] as never, updated_at: AT };
     const b: SiteBundle = { ...benchmarkBundle(1, { site: { frontage_accepted: false } }), planning };
     const { r, open } = run(b);
     const a = nextActions(b, r, open);
-    expect(a[0]).toMatchObject({ label: "Review 2 research changes", href: `/sites/${ID}/research#planning-differences`, primary: true });
-    expect(a[1]).toMatchObject({ label: "Confirm Frontage", primary: false });
+    expect(a[0]).toMatchObject({ label: "Review 2 research changes", href: `/sites/${ID}/research#planning-differences` });
+    expect(a[1]).toMatchObject({ label: "Confirm Frontage" });
     // A failing standard (HIGH) jumps ahead of the unconfirmed value.
     const worse: SiteBundle = { ...benchmarkBundle(1, { site: { frontage_accepted: false, site_area_m2: 400 } }), planning };
     const w = run(worse);
@@ -86,7 +95,7 @@ describe("nextActions", () => {
 
   it("with nothing open, opens the working view", () => {
     const b = benchmarkBundle(1);
-    expect(nextActions(b, null, { count: 0, items: [], checkLater: [], groups: [] })).toEqual([{ label: "Open the full feasibility", href: `/sites/${ID}/full/site`, primary: true }]);
+    expect(nextActions(b, null, { count: 0, items: [], checkLater: [], groups: [] })).toEqual([{ label: "Open the full feasibility", href: `/sites/${ID}/full/site` }]);
     b.scenario!.mode = "quick";
     expect(nextActions(b, null, { count: 0, items: [], checkLater: [], groups: [] })[0]).toMatchObject({ label: "Open the quick screen", href: `/sites/${ID}/quick` });
   });

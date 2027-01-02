@@ -17,6 +17,7 @@ import { adoptionView } from "@/lib/sites/adopt";
 import { councilChecks } from "@/lib/sites/pathways";
 import { historyLines } from "@/lib/sites/pathway-history";
 import { readResearchRun } from "@/lib/sites/research-run-view";
+import { researchState } from "@/lib/sites/research-state";
 import { AdoptionProvider } from "./pathway-adopt";
 import { PathwayStep } from "./pathway-step";
 import { PathwaysPanel } from "./pathways-panel";
@@ -93,7 +94,7 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
         <>
           <PlanningPanel siteId={id} token="t" view={readPlanningRun(b.planning, packsOf(b), undefined, siteAreaOf(b.site), duplexBeds(b), ruleSiteOf(b))} editable={editable} hasAddress={!!b.site.address?.trim()} />
           <PathwaysPanel evaluation={stageOf(b).evaluation} />
-          <ResearchRunPanel siteId={id} token="t" view={readResearchRun(b.researchRun ?? null, b.sales)} editable={editable} hasAddress={!!b.site.address?.trim()} council={councilChecks(b)} available lookupAgeDays={null} notice={undefined} legacy={null} />
+          <ResearchRunPanel siteId={id} token="t" view={readResearchRun(b.researchRun ?? null, b.sales)} editable={editable} hasAddress={!!b.site.address?.trim()} council={councilChecks(b)} available lookupAgeDays={null} state={researchState(b, { author: true, editable, now: NOW })} early={b.site.status === "screening"} spend={editable ? { message: null, blocked: false, isAdmin: false } : null} legacy={null} />
         </>,
       ),
     );

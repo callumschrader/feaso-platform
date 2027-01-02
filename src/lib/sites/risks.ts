@@ -60,7 +60,7 @@ export function topRisks(bundle: SiteBundle, results: StoredResults | null, open
     .map(({ severity, text, href }) => ({ severity, text, href }));
 }
 
-export type Action = { label: string; href: string; primary: boolean };
+export type Action = { label: string; href: string };
 
 const shortLabel = (text: string) => text.split(": ")[0];
 
@@ -69,13 +69,15 @@ const shortLabel = (text: string) => text.split(": ")[0];
  * all of them), then the riskiest items. With nothing open, the working view.
  */
 export function nextActions(bundle: SiteBundle, results: StoredResults | null, open: ToResolve, limit = 3): Action[] {
+  // Research waits for Full feasibility (owner, 2 Jan 2027): To resolve still lists it, but it isn't the next thing to do.
+  const early = bundle.site.status === "screening";
   const reliedOn = new Set((results?.standards ?? []).flatMap((t) => t.unconfirmed ?? []));
   const out: { label: string; href: string }[] = [];
   const diffs = open.items.filter((i) => i.group === "differences");
   if (diffs.length) out.push({ label: `Review ${diffs.length} research ${diffs.length === 1 ? "change" : "changes"}`, href: diffs[0].href });
 
   const rest = open.items
-    .filter((i) => i.group !== "differences")
+    .filter((i) => i.group !== "differences" && !(early && i.id.startsWith("flags:Address not yet")))
     .map((i, n) => ({ i, n, sev: severityOf(i, reliedOn) }))
     .sort((a, b) => RANK[a.sev] - RANK[b.sev] || a.n - b.n);
   let duplicatesDone = false;
@@ -113,5 +115,5 @@ export function nextActions(bundle: SiteBundle, results: StoredResults | null, o
     const mode = bundle.scenario?.mode;
     unique.push({ label: mode === "full" ? "Open the full feasibility" : "Open the quick screen", href: workHref(bundle.site.id, mode) });
   }
-  return unique.map((a, n) => ({ ...a, primary: n === 0 }));
+  return unique;
 }

@@ -58,9 +58,7 @@ export function SiteOverview({ data }: { data: SitePageData }) {
               <li key={a.label}>
                 <Link
                   href={a.href}
-                  className={`flex min-h-11 items-center justify-between gap-3 rounded-lg px-4 font-medium ${
-                    a.primary ? "bg-olive text-cream hover:bg-olive/90" : "border-2 border-olive/20 hover:bg-olive/5"
-                  }`}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-lg border-2 border-olive/20 px-4 font-medium hover:bg-olive/5"
                 >
                   <span>{a.label}</span>
                   <span aria-hidden>›</span>

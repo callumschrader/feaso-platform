@@ -15,6 +15,7 @@ import { LaterItems, useLiveStage, useOpenRow } from "./live-stage";
 import { CheckLaterButton } from "./check-later";
 import type { SitePageKey } from "./site-chrome";
 import type { ArchiveView } from "./site-data";
+import { guardLeave, hasUnsaved } from "./unsaved";
 
 type Problem = { error: string; errors?: string[]; reload?: boolean };
 
@@ -31,9 +32,6 @@ type Props = {
 };
 
 const PAGE_STAGE: Partial<Record<SitePageKey, SiteStatus>> = { quick: "screening", full: "full", prior: "prior_to_offer" };
-
-/** The editor marks itself while it has unsaved changes. */
-const hasUnsaved = () => !!document.querySelector("[data-unsaved='true']");
 
 /**
  * A move never goes ahead over unsaved changes: the gate is judged on what's
@@ -155,7 +153,8 @@ export function StageTracker({ siteId, token, status, editable, page, archive }:
 
   return (
     <section id="stage" aria-label="Stage" className="scroll-mt-4 space-y-2 rounded-xl bg-white/50 px-3 py-2" data-testid="stage-tracker" data-stage={shown}>
-      <nav aria-label="Stages">
+      <nav aria-label="Stages" className="sm:flex sm:items-center sm:gap-2">
+        <span className="text-xs font-bold tracking-wide text-olive/70 uppercase">Stage</span>
         <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
           {STAGE_LINE.map((s, i) => {
             const here = s === shown;
@@ -179,7 +178,7 @@ export function StageTracker({ siteId, token, status, editable, page, archive }:
                   </span>
                 )}
                 {reached && href ? (
-                  <Link href={href} aria-current={viewing === s ? "page" : here ? "step" : undefined} className={`${chip} ${look}`} title={`Open ${STAGE_LABELS[s]}`}>
+                  <Link href={href} onClick={guardLeave} aria-current={viewing === s ? "page" : here ? "step" : undefined} className={`${chip} ${look}`} title={`Open ${STAGE_LABELS[s]}`}>
                     {label}
                   </Link>
                 ) : gates && s === next ? (

@@ -56,7 +56,7 @@ It replaces the current single-page tool (`/docs/reference/duplex-feasibility.ht
 ### 4.2 New site
 - Address input with autocomplete (NSW addresses).
 - Choose a development type (Duplex or Townhouses).
-- Option to run research immediately.
+- Free planning lookup when the site is created. Research is run later, from Full feasibility (owner, 2 Jan 2027).
 - Creates the site in **Quick screen** mode with organisation defaults.
 
 ### 4.3 Research (one click)

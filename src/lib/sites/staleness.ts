@@ -22,7 +22,7 @@ import { sydneyDay } from "../rules/label.ts";
 import { listBlockCurrent, readListBlock, type BasisBundle } from "./list-block.ts";
 import { isUuid, loadRulePacks } from "./load.ts";
 import { isCurrent, readStoredResults } from "./results.ts";
-import { SALE_COLUMNS, SITE_COLUMNS, type Json, type SaleRow, type ScenarioRow, type SiteBundle, type SiteRow } from "./types.ts";
+import { GOOD_RUN, SALE_COLUMNS, SITE_COLUMNS, type Json, type SaleRow, type ScenarioRow, type SiteBundle, type SiteRow } from "./types.ts";
 
 /** Ids per query (they go in the URL). */
 const BATCH = 50;
@@ -83,7 +83,7 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
         allRows<Run>("lookups", (a, b) =>
           db.from("research_runs").select("id, site_id, updated_at").in("site_id", ids).not("step_planning", "is", null).order("started_at", { ascending: false }).order("id").range(a, b),
         ),
-        allRows<Run>("research", (a, b) => db.from("research_runs").select("id, site_id, updated_at").in("site_id", ids).eq("kind", "research").order("started_at", { ascending: false }).order("id").range(a, b)),
+        allRows<Run & { status: string }>("research", (a, b) => db.from("research_runs").select("id, site_id, status, updated_at").in("site_id", ids).eq("kind", "research").order("started_at", { ascending: false }).order("id").range(a, b)),
         allRows<Run>("documents", (a, b) => db.from("research_runs").select("id, site_id, updated_at").in("site_id", ids).eq("kind", "document").order("id").range(a, b)),
         allRows<Money>("quotes", (a, b) => db.from("quotes").select("id, site_id, updated_at, expires_on").in("site_id", ids).order("id").range(a, b)),
         allRows<Money>("lender terms", (a, b) => db.from("lender_terms").select("id, site_id, updated_at, expires_on").in("site_id", ids).order("id").range(a, b)),
@@ -103,7 +103,8 @@ export async function currencyOf(db: SupabaseClient, readableIds: readonly strin
           research: null,
           orgDefaults: defaults.get(site.org_id) ?? null,
           planning: lookupsOf.get(site.id)?.[0] ?? null,
-          researchRun: researchOf.get(site.id)?.[0] ?? null,
+          // As loadSiteBundle: the latest with results, else the latest.
+          researchRun: researchOf.get(site.id)?.find((r) => GOOD_RUN.includes(r.status)) ?? researchOf.get(site.id)?.[0] ?? null,
           documentRuns: documentsOf.get(site.id) ?? [],
           quotes: quotesOf.get(site.id) ?? [],
           lenderTerms: termsOf.get(site.id) ?? [],

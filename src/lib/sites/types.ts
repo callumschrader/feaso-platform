@@ -185,10 +185,18 @@ export type ResearchRunRow = {
   step_claude: Json;
   step_sales: Json;
   proposals: Json;
+  /** What it was asked: the address, and (since 2 Jan 2027) the product. */
+  inputs?: Json;
   updated_at: string;
 };
 
-export const RESEARCH_RUN_COLUMNS = "id, status, started_at, finished_at, error, steps, step_claude, step_sales, proposals, updated_at";
+export const RESEARCH_RUN_COLUMNS = "id, status, started_at, finished_at, error, steps, step_claude, step_sales, proposals, inputs, updated_at";
+
+/** A try at research after the last good run: still going, or failed. */
+export type ResearchTryRow = Pick<ResearchRunRow, "id" | "status" | "started_at" | "finished_at" | "error" | "steps">;
+export const RESEARCH_TRY_COLUMNS = "id, status, started_at, finished_at, error, steps";
+/** The states a finished run with results can have. */
+export const GOOD_RUN = ["ok", "partial"];
 
 /** An uploaded file (C1): metadata only. */
 export type DocumentRow = {
@@ -310,8 +318,10 @@ export type SiteBundle = {
   planning?: PlanningRunRow | null;
   /** Loaded for someone who can't read research or licensed sales (a Viewer): counts of sales can't be trusted. */
   limited?: true;
-  /** Latest Claude research run (5c-2), any state; null if none or not readable (Viewers). */
+  /** The latest Claude research run (5c-2) that finished with results, else the latest of any state; null if none or not readable (Viewers). */
   researchRun?: ResearchRunRow | null;
+  /** A newer try than `researchRun`, when that one has results: running, or failed. It never hides them. */
+  researchTry?: ResearchTryRow | null;
   /** Every read of the site's documents (C1), newest first; missing or empty if none or not readable (Viewers). */
   documentRuns?: DocumentRunRow[];
   /** Quotes and reports (C2a), oldest first; missing or empty if none or not readable (Viewers). */

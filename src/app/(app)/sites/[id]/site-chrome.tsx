@@ -1,14 +1,19 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { Notice } from "@/components/ui";
 import { pathwayLabel } from "@/lib/sites/overview";
-import { researchHref, siteHref } from "@/lib/sites/routes";
+import { continueTo } from "@/lib/sites/continue";
+import { researchState, type ResearchState } from "@/lib/sites/research-state";
+import { claudeConfigured } from "@/lib/research/client.server";
+import { loadSpendNotice } from "@/components/spend-notice";
 import type { SitePageData } from "./site-data";
 import { SiteNotFound } from "./site-not-found";
 import { CheckLaterPanel } from "./check-later";
 import { LiveStage } from "./live-stage";
 import { AdoptionProvider } from "./pathway-adopt";
+import { ResearchBanner } from "./research-banner";
 import { ShareControl } from "./share";
+import { SiteTabs } from "./site-tabs";
 import { StageTracker } from "./stage-tracker";
 
 export type SitePageKey = "overview" | "quick" | "full" | "prior" | "research";
@@ -49,10 +54,29 @@ export function SitesCrumb({ name, trail = [] }: { name?: string; trail?: string
 const areaText = (v: number | null, unit: string, accepted: boolean) =>
   v === null ? null : `${v.toLocaleString("en-AU")} ${unit}${accepted ? "" : " (unconfirmed)"}`;
 
+/** Where research stands. Only the banner needs the budget, so only it asks; its button waits for the answer. */
+function ResearchSlot({ data, state, onResearch }: { data: SitePageData; state: ResearchState; onResearch: boolean }) {
+  const s = data.bundle.site;
+  // A new run, or its end, starts the component again.
+  const key = `${state.running?.runId ?? ""}:${state.show}`;
+  const props = { siteId: s.id, state, onResearch, available: claudeConfigured(), hasAddress: !!s.address?.trim() };
+  if (state.show !== "banner" || onResearch) return <ResearchBanner key={key} {...props} spend={null} />;
+  return (
+    <Suspense fallback={<ResearchBanner {...props} spend={null} />}>
+      <BannerWithBudget key={key} {...props} orgId={data.user.membership.orgId} isAdmin={data.role === "admin"} />
+    </Suspense>
+  );
+}
+
+async function BannerWithBudget({ orgId, isAdmin, ...props }: Omit<Parameters<typeof ResearchBanner>[0], "spend"> & { orgId: string; isAdmin: boolean }) {
+  const spend = await loadSpendNotice(orgId);
+  return <ResearchBanner {...props} spend={{ ...spend, isAdmin }} />;
+}
+
 /**
- * The site's header (A2 after preview): name with two small links (Overview,
- * and Research for Analysts and Admins: Viewers can't read research runs), key
- * facts, and the stage tracker as the one navigation between stages. Inside a
+ * The site's header: name and key facts, the two tabs (Overview, and Research
+ * for Analysts and Admins: Viewers can't read research runs), where research
+ * stands, and the stage tracker as the one navigation between stages. Inside a
  * stage, only that stage's own navigation (Full feasibility's step rail). The
  * gates and stage moves are for editors only.
  */
@@ -64,10 +88,8 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
     s.zone,
     s.council,
   ].filter(Boolean);
-  const links: [SitePageKey, string, string][] = [
-    ["overview", "Overview", siteHref(s.id)],
-    ...(data.author ? ([["research", "Research", researchHref(s.id)]] as [SitePageKey, string, string][]) : []),
-  ];
+  const research = researchState(data.bundle, { author: data.author, editable: data.editable });
+  const go = current === "overview" ? continueTo(s.id, s.status, data.stage.resolve, data.editable ? data.stage.gates : null) : null;
   const trail = current === "full" ? ["Full feasibility", ...(crumb ? [crumb] : [])] : current === "prior" ? ["Prior to offer"] : current === "quick" ? ["Quick screen"] : current === "research" ? ["Research"] : [];
   return (
     <LiveStage resolve={data.stage.resolve} gates={data.stage.gates} edit={data.editable ? { siteId: s.id, token: data.token } : null} opensFiles={data.mayEdit}>
@@ -81,21 +103,7 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
           </p>
         )}
         <header className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h1 className="text-3xl font-semibold break-words sm:text-4xl">{s.name}</h1>
-            <nav aria-label="Site pages" className="flex gap-1 text-sm" data-testid="site-links">
-              {links.map(([key, label, href]) => (
-                <Link
-                  key={key}
-                  href={href}
-                  aria-current={key === current ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center px-2 font-medium underline-offset-4 ${key === current ? "underline decoration-tan decoration-2" : "text-olive/75 hover:text-olive hover:underline"}`}
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          </div>
+          <h1 className="text-3xl font-semibold break-words sm:text-4xl">{s.name}</h1>
           {s.address && s.address !== s.name && <p className="text-olive/80">{s.address}</p>}
           {facts.length > 0 && (
             <p className="text-sm text-olive/75" data-testid="site-facts">
@@ -119,6 +127,14 @@ export function SiteFrame({ data, current, crumb, children }: { data: SitePageDa
           </ul>
           {!data.bundle.scenario && <Notice tone="info">This site has no scenario yet.</Notice>}
         </header>
+        <SiteTabs siteId={s.id} current={current} research={data.author ? research.badge : null} />
+        {go && (
+          <Link href={go.href} className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-olive px-5 py-2 text-lg font-semibold text-cream hover:bg-olive/90" data-testid="continue">
+            <span>{`Continue: ${go.label}`}</span>
+            <span aria-hidden>›</span>
+          </Link>
+        )}
+        <ResearchSlot data={data} state={research} onResearch={current === "research"} />
         <StageTracker siteId={s.id} token={data.token} status={s.status} editable={data.mayEdit} page={current} archive={data.archive} />
         <CheckLaterPanel />
       </div>
