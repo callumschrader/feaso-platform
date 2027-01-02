@@ -57,7 +57,7 @@ const STATE_STYLE: Record<PathwayOption["state"], string> = {
   "not-checked": "border-[#8f3a25] bg-[#8f3a25] text-cream",
   "not-available": "border-olive/40 text-olive/80",
 };
-const ATTENTION: readonly TestResult[] = ["fail", "near", "certificate", "variation"];
+const ATTENTION: readonly TestResult[] = ["fail", "near", "certificate", "variation", "warning"];
 
 const area = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString("en-AU")} m²`;
 const total = (o: PathwayOption) => o.gfa.reduce((a, b) => a + b, 0);

@@ -11,7 +11,7 @@ import { withRisk } from "../engine/core/risk.ts";
 import type { CoreInputs } from "../engine/core/types.ts";
 import { EngineInputError } from "../engine/core/validate.ts";
 import { interpret } from "../planning/interpret.ts";
-import { contributionsOf, evaluatePathways, levyCost } from "../pathways/evaluate.ts";
+import { contributionsOf, evaluatePathways, levyCost, tooNarrow } from "../pathways/evaluate.ts";
 import { permissionOf, type PermissionAnswer } from "../pathways/permission.ts";
 import type { LmrAnswer, MapLand, OptionState, PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite, PathwayTest, TestResult, Unlock } from "../pathways/types.ts";
 import { sydneyDay } from "../rules/label.ts";
@@ -284,7 +284,7 @@ export function levyDrift(bundle: SiteBundle): { was: number; now: number; /** T
 }
 
 export const STATE_TEXT: Record<OptionState, string> = { go: "Go", marginal: "Marginal", "needs-certificate": "May qualify: needs a variation certificate", "no-go": "No-go", "not-checked": "Couldn't check", "not-available": "Not available" };
-export const RESULT_TEXT: Record<TestResult, string> = { pass: "Pass", unconfirmed: "Unconfirmed", variation: "Needs a variation", certificate: "Needs a variation certificate", near: "Fails, could unlock", fail: "Fails" };
+export const RESULT_TEXT: Record<TestResult, string> = { pass: "Pass", unconfirmed: "Unconfirmed", warning: "Warning", variation: "Needs a variation", certificate: "Needs a variation certificate", near: "Fails, could unlock", fail: "Fails" };
 
 const value = (o: PathwayOption) => `~${moneyShort(o.money!.rlv)}`;
 
@@ -312,7 +312,7 @@ export function whyText(o: PathwayOption): string {
   const more = rest.length ? ` (and ${rest.length} more)` : "";
   // A test that passes on an unconfirmed value needs the value confirmed, not its figures.
   const figures = t.margin !== null && t.margin < 0 ? `, ${t.detail}` : "";
-  return `${t.result === "variation" ? "Needs a variation" : "To confirm"}: ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}${figures}${more}. `;
+  return `${t.result === "variation" ? "Needs a variation" : t.result === "warning" ? "Warning" : "To confirm"}: ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}${figures}${more}. `;
 }
 
 /** Before there's sales evidence, the ranking rests on the Quick screen's price (owner, 27 Dec 2026). */
@@ -327,10 +327,12 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
   if (ev.state === "no-pack") return { best: `Pathway not assessed, research needed: ${ev.reason}`, unlocks: [], recommended: null };
   const by = new Map(ev.options.map((o) => [o.key, o]));
   const [first, second] = ev.ranking.map((k) => by.get(k)!);
-  if (!ev.recommended && ev.options.some(isHeld)) {
+  if (!ev.recommended && ev.options.some((o) => isHeld(o) && o.money)) {
     const others = ev.ranking.map((k) => `${by.get(k)!.label} ${value(by.get(k)!)}`).join(", ");
     return { best: `No recommendation yet. ${ev.unranked}${others ? `. Also passes, but isn't worth as much: ${others}` : ""}`, unlocks: [], recommended: null };
   }
+  const narrow = first ? null : tooNarrow(ev.options);
+  if (narrow) return { best: `No recommendation. ${narrow}`, unlocks: [], recommended: null };
   if (!first) return { best: `Pathway not ranked – ${ev.unranked}`, unlocks: [], recommended: null };
   const lead = ev.provisional ? `${PROVISIONAL}. ` : "";
   if (ev.close.length) {
@@ -416,5 +418,5 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
     return { state: "couldnt", text: `Pathway not ranked – ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
   }
   const may = ev.options.find((o) => o.rankable && o.state === "needs-certificate");
-  return { state: "flag", text: `No two-dwelling option passes the planning tests${may ? `. ${may.label} may qualify with a variation certificate, which the council can refuse` : ""}` };
+  return { state: "flag", text: tooNarrow(ev.options) ?? `No two-dwelling option passes the planning tests${may ? `. ${may.label} may qualify with a variation certificate, which the council can refuse` : ""}` };
 }

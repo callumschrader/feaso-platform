@@ -27,6 +27,7 @@ import { levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts
 import { bindingTests, judge, stateOf } from "./judge.ts";
 import { chapterExclusions, chapterTest, onLand, permissionOf, type PermissionAnswer } from "./permission.ts";
 import { baseText, scaledPrice, type PriceBase } from "./price.ts";
+import { BUILD_WIDTH, BUILD_WIDTH_ID, buildWidthTest, TOO_NARROW } from "./build-width.ts";
 import { heldBack, heldFix, heldText } from "./held.ts";
 import { closeCalls, rankOptions, unlocks } from "./rank.ts";
 import { atOrBelow, patternStats, reliesOnOutliers } from "./street-pattern.ts";
@@ -594,6 +595,10 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     else if (rule.excludes) tests.push(landTest(rule, site, ruleConfirmed(p.from, rule, today)));
     else if (rule.measure && rule.measure !== "gfa") tests.push(testRule(rule, p, site, y.gfa, today));
   }
+  if (TORRENS.includes(pathway)) {
+    const half = (f: Fact): Fact => ({ value: f.value === null ? null : f.value / 2, confirmed: f.confirmed });
+    tests.push(buildWidthTest(site.lotFrontages ? [{ value: Math.min(...site.lotFrontages), confirmed: site.lotsConfirmed ?? false }] : [half(site.frontage), half(widthAt(site, BUILDING_LINE_M))], site.widthProblem ?? null));
+  }
   tests.push({
     id: "floor_area",
     label: "Floor area allowed",
@@ -664,6 +669,15 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
 /** The only thing about the price that stops a ranking: a missing floor area never does (owner, 27 Dec 2026). */
 export const NO_PRICE = "add a sale price";
 
+export const NONE_PASSES = "no two-dwelling option passes the planning tests";
+
+/** Every option side by side on separate lots fails the app's own practical width, in words; null otherwise. */
+export function tooNarrow(options: readonly PathwayOption[]): string | null {
+  const split = options.filter((o) => o.rankable && o.state !== "not-available");
+  const fails = split.map((o) => o.tests.find((t) => t.id === BUILD_WIDTH_ID && t.result === "fail"));
+  return split.length && fails.every(Boolean) ? `${TOO_NARROW}: each new lot would be ${n2(fails[0]!.actual!)} m wide, and the app needs at least ${BUILD_WIDTH.min} m (an app rule, not a planning control)` : null;
+}
+
 /** Where the compared prices scale from, in words. */
 function basisText(b: PriceBase): string {
   if (b.from === "typed") return `your price, ${baseText(b)}${b.unsized ? " (the product's floor area, unconfirmed: accept or change it beside the price)" : ""}`;
@@ -693,7 +707,7 @@ export function evaluatePathways(site: PathwaySite, money: PathwayMoney, today: 
     recommended: best?.key ?? null,
     close: best ? closeCalls(options, ranking) : [],
     unlocks: unlocks(options, best),
-    unranked: best ? null : held ? `${held.label} is worth the most, but ${heldText(held)}. To resolve it: ${heldFix(held)}` : !passes ? "no two-dwelling option passes the planning tests" : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
+    unranked: best ? null : held ? `${held.label} is worth the most, but ${heldText(held)}. To resolve it: ${heldFix(held)}` : !passes ? (tooNarrow(options) ?? NONE_PASSES) : site.area.value === null ? "add the site area" : !money.core ? "complete the cost and finance inputs" : !base ? NO_PRICE : "no option has a residual land value",
     ...(best && money.provisional ? { provisional: true as const } : {}),
     priceBasis: base
       ? `Assumed, for comparison only: prices scale from ${basisText(base)}, by floor area to the power of ${money.elasticity}. The feasibility keeps your own price unless you choose another.`

@@ -112,17 +112,18 @@ export type PathwayMoney = {
 /**
  * pass         meets the rule on confirmed values
  * unconfirmed  meets it, or can't be tested, on something not confirmed
+ * warning      meets it, but only just (the app's own practical width): Marginal
  * variation    misses it, but a DA can seek a variation (cl 4.6, or merit for a DCP control)
  * certificate  misses a complying development standard the council may allow with a variation certificate: not approved
  * near         misses it with no variation possible, by 10% or less on an unconfirmed measurement
  * fail         rules the option out
  */
-export type TestResult = "pass" | "unconfirmed" | "variation" | "certificate" | "near" | "fail";
+export type TestResult = "pass" | "unconfirmed" | "warning" | "variation" | "certificate" | "near" | "fail";
 
 export type PathwayTest = {
   id: string;
   label: string;
-  measure: Measure | "permission" | "land" | "lmr";
+  measure: Measure | "build_width" | "permission" | "land" | "lmr";
   kind: RuleKind | null;
   result: TestResult;
   /** "14.45 / 15 m (−3.7%)" or words. */

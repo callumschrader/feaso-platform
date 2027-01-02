@@ -49,7 +49,7 @@ export function judge(x: Judge): { result: TestResult; margin: number | null } {
   return { result: close && !x.actualConfirmed ? "near" : "fail", margin };
 }
 
-const ORDER: TestResult[] = ["fail", "near", "certificate", "variation", "unconfirmed"];
+const ORDER: TestResult[] = ["fail", "near", "certificate", "variation", "warning", "unconfirmed"];
 
 /** The tests that decide the option: all of the worst kind found, the largest miss first. */
 export function bindingTests(tests: readonly PathwayTest[]): PathwayTest[] {

@@ -46,12 +46,12 @@ async function newSite(u: TestUser, extra: Record<string, unknown> = {}): Promis
 }
 
 /** Starts and runs research to the end, as `u`. */
-async function research(u: TestUser, siteId: string, claude: ClaudeFn = replayClaude("earlwood"), role: Actor["role"] = "analyst") {
+async function research(u: TestUser, siteId: string, claude: ClaudeFn = replayClaude("earlwood"), role: Actor["role"] = "analyst", now = NOW) {
   const a = actor(u, role);
-  const started = await startResearch(u.client, w.admin, a, siteId, { now: NOW });
+  const started = await startResearch(u.client, w.admin, a, siteId, { now });
   if (!started.ok) throw new Error(`start: ${started.error}`);
   const usage = await usageRow(started.usageId);
-  const result = await executeResearch(u.client, w.admin, a, siteId, started.runId, started.usageId, { claude, fetchFn: replayFetch(["earlwood"]), now: NOW });
+  const result = await executeResearch(u.client, w.admin, a, siteId, started.runId, started.usageId, { claude, fetchFn: replayFetch(["earlwood"]), now });
   return { ...started, result, reservedRow: usage };
 }
 
@@ -360,7 +360,8 @@ describe("a re-run that fails keeps the last good research", () => {
     const failing: ClaudeFn = async () => {
       throw new Error("overloaded");
     };
-    const bad = await research(u, siteId, failing);
+    // A minute later: the latest run is the one that started last, and two at the same moment would be down to chance.
+    const bad = await research(u, siteId, failing, "analyst", new Date(NOW.getTime() + 60_000));
     expect(bad.result.status).toBe("failed");
     let b = await load();
     expect([b.researchRun!.id, b.researchTry!.id, b.researchTry!.status]).toEqual([good.runId, bad.runId, "failed"]);

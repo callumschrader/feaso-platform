@@ -16,7 +16,7 @@ import type { PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite } from
 const AT = "2026-12-14T02:00:00.000Z";
 const TODAY = "2026-12-14";
 /** Tests added since the benchmark was pinned. */
-const LATER = ["torrens_road_frontage", "dwelling_width_before", "flood_certified"];
+const LATER = ["app_build_width", "torrens_road_frontage", "dwelling_width_before", "flood_certified"];
 type Inputs = { site: PathwaySite; money: PathwayMoney };
 
 /**
@@ -434,6 +434,33 @@ describe("what holds an option at Marginal", () => {
     const ev = run(inputs.earlwood, { widthConfirmed: true });
     expect(result(opt(ev, "dual_occ_torrens:CDC"), "width_min")).toBe("fail");
     expect(ev.unlocks).toEqual([]);
+  });
+});
+
+describe("the app's practical width (owner, 2 Jan 2027)", () => {
+  const split = (w: number, more: Partial<PathwaySite> = {}) => run(inputs.neville ?? Object.values(inputs)[0], { lots: [275, 275], lotFrontages: [w, w], lotsConfirmed: true, ...more });
+  const torrens = (ev: Done) => ev.options.filter((o) => /torrens/.test(o.key) && o.state !== "not-available");
+
+  it("under 4 m a lot: every split is a No-go, evidence can't clear it, and nothing is recommended", () => {
+    for (const ev of [split(3.05), split(3.05, { lotEvidence: "Pre-DA advice, 2 Jan 2027" })]) {
+      expect(torrens(ev).map((o) => [o.state, result(o, "app_build_width")])).toEqual(torrens(ev).map(() => ["no-go", "fail"]));
+      expect([ev.recommended, ev.ranking]).toEqual([null, []]);
+      expect(ev.unranked).toMatch(/^Too narrow to build: each new lot would be 3\.05 m wide/);
+    }
+  });
+
+  it("4 m to under 5 m: a warning, so never a Go", () => {
+    for (const o of torrens(split(4.5))) expect([result(o, "app_build_width"), o.state === "go"]).toEqual(["warning", false]);
+  });
+
+  it("a stricter planning rule still decides", () => {
+    const cdc = opt(split(5.5), "dual_occ_torrens:CDC");
+    expect([result(cdc, "app_build_width"), cdc.state]).toEqual(["pass", "no-go"]);
+  });
+
+  it("one title isn't tested", () => {
+    const ev = split(3.05);
+    for (const o of ev.options.filter((x) => !/torrens/.test(x.key))) expect(result(o, "app_build_width")).toBeUndefined();
   });
 });
 

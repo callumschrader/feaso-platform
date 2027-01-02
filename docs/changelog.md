@@ -2,7 +2,7 @@
 
 ## State rules from 1 February 2027 (2 Jan 2027, branch `package-state-rules-recheck`)
 
-Plan in `docs/plans/package-state-rules-recheck.md`; the clauses in `docs/research/state-rules-2027-02-01.md` and `docs/research/inner-west-dcp-2026.md`. Migration `20270102083703_application_lodgement_and_certificates` (allows three more site facts, and one more key on the adoption record). No engine change, recalculation or backfill. `LIST_VERSION` 11.
+Plan in `docs/plans/package-state-rules-recheck.md`; the clauses in `docs/research/state-rules-2027-02-01.md` and `docs/research/inner-west-dcp-2026.md`. Migration `20270102083703_application_lodgement_and_certificates` (allows three more site facts, and one more key on the adoption record). Applied to staging (2 Jan 2027, with the owner's approval); not yet to production. No engine change, recalculation or backfill.
 - **Rules by lodgement date.** An application keeps the rules of the day it was lodged. "Application lodged on" (Pathway step) also takes a planned day, to test a CDC on February's rules now.
 - **"May qualify: needs a variation certificate"** for a CDC on a 12 to 15 m lot, or up to 9 m high. Never ranked or recommended; adopting needs a tick that the council may refuse; Marginal at best until the council's answer is recorded. A deemed approval is recorded by a person, never assumed.
 - **Flood control lots:** a CDC is a No-go where the land is in one of cl 3B.5's five categories, and Unconfirmed on other flood land, until certified.
@@ -15,7 +15,8 @@ Plan in `docs/plans/package-state-rules-recheck.md`; the clauses in `docs/resear
 - **Evidence for the new lots** (Pathway step): pre-DA advice, a planner's advice or comparable approved lots, with a day and a note. The option can then be ranked and stays Marginal. It's for those lots only. Kept in `sites.field_meta.checks`, so no migration.
 - **A width that looks wrong** is flagged: a depth under 20 m or over 80 m (150 m for townhouses), or a frontage more than 20% from the map's. Nothing side by side is ranked until it's corrected, or confirmed from a deposited plan or survey.
 - **Private open space:** a new lot under 8 m wide shows a merit assessment (s 2.4 C6), never a pass.
-- `LIST_VERSION` 12. Request hashes, saved results and the pathway benchmark are unchanged.
+- **Practical width for each new lot** (the app's own rule, not a planning control; owner, 2 Jan 2027): under 4 m is a No-go, "Too narrow to build", and recorded evidence can't clear it; 4 m to under 5 m is Marginal with a warning. It adds to every stricter planning rule. Unconfirmed while the width is unconfirmed or flagged. Thresholds: `src/lib/pathways/build-width.ts`.
+- `LIST_VERSION` 13. Request hashes, saved results and the pathway benchmark are unchanged.
 
 ## Site tabs, Continue and the research banner (2 Jan 2027, PR #51)
 
