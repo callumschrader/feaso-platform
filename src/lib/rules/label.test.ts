@@ -24,12 +24,13 @@ describe("pack labels", () => {
 
 describe("recheck-by date", () => {
   it("a value is out of date from the recheck-by day, until it's checked again", () => {
-    expect(sourceExpired(LMR_SOURCE, PACKS, "2027-01-31")).toBe(false);
-    expect(sourceExpired(LMR_SOURCE, PACKS, "2027-02-01")).toBe(true);
+    const due = [{ ...lmr, recheckBy: "2027-02-01" }];
+    expect(sourceExpired(LMR_SOURCE, due, "2027-01-31")).toBe(false);
+    expect(sourceExpired(LMR_SOURCE, due, "2027-02-01")).toBe(true);
     const again = recheckedSource(LMR_SOURCE, "2027-02-03");
-    expect(again).toBe("From rule pack STATE-LMR: Housing SEPP s 168, checked 27 Dec 2026, rechecked 3 Feb 2027");
-    expect(sourceExpired(again, PACKS, "2027-02-04")).toBe(false);
-    expect(recheckedSource(again, "2027-03-09")).toMatch(/checked 27 Dec 2026, rechecked 9 Mar 2027$/);
+    expect(again).toBe("From rule pack STATE-LMR: Housing SEPP s 168, checked 2 Jan 2027, rechecked 3 Feb 2027");
+    expect(sourceExpired(again, due, "2027-02-04")).toBe(false);
+    expect(recheckedSource(again, "2027-03-09")).toMatch(/checked 2 Jan 2027, rechecked 9 Mar 2027$/);
   });
 
   it("checking the pack again (a later recheck-by date) clears it without touching the site", () => {
@@ -43,8 +44,8 @@ describe("recheck-by date", () => {
   });
 
   it("a rule is confirmed only if it's Confirmed and its pack is in date", () => {
-    expect(ruleConfirmed(lmr, lmr.rules[0], "2027-01-31")).toBe(true);
-    expect(ruleConfirmed(lmr, lmr.rules[0], "2027-02-01")).toBe(false);
+    expect(ruleConfirmed(lmr, lmr.rules[0], "2027-07-01")).toBe(true);
+    expect(ruleConfirmed(lmr, lmr.rules[0], "2027-07-02")).toBe(false);
     expect(ruleConfirmed(packById("CB-Area1")!, ruleOf("CB-Area1", "fsr_map"), "2026-12-14")).toBe(false);
   });
 

@@ -6,6 +6,7 @@ import { PathwayRecommendation } from "./pathway-adopt";
 import { PathwaySwitch } from "./pathway-switch";
 import type { HistoryLine } from "@/lib/sites/pathway-history";
 import { PathwayHistory } from "./pathway-history";
+import { Approvals, type ApprovalsView } from "./approvals";
 import { PathwaysPanel } from "./pathways-panel";
 
 /**
@@ -13,7 +14,7 @@ import { PathwaysPanel } from "./pathways-panel";
  * with Adopt and Undo (P4), and the evaluator's options, best first.
  * `#pathway-assessment` is on the step in every state: To resolve links to it.
  */
-export function PathwayStep({ siteId, devType, stage, author, adopted, history = [] }: { siteId: string; devType: string | null; stage: SiteGates; author: boolean; adopted: string | null; history?: readonly HistoryLine[] }) {
+export function PathwayStep({ siteId, devType, stage, author, adopted, history = [], approvals = null }: { /** The application and its certificates; null where the person can't see them. */ approvals?: { view: ApprovalsView; token: string; today: string; editable: boolean } | null; siteId: string; devType: string | null; stage: SiteGates; author: boolean; adopted: string | null; history?: readonly HistoryLine[] }) {
   const ev = stage.evaluation;
   const evaluated = devType === "duplex" && author && ev?.state === "evaluated";
   return (
@@ -40,6 +41,11 @@ export function PathwayStep({ siteId, devType, stage, author, adopted, history =
             </p>
           </Section>
         )
+      )}
+      {devType === "duplex" && author && approvals && (
+        <Section title="Application and certificates" id="approvals" intro="Which day's rules apply, and the answers only the council or an engineer can give.">
+          <Approvals siteId={siteId} {...approvals} />
+        </Section>
       )}
       {author && <PathwayHistory lines={history} />}
     </div>

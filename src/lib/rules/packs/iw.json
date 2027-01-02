@@ -1,6 +1,6 @@
 {
   "id": "IW",
-  "version": 3,
+  "version": 4,
   "kind": "council",
   "name": "Inner West LEP 2022",
   "checked": "2026-12-14",
@@ -364,8 +364,11 @@
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
       "status": "VERIFY",
-      "note": "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP. No minimum. Council compares the lots with others in the street: collect a street lot survey.",
-      "measure": "lot"
+      "note": "Only for a DA lodged before 1 Jan 2027, when the Inner West DCP 2026 replaced it (s 1.2). No minimum. Council compares the lots with others in the street: collect a street lot survey.",
+      "measure": "lot",
+      "lodged": {
+        "before": "2027-01-01"
+      }
     },
     {
       "id": "lot_pattern_frontage",
@@ -382,8 +385,11 @@
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
       "status": "VERIFY",
-      "note": "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP.",
-      "measure": "frontage_each"
+      "note": "Only for a DA lodged before 1 Jan 2027, when the Inner West DCP 2026 replaced it (s 1.2).",
+      "measure": "frontage_each",
+      "lodged": {
+        "before": "2027-01-01"
+      }
     },
     {
       "id": "pos_min",
@@ -399,7 +405,81 @@
       "source": "docs/research/precedents/ (four former Marrickville approvals, 2020 to 2025)",
       "checked": "2026-12-12",
       "status": "VERIFY",
-      "note": "Superseded by the Inner West DCP from 1 Jan 2027; DAs lodged before then are still assessed under the old DCP. Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious.",
+      "note": "Only for a DA lodged before 1 Jan 2027, when the Inner West DCP 2026 replaced it (s 1.2). Council used 20% of the lot at 59 Neville St. Use the greater until the DCP wording is checked. At least 3 m wide, half pervious.",
+      "measure": "open_space",
+      "lodged": {
+        "before": "2027-01-01"
+      }
+    },
+    {
+      "id": "street_lots_area",
+      "label": "Street lot pattern: lot area",
+      "value": {
+        "type": "text",
+        "text": "In keeping with the street, on merit"
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "s 2.2 (O2, O5, C1)",
+      "instrument": "Inner West DCP 2026",
+      "source": "docs/research/inner-west-dcp-2026.md (Inner West DCP 2026, in force from 1 Jan 2027, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "lodged": {
+        "from": "2027-01-01"
+      },
+      "note": "No figure in the DCP: lots should respect the neighbourhood's character, decided on merit. Compared with the street's own surveyed lots, and never a No-go by itself.",
+      "measure": "lot",
+      "streetOnly": true
+    },
+    {
+      "id": "street_lots_frontage",
+      "label": "Street lot pattern: lot frontage",
+      "value": {
+        "type": "text",
+        "text": "In keeping with the street, on merit"
+      },
+      "unit": "m",
+      "kind": "dcp",
+      "clause": "s 2.2 (O2, O5, C1)",
+      "instrument": "Inner West DCP 2026",
+      "source": "docs/research/inner-west-dcp-2026.md (Inner West DCP 2026, in force from 1 Jan 2027, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "lodged": {
+        "from": "2027-01-01"
+      },
+      "note": "No figure in the DCP: lots should respect the neighbourhood's character, decided on merit. Compared with the street's own surveyed lots, and never a No-go by itself.",
+      "measure": "frontage_each",
+      "streetOnly": true
+    },
+    {
+      "id": "pos_min_2026",
+      "label": "Private open space, each dwelling",
+      "value": {
+        "type": "bands",
+        "basis": "lot_width",
+        "bands": [
+          {
+            "upTo": 10,
+            "value": 16
+          },
+          {
+            "value": 24
+          }
+        ]
+      },
+      "unit": "m²",
+      "kind": "dcp",
+      "clause": "Table 3.1.2",
+      "instrument": "Inner West DCP 2026",
+      "source": "docs/research/inner-west-dcp-2026.md (Inner West DCP 2026, in force from 1 Jan 2027, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "lodged": {
+        "from": "2027-01-01"
+      },
+      "note": "At least 3 m in its smallest dimension.",
       "measure": "open_space"
     },
     {
@@ -525,7 +605,10 @@
             "fsr_dwelling_area8",
             "fsr_map",
             "height_max",
-            "pos_min"
+            "pos_min",
+            "street_lots_area",
+            "street_lots_frontage",
+            "pos_min_2026"
           ],
           "timeMonths": [
             4,

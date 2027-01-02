@@ -119,6 +119,8 @@ export function readValue(raw: unknown): RuleValue | null {
 function numbersOf(v: RuleValue): { exact: number[]; edges: number[] } {
   const of = (...n: (number | undefined)[]) => n.filter((x): x is number => x !== undefined);
   switch (v.type) {
+    case "dwelling_width":
+      return { exact: of(v.frontParking, v.other, v.lotFrom), edges: [] };
     case "number":
       return { exact: [v.value], edges: [] };
     case "bands":

@@ -51,11 +51,12 @@ function rankedFirst(options: readonly PathwayOption[], ranking: readonly string
 const STATE_STYLE: Record<PathwayOption["state"], string> = {
   go: "border-olive bg-olive text-cream",
   marginal: "border-[#7a4a0e] text-[#7a4a0e]",
+  "needs-certificate": "border-[#7a4a0e] text-[#7a4a0e]",
   "no-go": "border-[#8f3a25] text-[#8f3a25]",
   "not-checked": "border-[#8f3a25] bg-[#8f3a25] text-cream",
   "not-available": "border-olive/40 text-olive/80",
 };
-const ATTENTION: readonly TestResult[] = ["fail", "near", "variation"];
+const ATTENTION: readonly TestResult[] = ["fail", "near", "certificate", "variation"];
 
 const area = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString("en-AU")} m²`;
 const total = (o: PathwayOption) => o.gfa.reduce((a, b) => a + b, 0);
@@ -109,7 +110,7 @@ function Compare({ evaluation: ev }: { evaluation: Extract<PathwayEvaluation, { 
           </tbody>
         </table>
       </div>
-      <Note>Ranked by RLV, never by floor area. An option needing a variation goes below one without that is within 10%.</Note>
+      <Note>Ranked by RLV, never by floor area. An option needing a variation goes below one without that is within 10%. One needing a variation certificate is never ranked, because the council can refuse it.</Note>
     </div>
   );
 }
@@ -160,7 +161,7 @@ function Option({ o, rank }: { o: PathwayOption; rank: number }) {
         </ul>
         {open && (
           <p>
-            Modelled on {o.months.approve} months for approval{o.variation ? " (a variation is needed)" : ""}
+            Modelled on {o.months.approve} months for approval{o.variation ? " (a variation is needed)" : ""}{o.certificate?.status === "needed" ? " (including a month for the variation certificate)" : ""}
             {o.months.subdivision > 0 && `, plus ${o.months.subdivision} months to subdivide after the build`}.
           </p>
         )}

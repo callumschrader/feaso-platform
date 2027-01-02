@@ -36,7 +36,7 @@ describe("the LEP first, then Housing SEPP s 166 (D3)", () => {
     const a = ask()!;
     expect(a).toMatchObject({ value: "Permitted", via: "sepp", confirmed: false });
     expect(a.detail).toMatch(/^Permitted via Housing SEPP s 166 – Unconfirmed \(exclusions not all checked: /);
-    expect(a.unchecked.map((u) => u.clause)).toEqual(expect.arrayContaining(["s 164(i)", "s 164(k)"]));
+    expect(a.unchecked.map((u) => u.clause)).toEqual(["s 164(i)"]);
     expect(ask({ permission: { confirmed: true } })).toMatchObject({ confirmed: true, result: "pass", detail: "Permitted via Housing SEPP s 166" });
   });
 

@@ -80,7 +80,7 @@ export function chapterExclusions(rule: Rule, site: Pick<PathwaySite, "land" | "
     if (layers.some((l) => l.on === true)) {
       if (listed) hit(layers.some((l) => l.on === true && l.land?.certificate) ? "per the certificate" : "on the map");
       else open(council);
-    } else if (layers.some((l) => l.on === null)) open(layers.some((l) => l.on === null && l.land?.status === "found") ? "the map shows it without a level: check the s10.7 certificate" : NOT_READ);
+    } else if (layers.some((l) => l.on === null)) open(c.unread ? c.unread : layers.some((l) => l.on === null && l.land?.status === "found") ? "the map shows it without a level: check the s10.7 certificate" : NOT_READ);
     else if (c.partial && !certified) open("the map can miss affected land: confirm via the s10.7 certificate");
   }
   return out;

@@ -15,11 +15,13 @@
 import type { Interpreted } from "../planning/interpret.ts";
 import { packSource, ruleConfirmed } from "../rules/label.ts";
 import type { PackBrief } from "../research/prompt.ts";
-import { resolvePack, routeRules, ruleApplies, type Form, type Jurisdiction, type Resolved } from "../rules/resolve.ts";
+import { rulesDay } from "../rules/lodgement.ts";
+import { inForce, resolvePack, routeRules, ruleApplies, type Form, type Jurisdiction, type Resolved } from "../rules/resolve.ts";
 import type { PackControl, PathwayId, Rule, RulePack } from "../rules/types.ts";
 import { packsOf } from "../rules/versions.ts";
 import { chargedPack } from "../rules/contributions.ts";
 import { levyText, ruleText, valueOf } from "../rules/value.ts";
+import { readLodgement } from "./approvals.ts";
 import { sitePlan } from "./contributions-plan.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import type { SiteBundle } from "./types.ts";
@@ -71,10 +73,11 @@ export function packValues(found: Found, bundle: Pick<SiteBundle, "scenario" | "
   const siteArea = bundle.site.site_area_m2 ?? cadastreArea;
   const areaConfirmed = bundle.site.site_area_m2 !== null && bundle.site.site_area_accepted !== false;
   const out: PackValue[] = [];
+  const day = rulesDay(readLodgement(bundle), "DA", today);
   const frontage = bundle.site.frontage_m;
   for (const id of pack.pathways[pathway]?.routes.DA?.rules ?? []) {
     const rule = pack.rules.find((r) => r.id === id)!;
-    if (!rule.control || out.some((x) => x.control === rule.control) || !ruleApplies(rule, j, form)) continue;
+    if (!rule.control || !inForce(rule, day) || out.some((x) => x.control === rule.control) || !ruleApplies(rule, j, form)) continue;
     const value = valueOf(rule, { siteArea, frontage });
     if (value === null) continue;
     const byArea = rule.value.type === "bands";
@@ -107,7 +110,7 @@ export type PackNone = { control: "minSub"; pack: RulePack; source: string };
 export function packNone(found: Found, bundle: Pick<SiteBundle, "scenario" | "site" | "rulePacks">, today: string): PackNone | null {
   const c = found.offLotSizeMap ? covering(found, bundle) : null;
   if (!c || !c.j.fromMap) return null;
-  const rule = routeRules(c.j.pack, c.j.pack.pathways[c.pathway]?.routes.DA?.rules ?? [], c.j).find((r) => r.offMap === "none");
+  const rule = routeRules(c.j.pack, c.j.pack.pathways[c.pathway]?.routes.DA?.rules ?? [], c.j, rulesDay(readLodgement(bundle), "DA", today)).find((r) => r.offMap === "none");
   return rule && ruleConfirmed(c.j.pack, rule, today) ? { control: "minSub", pack: c.j.pack, source: `${packSource(c.j.pack, rule)}: not on the Lot Size Map` } : null;
 }
 
@@ -129,7 +132,7 @@ export function packForResearch(
   if (!found || !c) return null;
   const { j, pathway, form } = c;
   const { pack } = j;
-  const rules = routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j).filter((r) => !r.when?.form || !form || r.when.form === form);
+  const rules = routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j, rulesDay(readLodgement(bundle), "DA", today)).filter((r) => !r.when?.form || !form || r.when.form === form);
   const values = packValues(found, bundle, cadastreArea, today);
   const charged = chargedPack(pack, sitePlan(bundle, pack, zoneCode(found.zone?.value ?? bundle.site.zone))?.charged);
   const confirm = `isn't in the rule pack (${pack.id}) or on the map. Confirm it in the LEP or with the council.`;

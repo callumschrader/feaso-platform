@@ -352,7 +352,7 @@ export type PatternLine = { option: string; state: string; test: string; result:
 /** The lot-pattern tests of every option that has them, for the before and after. */
 export function patternLines(ev: PathwayEvaluation | null): PatternLine[] {
   if (!ev || ev.state !== "evaluated") return [];
-  return ev.options.flatMap((o) => o.tests.filter((t) => t.pattern || t.id.startsWith("lot_pattern")).map((t) => ({ option: o.label, state: o.state, test: t.label, result: t.result, detail: t.detail, note: t.note, pattern: t.pattern ?? null })));
+  return ev.options.flatMap((o) => o.tests.filter((t) => t.pattern || /^(lot_pattern|street_lots)_/.test(t.id)).map((t) => ({ option: o.label, state: o.state, test: t.label, result: t.result, detail: t.detail, note: t.note, pattern: t.pattern ?? null })));
 }
 
 const n1 = (v: number) => v.toLocaleString("en-AU", { maximumFractionDigits: 2 });

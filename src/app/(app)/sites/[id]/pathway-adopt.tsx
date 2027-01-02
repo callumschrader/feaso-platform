@@ -37,6 +37,7 @@ export function PathwayRecommendation() {
   const [other, setOther] = useState("");
   const [reason, setReason] = useState("");
   const [useAssumed, setUseAssumed] = useState(false);
+  const [mayRefuse, setMayRefuse] = useState(false);
   if (!ctx?.view) return null;
   const { siteId, token } = ctx;
   const { best, unlocks, recommended, close, changed, adopted, editable, previews } = ctx.view;
@@ -51,6 +52,7 @@ export function PathwayRecommendation() {
         setOther("");
         setReason("");
         setUseAssumed(false);
+        setMayRefuse(false);
         router.refresh();
       } catch {
         setProblem(UNREACHABLE);
@@ -118,11 +120,13 @@ export function PathwayRecommendation() {
               <select className={inputClass} value={other} onChange={(e) => {
                   setOther(e.target.value);
                   setUseAssumed(false);
+                  setMayRefuse(false);
                 }}>
-                <option value="">Choose an option that passes</option>
+                <option value="">Choose an option</option>
                 {others.map((p) => (
                   <option key={p.key} value={p.key}>
                     {p.label}
+                    {p.certificate && " – needs a variation certificate"}
                   </option>
                 ))}
               </select>
@@ -133,11 +137,17 @@ export function PathwayRecommendation() {
               <span>{noReason ? "Why this one? (optional: it's too close to call)" : "Why this one, not the recommendation?"}</span>
               <input className={inputClass} value={reason} maxLength={REASON_MAX} onChange={(e) => setReason(e.target.value)} />
             </label>
+            {chosen?.certificate && (
+              <label className="flex min-h-11 items-center gap-2" data-testid="may-refuse">
+                <input type="checkbox" className="size-5 accent-olive" checked={mayRefuse} onChange={(e) => setMayRefuse(e.target.checked)} />
+                <span>I understand the council may refuse the variation certificate, with no appeal. The verdict stays Marginal at best until it&apos;s granted.</span>
+              </label>
+            )}
             <button
               type="button"
               className={buttonClass.secondary}
-              disabled={pending || !chosen || (!noReason && reason.trim().length < 3) || (noReason && reason.trim().length > 0 && reason.trim().length < 3)}
-              onClick={() => chosen && run(() => adoptPathwayAction(siteId, token, chosen.key, reason.trim() || null, useAssumed && !!chosen.assumed))}
+              disabled={pending || !chosen || (!!chosen.certificate && !mayRefuse) || (!noReason && reason.trim().length < 3) || (noReason && reason.trim().length > 0 && reason.trim().length < 3)}
+              onClick={() => chosen && run(() => adoptPathwayAction(siteId, token, chosen.key, reason.trim() || null, useAssumed && !!chosen.assumed, mayRefuse))}
             >
               {chosen ? `Adopt ${chosen.label}` : "Adopt"}
             </button>

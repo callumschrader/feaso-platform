@@ -18,7 +18,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CHECKLIST_ITEMS, type Checks } from "../engine/core/checklist.ts";
-import { planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
+import { certificateKeys, planAdopt, planUndo, type AdoptPlan } from "./adopt.ts";
 import { adoptedOf } from "./adopted.ts";
 import { canCheckLater, withCheckLater } from "./check-later.ts";
 import { pathwayDrift, pathwayEvaluation } from "./pathways.ts";
@@ -539,6 +539,7 @@ export function setCheckLater(db: SupabaseClient, actor: Actor, siteId: string, 
  */
 export const RECOMMENDATION_CHANGED = "The recommendation has changed. Reload the page.";
 export const NOT_ADOPTABLE = "This option doesn't pass the planning tests, so it can't be adopted. Reload the page to see why.";
+export const MAY_REFUSE = "Tick that you understand the council may refuse the variation certificate.";
 export const ALREADY_ADOPTED = "This pathway is already adopted.";
 export const NOTHING_ADOPTED = "No pathway is adopted on this site.";
 
@@ -576,13 +577,15 @@ async function writePlan(db: SupabaseClient, before: SiteBundle, plan: AdoptPlan
  * another that passes needs one, and one that doesn't pass can't be adopted.
  * The sale price stays unless `useAssumed` takes the suggested one.
  */
-export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, token: string, key: string, reason: unknown | null, now = new Date(), useAssumed = false): Promise<SaveResult> {
+export function adoptPathway(db: SupabaseClient, actor: Actor, siteId: string, token: string, key: string, reason: unknown | null, now = new Date(), useAssumed = false, /** The person ticked that the council may refuse the variation certificate. */ mayRefuse = false): Promise<SaveResult> {
   return runSave(async () => {
     const loaded = await loadForGate(db, actor, siteId, token);
     if (!loaded.ok) return loaded.result;
     const { bundle } = loaded;
     const ev = pathwayEvaluation(bundle, sydneyDay(now));
-    if (ev?.state !== "evaluated" || !ev.ranking.includes(key)) return { ok: false, error: NOT_ADOPTABLE };
+    const certificate = certificateKeys(ev).includes(key);
+    if (ev?.state !== "evaluated" || !(ev.ranking.includes(key) || certificate)) return { ok: false, error: NOT_ADOPTABLE };
+    if (certificate && !mayRefuse) return { ok: false, error: MAY_REFUSE };
     let why: string | null = null;
     const close = ev.close.includes(key);
     if (key !== ev.ranking[0] && !(close && (reason === null || reason === ""))) {

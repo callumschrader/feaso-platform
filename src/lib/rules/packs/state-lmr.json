@@ -1,11 +1,11 @@
 {
   "id": "STATE-LMR",
-  "version": 3,
+  "version": 4,
   "kind": "state",
   "name": "Low and mid-rise housing area (Housing SEPP)",
-  "checked": "2026-12-27",
-  "recheckBy": "2027-02-01",
-  "recheckNote": "Housing SEPP Amendment No 692 commences on 1 Feb 2027.",
+  "checked": "2027-01-02",
+  "recheckBy": "2027-07-02",
+  "recheckNote": "A six-monthly check. Amendment No 692 (1 Feb 2027) doesn't change any rule used here.",
   "gaps": [
     "Applies only within 800 m walking distance of a listed station or town centre, and not on excluded land (s 164)"
   ],
@@ -21,8 +21,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "site_area"
     },
@@ -37,8 +37,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "width"
     },
@@ -53,8 +53,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "gfa"
     },
@@ -69,8 +69,8 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "height"
     },
@@ -85,9 +85,10 @@
       "kind": "non_refusal",
       "clause": "s 168",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
-      "status": "Confirmed"
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "note": "Only where no LEP, SEPP or DCP for the land sets a maximum number of car spaces for each dwelling."
     },
     {
       "id": "torrens_lot_min",
@@ -100,8 +101,8 @@
       "kind": "non_refusal",
       "clause": "s 169",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "note": "Dual occupancy only, in an LMR area, Torrens title (not strata), despite any other instrument, where the DA is made or the consent granted on or after 28 Feb 2025. One dwelling a lot, each with access and frontage to a public road.",
       "measure": "lot"
@@ -117,8 +118,8 @@
       "kind": "non_refusal",
       "clause": "s 169",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "width_each"
     },
@@ -133,8 +134,8 @@
       "kind": "non_refusal",
       "clause": "s 169",
       "instrument": "Housing SEPP",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
-      "checked": "2026-12-27",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "notSiteType": [
         "no_road"
@@ -143,9 +144,9 @@
     {
       "unit": "",
       "kind": "standard",
-      "checked": "2026-12-27",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "source": "docs/research/housing-sepp-ch6-extract.md (SEPP (Housing) 2021 Ch 6, version from 16 Dec 2026)",
+      "source": "docs/research/state-rules-2027-02-01.md (Housing SEPP, version of 16 Dec 2026, and Amendment No 692, read 2 Jan 2027)",
       "instrument": "Housing SEPP",
       "clause": "s 164",
       "id": "excluded_land",
@@ -232,20 +233,29 @@
           "clause": "s 164(g)",
           "text": "a flood planning area in a listed council",
           "lgas": [
-            "Shoalhaven",
-            "Newcastle",
-            "Maitland",
-            "Port Stephens",
-            "Tweed",
-            "Lismore",
+            "Armidale",
+            "Ballina",
+            "Bellingen",
             "Byron",
-            "Ballina"
-          ],
-          "notLgas": [
-            "Inner West",
-            "Randwick",
-            "Kiama",
-            "Canterbury-Bankstown"
+            "Cessnock",
+            "Clarence Valley",
+            "Coffs Harbour",
+            "Dungog",
+            "Goulburn Mulwaree",
+            "Kempsey",
+            "Kyogle",
+            "Lismore",
+            "Maitland",
+            "Nambucca Valley",
+            "Newcastle",
+            "Port Stephens",
+            "Queanbeyan-Palerang",
+            "Richmond Valley",
+            "Shoalhaven",
+            "Singleton",
+            "Tweed",
+            "Upper Hunter",
+            "Walcha"
           ],
           "layers": [
             {
@@ -280,8 +290,17 @@
         },
         {
           "clause": "s 164(k)",
-          "text": "land within 800 m of a Schedule 12 station",
-          "unmapped": "we don't have the Schedule 12 list: check it in the SEPP"
+          "text": "land within 800 m of Cockle Creek, Punchbowl or Wiley Park station (Schedule 12)",
+          "lgas": [
+            "Canterbury-Bankstown",
+            "Lake Macquarie"
+          ],
+          "layers": [
+            {
+              "layer": "schedule12"
+            }
+          ],
+          "unread": "the distance to the station's entrance isn't settled: measure it, or look up planning again if the site has no location"
         },
         {
           "clause": "s 164(l)",

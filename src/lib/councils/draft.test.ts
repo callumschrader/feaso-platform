@@ -205,8 +205,9 @@ describe("updating a pack", () => {
     const w = workOut(input({ base: pack, lep: pack.applies!.lep, reads: [read({ rules: [], permissions: [], none: [], levies: [] })], documents: [{ ...LEP, type: "contributions" }] }));
     for (const b of baseRules(pack)) expect(b.uses.length, b.rule.id).toBeGreaterThan(0);
     // Only the street's lot pattern isn't among the things asked for.
-    expect(baseRules(pack).filter((b) => !b.slot).map((b) => b.rule.id)).toEqual(id === "IW" ? ["lot_pattern_area", "lot_pattern_frontage"] : id.startsWith("CB") ? [] : []);
-    expect(w.carried).toHaveLength(pack.rules.length);
+    expect(baseRules(pack).filter((b) => !b.slot).map((b) => b.rule.id)).toEqual(id === "IW" ? ["street_lots_area", "street_lots_frontage"] : id.startsWith("CB") ? [] : []);
+    // A rule only for earlier applications stays in the pack, and isn't a person's to settle.
+    expect(w.carried).toHaveLength(baseRules(pack).length);
     expect(packIssues(w.pack!, PACKS.map((p) => p.id))).toEqual([]);
     expect(w.pack!.rules).toEqual(pack.rules);
   });

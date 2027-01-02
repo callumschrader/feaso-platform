@@ -85,9 +85,12 @@ export function resolvePack(w: Where, packs: readonly RulePack[]): Jurisdiction 
   };
 }
 
-/** A route's rules at the site, for every form, without those another rule in the route displaces. */
-export function routeRules(pack: RulePack, ids: readonly string[], at: Pick<Resolved, "fsrAreas" | "lotSizeAreas">): Rule[] {
-  const here = ids.map((id) => pack.rules.find((r) => r.id === id)!).filter((r) => ruleApplies({ ...r, when: r.when && { ...r.when, form: undefined } }, at, null));
+/** Whether a rule is the one for an application lodged on this day (YYYY-MM-DD). */
+export const inForce = (rule: Pick<Rule, "lodged">, day: string): boolean => !(rule.lodged?.from && day < rule.lodged.from) && !(rule.lodged?.before && day >= rule.lodged.before);
+
+/** A route's rules at the site for an application lodged on `day`, for every form, without those another rule in the route displaces. */
+export function routeRules(pack: RulePack, ids: readonly string[], at: Pick<Resolved, "fsrAreas" | "lotSizeAreas">, day: string): Rule[] {
+  const here = ids.map((id) => pack.rules.find((r) => r.id === id)!).filter((r) => inForce(r, day) && ruleApplies({ ...r, when: r.when && { ...r.when, form: undefined } }, at, null));
   return here.filter((r) => !r.unless?.some((id) => here.some((x) => x.id === id)));
 }
 

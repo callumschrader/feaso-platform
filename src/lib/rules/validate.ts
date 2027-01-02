@@ -12,8 +12,8 @@ const KINDS = ["standard", "dcp", "non_refusal", "code"];
 const CONTROLS = ["minLot", "minFront", "maxFSR", "minSub"];
 const SOURCES = ["lot_size_map", "fsr_map", "height_map", "council:minLot", "council:minSub"];
 
-const MEASURES = ["site_area", "lot", "frontage", "frontage_each", "width", "width_each", "height", "landscaped", "open_space", "gfa"];
-const LAYERS = ["heritage", "flood", "bushfire", "landslide", "acidSulfate", "airportNoise", "lmrExclusion", "coastalWetlands", "littoralRainforest", "todSites", "todAccelerated", "georgesRiver", "hawkesburyNepean"];
+const MEASURES = ["site_area", "lot", "frontage", "frontage_each", "width", "width_each", "height", "landscaped", "open_space", "gfa", "dwelling_width"];
+const LAYERS = ["heritage", "flood", "bushfire", "landslide", "acidSulfate", "airportNoise", "lmrExclusion", "coastalWetlands", "littoralRainforest", "todSites", "todAccelerated", "georgesRiver", "hawkesburyNepean", "schedule12"];
 
 const isDate = (v: unknown) => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v));
 const isText = (v: unknown) => typeof v === "string" && v.trim() !== "";
@@ -56,6 +56,8 @@ export function valueIssues(r: Pick<Rule, "value">): string[] {
       return SOURCES.includes(v.from) ? [] : [`unknown source "${v.from}"`];
     case "linear":
       return Number.isFinite(v.perM2) && Number.isFinite(v.plus) ? [] : ["linear needs perM2 and plus"];
+    case "dwelling_width":
+      return v.frontParking > 0 && v.other > 0 && (v.lotFrom === undefined || v.lotFrom > 0) ? [] : ["dwelling_width needs its two widths"];
     case "text":
       return isText(v.text) ? [] : ["text is empty"];
     default:
@@ -91,7 +93,7 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
     if (r.measure && !MEASURES.includes(r.measure)) at(`unknown measure "${r.measure}"`);
     if (r.topic && !["parking", "landscaping", "building", "land"].includes(r.topic)) at(`unknown topic "${r.topic}"`);
     if (r.topic && (r.measure || r.control)) at("a parking, landscaping, building or land rule is information only");
-    if (r.envelope && !["front", "side", "rear", "depth"].includes(r.envelope)) at(`unknown envelope side "${r.envelope}"`);
+    if (r.envelope && !["front", "side", "rear", "depth", "separation", "separation_ground"].includes(r.envelope)) at(`unknown envelope side "${r.envelope}"`);
     if (r.envelope && (r.topic || r.measure)) at("an envelope rule isn't tested or listed under a topic");
     if (r.measureOnSite && (!isText(r.measureOnSite.item) || !CHECKLIST_ITEMS.includes(r.measureOnSite.check))) at("measureOnSite needs an item and a checklist item");
     for (const x of r.excludes ?? []) if (!LAYERS.includes(x.layer)) at(`unknown map layer "${x.layer}"`);
@@ -102,6 +104,9 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
       if (!c.layers && !c.unmapped && !c.lgas) at(`${c.clause}: nothing decides it`);
       if (c.layers && c.unmapped) at(`${c.clause}: mapped or unmapped, not both`);
     }
+    if (r.lodged && !(isDate(r.lodged.from) || isDate(r.lodged.before))) at("lodged needs a from or before date");
+    if (r.streetOnly && !(r.kind === "dcp" && r.value.type === "text" && (r.measure === "lot" || r.measure === "frontage_each"))) at("streetOnly is for a DCP's lot area or frontage with no figure");
+    if (r.varies && (r.kind !== "code" || !isDate(r.varies.from) || !(r.varies.to > 0) || !r.varies.standards.length || !r.varies.standards.every((s) => p.variations?.standards.some((x) => x.clause === s)))) at("varies needs a complying development rule, a date, a limit and standards the pack lists");
     if (r.offMap && !(r.value.type === "from" && r.value.from === "lot_size_map")) at("offMap is only for the Lot Size Map");
     for (const m of valueIssues(r)) at(m);
   }
@@ -119,6 +124,7 @@ export function packIssues(p: RulePack, packIds: readonly string[]): string[] {
       }
     }
   }
+  if (p.variations && (!isDate(p.variations.from) || p.variations.fees.length !== p.variations.max)) bad("variations need a date and a fee for each number of standards");
   for (const id of ids) if (!used.has(id)) bad(`${id}: not used by any route`);
   for (const c of p.contributions) {
     if (c.area && (!isText(c.area.name) || !c.area.suburbs?.length || !c.area.suburbs.every(isText))) bad(`${c.id}: an area needs a name and its suburbs`);

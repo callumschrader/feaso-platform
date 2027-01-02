@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { FullResults, SummaryBar } from "@/components/feaso/results";
 import { stillToResolve } from "@/lib/sites/flags";
 import { fullHref, isFullStep, STEP_LABELS, stepNeighbours } from "@/lib/sites/routes";
+import { sydneyDay } from "@/lib/rules/label";
+import { approvalsView } from "@/lib/sites/approvals-view";
 import { claudeConfigured } from "@/lib/research/client.server";
 import { appraisalGroup } from "@/lib/sites/documents-view";
 import { DOCUMENT_COLUMNS, type DocumentRow } from "@/lib/sites/types";
@@ -54,7 +56,8 @@ async function StepContent({ params }: Props) {
   const load = await loadSitePage(id);
   if (load.kind !== "ok") return <SiteLoadProblem kind={load.kind} />;
   const d = load.data;
-  const pathway = <PathwayStep siteId={id} devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} adopted={d.adoption?.adopted?.label ?? null} history={historyLines(d.bundle)} />;
+  const today = sydneyDay(new Date());
+  const pathway = <PathwayStep siteId={id} devType={d.bundle.scenario?.dev_type ?? null} stage={d.stage} author={d.author} adopted={d.adoption?.adopted?.label ?? null} history={historyLines(d.bundle)} approvals={{ view: approvalsView(d.bundle, d.stage.evaluation, today), token: d.token, today, editable: d.editable }} />;
   const panel: PanelProps = { bundle: d.bundle, inputs: d.inputs, proposedHeight: d.proposedHeight, results: d.results };
   // Viewers see neither files nor findings.
   const docs = step === "sales" && d.author ? await (await createSupabaseServerClient()).from("site_documents").select(DOCUMENT_COLUMNS).eq("site_id", id).eq("kind", "appraisal").order("created_at") : null;

@@ -96,7 +96,7 @@ describe("listBlockCurrent", () => {
 
   it("goes old when a rule pack reaches its recheck date", async () => {
     const b = store(await earlwood());
-    expect(listBlockCurrent(blockOf(b), b, "2027-02-01")).toBe(false);
+    expect(listBlockCurrent(blockOf(b), b, "2027-07-02")).toBe(false);
   });
 
   it("depends on the site's own council pack, or on all of them while none covers it", async () => {

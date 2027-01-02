@@ -40,7 +40,7 @@ export type SiteImpact = {
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `$${Math.round(n).toLocaleString("en-AU")}`);
 const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${(n * 100).toFixed(1)}%`);
-const STATE: Record<string, string> = { go: "Passes", marginal: "Marginal", "no-go": "Fails", "not-checked": "Couldn't check", "not-available": "Not available", pass: "Passes", fail: "Fails", variation: "Needs a variation", near: "Just misses", unconfirmed: "Passes, unconfirmed" };
+const STATE: Record<string, string> = { go: "Passes", marginal: "Marginal", "needs-certificate": "Needs a variation certificate", certificate: "Needs a variation certificate", "no-go": "Fails", "not-checked": "Couldn't check", "not-available": "Not available", pass: "Passes", fail: "Fails", variation: "Needs a variation", near: "Just misses", unconfirmed: "Passes, unconfirmed" };
 
 /** The bundle as if these were the organisation's packs. */
 export const withPacks = (bundle: SiteBundle, packs: readonly RulePack[]): SiteBundle => {

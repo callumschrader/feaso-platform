@@ -1,6 +1,7 @@
 /** The pathway evaluator's inputs and results (pathway engine P3). Type-only. */
 import type { CoreInputs } from "../engine/core/types.ts";
 import type { SiteRoads } from "../rules/major-roads.ts";
+import type { Lodgement } from "../rules/lodgement.ts";
 import type { Charged } from "../rules/contributions.ts";
 import type { Jurisdiction } from "../rules/resolve.ts";
 import type { PriceBase } from "./price.ts";
@@ -21,6 +22,13 @@ export type MapLand = {
 
 /** "check": near a station or centre, but the walk isn't known. "unread": the screen hasn't run. */
 export type LmrAnswer = "inside" | "outside" | "check" | "unread";
+
+/** The five kinds of flood land complying development can't be on (Codes SEPP cl 3B.5(1)). */
+export type FloodCategory = "storage" | "floodway" | "flowPath" | "highHazard" | "highRisk";
+/** What the council or a hydraulic engineer certified about the building area. */
+export type FloodCertification = { by: "council" | "engineer"; date: string; answers: Record<FloodCategory, "clear" | "affected" | "not stated"> };
+/** The council's answer to a variation certificate application, for the standards named. */
+export type VariationCertificate = { outcome: "approved" | "deemed" | "refused"; date: string; standards: string[]; conditions: string | null };
 
 export type PathwaySite = {
   jurisdiction: Jurisdiction;
@@ -64,6 +72,10 @@ export type PathwaySite = {
   streetSurvey?: { street: string; checkedAt: string } | null;
   /** Which of the pack's contributions plans may apply (D5d); absent where the pack has one for the whole council. */
   charged?: Charged;
+  /** When an application was lodged, or is planned to be: which day's rules apply. */
+  lodgement?: Lodgement;
+  variationCertificate?: VariationCertificate;
+  floodCertification?: FloodCertification;
 };
 
 /** The street's lot pattern beside a lot-pattern test (C2b). */
@@ -97,10 +109,11 @@ export type PathwayMoney = {
  * pass         meets the rule on confirmed values
  * unconfirmed  meets it, or can't be tested, on something not confirmed
  * variation    misses it, but a DA can seek a variation (cl 4.6, or merit for a DCP control)
+ * certificate  misses a complying development standard the council may allow with a variation certificate: not approved
  * near         misses it with no variation possible, by 10% or less on an unconfirmed measurement
  * fail         rules the option out
  */
-export type TestResult = "pass" | "unconfirmed" | "variation" | "near" | "fail";
+export type TestResult = "pass" | "unconfirmed" | "variation" | "certificate" | "near" | "fail";
 
 export type PathwayTest = {
   id: string;
@@ -116,6 +129,9 @@ export type PathwayTest = {
   note: string | null;
   /** The number tested against, and whether the rule itself (not the measurement) is confirmed. */
   limit?: number | null;
+  /** The site's measurement, and whether it's confirmed. */
+  actual?: number | null;
+  actualConfirmed?: boolean;
   ruleConfirmed?: boolean;
   /** Where the rule came from, as a control's source. */
   source?: string;
@@ -137,10 +153,14 @@ export type OptionRules = {
   floorFormula: { perM2: number; plus: number; maxLot: number | null; above: number | null; carSpace: number } | null;
 };
 
-export type OptionState = "go" | "marginal" | "no-go" | "not-checked" | "not-available";
+/** `needs-certificate`: would pass only if the council grants a variation certificate. Never ranked or recommended. */
+export type OptionState = "go" | "marginal" | "needs-certificate" | "no-go" | "not-checked" | "not-available";
 
 /** `price` and `rlv` are at the assumed price, scaled to the option's floor area for comparison only; `current` is the same option at the site's own price (D2). */
 export type OptionMoney = { price: number; pricePerM2: number; rlv: number; priceConfirmed: boolean; current: { price: number; rlv: number } | null };
+
+/** The variation certificate an option rests on: the standards it uses, and where it stands. */
+export type OptionCertificate = { status: "needed" | "approved" | "deemed" | "refused"; standards: string[]; clauses: string; fee: number; max: number };
 
 export type PathwayOption = {
   key: string;
@@ -158,6 +178,7 @@ export type PathwayOption = {
   contributions: number;
   /** The part of `contributions` that is a percentage of the building cost, where the council charges one. */
   levy?: { percent: number; amount: number; cost: number };
+  certificate?: OptionCertificate;
   money: OptionMoney | null;
   /** To check before an offer: no map settles them. */
   checks: string[];

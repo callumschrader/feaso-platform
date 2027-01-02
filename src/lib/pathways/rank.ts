@@ -35,13 +35,13 @@ export function closeCalls(options: readonly PathwayOption[], ranking: readonly 
 
 const total = (o: PathwayOption) => o.gfa.reduce((a, b) => a + b, 0);
 
-/** Options that would beat the best one if an unconfirmed measurement, or the LMR answer, came out right. */
+/** Options that would beat the best one if an unconfirmed measurement, the LMR answer or a variation certificate came out right. */
 export function unlocks(options: readonly PathwayOption[], best: PathwayOption | null): Unlock[] {
   if (!best?.money) return [];
   return options.flatMap((o): Unlock[] => {
     const near = o.state === "no-go" && o.binding[0]?.result === "near";
-    if (!o.rankable || !o.money || !(near || o.state === "not-checked") || rlv(o) <= rlv(best)) return [];
-    const why = near ? `Needs a survey: ${o.binding.map((t) => `${t.label.toLowerCase()} ${t.detail}`).join("; ")}` : "Needs the low and mid-rise housing answer";
+    if (!o.rankable || !o.money || !(near || o.state === "not-checked" || o.state === "needs-certificate") || rlv(o) <= rlv(best)) return [];
+    const why = near ? `Needs a survey: ${o.binding.map((t) => `${t.label.toLowerCase()} ${t.detail}`).join("; ")}` : o.state === "needs-certificate" ? "Needs a variation certificate, which the council can refuse" : "Needs the low and mid-rise housing answer";
     return [{ key: o.key, label: o.label, why, addsRlv: rlv(o) - rlv(best), addsGfa: total(o) - total(best) }];
   });
 }

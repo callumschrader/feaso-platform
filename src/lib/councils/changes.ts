@@ -43,8 +43,9 @@ export type BaseRule = { rule: Rule; slot: string | null; group: SlotGroup; uses
 
 const PATH_USES: Record<PathwayId, readonly Use[]> = { kdr: ["house"], dual_occ: ["dual_attached", "dual_detached"], dual_occ_torrens: ["dual_attached", "dual_detached"], semi_torrens: ["semi"] };
 
+/** A rule only for applications lodged before a day is history: it's carried over as it is, and never offered for a new reading. */
 export function baseRules(pack: RulePack): BaseRule[] {
-  return pack.rules.map((rule) => {
+  return pack.rules.filter((r) => !r.lodged?.before).map((rule) => {
     const own = slotOf(rule.id.replace(/_\d+$/, ""))?.key ?? null;
     // The street's lot pattern isn't one of the things asked for, so it's always a person's to keep or remove.
     const slot = own ?? SLOT_OF_ID.find(([re]) => re.test(rule.id))?.[1] ?? null;

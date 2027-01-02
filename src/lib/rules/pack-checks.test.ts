@@ -59,8 +59,8 @@ describe("when values turn Unconfirmed", () => {
     expect(withNewer([], { targetMarginPct: 20 })).toEqual([]);
     expect(packsOf({ rulePacks: withNewer([], {}) })).toBe(PACKS);
   });
-  it("a state pack still does from its date: a known amendment starts then", () => {
+  it("a state pack still does from its date", () => {
     const lmr = packById("STATE-LMR")!;
-    expect([packExpired(lmr, "2027-01-31"), packExpired(lmr, "2027-02-01")]).toEqual([false, true]);
+    expect([packExpired(lmr, "2027-07-01"), packExpired(lmr, "2027-07-02")]).toEqual([false, true]);
   });
 });

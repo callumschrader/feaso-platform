@@ -215,14 +215,14 @@ describe("after it's on the site", () => {
   };
 
   it("reads as Unconfirmed from the recheck-by day; ticking it again records the check", () => {
-    vi.useFakeTimers({ now: new Date("2027-01-31T02:00:00Z") });
+    vi.useFakeTimers({ now: new Date("2027-07-01T02:00:00Z") });
     const b = withLot(SOURCE);
     expect(unconfirmedKeys(b)).toEqual([]);
-    vi.setSystemTime(new Date("2027-02-01T02:00:00Z"));
+    vi.setSystemTime(new Date("2027-07-02T02:00:00Z"));
     expect(readControls(b.site.controls, PACKS).minLot.accepted).toBe(false);
     expect(unconfirmedKeys(b)).toEqual(["minLot"]);
-    const ticked = applyEdit(b, { controls: { minLot: { value: 450, source: SOURCE, accepted: true } } }, { userId: null, at: "2027-02-03T02:00:00Z" });
-    expect(readControls(ticked.bundle.site.controls, PACKS).minLot).toEqual({ value: 450, source: `${SOURCE}, rechecked 3 Feb 2027`, accepted: true });
+    const ticked = applyEdit(b, { controls: { minLot: { value: 450, source: SOURCE, accepted: true } } }, { userId: null, at: "2027-07-03T02:00:00Z" });
+    expect(readControls(ticked.bundle.site.controls, PACKS).minLot).toEqual({ value: 450, source: `${SOURCE}, rechecked 3 Jul 2027`, accepted: true });
   });
 
   it("can be unticked, and changing the value by hand drops the pack's label", () => {
@@ -320,8 +320,8 @@ describe("the Research page", () => {
     expect(rule(v, "IW:fsr_dwelling_area8")!.here).toMatch(/per lot .*0\.8:1, about 432 m² in total\. Site area not confirmed$/);
   });
 
-  it("state rules turn unconfirmed on 1 Feb 2027; council rules don't", async () => {
-    for (const [today, confirmed] of [["2027-01-31", true], ["2027-02-01", false]] as const) {
+  it("state rules turn unconfirmed on their recheck day; council rules don't", async () => {
+    for (const [today, confirmed] of [["2027-07-01", true], ["2027-07-02", false]] as const) {
       const v = await view("earlwood", today);
       expect(rule(v, "STATE-LRHDC:width_min")!.confirmed).toBe(confirmed);
       expect(rule(v, "STATE-LMR:fsr_max")!.confirmed).toBe(confirmed);

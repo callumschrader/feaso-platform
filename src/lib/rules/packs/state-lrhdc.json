@@ -1,11 +1,11 @@
 {
   "id": "STATE-LRHDC",
-  "version": 2,
+  "version": 3,
   "kind": "state",
   "name": "Complying development (Low Rise Housing Diversity Code)",
-  "checked": "2026-12-12",
-  "recheckBy": "2027-02-01",
-  "recheckNote": "Codes SEPP Amendment No 691 commences on 1 Feb 2027.",
+  "checked": "2027-01-02",
+  "recheckBy": "2027-07-02",
+  "recheckNote": "A six-monthly check. The changes from 1 Feb 2027 (No 691) are already here, by the day the application is lodged.",
   "gaps": [
     "Pattern Book Development Code (Part 3BA)",
     "Whether the Housing SEPP 225 m² lot counts for a CDC subdivision in a low and mid-rise area"
@@ -23,8 +23,8 @@
       "kind": "code",
       "clause": "cl 3B.8(1)",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "note": "The greater of 400 m² and the LEP's dual occupancy minimum. The Housing SEPP's 450 m² doesn't apply.",
       "measure": "site_area"
@@ -40,10 +40,30 @@
       "kind": "code",
       "clause": "cl 3B.8(2)",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "measure": "width"
+      "measure": "width",
+      "varies": {
+        "from": "2027-02-01",
+        "to": 12,
+        "standards": [
+          "cl 3B.8(2)",
+          "cl 3B.18(5)"
+        ],
+        "attached": true,
+        "cars": 1,
+        "frontParking": true,
+        "clause": "Codes SEPP Sch 12 cl 1 and 19",
+        "conditions": [
+          "Attached dwellings of no more than two storeys",
+          "One car space for each dwelling, reached from the front street",
+          "Each driveway no wider than 3 m at the property boundary",
+          "Each dwelling's garage door openings no wider than 3 m in total",
+          "The council must be satisfied that the parking is compatible with the dwelling and the streetscape",
+          "The car space still sits at least 1 m behind the building line (cl 3B.18(6)): changing that uses the third variation"
+        ]
+      }
     },
     {
       "id": "width_min_rear_access",
@@ -56,8 +76,8 @@
       "kind": "code",
       "clause": "cl 3B.8(2)",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "width",
       "when": {
@@ -79,10 +99,22 @@
       "kind": "code",
       "clause": "cl 3B.9",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "measure": "height"
+      "measure": "height",
+      "varies": {
+        "from": "2027-02-01",
+        "to": 9,
+        "standards": [
+          "cl 3B.9"
+        ],
+        "withinHeightMap": true,
+        "clause": "Codes SEPP Sch 12 cl 2",
+        "conditions": [
+          "No higher than the LEP's own height limit"
+        ]
+      }
     },
     {
       "id": "storeys_max",
@@ -95,8 +127,8 @@
       "kind": "code",
       "clause": "cl 3B.1(1)",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed"
     },
     {
@@ -115,8 +147,8 @@
       "kind": "code",
       "clause": "cl 3B.10",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "note": "Excludes one car space per dwelling, up to 18 m².",
       "measure": "gfa"
@@ -131,10 +163,10 @@
       },
       "unit": "m²",
       "kind": "code",
-      "clause": "cl 3B.15",
+      "clause": "cl 3B.15(1)",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "landscaped"
     },
@@ -147,10 +179,10 @@
       },
       "unit": "spaces",
       "kind": "code",
-      "clause": "cl 3B.18",
+      "clause": "cl 3B.18(2)",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed"
     },
     {
@@ -164,8 +196,8 @@
       "kind": "code",
       "clause": "cl 1.17A, 1.19(1), 3B.2",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "excludes": [
         {
@@ -198,8 +230,8 @@
       "kind": "code",
       "clause": "cl 3B.2",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed"
     },
     {
@@ -213,10 +245,10 @@
       "kind": "code",
       "clause": "cl 1.17A, 1.19(1), 3B.2",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "note": "No map covers these: check them before an offer."
+      "note": "No map covers these: check them before an offer. From 1 Feb 2027 eaves, gutters, downpipes and underground drainage may cross a registered maintenance easement that allows it (cl 3B.2(2))."
     },
     {
       "id": "torrens_lot_min",
@@ -230,8 +262,8 @@
       "kind": "code",
       "clause": "cl 6.4",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "note": "The council's dual occupancy subdivision minimum. Only for a dual occupancy built under this code, after the occupation certificate.",
       "measure": "lot"
@@ -247,41 +279,185 @@
       "kind": "code",
       "clause": "cl 6.4",
       "instrument": "Codes SEPP",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
-      "checked": "2026-12-12",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
       "measure": "width_each"
     },
     {
       "unit": "",
       "kind": "code",
-      "checked": "2026-12-12",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
       "instrument": "Codes SEPP",
       "id": "hazard_standards",
-      "label": "Bushfire or flood land",
+      "label": "Bushfire land",
       "value": {
         "type": "text",
         "text": "Allowed, with extra standards that aren't captured yet"
       },
-      "clause": "cl 3B.4, 3B.5",
+      "clause": "cl 3B.4",
       "excludes": [
         {
           "layer": "bushfire"
-        },
-        {
-          "layer": "flood"
         }
       ],
       "effect": "check"
     },
     {
+      "id": "flood_certified",
+      "label": "Flood control lot",
+      "value": {
+        "type": "text",
+        "text": "Not on any part of the lot that is a flood storage area, floodway, flow path, high hazard area or high risk area, as certified by the council or a professional hydraulic engineer"
+      },
+      "unit": "",
+      "kind": "code",
+      "clause": "cl 3B.5",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "certify": "flood",
+      "note": "The same five categories apply under the other complying development codes (cl 3.5, 3A.38, 3C.6, 3D.7, 5A.6K and 9.2). It can't be varied."
+    },
+    {
+      "id": "dwelling_width_before",
+      "label": "Min width of each dwelling",
+      "value": {
+        "type": "dwelling_width",
+        "frontParking": 6.5,
+        "other": 5
+      },
       "unit": "m",
       "kind": "code",
-      "checked": "2026-12-12",
+      "clause": "cl 3B.13(4)(a)",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "measure": "dwelling_width",
+      "lodged": {
+        "before": "2027-02-01"
+      },
+      "note": "6.5 m where parking is reached from the front street, otherwise 5 m. Applications lodged from 1 Feb 2027 have a different rule."
+    },
+    {
+      "id": "dwelling_width",
+      "label": "Min width of each dwelling",
+      "value": {
+        "type": "dwelling_width",
+        "frontParking": 6.5,
+        "other": 5,
+        "lotFrom": 15
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 3B.13(4)(a)",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "measure": "dwelling_width",
+      "lodged": {
+        "from": "2027-02-01"
+      },
+      "note": "6.5 m only where the lot is at least 15 m wide and parking is reached from the front street, otherwise 5 m (No 691 item [17])."
+    },
+    {
+      "id": "separation",
+      "label": "Separation between detached dwellings",
+      "value": {
+        "type": "number",
+        "value": 3
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 3B.13(3)",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "envelope": "separation",
+      "when": {
+        "form": "detached"
+      },
+      "note": "Used only for the envelope and dwelling width checks."
+    },
+    {
+      "id": "separation_ground",
+      "label": "Separation between detached dwellings, up to 4.5 m high",
+      "value": {
+        "type": "number",
+        "value": 1.8
+      },
+      "unit": "m",
+      "kind": "code",
+      "clause": "cl 3B.13(3)(a)",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "envelope": "separation_ground",
+      "when": {
+        "form": "detached"
+      },
+      "lodged": {
+        "from": "2027-02-01"
+      },
+      "note": "3 m above that height (No 691 item [16]). Used only for the envelope and dwelling width checks."
+    },
+    {
+      "id": "open_space_detached",
+      "label": "Main private open space, detached dwellings",
+      "value": {
+        "type": "text",
+        "text": "Each dwelling's main private open space (16 m², at least 3 m wide) must be behind the building line"
+      },
+      "unit": "",
+      "kind": "code",
+      "clause": "cl 3B.15(4)(c)",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "when": {
+        "form": "detached"
+      },
+      "lodged": {
+        "from": "2027-02-01"
+      },
+      "toCheck": true
+    },
+    {
+      "id": "torrens_detached_gap",
+      "label": "Detached dwellings on subdivision",
+      "value": {
+        "type": "text",
+        "text": "Each detached dwelling must be at least 900 mm from the boundary with the other new lot"
+      },
+      "unit": "",
+      "kind": "code",
+      "clause": "cl 6.4(2)(d)",
+      "instrument": "Codes SEPP",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "when": {
+        "form": "detached"
+      },
+      "lodged": {
+        "from": "2027-02-01"
+      },
+      "toCheck": true
+    },
+    {
+      "unit": "m",
+      "kind": "code",
+      "checked": "2027-01-02",
+      "status": "Confirmed",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
       "instrument": "Codes SEPP",
       "id": "setback_front",
       "label": "Front setback",
@@ -296,9 +472,9 @@
     {
       "unit": "m",
       "kind": "code",
-      "checked": "2026-12-12",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
       "instrument": "Codes SEPP",
       "id": "setback_side",
       "label": "Side setback",
@@ -313,9 +489,9 @@
     {
       "unit": "m",
       "kind": "code",
-      "checked": "2026-12-12",
+      "checked": "2027-01-02",
       "status": "Confirmed",
-      "source": "docs/state-rules-cdc-and-lmr.md (Codes SEPP Part 3B, version from 4 Dec 2026)",
+      "source": "docs/research/state-rules-2027-02-01.md (Codes SEPP, version of 18 Dec 2026, and Amendment No 691, read 2 Jan 2027)",
       "instrument": "Codes SEPP",
       "id": "setback_rear",
       "label": "Rear setback, upper storey",
@@ -345,6 +521,12 @@
             "excluded_lot",
             "excluded_unmapped",
             "hazard_standards",
+            "flood_certified",
+            "dwelling_width_before",
+            "dwelling_width",
+            "separation",
+            "separation_ground",
+            "open_space_detached",
             "setback_front",
             "setback_side",
             "setback_rear"
@@ -375,6 +557,13 @@
             "torrens_lot_min",
             "torrens_lot_width",
             "hazard_standards",
+            "flood_certified",
+            "dwelling_width_before",
+            "dwelling_width",
+            "separation",
+            "separation_ground",
+            "open_space_detached",
+            "torrens_detached_gap",
             "setback_front",
             "setback_side",
             "setback_rear"
@@ -392,5 +581,84 @@
   "contributions": [],
   "precedents": [
     "docs/precedents/earlwood-cb-area2.md"
-  ]
+  ],
+  "variations": {
+    "from": "2027-02-01",
+    "max": 3,
+    "months": 1,
+    "fees": [
+      533,
+      711,
+      889
+    ],
+    "source": "Codes SEPP Sch 12 (No 691). The maximum of 3, the fees and the time limits are from the Department's guideline (Dec 2026).",
+    "standards": [
+      {
+        "clause": "cl 3B.8(2)",
+        "label": "Lot width",
+        "limit": "12 to under 15 m, attached, with cl 3B.18(5)",
+        "sch": "cl 1"
+      },
+      {
+        "clause": "cl 3B.18(5)",
+        "label": "Parking reached from the front street",
+        "limit": "One space each, driveway and garage opening 3 m",
+        "sch": "cl 19"
+      },
+      {
+        "clause": "cl 3B.9",
+        "label": "Height",
+        "limit": "Up to 9 m, within the LEP height",
+        "sch": "cl 2"
+      },
+      {
+        "clause": "cl 3B.11 (front)",
+        "label": "Front setback",
+        "limit": "Compatible with others on that side of the street",
+        "sch": "cl 3"
+      },
+      {
+        "clause": "cl 3B.18(6)",
+        "label": "Parking behind the building line",
+        "limit": "To the building line",
+        "sch": "cl 5"
+      },
+      {
+        "clause": "cl 3B.11 (side)",
+        "label": "Side setback, up to 4.5 m high",
+        "limit": "At least 900 mm",
+        "sch": "cl 7"
+      },
+      {
+        "clause": "cl 3B.11 (rear)",
+        "label": "Rear setback above 4.5 m, lots of 400 to 900 m²",
+        "limit": "The neighbours' average, or at least 6 m",
+        "sch": "cl 12"
+      },
+      {
+        "clause": "articulation",
+        "label": "Articulation zone",
+        "limit": "Up to 50% of the building's width",
+        "sch": "cl 15"
+      },
+      {
+        "clause": "privacy",
+        "label": "Privacy screens",
+        "limit": "Each to its own limit",
+        "sch": "cl 16, 17"
+      },
+      {
+        "clause": "pools",
+        "label": "Swimming pools",
+        "limit": "To its own limit",
+        "sch": "cl 22"
+      },
+      {
+        "clause": "trees",
+        "label": "Protected trees",
+        "limit": "At least 2 m from the tree",
+        "sch": "cl 23"
+      }
+    ]
+  }
 }

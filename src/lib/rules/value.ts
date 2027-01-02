@@ -14,6 +14,9 @@ export type RuleContext = {
   lotSizeMap?: number | null;
   fsrMap?: number | null;
   heightMap?: number | null;
+  /** The lot's width at the building line, and whether parking is reached from the front street. */
+  width?: number | null;
+  frontParking?: boolean;
   /** The council pack's values, for state rules that point back to them. */
   council?: Partial<Record<PackControl, number | null>>;
 };
@@ -47,6 +50,11 @@ export function valueOf(rule: Rule, ctx: RuleContext): number | null {
   const v = rule.value;
   if (v.type === "number") return v.value;
   if (v.type === "text") return null;
+  if (v.type === "dwelling_width") {
+    if (ctx.frontParking === false) return v.other;
+    if (v.lotFrom === undefined) return v.frontParking;
+    return typeof ctx.width === "number" ? (ctx.width >= v.lotFrom ? v.frontParking : v.other) : null;
+  }
   if (v.type === "bands") {
     const by = { per_lot: ctx.lotArea, bedrooms: ctx.bedrooms, whole_site: ctx.siteArea, lot_width: ctx.lotWidth, height_map: ctx.heightMap }[v.basis];
     return typeof by === "number" && by > 0 && by >= (v.from ?? 0) ? bandValue(v.bands, by) : null;
@@ -100,6 +108,7 @@ export function ruleText(rule: Pick<Rule, "value" | "unit">): string {
     return v.bands.map((b, i) => `${b.upTo !== undefined ? `${lead(i, "Up to")}${b.upTo} ${w.unit}` : b.under !== undefined ? `${lead(i, "Under")}${b.under} ${w.unit}` : w.rest}: ${show(b.value, u)}`).join("; ");
   }
   if (v.type === "by_height") return v.text;
+  if (v.type === "dwelling_width") return `${show(v.frontParking, u)} with parking from the front street${v.lotFrom ? ` on a lot at least ${show(v.lotFrom, u)} wide` : ""}, otherwise ${show(v.other, u)}`;
   if (v.type === "depth_share") return `${v.share * 100}% of the lot's depth, at most ${show(v.max, u)}`;
   if (v.type === "linear") {
     const tail = v.maxLot !== undefined && v.above !== undefined ? `; over ${v.maxLot.toLocaleString("en-AU")} m², ${show(v.above, u)}` : "";

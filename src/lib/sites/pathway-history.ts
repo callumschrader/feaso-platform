@@ -104,8 +104,11 @@ const SITE_LABEL: Record<string, [label: string, unit?: string]> = {
   streetLots: ["Street lot survey"],
   streetSurvey: ["Street lot survey"],
   charged: ["Contributions plan"],
+  lodgement: ["Application lodged on"],
+  variationCertificate: ["Variation certificate"],
+  floodCertification: ["Flood certification"],
 };
-const LAND_LABEL: Record<string, string> = { heritage: "Heritage", flood: "Flood", bushfire: "Bush fire", landslide: "Landslip", acidSulfate: "Acid sulfate soils", airportNoise: "Aircraft noise" };
+const LAND_LABEL: Record<string, string> = { heritage: "Heritage", flood: "Flood", bushfire: "Bush fire", landslide: "Landslip", acidSulfate: "Acid sulfate soils", airportNoise: "Aircraft noise", schedule12: "Station exclusion" };
 const CONTROL_LABEL: Record<string, string> = { minLot: "Min lot size", minFront: "Min frontage", maxFSR: "Max FSR", maxHt: "Max height", minSub: "Min subdivision lot" };
 const CORE_LABEL: Record<string, string> = {
   buildRate: "Build rate", demo: "Demolition", external: "External works", extras: "Extras", prelims: "Preliminaries", cont: "Contingency", subdiv: "Subdivision cost", contrib: "Contributions",

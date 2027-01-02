@@ -1,0 +1,30 @@
+/** What the "Application and certificates" section shows (approvals.ts holds the answers themselves). Pure, tested. */
+import { FLOOD_CATEGORIES } from "../pathways/cdc.ts";
+import type { PathwayEvaluation } from "../pathways/types.ts";
+import { dayText } from "../rules/label.ts";
+import { readFloodCertification, readLodgement, readVariationCertificate, variationsNow } from "./approvals.ts";
+import { readFacts } from "./facts.ts";
+import type { SiteBundle } from "./types.ts";
+
+export function approvalsView(bundle: Pick<SiteBundle, "site">, ev: PathwayEvaluation | null, today: string) {
+  const v = variationsNow();
+  const f = readFacts(bundle.site.facts);
+  const [lodgement, certificate, flood] = [readLodgement(bundle), readVariationCertificate(bundle), readFloodCertification(bundle)];
+  const option = ev?.state === "evaluated" ? ev.options.find((o) => o.key === "dual_occ_torrens:CDC") : undefined;
+  return {
+    lodgement,
+    certificate,
+    flood,
+    sources: {
+      lodgement: lodgement && (f.lodgement?.source ?? null),
+      certificate: certificate && `${f.variationCertificate?.source ?? "Variation certificate"}: ${certificate.standards.map((s) => v.standards.find((x) => x.clause === s)?.label.toLowerCase() ?? s).join(", ")}${certificate.conditions ? `. Conditions: ${certificate.conditions}` : ""}`,
+      flood: flood && (f.floodCertification?.source ?? null),
+    },
+    categories: FLOOD_CATEGORIES,
+    standards: v.standards.map(({ clause, label, limit }) => ({ clause, label, limit })),
+    needed: option?.certificate?.standards ?? [],
+    max: v.max,
+    from: dayText(v.from),
+    open: today >= v.from,
+  };
+}

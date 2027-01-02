@@ -6,6 +6,8 @@ import { claudeConfigured, NO_KEY, serverClaude } from "@/lib/research/client.se
 import { serverFetch } from "@/lib/planning/server-fetch";
 import { decideProposal, runPlanningLookup, type LookupResult } from "@/lib/sites/planning-run";
 import { executeResearch, researchStatus, startResearch, type RunStatus } from "@/lib/sites/research-run";
+import { previewApproval, saveApproval } from "@/lib/sites/approvals-run";
+import type { EvidencePreview } from "@/lib/sites/evidence-run";
 import { addNearMissSale, adoptPathway, keepBothSales, mergeSales, moveStage, saveEdit, setCheckLater, setNearMissIgnored, setVariation, setWaiver, undoPathway, type Actor, type MoveResult, type SaveResult } from "@/lib/sites/save";
 import { setShare } from "@/lib/sites/shares";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -87,9 +89,21 @@ export async function setWaiverAction(siteId: string, token: string, item: strin
 }
 
 /** Adopts a pathway option (P4). `reason`: null for the recommended one or one too close to call; required for any other. The price stays unless `useAssumed` (D2). */
-export async function adoptPathwayAction(siteId: string, token: string, key: string, reason: string | null, useAssumed = false): Promise<SaveResult> {
+export async function adoptPathwayAction(siteId: string, token: string, key: string, reason: string | null, useAssumed = false, mayRefuse = false): Promise<SaveResult> {
   const { actor, db } = await context();
-  return adoptPathway(db, actor, str(siteId), str(token), str(key), reason === null ? null : str(reason), new Date(), useAssumed === true);
+  return adoptPathway(db, actor, str(siteId), str(token), str(key), reason === null ? null : str(reason), new Date(), useAssumed === true, mayRefuse === true);
+}
+
+/** When the application is lodged, the council's answer to a variation certificate, or the flood certification. */
+export async function previewApprovalAction(siteId: string, token: string, request: { key: string; value: unknown }): Promise<EvidencePreview | Extract<SaveResult, { ok: false }>> {
+  const { actor, db } = await context();
+  return previewApproval(db, actor, str(siteId), str(token), request?.key, request?.value);
+}
+
+/** `value` null takes the answer off. */
+export async function saveApprovalAction(siteId: string, token: string, request: { key: string; value: unknown }): Promise<SaveResult> {
+  const { actor, db } = await context();
+  return saveApproval(db, actor, str(siteId), str(token), request?.key, request?.value);
 }
 
 /** Takes the adopted pathway back. */

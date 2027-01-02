@@ -6,6 +6,8 @@ Captured 12 Dec 2026 from documents Callum supplied:
 - Low Rise Housing Diversity Design Guide for complying development (adopted by the Codes SEPP).
 - DPIE summary tables for dual occupancies and terraces (Sep 2020).
 
+**Rechecked 2 Jan 2027** against the versions of 16 and 18 Dec 2026 and both amendments (Nos 691 and 692). What changes on 1 February, clause by clause: `docs/research/state-rules-2027-02-01.md`. Notes marked "from 1 Feb 2027" below come from there.
+
 **Status: the CDC and LMR rules below are read from the current legislation text → Confirmed** (except items marked VERIFY).
 
 These are the shared rule packs `STATE-LRHDC` and `STATE-LMR` referred to in `pathway-engine-and-council-rule-packs.md`. They apply in every council; the council pack supplies the LEP values they point to.
@@ -17,13 +19,13 @@ These are the shared rule packs `STATE-LRHDC` and `STATE-LMR` referred to in `pa
 - Chapter 6 excludes (s 164): bushfire prone land; coastal vulnerability / wetland areas; land to which Chapter 5 (TOD) applies; **heritage items**; some regional LGAs; Hawkesbury-Nepean PMF land; **Georges River catchment land susceptible to the PMF in Canterbury-Bankstown** (and other LGAs); flood planning areas in listed regional LGAs; **ANEF 25+ / ANEC 20+**; land within 200 m of certain pipelines; Marsden Park North / West Schofields; land within 800 m of a deferred TOD station (Sch 12); Accelerated TOD precincts; the LMR Exclusion Map.
 - Effect: dual occ is permissible in R2 even where the LEP prohibits it.
 - **The text** (version from 16 Dec 2026) is in `docs/research/housing-sepp-ch6-extract.md`. s 166: "Development for the purposes of dual occupancies or semi-detached dwellings is permitted with development consent on land to which this chapter applies in Zone R2 Low Density Residential."
-- **In the app (D3):** `excluded_land.chapter` in `STATE-LMR` lists s 164(a)–(m). Read from maps: bush fire, coastal wetlands and littoral rainforest, TOD sites, heritage items, Hawkesbury-Nepean and Georges River flood land, flood planning areas (listed councils only), ANEF 25+ (ANEC 20+), Accelerated TOD precincts. Never answered by a map we read: pipelines (s 164(i)) and Schedule 12 stations (s 164(k)), so an s 166 answer is Unconfirmed until a person ticks it or an s10.7 says permitted.
+- **In the app (D3):** `excluded_land.chapter` in `STATE-LMR` lists s 164(a)–(m). Read from maps: bush fire, coastal wetlands and littoral rainforest, TOD sites, heritage items, Hawkesbury-Nepean and Georges River flood land, flood planning areas (listed councils only), ANEF 25+ (ANEC 20+), Accelerated TOD precincts. Schedule 12 stations (s 164(k): Cockle Creek, Punchbowl, Wiley Park) are measured in a straight line. Never answered by a map we read: pipelines (s 164(i)), so an s 166 answer is Unconfirmed until a person ticks it or an s10.7 says permitted.
 - **Semi-detached** has no LMR route: ss 168 and 169 are for dual occupancies only.
 
 ## 2. LMR dual occupancy – non-refusal standards (Housing SEPP ss 163, 167–169)
 **Where:** a "low and mid rise housing area" = land within **800 m walking distance** of land marked "Town Centre" on the Housing SEPP Town Centres Map, or of a public entrance to a station listed in Schedule 11. (Inner area = within 400 m; outer = 400–800 m.)
 
-**Schedule 11 stations relevant to our areas:** Ashfield, Bankstown, Beverly Hills, **Bexley North**, Croydon, **Dulwich Hill**, **Marrickville**, Petersham, Regents Park, St Peters, Stanmore, **Turrella**, Arncliffe, Banksia, Lilyfield light rail. (Full list in Sch 11; it is a closed list.)
+**Schedule 11 stations relevant to our areas:** Ashfield, Bankstown, Beverly Hills, **Bexley North**, Croydon, **Dulwich Hill**, **Marrickville**, Petersham, Regents Park, St Peters, Stanmore, **Turrella**, Arncliffe, Banksia, Lilyfield light rail. (Sch 11 has 59 stations; it is a closed list. The Department's other "station and town centre" entries are measured from the Town Centres Map.)
 
 **Dual occupancy, zones R1–R4 (s 168), DA route.** If these are met, council can't refuse on these grounds or ask for more:
 | Standard | Value |
@@ -73,8 +75,10 @@ These are the shared rule packs `STATE-LRHDC` and `STATE-LMR` referred to in `pa
 | Zone / access | lot in RU5, R1, R2 or R3, with lawful access to a public road on completion | 3B.1(3) |
 | Not covered | battle-axe lot; building over a **registered easement**; lot with a secondary dwelling or group home; roof terraces; garage alterations forward of the building line; unsewered land; land identified as susceptible to landslide risk in an EPI | 3B.2 |
 | **Min parent lot** | **greater of 400 m² and the LEP's dual occ minimum – the Housing SEPP LMR 450 m² standard is expressly ignored** (CB Area 2 → 600 m²; Area 1 → 500/700 m²) | 3B.8(1) |
-| Min width at the building line | 15 m; **12 m if the car parking is accessed only from a secondary road, parallel road or lane** | 3B.8(2) |
-| Height | 8.5 m above existing ground level | 3B.9 |
+| Min width at the building line | 15 m; **12 m if the car parking is accessed only from a secondary road, parallel road or lane**. From 1 Feb 2027 the council may allow 12 to 15 m with front parking (variation certificate) | 3B.8(2), Sch 12 cl 1 and 19 |
+| Width of each dwelling | 6.5 m with parking from a primary road, otherwise 5 m. **From 1 Feb 2027** 6.5 m only if the lot is also 15 m or wider | 3B.13(4) |
+| Gap between detached dwellings | 3 m. **From 1 Feb 2027** 1.8 m up to 4.5 m high, 3 m above | 3B.13(3) |
+| Height | 8.5 m above existing ground level. From 1 Feb 2027 up to 9 m with a variation certificate, within the LEP height | 3B.9, Sch 12 cl 2 |
 | **Max GFA (all buildings)** | parent lot 400–2,000 m²: **25% of lot + 300 m²**; > 2,000 m²: 800 m² | 3B.10 |
 | Setbacks | primary road: average of nearby dwellings, else by lot size (4.5 m for 400–900 m²); side 0.9 m rising above 4.5 m height (lot width 12–24 m); rear 3 m up to 4.5 m height / **8 m above** (lot 400–900 m²); lane 0 m for 7 m | 3B.11–3B.12 (values per Design Guide 2.1A) |
 | Landscaped area | ≥ 50% of parent lot − 100 m²; ≥ 25% forward of the building line; ≥ 50% of the required area behind it | 3B.15 |
@@ -84,7 +88,7 @@ These are the shared rule packs `STATE-LRHDC` and `STATE-LMR` referred to in `pa
 **GFA definition (cl 1.5, applies to Part 3B):** measured to the internal face of external walls at 1.4 m above floor, including habitable rooms in a basement or attic, but **excluding**: basement storage, vehicle access, loading, garbage and services; **1 car space per dwelling including its access, up to 18 m²**; terraces/balconies with outer walls < 1.4 m; voids; common stairs/lifts.
 - So a double garage counts ~18 m² per dwelling against GFA. Model CDC dual occs with single garages, or deduct the second space.
 
-**Land where no CDC is possible (cl 1.17A, 1.19(1)):** heritage items (LEP or State Register) or land subject to an interim heritage order; **heritage conservation areas** (incl. draft HCAs); land reserved for a public purpose; **acid sulfate soils Class 1 or 2**; significantly contaminated land; land in ANEF 25+; buffer, river front, ecologically or environmentally sensitive areas; coastal hazard land; foreshore areas; critical habitat; unsewered land; special areas under the Water NSW Act; development needing another authority's concurrence. Bushfire land and flood control lots have their own standards (3B.4, 3B.5).
+**Land where no CDC is possible (cl 1.17A, 1.19(1)):** heritage items (LEP or State Register) or land subject to an interim heritage order; **heritage conservation areas** (incl. draft HCAs); land reserved for a public purpose; **acid sulfate soils Class 1 or 2**; significantly contaminated land; land in ANEF 25+; buffer, river front, ecologically or environmentally sensitive areas; coastal hazard land; foreshore areas; critical habitat; unsewered land; special areas under the Water NSW Act; development needing another authority's concurrence. Bushfire land and flood control lots have their own standards (3B.4, 3B.5). On a flood control lot the council or a hydraulic engineer must certify the part built on isn't a flood storage area, floodway, flow path, high hazard area or high risk area.
 
 **Torrens subdivision by CDC (cl 6.3, 6.4):**
 - Only for a dual occ **that was itself approved by a CDC under this code** (either a later subdivision CDC, or one CDC covering the build and the subdivision). A DA-approved dual occ can't be subdivided by CDC.
@@ -93,9 +97,9 @@ These are the shared rule packs `STATE-LRHDC` and `STATE-LMR` referred to in `pa
   - VERIFY: whether the Housing SEPP s 169 225 m² (LMR areas) counts as such a minimum for a CDC subdivision. Cl 6.4 doesn't exclude the Housing SEPP (unlike cl 3B.8). Until confirmed, use the council figure.
 - Dual occ must be permissible under an EPI (at the time the build CDC was issued).
 
-**Also in the Codes SEPP:** Part 3BA **Pattern Book Development Code** – a further CDC route using the state's low-rise pattern book designs. Not yet researched.
+**Also in the Codes SEPP:** Part 3BA **Pattern Book Development Code** – a further CDC route using the state's low-rise pattern book designs. Not modelled. It bars flood control lots altogether (cl 3BA.6(b)).
 
-**Pending:** a 2026 EIE proposes allowing CDC standards to be varied, including up to +10% on maximum GFA. Not law. Amendment No 691 commences 1 Feb 2027 – check what it changes.
+**Floor area can't be varied:** the 10% extra proposed in 2026 isn't in No 691.
 
 ## 4. Which route wins (two dwellings in R2), for the pathway engine
 | | LEP DA (e.g. CB Area 2) | LMR DA | CDC |
@@ -118,5 +122,5 @@ Floor area per route at common lot sizes:
 The CDC formula gives the most floor area up to 750 m² (where 0.65 × lot = 25% × lot + 300); above that, LMR's 0.65:1 overtakes it. The CDC's 8.5 m height, 2 storeys, setbacks and landscaped area may stop the full GFA fitting – the engine should cap GFA by a simple envelope check.
 
 ## 5. Applying this to current sites
-- **43 Prince Edward Ave, Earlwood (~624 m², ~14 m frontage, mid-block, ASS Class 5, no HCA/heritage layer):** **outside any LMR area** (LMR viewer, checked by Callum 12 Dec 2026; no Earlwood town centre on the Town Centres Map). Mid-block lot with a single street frontage (Spatial Viewer), so no secondary-road parking → **CDC fails** the 15 m width. Route: **LEP DA** (0.5:1, ~312 m²) with a DCP frontage argument.
+- **43 Prince Edward Ave, Earlwood (~624 m², ~14 m frontage, mid-block, ASS Class 5, no HCA/heritage layer):** **outside any LMR area** (LMR viewer, checked by Callum 12 Dec 2026; no Earlwood town centre on the Town Centres Map). Mid-block lot with a single street frontage (Spatial Viewer), so no secondary-road parking → **CDC fails** the 15 m width. From 1 Feb 2027 it may qualify with a variation certificate, attached with one car space each. Route: **LEP DA** (0.5:1, ~312 m²) with a DCP frontage argument.
 - **Marrickville precedents (59 Neville, Holmesdale):** Marrickville and Dulwich Hill stations are on Schedule 11, so LMR may apply there – run the LMR check. Check for HCAs, which rule out the CDC route. The semi-detached pathway (0.8:1 per lot) still gives more floor area than LMR 0.65:1.

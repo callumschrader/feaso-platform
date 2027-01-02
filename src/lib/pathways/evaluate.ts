@@ -19,7 +19,9 @@ import { chargedPack, leviedOn, type Charged } from "../rules/contributions.ts";
 import { leviesExpired, packSource, ruleConfirmed, sydneyDay } from "../rules/label.ts";
 import { majorRoadAt, type MajorRoad } from "../rules/major-roads.ts";
 import { packById } from "../rules/packs.ts";
-import { routeRules, ruleApplies } from "../rules/resolve.ts";
+import { rulesDay } from "../rules/lodgement.ts";
+import { inForce, routeRules, ruleApplies } from "../rules/resolve.ts";
+import { applyCertificate, FLOOD_STANDARDS, floodTest } from "./cdc.ts";
 import type { EnvelopeRole, PackControl, PathwayId, RouteId, RouteProgramme, Rule, RulePack } from "../rules/types.ts";
 import { levyText, ruleText, valueOf, type RuleContext } from "../rules/value.ts";
 import { bindingTests, judge, stateOf } from "./judge.ts";
@@ -104,19 +106,20 @@ function widthAt(site: PathwaySite, setback: number): Fact {
   return { value: near?.widthM ?? null, confirmed: site.widthConfirmed };
 }
 
-type Prepared = { pack: RulePack; from: RulePack; rules: Rule[]; programme: RouteProgramme | null; twoStep: boolean; ctx: RuleContext; lots: readonly [number, number] | null; major: MajorRoad | null };
+type Prepared = { /** The day whose rules apply: the application's, else today. */ day: string; pack: RulePack; from: RulePack; rules: Rule[]; programme: RouteProgramme | null; twoStep: boolean; ctx: RuleContext; lots: readonly [number, number] | null; major: MajorRoad | null };
 
 const envelopeRule = (rules: readonly Rule[], role: EnvelopeRole) => rules.find((r) => r.envelope === role);
 
 /** The route's rules at this site, from the council's pack or the state's. */
-function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: RouteId): Prepared | null {
+function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: RouteId, today: string): Prepared | null {
+  const day = rulesDay(site.lodgement, route, today);
   const j = site.jurisdiction;
   const def = pack.pathways[pathway]?.routes[route];
   if (!j.pack || !def) return null;
   const from = def.ref ? packById(def.ref) : pack;
   if (!from) return null;
   const stateRoute = def.ref ? from.pathways[pathway]?.routes[route] : undefined;
-  let rules = routeRules(from, def.rules ?? stateRoute?.rules ?? [], j).filter((r) => ruleApplies(r, j, site.form));
+  let rules = routeRules(from, def.rules ?? stateRoute?.rules ?? [], j, day).filter((r) => ruleApplies(r, j, site.form));
   // The narrower width applies only where parking can come from another road, and then replaces the usual one.
   const rear = rules.find((r) => r.when?.siteType && site.siteType !== null && r.when.siteType.includes(site.siteType));
   rules = rules.filter((r) => (r.when?.siteType ? r === rear : !(rear && r.measure === rear.measure)));
@@ -124,11 +127,12 @@ function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: R
   const council: Partial<Record<PackControl, number | null>> = {};
   for (const id of pack.pathways.dual_occ_torrens?.routes.DA?.rules ?? []) {
     const r = pack.rules.find((x) => x.id === id)!;
-    if (r.control && council[r.control] === undefined && ruleApplies(r, j, site.form)) council[r.control] = valueOf(r, { siteArea: a, lotSizeMap: site.lotSizeMap });
+    if (r.control && council[r.control] === undefined && inForce(r, day) && ruleApplies(r, j, site.form)) council[r.control] = valueOf(r, { siteArea: a, lotSizeMap: site.lotSizeMap });
   }
   const frontage = site.frontage.value;
   const width = widthAt(site, BUILDING_LINE_M).value ?? frontage;
   return {
+    day,
     pack,
     from,
     rules,
@@ -142,6 +146,8 @@ function prepare(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: R
       lotSizeMap: site.lotSizeMap,
       fsrMap: site.fsrMap,
       heightMap: site.heightMap,
+      width,
+      frontParking: !rear,
       council,
     },
     // The council's DCP sets it, so it doesn't reach the state's codes.
@@ -194,8 +200,11 @@ function envelope(p: Prepared, site: PathwaySite, area: number): number | null {
   const width = widthAt(site, front).value ?? site.frontage.value;
   if (width === null || width <= 0) return null;
   const depth = Math.min(of(envelopeRule(p.rules, "depth")) ?? Infinity, area / width - front - rear);
-  const footprint = Math.max(0, width - 2 * side) * Math.max(0, depth);
-  return STOREYS * Math.min(footprint, area - Math.max(0, of(p.rules.find((r) => r.id === "landscaped_min")) ?? 0));
+  // Detached dwellings lose the space between them: less at ground level, where the code says so.
+  const between = of(envelopeRule(p.rules, "separation")) ?? 0;
+  const ground = of(envelopeRule(p.rules, "separation_ground")) ?? between;
+  const open = area - Math.max(0, of(p.rules.find((r) => r.id === "landscaped_min")) ?? 0);
+  return sum([ground, between].map((gap) => Math.min(Math.max(0, width - 2 * side - gap) * Math.max(0, depth), open)));
 }
 
 /** Floor area each dwelling may have: the route's FSR or formula, capped by the envelope. */
@@ -255,6 +264,14 @@ function measured(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
       return width();
     case "width_each":
       return half(width());
+    case "dwelling_width": {
+      // Each dwelling from the centre of the shared wall, or of its own outside walls (cl 3B.13(5)), its car space included.
+      const w = width();
+      if (w.value === null || site.form === null) return { value: null, confirmed: false };
+      const of = (role: EnvelopeRole) => { const r = envelopeRule(p.rules, role); return r ? valueOf(r, p.ctx) : null; };
+      const gap = site.form === "detached" ? (of("separation_ground") ?? of("separation") ?? 0) : 0;
+      return { value: Math.round(((w.value - 2 * (of("side") ?? 0) - gap) / 2) * 100) / 100, confirmed: w.confirmed };
+    }
     case "height":
       return { value: site.proposedHeight, confirmed: true };
     case "landscaped":
@@ -291,6 +308,8 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   const bound = rule.measure === "height" ? "max" : "min";
   const base = { id: rule.id, label: rule.label, measure: rule.measure!, kind: rule.kind, clause: `${rule.instrument} ${rule.clause}`, note: rule.note ?? null };
   const v = rule.value;
+  if (rule.streetOnly) return streetTest(rule, base, measured(rule, p, site, gfa), site);
+  if (rule.measure === "dwelling_width" && site.form === null) return { ...base, result: "unconfirmed", detail: "Depends on the layout: no dwelling may be behind another (cl 3B.13(2))", margin: null };
   let limit = valueOf(rule, p.ctx);
   let conf = ruleIsConfirmed(site, p.from, rule, limit, today);
   let pattern = false;
@@ -331,7 +350,26 @@ function testRule(rule: Rule, p: Prepared, site: PathwaySite, gfa: readonly numb
   } else if (basis?.reliesOnOutliers && r.result === "unconfirmed") {
     note = [note, `Only ${basis.atOrBelow} of ${basis.count} surveyed lots are this small or smaller.`].filter(Boolean).join(" ");
   }
-  return { ...base, ...r, detail, note, limit, ruleConfirmed: ruleOk && !pattern, source: packSource(p.from, rule), ...(basis ? { pattern: basis } : {}) };
+  return { ...base, ...r, detail, note, limit, actual: actual.value, actualConfirmed: actual.confirmed, ruleConfirmed: ruleOk && !pattern, source: packSource(p.from, rule), ...(basis ? { pattern: basis } : {}) };
+}
+
+/**
+ * A DCP with no figure for lots, only the street's character, on merit (Inner
+ * West DCP 2026 s 2.2). Compared with the surveyed lots: at worst Unconfirmed,
+ * so it can hold an option at Marginal and never rules one out. It sets no
+ * control (no `limit`), since the DCP gives no number.
+ */
+function streetTest(rule: Rule, base: Pick<PathwayTest, "id" | "label" | "measure" | "kind" | "clause" | "note">, actual: Fact, site: PathwaySite): PathwayTest {
+  const key = rule.measure === "lot" ? "area" : "frontage";
+  const lots = (site.streetLots ?? []).flatMap((l) => (typeof l[key] === "number" && l[key]! > 0 ? [l[key]!] : []));
+  if (!lots.length) return { ...base, result: "unconfirmed", detail: "No street lot survey yet: survey the street on Prior to offer", margin: null };
+  const basis = patternBasis(site, lots, actual.value);
+  const min = basis.min!;
+  const label = `${rule.label} (smallest of ${lots.length} lots ${site.streetSurvey?.street ? `in ${streetName(site.streetSurvey.street)}` : "in the street"})`;
+  if (actual.value === null) return { ...base, label, result: "unconfirmed", detail: `Not known / ${n2(min)} ${rule.unit}`, margin: null, pattern: basis };
+  const margin = (actual.value - min) / min;
+  const note = basis.reliesOnOutliers ? `Only ${basis.atOrBelow} of ${basis.count} surveyed lots are this small or smaller, so the lot relies on outliers. ${base.note ?? ""}`.trim() : base.note;
+  return { ...base, label, note, result: margin >= -1e-9 && !basis.reliesOnOutliers && actual.confirmed ? "pass" : "unconfirmed", detail: `${n2(actual.value)} / ${n2(min)} ${rule.unit} (${pctText(margin)})`, margin, pattern: basis };
 }
 
 /** Whether the pathway is allowed in the zone (permission.ts). */
@@ -441,7 +479,7 @@ function moneyOf(o: Draft, m: PathwayMoney): OptionMoney | null {
 }
 
 function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, route: RouteId, money: PathwayMoney, today: string): PathwayOption | null {
-  const p = prepare(site, pack, pathway, route);
+  const p = prepare(site, pack, pathway, route, today);
   if (!p) return null;
   const y = yieldOf(p, site, pathway, today);
   const { fromMap } = site.jurisdiction as Extract<PathwaySite["jurisdiction"], { fromMap: boolean }>;
@@ -450,6 +488,11 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
   const gate = route === "LMR" ? lmrTest(site) : null;
   const tests: PathwayTest[] = [gate, perm].filter((t) => t !== null);
   for (const rule of p.rules) {
+    if (rule.certify === "flood") {
+      const ok = ruleConfirmed(p.from, rule, today);
+      tests.push(floodTest(landTest({ ...rule, excludes: [{ layer: "flood" }], effect: "check" }, site, ok), site, ok));
+      continue;
+    }
     if (rule.chapter) tests.push(chapterTest(rule, site, ruleConfirmed(p.from, rule, today)));
     else if (rule.notSiteType) tests.push(siteTypeTest(rule, site, ruleConfirmed(p.from, rule, today)));
     else if (rule.excludes) tests.push(landTest(rule, site, ruleConfirmed(p.from, rule, today)));
@@ -466,6 +509,10 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     clause: y.rule ? `${y.rule.instrument} ${y.rule.clause}` : "",
     note: y.note,
   });
+
+  // What a variation certificate does to a complying development miss, once every test is in.
+  const varied = applyCertificate(tests, p.rules, p.from.variations, site, p.day);
+  tests.splice(0, tests.length, ...varied.tests);
 
   const planning = stateOf(tests);
   const state: OptionState = gate?.result === "fail" ? "not-available" : planning !== "no-go" && gate && (site.lmr === "check" || site.lmr === "unread") ? "not-checked" : planning;
@@ -487,15 +534,19 @@ function evaluateOption(site: PathwaySite, pack: RulePack, pathway: PathwayId, r
     variation,
     gfa: y.gfa,
     months: {
-      approve: (variation ? g?.approveWithVariation : undefined) ?? g?.approve ?? money.core?.mApprove ?? 0,
+      approve: ((variation ? g?.approveWithVariation : undefined) ?? g?.approve ?? money.core?.mApprove ?? 0) + (state === "needs-certificate" ? (p.from.variations?.months ?? 0) : 0),
       subdivision: p.twoStep && pathway === "dual_occ_torrens" ? (g?.subdivision ?? 0) : 0,
     },
     contributions: c.total,
     ...(c.levy ? { levy: c.levy } : {}),
+    ...(varied.certificate ? { certificate: varied.certificate } : {}),
     checks: [
+      ...(varied.certificate?.status === "needed" ? [`That the council grants a variation certificate (${varied.certificate.clauses}), which it can refuse with no appeal`] : []),
+      ...varied.conditions,
+      ...(tests.some((t) => t.id === "flood_certified" && t.result !== "fail") && (site.land.flood?.status === "found" || site.floodCertification) ? [FLOOD_STANDARDS] : []),
       ...(p.major ? [p.major.text] : []),
       // The CDC pack's land no map shows (easements, contamination).
-      ...p.rules.filter((r) => r.id === "excluded_unmapped").map(ruleText),
+      ...p.rules.filter((r) => r.toCheck || r.id === "excluded_unmapped").map(ruleText),
       ...unchecked.map((u) => `Housing SEPP ${u.clause}, ${u.text}: ${u.why}`),
       ...(viaSepp || p.rules.some((r) => r.excludes || r.chapter) ? [S10_7] : []),
       ...(p.rules.some((r) => r.when?.siteType) ? ["That all parking comes from the rear or side road, which the narrower width needs"] : []),

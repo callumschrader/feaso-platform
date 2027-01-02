@@ -15,6 +15,8 @@ import type { PathwayEvaluation, PathwayMoney, PathwayOption, PathwaySite } from
 
 const AT = "2026-12-14T02:00:00.000Z";
 const TODAY = "2026-12-14";
+/** Tests added since the benchmark was pinned. */
+const LATER = ["torrens_road_frontage", "dwelling_width_before", "flood_certified"];
 type Inputs = { site: PathwaySite; money: PathwayMoney };
 
 /**
@@ -60,12 +62,13 @@ describe("docs/benchmarks-pathways.json", () => {
     for (const [key, want] of Object.entries(s.options as unknown as Record<string, { state: string; gfa: number[]; binding?: string[]; unconfirmed?: string[]; variation?: boolean; contributions?: number; tests?: Record<string, string> }>)) {
       const o = opt(ev, key);
       expect([key, o.state, o.gfa]).toEqual([key, want.state, want.gfa]);
-      if (want.binding) expect([key, o.binding.map((t) => t.id)]).toEqual([key, want.binding]);
+      // Each dwelling's width (cl 3B.13(4)) was added to the CDC tests after the pin (2 Jan 2027); so was flood certification.
+      if (want.binding) expect([key, o.binding.map((t) => t.id).filter((id) => !LATER.includes(id))]).toEqual([key, want.binding]);
       for (const id of want.unconfirmed ?? []) expect([key, id, result(o, id)]).toEqual([key, id, "unconfirmed"]);
       expect(o.variation).toBe(want.variation ?? false);
       if (want.contributions !== undefined) expect([key, o.contributions]).toEqual([key, want.contributions]);
       // torrens_road_frontage (s 169: no battle-axe lots) came after the pin.
-      if (want.tests) expect([key, Object.fromEntries(o.tests.filter((t) => t.id !== "torrens_road_frontage").map((t) => [t.id, t.result]))]).toEqual([key, want.tests]);
+      if (want.tests) expect([key, Object.fromEntries(o.tests.filter((t) => !LATER.includes(t.id)).map((t) => [t.id, t.result]))]).toEqual([key, want.tests]);
     }
     // The Randwick case pins no ranking: it rests on prices.
     if (s.ranking) expect(ev.ranking).toEqual(s.ranking);
@@ -193,11 +196,32 @@ describe("lots", () => {
     return { jurisdiction: { ...j, pack: { ...j.pack, rules: j.pack.rules.map((r) => (r.id.startsWith("lot_pattern") ? { ...r, status: "Confirmed" as const } : r)) } } };
   };
 
-  it("the old DCP's street pattern is Unconfirmed, and says why (superseded 1 Jan 2027)", () => {
+  it("the old DCP's street pattern is Unconfirmed, and says which DAs it's for", () => {
     const o = opt(run(inputs.neville, { area: { value: 2 * 193, confirmed: true } }), "semi_torrens:DA");
-    for (const id of ["lot_pattern_area", "pos_min"]) expect(o.tests.find((t) => t.id === id)).toMatchObject({ result: "unconfirmed", note: expect.stringContaining("Superseded by the Inner West DCP from 1 Jan 2027") });
+    for (const id of ["lot_pattern_area", "pos_min"]) expect(o.tests.find((t) => t.id === id)).toMatchObject({ result: "unconfirmed", note: expect.stringContaining("Only for a DA lodged before 1 Jan 2027") });
     // A miss is still a miss.
     expect(result(opt(run(inputs.neville, { area: { value: 2 * 173, confirmed: true } }), "semi_torrens:DA"), "lot_pattern_area")).toBe("fail");
+  });
+
+  describe("Inner West DCP 2026, from 1 Jan 2027", () => {
+    const NEW = "2027-01-01";
+    const semi = (o: Partial<PathwaySite>, today = NEW) => opt(run(inputs.neville, { area: { value: 2 * 173, confirmed: true }, frontage: { value: 11.41, confirmed: true }, ...o }, {}, today), "semi_torrens:DA");
+    const pos = (o: PathwayOption) => o.tests.find((t) => t.measure === "open_space")!;
+    it("open space is 16 m² on a lot up to 10 m wide and 24 m² on a wider one; 45 m² for a DA lodged before", () => {
+      expect([pos(semi({})).limit, pos(semi({ frontage: { value: 20, confirmed: true } })).limit, pos(semi({ frontage: { value: 20.2, confirmed: true } })).limit]).toEqual([16, 16, 24]);
+      expect(pos(semi({ lodgement: { application: "DA", date: "2026-12-31", planned: false } })).limit).toBe(45);
+      expect(pos(semi({}, "2026-12-31")).limit).toBe(45);
+    });
+    it("the street's lots can only hold it at Marginal, never rule it out, and set no control", () => {
+      const lots = (...areas: number[]) => ({ streetLots: areas.map((area) => ({ area, frontage: 5 })), streetSurvey: { street: "NEVILLE ST", checkedAt: "2027-01-02" } });
+      const area = (o: PathwayOption) => o.tests.find((t) => t.id === "street_lots_area")!;
+      expect(area(semi({}))).toMatchObject({ result: "unconfirmed", detail: expect.stringMatching(/No street lot survey yet/) });
+      expect(area(semi(lots(400, 410, 420)))).toMatchObject({ result: "unconfirmed", clause: expect.stringMatching(/s 2\.2/) });
+      expect(area(semi(lots(150, 160, 170, 400))).result).toBe("pass");
+      expect(area(semi(lots(150, 400, 410))).note).toMatch(/relies on outliers/);
+      expect(semi(lots(400, 410, 420)).state).toBe("marginal");
+      expect(semi(lots(400, 410, 420)).rules.controls.minSub).toBeUndefined();
+    });
   });
 
   it("44 Bayview: equal lots are 7.8% short of 460 m², so a cl 4.6 variation; the real lots are 13.7% short, so No-go", () => {
@@ -275,7 +299,7 @@ describe("what holds an option at Marginal", () => {
   });
 
   it("state packs past their recheck date stop confirming", () => {
-    const ev = run(inputs.earlwood, confirmed(inputs.earlwood), {}, "2027-02-01");
+    const ev = run(inputs.earlwood, confirmed(inputs.earlwood), {}, "2027-07-02");
     expect([opt(ev, "dual_occ_torrens:DA").state, opt(ev, "dual_occ_torrens:CDC").state]).toEqual(["go", "marginal"]);
   });
 

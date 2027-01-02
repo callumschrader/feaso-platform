@@ -189,6 +189,9 @@ function checkNumber(n: number, quotes: readonly string[], s: Figures): string[]
 export function rowFlags(v: RuleValue, quotes: readonly string[], s: Figures): string[] {
   const value = VALUE_UNIT[s.unit] ?? null;
   switch (v.type) {
+    // State packs only: never read from a council's documents.
+    case "dwelling_width":
+      return ["this kind of figure can't be checked against a document"];
     case "number":
       return checkNumber(v.value, quotes, s);
     case "bands":

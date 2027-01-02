@@ -159,7 +159,11 @@ function suggested(bundle: SiteBundle, resolve: ToResolve, ev: PathwayEvaluation
   if (lots && !lots.value.accepted) add({ key: "survey:proposedLots", category: "Survey", from: "Proposed lots — unconfirmed", text: "Subject to a surveyor's plan confirming the proposed lots' areas and frontages", covers: [] });
 
   // Planning
-  for (const i of items.filter((x) => x.id.startsWith("flags:variation:"))) add({ key: i.id, category: "Planning", from: "Variation sought", text: `Subject to planning advice supporting a variation: ${lower(i.short.split(" — ")[0])}`, covers: [i.id] });
+  const cdc = adoptedOf(bundle)?.route === "CDC";
+  for (const i of items.filter((x) => x.id.startsWith("flags:variation:"))) {
+    const what = lower(i.short.split(" — ")[0]);
+    add({ key: i.id, category: "Planning", from: cdc ? "Variation certificate not granted yet" : "Variation sought", text: cdc ? `Subject to the council granting a variation certificate for complying development: ${what}` : `Subject to planning advice supporting a variation: ${what}`, covers: [i.id] });
+  }
   const pathway = pathwayChecks(ev, adoptedOf(bundle)?.key);
   for (const c of pathway?.checks ?? []) add({ key: `pathway:${hash53(c)}`, category: "Planning", from: `Pathway check: ${pathway!.option}`, text: `Subject to confirming: ${lower(c)}`, covers: [] });
   const council = councilChecks(bundle);

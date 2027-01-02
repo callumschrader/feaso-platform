@@ -118,7 +118,7 @@ describe("pathwayLines", () => {
     const lines = pathwayLines(pathwayEvaluation(await earlwood(), TODAY))!;
     expect(lines.best).toMatch(/^Recommended: Dual occupancy \+ Torrens \(DA\), Marginal\. Needs a variation: min frontage, 14\.02 \/ 15 m \(−6\.5%\) \(and \d+ more\)\. RLV ~\$[\d.]+[km] at the assumed price, ~\$\d\.\d\dm at your current price \(unconfirmed\)$/);
     expect(lines.recommended).toBe("dual_occ_torrens:DA");
-    expect(lines.unlocks).toEqual([expect.stringMatching(/^Could unlock: Dual occupancy \+ Torrens \(CDC\)\. Needs a survey: min width at the building line 14\.45 \/ 15 m \(−3\.7%\)\. RLV \+~\$.*\(unconfirmed\), floor area \+144 m²$/)]);
+    expect(lines.unlocks).toEqual([expect.stringMatching(/^Could unlock: Dual occupancy \+ Torrens \(CDC\)\. Needs a survey: min width at the building line 14\.45 \/ 15 m \(−3\.7%\); min width of each dwelling 6\.32 \/ 6\.5 m \(−2\.8%\)\. RLV \+~\$.*\(unconfirmed\), floor area \+144 m²$/)]);
   });
 
   it("says why when nothing is ranked, or research is needed", async () => {

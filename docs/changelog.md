@@ -1,5 +1,15 @@
 # Changelog
 
+## State rules from 1 February 2027 (2 Jan 2027, branch `package-state-rules-recheck`)
+
+Plan in `docs/plans/package-state-rules-recheck.md`; the clauses in `docs/research/state-rules-2027-02-01.md` and `docs/research/inner-west-dcp-2026.md`. Migration `20270102083703_application_lodgement_and_certificates` (allows three more site facts, and one more key on the adoption record). No engine change, recalculation or backfill. `LIST_VERSION` 11.
+- **Rules by lodgement date.** An application keeps the rules of the day it was lodged. "Application lodged on" (Pathway step) also takes a planned day, to test a CDC on February's rules now.
+- **"May qualify: needs a variation certificate"** for a CDC on a 12 to 15 m lot, or up to 9 m high. Never ranked or recommended; adopting needs a tick that the council may refuse; Marginal at best until the council's answer is recorded. A deemed approval is recorded by a person, never assumed.
+- **Flood control lots:** a CDC is a No-go where the land is in one of cl 3B.5's five categories, and Unconfirmed on other flood land, until certified.
+- **Each dwelling's width** (cl 3B.13(4)) is now tested, with the rule from before and after 1 February.
+- **Housing SEPP:** the full list of excluded council areas (23, was 8), Schedule 12's three stations, and Schedule 11's own 59 stations (the other 40 are measured from the Town Centres Map).
+- **Inner West:** private open space and lot pattern from the DCP in force since 1 January 2027. The street's own lots replace the precedent sizes, and can only hold an option at Marginal. A DA lodged earlier keeps the old rules.
+
 ## Site tabs, Continue and the research banner (2 Jan 2027, PR #51)
 
 Merged and live. All 12 preview checks (one a real research run) and the production checks passed.

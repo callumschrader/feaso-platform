@@ -41,8 +41,8 @@ import {
 import { planBydaDone, planPole, type ServicesPlan } from "./services.ts";
 import type { Json, SiteBundle } from "./types.ts";
 
-type Fail = Extract<SaveResult, { ok: false }>;
-const fail = (error: string, errors?: string[]): Fail => ({ ok: false, error, ...(errors ? { errors } : {}) });
+export type Fail = Extract<SaveResult, { ok: false }>;
+export const fail = (error: string, errors?: string[]): Fail => ({ ok: false, error, ...(errors ? { errors } : {}) });
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 export type EvidenceFigures = Figures & { pattern: PatternLine[] };
@@ -54,7 +54,7 @@ export function evidenceFigures(bundle: SiteBundle, now: Date): EvidenceFigures 
 }
 
 /** The site as the person saw it, fresh, with its planning lookup. */
-async function fresh(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<{ ok: true; bundle: SiteBundle } | Fail> {
+export async function fresh(db: SupabaseClient, actor: Actor, siteId: string, token: string): Promise<{ ok: true; bundle: SiteBundle } | Fail> {
   const loaded = await loadForEdit(db, actor, siteId, token);
   if (!loaded.ok) return loaded.result as Fail;
   const full = await loadSiteBundle(db, siteId, { includeResearch: true });
@@ -64,7 +64,7 @@ async function fresh(db: SupabaseClient, actor: Actor, siteId: string, token: st
 
 const withFacts = (bundle: SiteBundle, facts: ReturnType<typeof readFacts>): SiteBundle => ({ ...bundle, site: { ...bundle.site, facts: writeFacts(facts) } });
 
-async function write(db: SupabaseClient, bundle: SiteBundle, patch: Record<string, unknown>, now: Date): Promise<SaveResult> {
+export async function write(db: SupabaseClient, bundle: SiteBundle, patch: Record<string, unknown>, now: Date): Promise<SaveResult> {
   if (!(await guardedUpdate(db, "sites", bundle.site.id, bundle.site.updated_at, patch))) return fail(CONFLICT);
   await refreshResults(db, bundle.site.id, now);
   return { ok: true };

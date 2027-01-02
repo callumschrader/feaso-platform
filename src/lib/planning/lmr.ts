@@ -9,9 +9,9 @@
  *   - anything within reach → "check": walking distance is needed, so the
  *     user checks the department's LMR viewer and records the result.
  *
- * Stations: only the LMR stations (data/lmr-stations.json: the department's
- * table of the Schedule 11 stations, status VERIFY against the Schedule 11
- * text), located by name in the NSW Features of Interest station layer. That
+ * Stations: only the 59 in Schedule 11 (data/lmr-stations.json, checked
+ * against the SEPP on 2 Jan 2027). The department's "station and town centre"
+ * entries aren't in it: the Town Centres Map covers them. Located by name in the NSW Features of Interest station layer. That
  * layer has one point per station, not its entrances, so a station counts as
  * within reach up to STATION_REACH_M (800 m plus an allowance for entrances
  * away from the point). Other stations (e.g. Hurlstone Park) don't count.
@@ -70,7 +70,7 @@ export function screenLmr(input: {
     return {
       ...base,
       state: "outside",
-      note: `Outside any low and mid-rise housing area: no LMR station within ${STATION_REACH_M.toLocaleString("en-AU")} m and no Town Centre within ${WALK_M} m in a straight line, so none can be within an 800 m walk. (LMR stations: the department's list, ${LMR_STATIONS.retrieved}, to be checked against Schedule 11.)`,
+      note: `Outside any low and mid-rise housing area: no LMR station within ${STATION_REACH_M.toLocaleString("en-AU")} m and no Town Centre within ${WALK_M} m in a straight line, so none can be within an 800 m walk. (Stations: Schedule 11, checked ${LMR_STATIONS.retrieved}.)`,
     };
   }
   const near = [

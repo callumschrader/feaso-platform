@@ -18,6 +18,8 @@ import { majorRoadAt, siteRoads, type SiteRoads } from "../rules/major-roads.ts"
 import { levyText, ruleText, valueOf } from "../rules/value.ts";
 import { routeRules, ruleApplies, type Form, type Jurisdiction } from "../rules/resolve.ts";
 import { chargedPack, type PlanView } from "../rules/contributions.ts";
+import { rulesDay } from "../rules/lodgement.ts";
+import { readLodgement } from "./approvals.ts";
 import { sitePlan } from "./contributions-plan.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { safeUrl } from "./format.ts";
@@ -115,6 +117,8 @@ const ROUTE_TEXT: Record<RouteId, string> = { DA: "development application", CDC
 export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: null, confirmed: false }, fsrMap: number | null = null, beds: number | null = null, at: RuleSite = {}): PackView {
   if (!j.pack) return { name: null, reason: j.reason };
   const { pack } = j;
+  // The rules for the site's own application, once one is lodged or planned; today's otherwise.
+  const lodgement = readLodgement({ site: { facts: at.facts ?? {} } });
   const row = (p: RulePack, r: Rule, pid: PathwayId): PackRuleRow => ({ here: p.kind === "council" ? (fsrHere(r, pid, area, fsrMap)?.text ?? setbackHere(r, p, area, at)) : null, id: `${p.id}:${r.id}`, label: r.label, text: ruleText(r), clause: `${r.instrument} ${r.clause}`, checked: dayText(r.checked), confirmed: (p.kind === "state" || j.fromMap) && ruleConfirmed(p, r, today), note: r.note ?? null });
   const groups: PackGroup[] = [];
   // Parking and landscaping are the same for every pathway, so they're listed once.
@@ -138,7 +142,7 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
       const from = def?.ref ? packById(def.ref) : pack;
       const ids = def?.rules ?? from?.pathways[pid]?.routes[route]?.rules ?? [];
       if (!from) continue;
-      const rows = routeRules(from, ids, j).filter((r) => !r.topic).map((r) => row(from, r, pid));
+      const rows = routeRules(from, ids, j, rulesDay(lodgement, route, today)).filter((r) => !r.topic).map((r) => row(from, r, pid));
       for (const form of ["detached", "attached"] as const) {
         const p = route !== "DA" ? undefined : form === "detached" ? pathway?.detachedPermission : pathway?.permission;
         if (!p) continue;
@@ -160,7 +164,7 @@ export function packView(j: Jurisdiction, today: string, area: SiteArea = { m2: 
     ? newer + states.map((p) => `${p.name}: ${packExpired(p, today) ? "unconfirmed since" : "recheck by"} ${dayText(p.recheckBy!)}.${p.recheckNote ? ` ${p.recheckNote}` : ""}`).join(" ")
     : null;
   const fsr = (["dual_occ_torrens", "semi_torrens"] as const).flatMap((pathway): FsrOption[] => {
-    for (const r of routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j)) {
+    for (const r of routeRules(pack, pack.pathways[pathway]?.routes.DA?.rules ?? [], j, rulesDay(lodgement, "DA", today))) {
       if (at.form !== undefined && !ruleApplies(r, j, at.form)) continue;
       const w = fsrHere(r, pathway, area, fsrMap);
       if (!w) continue;

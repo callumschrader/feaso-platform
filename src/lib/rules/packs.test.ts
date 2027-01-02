@@ -17,10 +17,10 @@ describe("rule packs", () => {
     for (const d of new Set(docs)) expect(existsSync(d), d).toBe(true);
   });
 
-  it("both state packs are due for a recheck on 1 Feb 2027", () => {
+  it("both state packs already hold the 1 Feb 2027 rules, and are due again in July", () => {
     expect(PACKS.filter((p) => p.kind === "state").map((p) => [p.id, p.recheckBy])).toEqual([
-      ["STATE-LRHDC", "2027-02-01"],
-      ["STATE-LMR", "2027-02-01"],
+      ["STATE-LRHDC", "2027-07-02"],
+      ["STATE-LMR", "2027-07-02"],
     ]);
   });
 

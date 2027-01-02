@@ -24,12 +24,14 @@ describe("screenLmr", () => {
     expect(r.nearestStation).toBeNull();
   });
 
-  it("uses the department's 99 LMR stations, each matched to a station layer name (VERIFY against Sch 11)", () => {
-    expect(LMR_STATION_NAMES.size).toBe(99);
+  it("uses the 59 stations in Schedule 11, and none of the department's 'station and town centre' entries", () => {
+    expect(LMR_STATION_NAMES.size).toBe(59);
     expect(LMR_STATION_NAMES.has("TURRELLA RAILWAY STATION")).toBe(true);
     expect(LMR_STATION_NAMES.has("JUNIORS KINGSFORD LIGHT RAIL STOP")).toBe(true);
+    // A town centre, not a Schedule 11 station: the Town Centres Map covers it (s 163(a)(i)).
+    expect(LMR_STATION_NAMES.has("ROCKDALE RAILWAY STATION")).toBe(false);
     expect(LMR_STATION_NAMES.has("HURLSTONE PARK RAILWAY STATION")).toBe(false);
-    expect(LMR_STATION_LIST).toMatchObject({ retrieved: "2026-12-12", status: "VERIFY" });
+    expect(LMR_STATION_LIST).toMatchObject({ retrieved: "2027-01-02", status: "Confirmed" });
   });
 
   it("needs a check when a Town Centre is within 800 m", () => {

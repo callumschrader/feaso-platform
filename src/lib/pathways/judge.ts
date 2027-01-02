@@ -49,7 +49,7 @@ export function judge(x: Judge): { result: TestResult; margin: number | null } {
   return { result: close && !x.actualConfirmed ? "near" : "fail", margin };
 }
 
-const ORDER: TestResult[] = ["fail", "near", "variation", "unconfirmed"];
+const ORDER: TestResult[] = ["fail", "near", "certificate", "variation", "unconfirmed"];
 
 /** The tests that decide the option: all of the worst kind found, the largest miss first. */
 export function bindingTests(tests: readonly PathwayTest[]): PathwayTest[] {
@@ -61,8 +61,9 @@ export function bindingTests(tests: readonly PathwayTest[]): PathwayTest[] {
   return [];
 }
 
-/** Planning only: any miss with no way round it is No-go, anything open is Marginal. */
-export function stateOf(tests: readonly PathwayTest[]): "go" | "marginal" | "no-go" {
+/** Planning only: any miss with no way round it is No-go, one the council may allow needs its certificate, anything open is Marginal. */
+export function stateOf(tests: readonly PathwayTest[]): "go" | "marginal" | "needs-certificate" | "no-go" {
   if (tests.some((t) => t.result === "fail" || t.result === "near")) return "no-go";
+  if (tests.some((t) => t.result === "certificate")) return "needs-certificate";
   return tests.some((t) => t.result !== "pass") ? "marginal" : "go";
 }

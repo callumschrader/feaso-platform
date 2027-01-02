@@ -131,7 +131,10 @@ export function planUndo(bundle: SiteBundle): AdoptPlan | null {
   return planOf(reverted(back ? { ...bundle, scenario: { ...bundle.scenario!, ...back } } : bundle), null);
 }
 
-const optionOf = (ev: PathwayEvaluation, key: string): PathwayOption | null => (ev.state === "evaluated" && ev.ranking.includes(key) ? (ev.options.find((o) => o.key === key) ?? null) : null);
+/** Options that could be adopted only by accepting that the council may refuse their variation certificate: never ranked. */
+export const certificateKeys = (ev: PathwayEvaluation | null): string[] => (ev?.state === "evaluated" ? ev.options.filter((o) => o.rankable && o.money && o.state === "needs-certificate").map((o) => o.key) : []);
+
+const optionOf = (ev: PathwayEvaluation, key: string): PathwayOption | null => (ev.state === "evaluated" && (ev.ranking.includes(key) || certificateKeys(ev).includes(key)) ? (ev.options.find((o) => o.key === key) ?? null) : null);
 
 /** The evaluation as it stood, for the record. Viewers can read it, so it never holds a sale. */
 function snapshotOf(ev: Extract<PathwayEvaluation, { state: "evaluated" }>, at: string): Json {
@@ -150,8 +153,15 @@ function snapshotOf(ev: Extract<PathwayEvaluation, { state: "evaluated" }>, at: 
 
 /** A pre-filled variation for each engine test the option misses. People edit the note. */
 function variationsFor(o: PathwayOption, at: { userId: string | null; at: string }): Rec {
-  if (o.route === "CDC") return {};
   const out: Rec = {};
+  if (o.route === "CDC") {
+    // Only what a variation certificate could allow: the verdict stays Marginal at best until one is granted.
+    for (const [test, key] of [["frontage", "minFront"], ["height", "maxHt"]] as const) {
+      const t = o.tests.find((x) => x.id === o.rules.controls[key]?.testId);
+      if (t?.result === "certificate" && o.certificate) out[test] = { clause: o.certificate.clauses.slice(0, 100), note: `${t.label}: ${t.detail}. Needs a variation certificate from the council, which can refuse it with no appeal. Pre-filled when the pathway was adopted.`, setBy: at.userId, setAt: at.at };
+    }
+    return out;
+  }
   const of = (k: "minLot" | "minFront" | "minSub" | "maxHt") => o.tests.find((t) => t.id === o.rules.controls[k]?.testId);
   for (const [test, key] of [["siteArea", "minLot"], ["frontage", "minFront"], ["subdivision", "minSub"], ["height", "maxHt"]] as const) {
     const t = of(key);
@@ -190,6 +200,8 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   // Keeping the adopted option though another is now recommended: only the choice is recorded, so later edits stand.
   if (prior?.key === key && !rulesChanged(prior, o)) {
     const kept: PathwayDecision = { ...prior.decision, recommended: ev.ranking[0] ?? null, reason, by: ctx.userId, at: ctx.at };
+    if (o.state === "needs-certificate") kept.mayRefuse = true;
+    else delete kept.mayRefuse;
     const plan = planOf({ ...current, site: { ...current.site, pathway_decision: kept as unknown as Json } }, snapshotOf(ev, ctx.at));
     return useAssumed ? withSuggestion(plan, snapshotOf(ev, ctx.at), ctx) : plan;
   }
@@ -230,9 +242,9 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
   const hadVariations = rec(base.site.variations);
   const variations = o.route === "CDC" ? {} : { ...hadVariations };
   const wroteVariations: Rec = {};
-  // No variation is possible on complying development, so recorded ones are set aside.
+  // A DA's variations mean nothing to complying development, so recorded ones are set aside.
   if (o.route === "CDC") for (const k of Object.keys(hadVariations)) wroteVariations[k] = null;
-  for (const [k, v] of Object.entries(variationsFor(o, ctx))) if (!hadVariations[k]) variations[k] = wroteVariations[k] = v;
+  for (const [k, v] of Object.entries(variationsFor(o, ctx))) if (!hadVariations[k] || o.route === "CDC") variations[k] = wroteVariations[k] = v;
 
   const meta = rec(base.site.field_meta);
   const route = ROUTE_TEXT[o.route];
@@ -294,6 +306,7 @@ export function planAdopt(current: SiteBundle, ev: PathwayEvaluation, key: strin
     route: o.route,
     recommended: ev.ranking[0] ?? null,
     reason,
+    ...(o.state === "needs-certificate" ? { mayRefuse: true as const } : {}),
     lots: area !== null ? [area / 2, area / 2] : null,
     before,
     wrote,
@@ -314,6 +327,8 @@ export type AdoptPreview = {
   key: string;
   label: string;
   recommended: boolean;
+  /** Needs a variation certificate: adopting it takes the tick "I understand the council may refuse this". */
+  certificate?: true;
   now: AdoptFigures;
   /** Adopted, with the price kept as it is: what adopting does unless the suggestion is chosen. */
   keep: AdoptFigures;
@@ -336,16 +351,17 @@ function figuresOf(bundle: SiteBundle): AdoptFigures {
 
 /** Before and after for every option that can be adopted, the recommended one first. */
 export function adoptPreviews(bundle: SiteBundle, ev: PathwayEvaluation | null = pathwayEvaluation(bundle), only?: string): AdoptPreview[] {
-  if (ev?.state !== "evaluated" || !ev.ranking.length) return [];
+  const may = certificateKeys(ev);
+  if (ev?.state !== "evaluated" || !(ev.ranking.length || may.length)) return [];
   const now = figuresOf(bundle);
-  return ev.ranking
+  return [...ev.ranking, ...may]
     .filter((k) => !only || k === only)
     .flatMap((key): AdoptPreview[] => {
       const p = planAdopt(bundle, ev, key, null, { userId: null, at: "" });
       if (!p) return [];
       const suggestion = suggestPrice(p.bundle);
       const assumed = suggestion ? figuresOf(withSuggestion(p, null, { userId: null, at: "" }).bundle) : null;
-      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], now, keep: figuresOf(p.bundle), assumed, suggestion }];
+      return [{ key, label: optionOf(ev, key)!.label, recommended: key === ev.ranking[0], ...(may.includes(key) ? { certificate: true as const } : {}), now, keep: figuresOf(p.bundle), assumed, suggestion }];
     });
 }
 

@@ -24,6 +24,8 @@ import { sitePlan } from "./contributions-plan.ts";
 import { devTypeOf, productFromJson } from "./dev-types.ts";
 import { buildEngineRequest, readChecks, readControls } from "./engine-request.ts";
 import { lmrOf, readCertificate, readFacts, readPole, type CertificateFinding } from "./facts.ts";
+import { approvalExtras } from "./approvals.ts";
+import { schedule12 } from "../planning/schedule12.ts";
 import { evidenceExtras, floodLand, readFlood } from "./site-evidence.ts";
 import { moneyShort } from "./format.ts";
 import { appraisalSupports, elasticityFrom, priceBase } from "./sale-price.ts";
@@ -106,6 +108,8 @@ function landRead(bundle: Looked) {
     permission: settledPermission(s),
     form: formOf(productFromJson(bundle.scenario?.product, "duplex").stored.type),
   };
+  // Housing SEPP s 164(1)(k), from the site's own point.
+  land.schedule12 = schedule12({ lat: s.lat, lng: s.lng });
   return { lookup, address, layers, screen, mapped, at };
 }
 
@@ -157,6 +161,7 @@ export function pathwayInputs(stored: SiteBundle, extras: PathwayExtras = {}): {
       roads: siteRoads(storedAnalysis(isObj(lookup.site) ? lookup.site.analysis : null), text(address.matched) || s.address),
       // The street lot survey and proposed lots (C2b), when saved.
       ...evidenceExtras(bundle),
+      ...approvalExtras(bundle),
       ...(plan ? { charged: plan.charged } : {}),
       ...extras,
     },
@@ -267,8 +272,8 @@ export function levyDrift(bundle: SiteBundle): { was: number; now: number; /** T
   return !charged?.elsewhere && (c.levy || charged) && Math.abs(c.total - was) >= LEVY_DRIFT ? { was, now: c.total, ...(charged ? { plan: true as const } : {}) } : null;
 }
 
-export const STATE_TEXT: Record<OptionState, string> = { go: "Go", marginal: "Marginal", "no-go": "No-go", "not-checked": "Couldn't check", "not-available": "Not available" };
-export const RESULT_TEXT: Record<TestResult, string> = { pass: "Pass", unconfirmed: "Unconfirmed", variation: "Needs a variation", near: "Fails, could unlock", fail: "Fails" };
+export const STATE_TEXT: Record<OptionState, string> = { go: "Go", marginal: "Marginal", "needs-certificate": "May qualify: needs a variation certificate", "no-go": "No-go", "not-checked": "Couldn't check", "not-available": "Not available" };
+export const RESULT_TEXT: Record<TestResult, string> = { pass: "Pass", unconfirmed: "Unconfirmed", variation: "Needs a variation", certificate: "Needs a variation certificate", near: "Fails, could unlock", fail: "Fails" };
 
 const value = (o: PathwayOption) => `~${moneyShort(o.money!.rlv)}`;
 
@@ -338,6 +343,9 @@ export function pathwayLines(ev: PathwayEvaluation | null): PathwayLines | null 
  */
 export type PathwayAssessment = { state: "done" | "adopt" | "gap" | "couldnt" | "flag"; text: string; /** No rule pack covers the site: nobody can resolve it, so it never blocks a gate. */ noPack?: true };
 
+/** An adopted option that rests on a variation certificate still stands while someone accepted that the council may refuse it. */
+const stillRests = (a: Adopted, o: PathwayOption): boolean => o.state === "needs-certificate" && a.decision.mayRefuse === true;
+
 /** True when the option's rules aren't the ones it was adopted with. */
 export function rulesChanged(a: Adopted, o: PathwayOption): boolean {
   const was = a.decision.wrote.rules.values;
@@ -356,7 +364,7 @@ export function pathwayDrift(bundle: SiteBundle, ev: PathwayEvaluation | null): 
   const a = adoptedOf(bundle);
   if (!a || ev?.state !== "evaluated" || !ev.ranking.length) return null;
   const mine = ev.options.find((o) => o.key === a.key);
-  if (!mine || !ev.ranking.includes(a.key)) return `The adopted pathway, ${a.label}, no longer passes${mine?.binding.length ? `: ${bindingText(mine.binding)}` : ""}`;
+  if (!mine || (!ev.ranking.includes(a.key) && !stillRests(a, mine))) return `The adopted pathway, ${a.label}, no longer passes${mine?.binding.length ? `: ${bindingText(mine.binding)}` : ""}`;
   if (rulesChanged(a, mine)) return `The rules for the adopted pathway, ${a.label}, have changed. Adopt it again to use them`;
   if (ev.close.includes(a.key) || (a.decision.recommended !== null && ev.close.includes(a.decision.recommended))) return null;
   const why = changedBecause(bundle, ev.ranking[0]);
@@ -383,8 +391,12 @@ export function pathwayAssessment(bundle: SiteBundle, ev: PathwayEvaluation | nu
     if (a && mine && (mine.state === "go" || mine.state === "marginal")) return rulesChanged(a, mine) ? { state: "flag", text: `The rules for the adopted pathway, ${a.label}, have changed. ${lines.best}` } : { state: "done", text: `Adopted: ${a.label}` };
     return { state: "gap", text: lines.best };
   }
+  const held = adoptedOf(bundle);
+  const rests = held && ev.options.find((o) => o.key === held.key);
+  if (held && rests && stillRests(held, rests)) return rulesChanged(held, rests) ? { state: "flag", text: `The rules for the adopted pathway, ${held.label}, have changed. Adopt it again to use them` } : { state: "done", text: `Adopted: ${held.label}` };
   if (ev.options.some((o) => o.rankable && o.state === "not-checked")) {
     return { state: "couldnt", text: `Pathway not ranked – ${ev.options.find((o) => o.rankable && o.state === "not-checked")!.binding.map((t) => t.detail).join("; ") || "an option couldn't be checked"}` };
   }
-  return { state: "flag", text: `No two-dwelling option passes the planning tests` };
+  const may = ev.options.find((o) => o.rankable && o.state === "needs-certificate");
+  return { state: "flag", text: `No two-dwelling option passes the planning tests${may ? `. ${may.label} may qualify with a variation certificate, which the council can refuse` : ""}` };
 }

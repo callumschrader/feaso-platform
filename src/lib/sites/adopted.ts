@@ -43,6 +43,8 @@ export type PathwayDecision = {
   /** The option recommended at the time ("semi_torrens:DA"), and why another was chosen. */
   recommended: string | null;
   reason: string | null;
+  /** Adopted knowing the council may refuse the variation certificate it needs. */
+  mayRefuse?: true;
   lots: [number, number] | null;
   before: Snapshot;
   wrote: Wrote;

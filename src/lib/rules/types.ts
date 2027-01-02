@@ -42,7 +42,9 @@ export type RuleValue =
   /** perM2 × lot area + plus, for lots of `minLot` to `maxLot`; `above` beyond that. */
   | { type: "linear"; perM2: number; plus: number; minLot?: number; maxLot?: number; above?: number; /** m² per dwelling left out of the floor area for one car space; a second space counts. */ carSpace?: number }
   /** No number in the instrument: the precedents' range, if any. */
-  | { type: "text"; text: string; min?: number; max?: number };
+  | { type: "text"; text: string; min?: number; max?: number }
+  /** The width of each dwelling (Codes SEPP cl 3B.13(4)): `frontParking` where its parking is reached from the front street (and, with `lotFrom`, the lot is at least that wide), else `other`. */
+  | { type: "dwelling_width"; frontParking: number; other: number; lotFrom?: number };
 
 export type RuleWhen = {
   form?: "attached" | "detached";
@@ -54,7 +56,7 @@ export type RuleWhen = {
 };
 
 /** What the pathway evaluator (P3) compares a rule's number with. */
-export type Measure = "site_area" | "lot" | "frontage" | "frontage_each" | "width" | "width_each" | "height" | "landscaped" | "open_space" | "gfa";
+export type Measure = "site_area" | "lot" | "frontage" | "frontage_each" | "width" | "width_each" | "height" | "landscaped" | "open_space" | "gfa" | "dwelling_width";
 
 /**
  * Mapped land a rule excludes: any feature on the layer, or only those whose
@@ -83,9 +85,37 @@ export type ChapterExclusion = {
   partial?: true;
   /** No public map: what would answer it. */
   unmapped?: string;
+  /** Why it's open when its layers couldn't settle it; "the map wasn't read" when not given. */
+  unread?: string;
 };
 
-export type EnvelopeRole = "front" | "side" | "rear" | "depth";
+/**
+ * A complying development standard the council can vary with a variation
+ * certificate (Codes SEPP Sch 12, from 1 Feb 2027), down (or up) to `to`. Only
+ * an approved or deemed approved certificate makes a miss a pass.
+ */
+export type Varies = {
+  /** Applications lodged from this day. */
+  from: string;
+  to: number;
+  /** The standards it uses, out of the pack's maximum. */
+  standards: string[];
+  clause: string;
+  conditions: string[];
+  attached?: true;
+  /** Car spaces each, at most. */
+  cars?: number;
+  /** Only where parking is reached from the front street. */
+  frontParking?: true;
+  /** Never over the LEP's own height limit. */
+  withinHeightMap?: true;
+};
+
+/** What a state code lets a council vary: the limits every application shares, and each standard. */
+export type Variations = { from: string; max: number; /** Extra approval months while a certificate is needed. */ months: number; /** Council fee (A$) for 1, 2, … standards. */ fees: number[]; source: string; standards: { clause: string; label: string; limit: string; sch: string }[] };
+
+/** `separation`: between detached dwellings; `separation_ground`: up to 4.5 m high, where that's less. */
+export type EnvelopeRole = "front" | "side" | "rear" | "depth" | "separation" | "separation_ground";
 
 export type Rule = {
   id: string;
@@ -105,6 +135,16 @@ export type Rule = {
   /** The LEP says cl 4.6 can't vary it, so any miss is No-go (D5). */
   noVariation?: true;
   when?: RuleWhen;
+  /** Only for an application lodged from, or before, this day. */
+  lodged?: { from?: string; before?: string };
+  /** A miss can be allowed by a variation certificate. */
+  varies?: Varies;
+  /** Flood control land needs certifying (Codes SEPP cl 3B.5). */
+  certify?: "flood";
+  /** Compared only with the street's surveyed lots, on merit: never a No-go by itself. */
+  streetOnly?: true;
+  /** Nothing tests it: listed to check before an offer. */
+  toCheck?: true;
   /** Drops out where any of these rules in the same route applies (the mapped FSR gives way to an FSR Map area's table). */
   unless?: string[];
   control?: PackControl;
@@ -192,6 +232,7 @@ export type RulePack = {
   rules: Rule[];
   pathways: Partial<Record<PathwayId, Pathway>>;
   contributions: Contribution[];
+  variations?: Variations;
   otherPlans?: OtherPlan[];
   /** Added when the pack is read, never stored with it: see pack-checks.ts. */
   newer?: NewerDocument[];

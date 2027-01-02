@@ -1,0 +1,21 @@
+{
+ "source": "State Environmental Planning Policy (Housing) 2021, Schedule 12 (s 164(1)(k)), version of 16 Dec 2026",
+ "layer": "NSW_FOI_Transport_Facilities/FeatureServer/1, read 2 Jan 2027",
+ "stations": [
+  {
+   "name": "Cockle Creek",
+   "lng": 151.62354,
+   "lat": -32.94274
+  },
+  {
+   "name": "Punchbowl",
+   "lng": 151.05552,
+   "lat": -33.92535
+  },
+  {
+   "name": "Wiley Park",
+   "lng": 151.0673,
+   "lat": -33.92295
+  }
+ ]
+}

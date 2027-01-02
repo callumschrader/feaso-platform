@@ -12,7 +12,7 @@
  */
 import type { Json, SiteRow } from "./types.ts";
 
-export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title", "streetLots", "proposedLots", "flood", "services", "contributionsArea"] as const;
+export const FACT_KEYS = ["localProvisions", "lotSizeMap", "frontages", "siteType", "widthAtBuildingLine", "lmr", "siteArea", "frontage", "certificate", "title", "streetLots", "proposedLots", "flood", "services", "contributionsArea", "lodgement", "variationCertificate", "floodCertification"] as const;
 export type FactKey = (typeof FACT_KEYS)[number];
 
 export const AUTHORITIES = ["map", "cadastre", "user", "plan", "s10.7", "flood_certificate"] as const;

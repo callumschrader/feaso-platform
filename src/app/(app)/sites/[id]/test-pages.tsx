@@ -3,6 +3,7 @@
  * and whether a "Go to it" lands on them. The test file using it mocks
  * next/navigation with ./test-nav, and ./actions (never called while rendering).
  */
+import { approvalsView } from "@/lib/sites/approvals-view";
 import { packsOf } from "@/lib/rules/versions";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -62,7 +63,7 @@ export function pageHtml(b: SiteBundle, path: string): string[] {
     const view = adoptionView(b, stage.evaluation, { editable });
     return (
       <AdoptionProvider view={view} siteId={id} token="t">
-        <PathwayStep siteId={id} devType={b.scenario?.dev_type ?? null} stage={stage} author adopted={view?.adopted?.label ?? null} history={historyLines(b)} />
+        <PathwayStep siteId={id} devType={b.scenario?.dev_type ?? null} stage={stage} author adopted={view?.adopted?.label ?? null} history={historyLines(b)} approvals={{ view: approvalsView(b, stage.evaluation, "2027-02-15"), token: "t", today: "2027-02-15", editable: true }} />
       </AdoptionProvider>
     );
   };

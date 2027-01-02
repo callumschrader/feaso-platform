@@ -1,6 +1,20 @@
 # State rules recheck: plan
 
-**Status: plan only, 2 Jan 2027. Nothing built, no paid runs.** Branch `package-state-rules-recheck`.
+**Status: approved and built, 2 Jan 2027 (the five recommendations in §9, with the changes in §0). No paid runs.** Branch `package-state-rules-recheck`.
+
+## 0. What the legislation changed in this plan
+The owner supplied the four PDFs on 2 January 2027. Clause by clause: `docs/research/state-rules-2027-02-01.md`. Where the sections below differ, this one is right.
+
+- **"No State figure changes" was wrong.** No 691 item [17] changes each dwelling's minimum width, item [16] the gap between detached dwellings, and [19] and [35] add two conditions for detached ones.
+- **Dwelling width needs no hold.** From 1 February, 6.5 m applies only on a lot 15 m or wider with parking from the front street; otherwise 5 m. The old rule (6.5 m with any front parking) stays for earlier lodgements.
+- **The 12 to 15 m variation** has more conditions than the table in §2: one car space for each dwelling, driveway no wider than 3 m at the boundary, garage openings no wider than 3 m, no more than two storeys, compatible with the dwelling and streetscape. An upper side setback can't be varied for side-by-side dual occupancies.
+- **The maximum of 3, the fees and the time limits are in the Department's guideline,** not in No 691.
+- **Flood:** all five categories in cl 3B.5(1), not only floodway and high hazard.
+- **No 692 changes no standard the app uses.** An LMR miss stays a No-go.
+- **Stations:** Schedule 11 has 59. The other 40 the app had are measured from the Town Centres Map instead. Schedule 12 has three, now tested.
+- **Nothing waits for the 1 February versions** (§7 item 5): the rules are confirmed from the amending instruments. Both State packs are due for a recheck on 2 July 2027.
+- **Dated rules sit inside each pack** (`lodged`), rather than in separate dated versions of it.
+- **Added:** "Application lodged on" also takes a *planned* day, so a CDC can be tested on February's rules in January.
 
 ## 1. Sources, and what I couldn't read
 **Read in full or in the relevant parts (NSW Department of Planning, Dec 2026 unless noted):**
@@ -36,7 +50,7 @@
 **Housing SEPP Amendment 2026, No 692** clarifies the car parking and minimum lot width wording. Separately, a DA lodged from 1 February that misses an LMR standard is assessed on merit rather than needing a clause 4.6 request in most cases. Earlier DAs stay under the old framework.
 
 ## 3. What changes in the app
-**No figure in either State pack is known to change.** What changes is what a miss means.
+**Superseded by §0:** two figures change as well as what a miss means.
 
 | Rule | Now | Proposed |
 |---|---|---|
